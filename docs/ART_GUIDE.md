@@ -12,18 +12,18 @@ Os valores abaixo são o padrão adotado. Mudar o tamanho do tile exige mexer no
 
 ## 2. Projeção e grid
 - Tile do chão: **64 x 46 px** (losango; câmera inclinada a ~45°, estilo Albion, desde 27/11/2026; antes 64 x 32). A altura dos objetos conta a partir do centro da base do tile. Medidas no código: `packages/client/src/iso.ts`.
-- Mapas: as zonas têm entre 40 x 40 e 48 x 48 tiles (a simulação é ortogonal no servidor; o isométrico é só visual).
+- Mapas: alvo de **240 x 240 tiles** por zona (faixa de 180 a 360 por lado), ver [ZONAS.md](ZONAS.md). A simulação é ortogonal no servidor; o isométrico é só visual.
 - Objetos altos (árvores, paredes, pilares) têm **origem na base**: o ponto de ancoragem é o centro inferior do tile que ocupam.
 
 ## 3. Personagens e monstros
-- Quadro de **64 x 64 px** para personagens humanoides. Monstros grandes podem usar 128 x 128 ou 192 x 192.
+- Quadro de **128 x 128 px** para personagens humanoides, com até **32 cores** e **sem dithering** (padrão desde 27/11/2026). O jogo desenha o quadro de 128 em escala 0,5: no mundo ele ocupa o mesmo espaço do antigo 64 x 64 e ganha detalhe quando a câmera aproxima. Ponto dos pés na mesma proporção: (64, 104) no quadro de 128. Deixe 8 a 12 px de folga acima da cabeça para ataques. Arte antiga em 64 x 64 continua aceita; cada atlas usa um tamanho só. Atlas de 2048 x 2048 cabe 16 x 16 quadros de 128.
 - **Direções:** começar com 4 diagonais. Desenhar SE e NE; o jogo espelha SW e NW. As 8 direções completas entram depois, no marco M8 de `docs/GUIA_ARTE_INICIAL.pdf`.
 - Animações mínimas por classe (Guerreiro, Arqueiro, Clérigo, Mago): `idle` (4 frames), `walk` (6), `attack` (6), `skill1..3` (6–8), `dodge` (4), `hit` (2), `death` (6).
 - Monstros: `idle`, `walk`, `attack` (com frame de **telégrafo** visível, pois o combate depende disso), `hit`, `death`.
 - Equipamento e cosméticos em **camadas separadas** (corpo, armadura, arma, capa, aura), alinhadas ao mesmo grid de quadros, para trocar cosméticos sem refazer o corpo.
 
 ## 4. Cenário
-- Tilesets por zona. Hoje o chão é desenhado por código (cores por tema); a arte de cenário entra por zona, começando pela Cinzas.
+- Tilesets por zona. O mapa é montado no Tiled com tiles de arte; **código desenhando cenário está proibido** (ver [ZONAS.md](ZONAS.md)). A primeira zona de arte é Brasalume; depois a Cinzas.
 - Variações de chão (3 a 4 por tipo) para quebrar repetição, mais transições de borda.
 - Props interativos (fogueira, baú, mural) com estado "inativo" e "ativo".
 - Ambientes contam história só com imagem: murais e ruínas não usam texto longo.
@@ -45,6 +45,7 @@ Os valores abaixo são o padrão adotado. Mudar o tamanho do tile exige mexer no
 
 ## 7. Ordem de produção
 > Direção geral, paleta, raridades e fila detalhada: ver [DIRECAO_ARTE.md](DIRECAO_ARTE.md). Esta seção é o resumo.
+> Personagens e equipamentos são feitos em 3D e pré-renderizados em camadas: ver [PIPELINE_PERSONAGENS_3D.md](PIPELINE_PERSONAGENS_3D.md).
 
 1. **Validar o estilo:** 1 classe (Guerreiro) completa + 1 monstro + chão da Cinzas + efeito de hit; depois 1 família de ícones (Espada de Uma Mão) nas 8 raridades.
 2. **Próximas classes e zonas:** Arqueiro e Clérigo, Mago, Floresta Gélida, Catacumbas.
@@ -55,7 +56,7 @@ Os valores abaixo são o padrão adotado. Mudar o tamanho do tile exige mexer no
 
 ## 8. Modelos e marcos
 - O plano de marcos (M0 a M8), tempos de animação, tamanhos de efeito e convenção de exportação estão em `docs/GUIA_ARTE_INICIAL.pdf`.
-- Modelos (grade do chão 64x46, quadro de personagem 64x64 com o ponto dos pés e paleta inicial) em `assets/source/templates/`.
+- Modelos (grade do chão 64x46, quadro de personagem 128x128 com o ponto dos pés e paleta inicial) em `assets/source/templates/`.
 
 ## 9. Ver a arte no jogo
 - O carregador de sprites lê os atlas de `assets/characters/` e `assets/monsters/`. Recarregue o jogo depois de salvar.
