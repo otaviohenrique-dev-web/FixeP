@@ -183,14 +183,13 @@ export interface InspectEvent {
   equipRf?: Partial<Record<string, number>>;
   equipGm?: Partial<Record<string, string[]>>;
   stats: {
-    vida: number;
+    hp: number;
     mana: number;
     dano: number;
-    defesa: number;
-    critico: number;
+    defesaPct: number;
+    criticoPct: number;
+    cdrPct: number;
     velocidade: number;
-    alcance: number;
-    recarga: number;
   };
 }
 
