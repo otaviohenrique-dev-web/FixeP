@@ -28,3 +28,10 @@ const heal=new Enemy();heal.maxHp=10000;heal.hp=2000;room.state.enemies.set("tra
 room.healDummy("training_3",1000,"a");assert.equal(heal.hp,3000);
 room.damageEnemy("a","training_3",heal,100000);assert.equal(heal.hp,3000);
 console.log("PASS: boneco de dano imortal; boneco de cura recebe cura sem dano");
+
+id=invite(100);room.duelReply({sessionId:"b"},{id,accept:true});
+let changed=false;room.invOp({sessionId:"a"},()=>{changed=true;return {ok:true};});assert.equal(changed,false);
+room.econOp({sessionId:"a"},null,null,()=>{changed=true;return {ok:true,msg:""};});assert.equal(changed,false);
+await room.vaultOp({sessionId:"a"},()=>{changed=true;return {ok:true};});assert.equal(changed,false);
+b.x=50;room.updateDuels();assert.equal(room.duels.size,0);assert.equal(a.inv.iron,1200);assert.equal(b.inv.iron,800);
+console.log("PASS: mochila, comércio e baú bloqueados; fuga paga aposta ao adversário");
