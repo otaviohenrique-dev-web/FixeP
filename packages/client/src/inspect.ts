@@ -124,14 +124,13 @@ export function mountInspect(): InspectUi {
     stGrid.className = "in-stats";
     const st = d.stats;
     const rows: [string, string][] = [
-      ["Vida máxima", String(st.vida)],
-      ["Mana máxima", String(st.mana)],
-      ["Dano", `${Math.round(st.dano * 100)}%`],
-      ["Defesa", `${Math.round(st.defesa * 100)}%`],
-      ["Crítico", `${Math.round(st.critico * 100)}%`],
+      ["Vida máxima", String(st.hp)],
+      ["Recurso máximo", String(st.mana)],
+      ["DPS estimado", String(st.dano)],
+      ["Redução de dano", `${st.defesaPct}%`],
+      ["Chance crítica", `${st.criticoPct}%`],
+      ["Recarga (CDR)", `${st.cdrPct}%`],
       ["Velocidade", `${st.velocidade.toFixed(1)}`],
-      ["Alcance", `${st.alcance.toFixed(1)}`],
-      ["Recarga", `${Math.round(st.recarga * 100)}%`],
     ];
     for (const [k, v] of rows) {
       const row = document.createElement("div");

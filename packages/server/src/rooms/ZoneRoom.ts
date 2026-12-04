@@ -327,6 +327,8 @@ export class ZoneRoom extends Room<ZoneState> {
       }
       if (!target) return this.notify(client.sessionId, `Jogador "${targetName}" não está nesta zona.`);
       const cls = this.classOf(target).id;
+      const ps = statsDoPersonagem(cls, target.level, target.gear);
+      const critPct = Math.min(100, Math.round((CRIT.chance * 100) + target.gear.crit + (target.gear.kit.crit ?? 0)));
       client.send(Evt.Inspect, {
         name: target.name,
         cls,
@@ -336,7 +338,15 @@ export class ZoneRoom extends Room<ZoneState> {
         equipAf: target.inv.equipAf ? { ...target.inv.equipAf } : undefined,
         equipRf: target.inv.equipRf ? { ...target.inv.equipRf } : undefined,
         equipGm: target.inv.equipGm ? { ...target.inv.equipGm } : undefined,
-        stats: statsDoPersonagem(cls, target.level, target.gear),
+        stats: {
+          hp: target.maxHp,
+          mana: target.maxMana,
+          dano: Math.round(ps.dano),
+          defesaPct: Math.round(target.gear.dr * 100),
+          criticoPct: critPct,
+          cdrPct: Math.round(target.gear.cdr * 100),
+          velocidade: Number(MOVE_SPEED.toFixed(1)),
+        },
       });
     });
 
