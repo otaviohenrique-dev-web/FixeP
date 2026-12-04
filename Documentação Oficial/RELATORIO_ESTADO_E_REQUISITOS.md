@@ -65,7 +65,7 @@ O **FrixeP** é um **MMORPG 2D isométrico (2.5D de apresentação) de fantasia 
    - Várias telas novas (Talentos, Builds, Seleção de Personagens) têm pendências de validação visual em resoluções móveis (`375x812`, `700x340`) e desktop (`1280x720`).
    - Algumas suítes de integração no CI têm falhas intermitentes tratadas com retry; falta leitura de eventos de telemetria diretamente no banco nos testes.
 2. **Infraestrutura e Operação:**
-   - **Card C0.3 (VPS no Brasil):** Ainda aberto. Rodar o servidor em máquina doméstica via túnel funciona para testes, mas para produção contínua exige VPS dedicada no Brasil (ou serviço gerenciado com baixa latência) + processo gerenciado (PM2/systemd).
+   - **Card C0.3 (VPS no Brasil):** O responsável informa que o servidor já está em São Paulo e o acesso direto pelo navegador apresenta aproximadamente 14 ms de ping. Falta apenas registrar o processo gerenciado (PM2/systemd) e a validação operacional do HTTPS/WSS.
    - **Card C0.2 e C0.4:** Falta testar restauração completa com `pg_dump`/`pg_restore` e rotacionar chaves antigas com validação de `DATABASE_CA`.
 3. **Produção de Mapas (Maior gargalo de conteúdo):**
    - O motor de jogo já suporta muita coisa, mas o mundo ainda é pequeno e provisório (`48x48`). A migração para mapas `.tmj` (Tiled) de `240x240` exige um **leitor/loader de `.tmj`** no cliente e no servidor (colisão e spawns) + **ferramenta de preview** antes de integrar.
@@ -80,9 +80,9 @@ Para colocar o jogo em produção sólida e escalável sem retrabalho, a execuç
 
 ### Fase 1: Estabilização, Segurança e Infraestrutura (Pré-lançamento)
 *Objetivo: Garantir que o que já existe não quebre, não perca dados e rode estável 24/7.*
-- [ ] **REQ-1.1 (Segurança/Banco):** Rotacionar chaves antigas, configurar `DATABASE_CA` em produção e validar `/health` (fecha C0.4).
+- [ ] **REQ-1.1 (Segurança/Banco):** Rotacionar chaves antigas, configurar `DATABASE_CA` em produção e validar `/health` (fecha C0.4). O código agora recusa banco externo sem `DATABASE_CA` quando `NODE_ENV=production`.
 - [ ] **REQ-1.2 (Backup):** Executar teste real de backup e restauração com `pg_dump` / `pg_restore` (fecha C0.2).
-- [ ] **REQ-1.3 (Hospedagem BR):** Migrar o servidor Node (`@frixep/server`) para uma VPS no Brasil (ex.: São Paulo) com PM2/systemd e HTTPS/WSS estável (fecha C0.3).
+- [~] **REQ-1.3 (Hospedagem BR):** Servidor informado pelo responsável como já hospedado em São Paulo, com ~14 ms de ping direto. Falta documentar PM2/systemd e validar HTTPS/WSS de forma operacional.
 - [ ] **REQ-1.4 (Qualidade Mobile/PC):** Varrer e aprovar visualmente todas as telas pendentes (Seleção de Personagem, Talentos, Builds, Medidor de Dano) em `375x812` e `1280x720`.
 - [ ] **REQ-1.5 (UX de Painéis):** Corrigir o redesenho por timer (`700 ms`) nos painéis de Talentos/Variações para atualização baseada em mudança de estado.
 
