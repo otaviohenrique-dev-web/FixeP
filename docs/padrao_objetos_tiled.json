@@ -1,0 +1,89 @@
+{
+  "descricao": "Padrão de objetos para a camada 'pontos' no Tiled (.tmj) - FrixeP",
+  "exemplos_objetos": [
+    {
+      "name": "no_ferro_01",
+      "type": "coleta",
+      "point": true,
+      "x": 1420,
+      "y": 980,
+      "properties": [
+        {
+          "name": "recurso_id",
+          "type": "string",
+          "value": "ferro_bruto"
+        },
+        {
+          "name": "poi",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "no_cobre_01",
+      "type": "coleta",
+      "point": true,
+      "x": 640,
+      "y": 520,
+      "properties": [
+        {
+          "name": "recurso_id",
+          "type": "string",
+          "value": "cobre_bruto"
+        },
+        {
+          "name": "poi",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "name": "territorio_serraria_antiga",
+      "type": "territorio",
+      "x": 3200,
+      "y": 2400,
+      "polygon": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 640,
+          "y": 0
+        },
+        {
+          "x": 640,
+          "y": 460
+        },
+        {
+          "x": 0,
+          "y": 460
+        }
+      ],
+      "properties": [
+        {
+          "name": "territorio_id",
+          "type": "string",
+          "value": "posto_serraria_antiga"
+        }
+      ]
+    },
+    {
+      "name": "portal_para_zona_2",
+      "type": "portal",
+      "point": true,
+      "x": 7500,
+      "y": 2700,
+      "properties": [
+        {
+          "name": "portal_id",
+          "type": "string",
+          "value": "portal_para_zona_2"
+        }
+      ]
+    }
+  ]
+}
+

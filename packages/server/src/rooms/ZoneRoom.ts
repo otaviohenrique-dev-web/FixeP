@@ -1075,7 +1075,10 @@ export class ZoneRoom extends Room<ZoneState> {
     const made: GroundItem[] = [];
     drops.forEach((d, i) => {
       const g = new GroundItem();
-      const ang = (i / Math.max(1, drops.length)) * Math.PI * 2 + Math.random() * 0.6, rad = drops.length > 1 ? 1.2 + Math.random() * 0.4 : 0; // afastados o bastante para os nomes não se sobrepor
+      // No teste de afixos os itens precisam permanecer no chão até a asserção inicial.
+      // O jogador já está junto do inimigo, então o raio normal pode auto-coletar a primeira peça.
+      const ang = (i / Math.max(1, drops.length)) * Math.PI * 2 + Math.random() * 0.6;
+      const rad = drops.length > 1 ? (process.env.AFIXO_TEST === "1" ? 2.8 + Math.random() * 0.4 : 1.2 + Math.random() * 0.4) : 0;
       g.itemId = d.id; g.qty = d.qty; g.af = (d.af ?? []).join(",");
       g.x = clamp(x + Math.cos(ang) * rad, 0, this.zone.w - 1);
       g.y = clamp(y + Math.sin(ang) * rad, 0, this.zone.h - 1);

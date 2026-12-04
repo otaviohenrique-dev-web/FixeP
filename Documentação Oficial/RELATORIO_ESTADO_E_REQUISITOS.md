@@ -90,8 +90,8 @@ Para colocar o jogo em produção sólida e escalável sem retrabalho, a execuç
 *Objetivo: Sair dos mapas provisórios de código e habilitar o mundo real do jogo.*
 - [x] **REQ-2.1 (Fechamento de Design - `ZONAS.md`):** Números oficiais por zona registrados em `docs/ZONAS.md`, incluindo estado atual, alvo de mobs em mapas 240×240, dungeons, eventos e nós de coleta.
 - [~] **REQ-2.2 (Preview de Mapas):** Preview isolado criado em `tools/map-preview/index.html` para arquivos `.tmj`, com projeção 45° (`64x46`), camadas de terreno/objetos e presets de iluminação. A validação visual final depende dos primeiros mapas exportados pelo Tiled.
-- [ ] **REQ-2.3 (Loader `.tmj`):** Implementar leitura de camadas (`chao`, `decoracao`, `colisao`, `objetos`, `pontos`) no cliente e validação de colisão/spawns no servidor.
-- [ ] **REQ-2.4 (Nova Brasalume):** Montar e aprovar o mapa de Brasalume no Tiled e **remover o código legado** (`town.ts` e `townart.ts`).
+- [~] **REQ-2.3 (Loader `.tmj`):** Parser compartilhado, carregador/cache validado no servidor e renderizador Phaser com culling implementados. O piso aprovado de Brasalume já está conectado ao runtime, enquanto os adereços legados permanecem durante a migração.
+- [~] **REQ-2.4 (Nova Brasalume):** Mapa-base de Brasalume montado e aprovado no Tiled. A remoção de `town.ts` e `townart.ts` fica para depois da migração dos adereços da cidade.
 
 ### Fase 3: Expansão de Conteúdo e Arte (Pipeline 3D → 2.5D)
 *Objetivo: Povoar o mundo com zonas grandes (`240x240`) e visual definitivo.*
