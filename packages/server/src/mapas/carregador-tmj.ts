@@ -17,7 +17,14 @@ export async function carregarMapaServidor(arquivoTmj: string): Promise<MapaPars
   const cached = cacheMapas.get(arquivoTmj);
   if (cached) return cached;
 
-  const caminho = path.resolve(process.cwd(), 'data/mapas', arquivoTmj);
+  const caminhos = [
+    path.resolve(process.cwd(), 'data/mapas', arquivoTmj),
+    path.resolve(process.cwd(), 'packages/server/data/mapas', arquivoTmj),
+  ];
+  let caminho = caminhos[0];
+  for (const candidato of caminhos) {
+    try { await fs.access(candidato); caminho = candidato; break; } catch { /* tenta o layout seguinte */ }
+  }
   const conteudo = await fs.readFile(caminho, 'utf-8');
   const jsonBruto = JSON.parse(conteudo) as TiledMapJSON;
 
@@ -39,6 +46,16 @@ export async function carregarMapaServidor(arquivoTmj: string): Promise<MapaPars
 
   cacheMapas.set(arquivoTmj, mapa);
   return mapa;
+}
+
+/** Carrega um mapa somente quando o artefato Tiled já foi publicado.
+ * O fallback nulo mantém o mapa legado funcionando durante a migração. */
+export async function carregarMapaServidorSeExistir(arquivoTmj: string): Promise<MapaParseadoFrixeP | null> {
+  try { return await carregarMapaServidor(arquivoTmj); }
+  catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw err;
+  }
 }
 
 export function limparCacheMapas(): void {
