@@ -17,6 +17,7 @@ export interface VariacoesUi {
   close(): void;
   toggle(): void;
   isOpen(): boolean;
+  refresh(): void;
 }
 
 interface VariacoesOpts {
@@ -75,11 +76,10 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
   document.body.append(back);
 
   let aberto = false;
-  let timer: number | undefined;
 
   function render() {
     const st = opts.estado();
-    const rolagem = (card.querySelector(".va-body") as HTMLElement | null)?.scrollTop ?? 0; // o painel se redesenha a cada 700 ms: mantém a posição da lista
+    const rolagem = (card.querySelector(".va-body") as HTMLElement | null)?.scrollTop ?? 0;
     card.replaceChildren();
 
     // cabeçalho compacto: título e × na mesma linha (fica fixo; só o corpo rola)
@@ -119,7 +119,7 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
         b.disabled = !liberada || !cidade || atual;
         b.append(el("b", "", o.nome), el("span", "", o.txt));
         b.setAttribute("aria-pressed", String(atual));
-        b.addEventListener("click", () => { opts.escolher(slot, o.id); setTimeout(render, 250); });
+        b.addEventListener("click", () => opts.escolher(slot, o.id));
         grade.append(b);
       }
       corpo.append(grade);
@@ -133,15 +133,12 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
     aberto = true;
     back.classList.add("open");
     render();
-    timer = window.setInterval(render, 700); // acompanha o servidor (escolha confirmada, nível, cidade)
     (card.querySelector(".qst-x") as HTMLElement | null)?.focus({ preventScroll: true });
   }
   function close() {
     if (!aberto) return;
     aberto = false;
     back.classList.remove("open");
-    if (timer !== undefined) window.clearInterval(timer);
-    timer = undefined;
   }
 
   back.addEventListener("click", (e) => { if (e.target === back) close(); });
@@ -151,5 +148,5 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
     if (aberto) close(); else open();
   });
 
-  return { open, close, toggle: () => (aberto ? close() : open()), isOpen: () => aberto };
+  return { open, close, toggle: () => (aberto ? close() : open()), isOpen: () => aberto, refresh: () => { if (aberto) render(); } };
 }

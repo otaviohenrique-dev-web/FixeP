@@ -4,6 +4,9 @@
 > usar (React, Next.js, Python...) e nunca use assistentes de "criação/configuração de projeto". Trabalhe sempre
 > sobre este repositório: https://github.com/otaviohenrique-dev-web/FixeP
 
+## Plano oficial
+O roadmap e os requisitos vigentes estão em **[Documentação Oficial/RELATORIO_ESTADO_E_REQUISITOS.md](Documentação%20Oficial/RELATORIO_ESTADO_E_REQUISITOS.md)**. Em caso de divergência sobre prioridades, fases ou estado do produto, esse relatório prevalece sobre documentos anteriores em `docs/`. As tarefas operacionais de produção (credenciais, backup e hospedagem) exigem validação no ambiente real; não marque uma fase como concluída por uma alteração apenas local.
+
 ## O que é
 MMO RPG 2D isométrico de fantasia sombria, jogado no navegador (computador e celular). Servidor autoritativo:
 o cliente envia só intenções (mover, usar ação) e o servidor decide todos os resultados.
@@ -13,7 +16,7 @@ o cliente envia só intenções (mover, usar ação) e o servidor decide todos o
 - **Servidor:** Node.js, Colyseus, Express (`packages/server`)
 - **Compartilhado:** regras e tipos usados pelos dois (`packages/shared`)
 - **Banco:** PostgreSQL. Sem `DATABASE_URL` o servidor usa um banco embutido (PGlite, pasta `.data/`); em produção, Supabase.
-- **Deploy:** servidor no Render, banco no Supabase (veja `docs/DEPLOY_SUPABASE_RENDER.md`).
+- **Deploy atual conforme o plano oficial:** cliente estático no Render; servidor Node via túnel Cloudflare; banco no Supabase. O guia `docs/DEPLOY_SUPABASE_RENDER.md` descreve uma configuração alternativa e não substitui o estado registrado no plano oficial.
 
 ## Estrutura
 ```
@@ -30,8 +33,8 @@ npm.cmd run dev:server     # servidor em http://localhost:2567
 npm.cmd run dev:client     # cliente em  http://localhost:5173
 npm.cmd run typecheck      # confere os tipos de todos os pacotes
 ```
-Para jogar em desenvolvimento: abrir http://localhost:5173, "Jogar como convidado", criar personagem (3 classes:
-Guerreiro, Arqueiro, Clérigo).
+Para jogar em desenvolvimento: abrir http://localhost:5173, "Jogar como convidado", criar personagem (4 classes:
+Guerreiro, Arqueiro, Clérigo, Mago).
 
 ## Ambiente local
 Arquivo `.env` na raiz (ignorado pelo Git). Para desenvolvimento bastam 3 linhas, que **não são segredos**:
