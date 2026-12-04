@@ -25,22 +25,27 @@ Quando este documento e outro divergirem sobre zonas, mapas ou cenário, este ve
 - Referências de mundo: **Diablo II** (cenário denso, objetos altos com profundidade) e **Albion Online** (câmera a ~45°, leitura clara de caminhos e ícones).
 - Câmera e tile: losango 64 x 46 px (ver [ART_GUIDE.md](ART_GUIDE.md), seção 2).
 
-## 4. Conteúdo obrigatório por zona (a decidir)
+## 4. Conteúdo oficial por zona
 
-Cada zona nova precisa de conteúdo espalhado pelo mapa inteiro, não só em pontos isolados. Os números abaixo ainda **não foram decididos**:
+Cada zona nova precisa de conteúdo espalhado pelo mapa inteiro, não só em pontos isolados. Os números de inimigos atuais são a contagem determinística produzida por `expandSpawns`; os alvos de 240×240 são metas para a migração Tiled.
 
-- **Mobs por todo o mapa:** tipos, densidade e distribuição por bioma.
-- **Dungeons:** quantidade por zona, entrada e formato.
-- **Eventos:** tipos e gatilhos.
-- **Coleta:** recursos (minério, ervas, madeira etc.), onde ficam e como reaparecem.
+| Zona | Função | Inimigos atuais | Alvo de mobs 240×240 | Dungeons | Eventos | Nós de coleta | Chefe |
+|---|---|---:|---:|---:|---:|---:|---|
+| Brasalume | Cidade segura, serviços, baú e portão | 0 | 0 | 0 | 0 | 0 | — |
+| Cinzas | Primeira zona de combate, cinzas e esqueletos | 21 | 60 | 1 | 1 | 18 | Rei Ossudo |
+| Floresta Gélida | Lobos e esqueletos, progressão intermediária | 33 | 84 | 2 | 2 | 24 | Lobo Alfa |
+| Catacumbas | Zona avançada, espectros e esqueletos | 37 | 96 | 2 | 2 | 30 | Soberano das Catacumbas |
+| Arena Sangrenta | PvP, sem mobs e sem loot de PvE | 0 | 0 | 0 | 2 | 0 | — |
 
-Quando o dono decidir, cada item entra aqui com o valor fechado e a data.
+Os nós previstos são minério, ervas e madeira, em proporção inicial aproximada de 40%, 35% e 25%. Eventos previstos: invasão de monstros, elite errante, escolta e objetivo de coleta. Dungeons são entradas instanciadas ligadas à zona; a primeira versão usa 1 em Cinzas, 2 na Floresta Gélida e 2 nas Catacumbas.
 
-## 5. Ferramentas
+## 5. Ferramentas e contrato Tiled
 
-- **Tiled:** editor dos mapas. O arquivo `.tmj` é a fonte da verdade do layout. Camadas padrão: `chao`, `decoracao`, `colisao`, `objetos`, e uma camada de pontos (spawn, portal, chegada, baú, NPC).
+- **Tiled:** o arquivo `.tmj` é a fonte da verdade do layout. Camadas padrão: `chao`, `decoracao`, `colisao`, `objetos` e `pontos`.
+- `pontos` reúne spawn de inimigos, chefes, coleta e eventos; `objetos` reúne portais, NPCs, baús e entradas de dungeon.
+- Propriedades obrigatórias: `zoneId`, `nome`, `tema`, `largura`, `altura` e `versao`.
 - **Aseprite (ou equivalente):** tiles, transições de borda e props, em `assets/source/`.
-- **Preview de validação (antes do jogo):** uma página de visualização isolada, fora do jogo, que abre o `.tmj` com a mesma câmera e a mesma luz (dia, entardecer, noite). É a ferramenta para o dono aprovar uma zona antes de qualquer integração.
+- **Preview de validação (antes do jogo):** uma página isolada, fora do jogo, abre o `.tmj` com a mesma câmera e a mesma luz (dia, entardecer, noite).
 
 ## 6. Processo: preview antes de implementar
 
@@ -56,6 +61,4 @@ Quando o dono decidir, cada item entra aqui com o valor fechado e a data.
 ## Pendências de decisão
 
 - Tamanho da cidade de Brasalume (mesma faixa das zonas ou menor).
-- Densidade e tipos de mobs (seção 4).
-- Quantidade e formato das dungeons (seção 4).
-- Tipos de evento e de coleta (seção 4).
+- Aprovação dos números e do greybox no preview.
