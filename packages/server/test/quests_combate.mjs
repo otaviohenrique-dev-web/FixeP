@@ -10,7 +10,7 @@ const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const QID = "caca_aos_ossos";
 const KILLS = 3;
-const GARRICK = { x: 20.5, y: 24 };
+const GARRICK = { x: 19, y: 21 };
 const GATE = { x: 24, y: 1 }; // dentro do raio do portão da cidade (24, 0)
 const PORTAL_ZONE1_TO_CITY = { x: 4, y: 28 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

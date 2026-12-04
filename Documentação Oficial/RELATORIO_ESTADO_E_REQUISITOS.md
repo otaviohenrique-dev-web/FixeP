@@ -93,7 +93,7 @@ Para colocar o jogo em produção sólida e escalável sem retrabalho, a execuç
 - [~] **REQ-2.3 (Loader `.tmj`):** Parser compartilhado, carregador/cache validado no servidor e renderizador Phaser com culling implementados. O piso aprovado de Brasalume já está conectado ao runtime, enquanto os adereços legados permanecem durante a migração.
 - [~] **REQ-2.4 (Nova Brasalume):** Mapa-base de Brasalume montado no Tiled, com ruas e caminhos conectados por toda a área `120x120`. O runtime da cidade usa a dimensão completa; casas distribuídas pelos distritos têm pegadas compartilhadas entre cliente e servidor e colisão na camada `colisao` do `.tmj`. Moradores de ambientação foram acrescentados. O mapa reserva um pátio de arena a leste do centro, com ringue de areia, faixa para quatro bonecos de treino e ponto para um futuro tutorial. A arte e a lógica de casas, iluminação, vegetação e NPCs ainda precisam migrar inteiramente para objetos do Tiled antes da remoção de `town.ts` e `townart.ts`.
 
-**Arena de Brasalume (planejada no `.tmj`, ainda sem lógica no servidor):** duelos somente após desafio aceito pelos dois jogadores e apenas dentro do ringue; nenhuma perda de itens, equipamento ou durabilidade. Fora do ringue, Brasalume continua segura e sem PvP. Os bonecos servem para testar dano e habilidades, sem saque ou progresso de combate. O ponto de tutorial poderá iniciar quests opcionais para novatos. Esta área é diferente da arena PvP já existente como zona separada.
+**Arena de Brasalume:** pátio cercado com entrada oeste, ringue livre de árvores e seis bonecos de treinamento (três de dano e três de cura). Duelo consensual está disponível pelo menu do jogador na cidade, inclusive na arena; o PvP comum permanece desligado. O derrotado fica com 1 de vida, sem perda de itens ou equipamento. As regras de aposta e término estão registradas na seção de desafios consensuais abaixo. O ponto de tutorial permanece reservado para quests opcionais de novatos. Esta área é diferente da Arena Sangrenta, zona separada de PvP.
 
 ### Fase 3: Expansão de Conteúdo e Arte (Pipeline 3D → 2.5D)
 *Objetivo: Povoar o mundo com zonas grandes (`240x240`) e visual definitivo.*
@@ -106,3 +106,12 @@ Para colocar o jogo em produção sólida e escalável sem retrabalho, a execuç
 - [ ] **REQ-4.1 (Moderação em UI):** Criar tela dedicada de moderação para admins (substituindo dependência exclusiva de comandos `/denuncias` no chat).
 - [ ] **REQ-4.2 (Telemetria e Funil):** Validar funil completo de eventos no banco real (`tools/funil_7dias.sql`) para medir retenção D1/D7.
 - [ ] **REQ-4.3 (Performance):** Garantir 60 FPS estáveis em dispositivos móveis médios nas zonas `240x240` com *culling* de câmera (renderizar apenas tiles/objetos visíveis no viewport).
+
+
+### Brasalume: ambientação, treinamento e desafios consensuais
+
+- Muralhas no perímetro e neblina externa; cercas da arena compartilham a grade de colisão do servidor, com acesso pelo lado oeste. Arena livre de árvores.
+- Casas e muralhas ficam parcialmente transparentes ao encobrir o jogador local. Os serviços ficam em frente às casas: Garrick na loja, Brasa na ferraria e Ossian no salão.
+- Moradores na escala dos jogadores, crianças menores e percursos de ambientação com pausas; alguns moradores permanecem fixos para futuras quests.
+- Treinamento: três bonecos de dano imortais e três de cura que perdem vida lentamente. Sem recompensas de abate.
+- Duelo consensual na cidade pelo menu de jogador: convite de 25 segundos, aposta igual em Tostões ou zero; equipamento alterado cancela o convite. Mochila e economia ficam bloqueadas durante o combate. Terceiros não causam dano nem curam duelistas. Vitória deixa o derrotado com 1 de vida e transfere a aposta entre os dois saldos em uma transação. Desconexão concede vitória ao adversário; sair do raio de 20 tiles ao redor do ponto inicial concede vitória ao adversário; duração de 3 minutos encerra sem transferir aposta. Interrupção abrupta do processo cancela duelos sem debitar apostas pendentes.

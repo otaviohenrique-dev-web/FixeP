@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { BRASALUME_HOUSES } from "../packages/shared/src/brasalume.ts";
+import { BRASALUME_HOUSES, BRASALUME_BARRIERS } from "../packages/shared/src/brasalume.ts";
 
 // Run after brasalume-terrain.cjs. Keeps Tiled's other layers and objects intact.
 const path = "packages/server/data/mapas/brasalume.tmj";
@@ -59,6 +59,8 @@ for (const h of BRASALUME_HOUSES) {
     collision[index(x, y)] = 1;
   }
 }
+
+for (const b of BRASALUME_BARRIERS) collision[index(b.x,b.y)] = 1;
 
 let layer = 0;
 const output = source.replace(/("data"\s*:\s*\[)([\s\S]*?)(\])/g, (all, open: string, body: string, close: string) => {

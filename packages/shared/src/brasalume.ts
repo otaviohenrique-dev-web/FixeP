@@ -76,3 +76,24 @@ export const BRASALUME_CITIZENS = [
   { id: "cid_eva", name: "Eva", x: 80, y: 97, look: 0 },
   { id: "cid_otto", name: "Otto", x: 16, y: 60, look: 1 },
 ] as const;
+
+/** Perímetro e arena: a mesma grade alimenta arte e colisão autoritativa. */
+export const BRASALUME_BARRIERS = (() => {
+  const out: {x:number;y:number;kind:"wall"|"fence"}[] = [];
+  for (let i=0;i<120;i++) {
+    if (i<22 || i>26) out.push({x:i,y:0,kind:"wall"});
+    out.push({x:i,y:119,kind:"wall"});
+    if(i>0&&i<119) out.push({x:0,y:i,kind:"wall"},{x:119,y:i,kind:"wall"});
+  }
+  for(let x=79;x<=106;x++) out.push({x,y:37,kind:"fence"},{x,y:56,kind:"fence"});
+  for(let y=38;y<56;y++) {
+    if(y<45||y>49) out.push({x:79,y,kind:"fence"});
+    out.push({x:106,y,kind:"fence"});
+  }
+  return out;
+})();
+export const inBrasalumeArena = (x:number,y:number) => x>=78&&x<=107&&y>=36&&y<=57;
+
+export const BRASALUME_DUMMIES = Array.from({length:6},(_,i)=>({
+ id:`training_${i}`,x:101,y:41+i*2,heal:i>=3
+}));

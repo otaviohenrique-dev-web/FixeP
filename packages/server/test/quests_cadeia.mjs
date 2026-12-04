@@ -26,7 +26,7 @@ const ORDEM = [
   "cadeia_12_habilidade_2", "cadeia_13_habilidade_3", "cadeia_14_lobos_2", "cadeia_15_botas", "cadeia_16_rei_ossudo", "cadeia_17_nivel_10",
 ];
 // onde ficam os NPCs (cidade, zona 4; alcance de conversa 3,5 tiles, ver shared/src/economy.ts) e onde parar perto deles
-const PARADA = { merchant: { x: 20.5, y: 24 }, smith: { x: 27, y: 24 }, auctioneer: { x: 24, y: 21 } };
+const PARADA = { merchant: { x: 19, y: 21 }, smith: { x: 34, y: 22 }, auctioneer: { x: 20, y: 12 } };
 const GATE = { x: 24, y: 1 }; // dentro do raio do portão da cidade (24, 0): dali o pedido do mapa-mundo vale
 // saídas das zonas de combate: [x, y, zona de destino] (ver shared/src/zones.ts)
 const SAIDA = { "1>2": [4, 35, 2], "1>4": [4, 28, 4], "2>1": [4, 4, 1], "2>4": [4, 14, 4] };

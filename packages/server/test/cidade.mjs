@@ -50,7 +50,7 @@ console.log("\n== Cidade: segurança ==");
 const accA = await account(), accB = await account("cleric");
 const A = await enter(accA), B = await enter(accB);
 check("nascem na cidade (zona 4), no ponto de nascimento", A.r.state.zoneId === 4 && Math.hypot(A.me().x - 24, A.me().y - 30) < 0.6 && (await zoneApi(accA)) === 4);
-let enemyCount = 0; A.r.state.enemies.forEach(() => enemyCount++);
+let enemyCount = 0; A.r.state.enemies.forEach((_,id) => {if(!id.startsWith("training_"))enemyCount++;});
 check("sem inimigos nem chefe", enemyCount === 0);
 A.send("pvp", { on: true });
 await sleep(700);

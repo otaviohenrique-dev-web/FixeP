@@ -1,3 +1,4 @@
+import { openDuelOffer } from "./duel";
 import {
   CLASS_DEFS, LEVEL_TIER_COLORS, levelTier, ZONES, PARTY_MAX, NAME_MAX,
   type CharClass, type PartyEvent, type PartyInviteEvent, type PartyMemberInfo,
@@ -111,13 +112,13 @@ const CSS = `
 .pt-menu{position:fixed;z-index:19;min-width:200px;max-width:min(260px,92vw);padding:8px;display:none;flex-direction:column;gap:3px;border-radius:12px;font-family:"Cinzel",Georgia,serif;
   background:linear-gradient(180deg,#1b2840,#0c121c);border:2px solid #c9a45c;box-shadow:0 0 0 1px #000,inset 0 0 0 1px rgba(255,225,160,.25),0 10px 26px rgba(0,0,0,.7)}
 .pt-menu.on{display:flex}
-.pt-menu.dock{left:calc(max(12px,env(safe-area-inset-left)) + min(300px,64vw) + 12px);top:max(12px,env(safe-area-inset-top));max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - 12px);overflow-y:auto;overscroll-behavior:contain;z-index:17}
+.pt-menu.dock{left:calc(max(12px,env(safe-area-inset-left)) + min(380px,64vw) + 28px);top:max(12px,env(safe-area-inset-top));max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - 12px);overflow-y:auto;overscroll-behavior:contain;z-index:17}
 .pt-menu .pt-x{position:absolute;right:6px;top:6px;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid var(--gold-d,#7a5f2e);background:transparent;color:#cfdcec;cursor:pointer;font:700 12px/1 Georgia,serif}
 @media (max-width:640px),(pointer:coarse) and (max-width:900px){.pt-menu.dock{left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 176px);max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - 188px);max-width:min(260px,62vw)}}
 /* ---------- cartão do jogador selecionado (topo, ao lado do próprio retrato) ---------- */
 .pt-tg-chip{position:fixed;z-index:16;display:none;align-items:center;gap:7px;height:44px;max-width:min(230px,calc(100vw - 190px));padding:0 10px 0 6px;box-sizing:border-box;border-radius:10px;cursor:pointer;
   font-family:"Cinzel",Georgia,serif;color:#e6eef9;text-align:left;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-  left:calc(max(12px,env(safe-area-inset-left)) + min(300px,64vw) + 12px);top:max(12px,env(safe-area-inset-top));
+  left:calc(max(12px,env(safe-area-inset-left)) + min(380px,64vw) + 28px);top:max(12px,env(safe-area-inset-top));
   background:linear-gradient(180deg,#1b2840,#0c121c);border:2px solid #c9a45c;box-shadow:0 0 0 1px #000,inset 0 0 0 1px rgba(255,225,160,.25),0 6px 16px rgba(0,0,0,.6)}
 .pt-tg-chip.on{display:flex}
 .pt-tg-chip:focus-visible{outline:2px solid #ffd9a0;outline-offset:2px}
@@ -363,7 +364,9 @@ export function mountParty(opts: PartyOptions): PartyUi {
   const chipSub = document.createElement("span");
   chipSub.className = "sub";
   chipMid.append(chipNm, chipSub);
-  chip.append(chipLv, chipMid);
+  const portrait=document.createElement("canvas");portrait.width=portrait.height=48;
+  portrait.style.cssText="width:42px;height:42px;border:2px solid #a483c8;border-radius:7px;image-rendering:pixelated;background:#111522";
+  chip.append(portrait,chipLv, chipMid);
   chip.addEventListener("click", () => {
     if (!target) return;
     if (docked && menu.classList.contains("on")) closeMenu();
@@ -440,6 +443,7 @@ export function mountParty(opts: PartyOptions): PartyUi {
         item("Convidar para grupo", canInvite ? send("party_invite") : null, inviteWhy, true),
         item("Pedir para entrar no grupo", !s.inParty ? send("party_join") : null, s.inParty ? "Você já está em um grupo" : undefined),
         item("Trocar", send("trade_invite")),
+        item("Duelo",()=>openDuelOffer(t.name,opts.send)),
       );
       // o que ainda não existe fica por último: no celular deitado o menu rola e as ações úteis têm de aparecer primeiro
       menu.append(item("Inspecionar (Y)", send("inspect")), item("Pedido de amizade", null, soon), item("Sussurrar", null, soon), item("Bloquear", null, soon));
@@ -498,6 +502,8 @@ export function mountParty(opts: PartyOptions): PartyUi {
       chipLv.style.setProperty("--tc", hex(LEVEL_TIER_COLORS[tier]));
       chipLv.style.setProperty("--tl", mixWhite(LEVEL_TIER_COLORS[tier], 0.55));
       chipLv.textContent = String(t.level);
+      const portraitImage=new Image();portraitImage.src=`/assets/placeholder/${t.cls}.png`;
+      portraitImage.onload=()=>{const c=portrait.getContext("2d")!;c.clearRect(0,0,48,48);c.drawImage(portraitImage,0,0,64,64,0,0,48,48);};
       chipNm.textContent = t.name;
       chipSub.textContent = CLASS_DEFS[t.cls as CharClass]?.name ?? "Aventureiro";
       chip.classList.add("on");

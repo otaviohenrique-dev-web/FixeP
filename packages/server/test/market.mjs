@@ -39,7 +39,7 @@ async function goto(c, x, y, tol = 0.6) {
   while (Math.hypot(c.me().x - x, c.me().y - y) > tol && Date.now() - t < 9000) await sleep(100);
 }
 const NPC = "auctioneer";
-const AX = 24, AY = 20;
+const AX = 19, AY = 12;
 
 const accA = await account("MkA");
 let A = await enter(accA);
