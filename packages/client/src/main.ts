@@ -1,3 +1,4 @@
+import { healBloom, healHalo, airVortex, judgement } from "./cleric-fx";
 import { arrowShape, arrowRain, pierceMuzzle, pierceTrail, trapSnap } from "./archer-fx";
 import { mountWorldMap, type WorldMap } from "./worldmap";
 import { viewSize } from "./viewport";
@@ -1000,11 +1001,14 @@ class WorldScene extends Phaser.Scene {
         if (mine) sfx.whirl();
         break;
       }
-      case "healAoe":
-        this.ring(gx, gy, def.radius ?? 4, 0x7dff9a, 500, 0.2, false);
+      case "healAoe": { // raio 6 ou mais = Luz Divina
+        const o = toScreen(gx, gy), r = def.radius ?? 4;
+        healBloom(this, o.sx, o.sy, r * ELL_W, r * ELL_H, r >= 6, this.emitters.gold);
+        this.ring(gx, gy, r, 0x7dff9a, 500, 0.2, false);
         this.ring(gx, gy, 1.4, 0xc8ffd4, 380, 0.4);
         if (mine) sfx.heal();
         break;
+      }
       case "emberBuff":
         this.ring(gx, gy, def.radius ?? 5, 0xffb347, 600, 0.2, false);
         this.ring(gx, gy, 1.4, 0xffd08a, 420, 0.4);
@@ -1050,6 +1054,7 @@ class WorldScene extends Phaser.Scene {
     const d = dirScreen(m.dir);
     if (arrow && pierce) { const o = toScreen(m.x, m.y); pierceMuzzle(this, o.sx, o.sy - 22, Math.atan2(d.y, d.x)); }
     obj.setRotation(Math.atan2(d.y, d.x)).setDepth(1e5);
+    if (m.look === "bolt") this.tweens.add({ targets: obj, scale: { from: 0.8, to: 1.45 }, duration: 90, yoyo: true, repeat: -1 });
     this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce });
   }
 
@@ -1094,6 +1099,7 @@ class WorldScene extends Phaser.Scene {
     if (m.amount > 0) this.medidor?.cura(m.by ?? m.from ?? m.id, m.amount); // quem curou: a área manda `by`; a focada manda `from`; senão a própria vítima
     const { sx, sy } = toScreen(m.x, m.y);
     if (m.from) { // cura focada: raio do curandeiro até o alvo
+      healHalo(this, sx, sy);
       const caster = this.state.players.get(m.from);
       if (caster && m.from !== m.id) this.beam(caster.x, caster.y, m.x, m.y, 0x7dff9a);
       else if (caster) this.ring(m.x, m.y, 1.1, 0x7dff9a, 420, 0.3);
@@ -1123,6 +1129,7 @@ class WorldScene extends Phaser.Scene {
     this.time.delayedCall(m.ms + 120, () => { outline.destroy(); inner.destroy(); });
     if (!m.friendly) sfx.warn();
     if (m.fx) this.skyFx(m.fx, m.x, m.y, m.r, m.ms);
+    else if (m.friendly) airVortex(this, sx, sy, w, h, m.ms, this.emitters.gold); // área aliada sem efeito do céu = Compressor de Ar
   }
 
   /** Skills que descem do céu (eixo Z, ideia do Diablo): objetos caem em diagonal até o alvo e o impacto acontece quando o servidor aplica o dano. */
@@ -1178,14 +1185,10 @@ class WorldScene extends Phaser.Scene {
         });
         break;
       }
-      case "holy": {
-        const beam = this.add.rectangle(sx, sy - 300, r * ELL_W * 0.5, 600, 0xfff2a8, 0).setDepth(1e6).setBlendMode(Phaser.BlendModes.ADD);
-        this.tweens.add({ targets: beam, alpha: 0.55, duration: ms, ease: "Quad.easeIn", onComplete: () => {
-          this.emitters.gold.explode(24, sx, sy - 6); ground(0xfff2a8, 1);
-          this.tweens.add({ targets: beam, alpha: 0, scaleX: 1.4, duration: 260, onComplete: () => beam.destroy() });
-        } });
+      case "holy":
+        judgement(this, sx, sy, r * ELL_W, r * ELL_H, ms, this.emitters.gold);
+        this.time.delayedCall(ms, () => sfx.boom());
         break;
-      }
       case "arrows": // r > 3 = Salva Final
         arrowRain(this, sx, sy, r * ELL_W, r * ELL_H, ms, r > 3, this.emitters.gold);
         this.time.delayedCall(ms, () => sfx.boom());
