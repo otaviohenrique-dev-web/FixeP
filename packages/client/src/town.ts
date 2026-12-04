@@ -1,9 +1,9 @@
 import Phaser from "phaser";
 import { drawVeil } from "./gate";
 import { HX, HY, ISO_K } from "./iso";
-import { BRASALUME_CITIZENS, BRASALUME_HOUSES, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
+import { BRASALUME_CITIZENS, BRASALUME_HOUSES, BRASALUME_BARRIERS, inBrasalumeArena, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
 import {
-  houseTex, citizenTex, treeTex, lampTex, barrelTex, crateTex, benchTex, bannerTex, braziertTex, fxTextures, fountainTex, chestTex, canvasTex, isoBox, poly, line, rngOf, shade,
+  houseTex, barrierTex, citizenTex, treeTex, lampTex, barrelTex, crateTex, benchTex, bannerTex, braziertTex, fxTextures, fountainTex, chestTex, canvasTex, isoBox, poly, line, rngOf, shade,
   type HouseSpec, type Pt, type Tex, type Ctx,
 } from "./townart";
 
@@ -96,7 +96,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   const vault = zone.vault!;
   const npcs = zoneNpcs(zone.id);
   const keepClear = (gx: number, gy: number) =>
-    nearHouse(gx, gy, 1.6) || nearRoad(gx, gy, 1.1) || Math.hypot(gx - CX, gy - CY) < 10 || Math.hypot(gx - vault.x, gy - vault.y) < 3.2 ||
+    inBrasalumeArena(gx, gy) || nearHouse(gx, gy, 1.6) || nearRoad(gx, gy, 1.1) || Math.hypot(gx - CX, gy - CY) < 10 || Math.hypot(gx - vault.x, gy - vault.y) < 3.2 ||
     Math.hypot(gx - 24, gy - 30) < 3.4 || gx < 2 || gy < 2.2 || gx > W - 3 || gy > Hh - 3 || BRAZIERS.some(([bx, by]) => Math.hypot(gx - bx, gy - by) < 2.4) ||
     Math.hypot(gx - GATE.x, gy - GATE.y) < 6.5 || npcs.some((n) => Math.hypot(gx - n.x, gy - n.y) < 2.4) ||
     BRASALUME_CITIZENS.some((n) => Math.hypot(gx - n.x, gy - n.y) < 1.8) || lamps.some(([lx, ly]) => Math.hypot(gx - lx, gy - ly) < 1.3);
@@ -121,15 +121,34 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     placed.push(im);
     return im;
   };
-  for (const h of HOUSES) put(houseTex(scene, h), h.x + h.w - 0.5, h.y + h.d - 0.5, S(h.x + h.w - 0.5, h.y + h.d - 0.5)[1] + 0.5);
+  const houses = HOUSES.map(h => ({h, image: put(houseTex(scene,h),h.x+h.w-0.5,h.y+h.d-0.5)}));
+  const barriers = BRASALUME_BARRIERS.map(b => put(barrierTex(scene,b.kind),b.x,b.y));
+  // Bruma externa em pequenas texturas suaves: disfarça o corte do terreno sem cobrir as ruas.
+  const fog: Phaser.GameObjects.Image[]=[];
+  const fogKey="town_border_fog";
+  canvasTex(scene,fogKey,256,160,c=>{
+    const g=c.createRadialGradient(128,80,0,128,80,128);
+    g.addColorStop(0,"rgba(117,126,139,0.55)");g.addColorStop(1,"rgba(38,42,55,0)");
+    c.fillStyle=g;c.fillRect(0,0,256,160);
+  });
+  for(let i=-4;i<124;i+=3) for(const [x,y] of [[i,-3],[i,122],[-3,i],[122,i]]) {
+    const [sx,sy]=S(x,y);fog.push(scene.add.image(sx,sy,fogKey).setScale(2.2).setDepth(sy+100));
+  }
 
   const citizens = BRASALUME_CITIZENS.map((n) => {
-    const image = put(citizenTex(scene, n.look), n.x, n.y);
+    const image = put(citizenTex(scene, n.look), n.x, n.y, undefined, n.id === "cid_ada" || n.id === "cid_nilo" ? 0.43 : 0.6);
     const [sx, sy] = S(n.x, n.y);
-    const label = scene.add.text(sx, sy - 93, n.name, {
+    const label = scene.add.text(sx, sy - 56, n.name, {
       fontFamily: "Cinzel, Georgia, serif", fontSize: "11px", color: "#dfd7bf", stroke: "#111018", strokeThickness: 3,
     }).setOrigin(0.5).setDepth(sy + 1).setVisible(false);
-    return { n, image, label, sy };
+    // Percurso curto pela rua, com pausas nas extremidades; alguns moradores permanecem fixos.
+    const route: [number,number][]=[[n.x,n.y]];
+    if(n.look!==2) for(let k=1;k<=4;k++) {
+      const x=n.x+k,y=n.y;
+      if(x>=W-2||occ[idx(x,y)]||!road[idx(x,y)]||inBrasalumeArena(x,y)) break;
+      route.push([x,y]);
+    }
+    return { n, image, label, sy, route };
   });
 
   // ---------------------------------------------------------------- árvores (poucas, variadas, só fora de ruas e casas)
@@ -215,9 +234,25 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     chestHit: (wx, wy) => Math.abs(wx - vp[0]) < 40 && wy > vp[1] - 64 && wy < vp[1] + 26,
     nearChest: (px, py) => Math.hypot(px - vault.x, py - vault.y) <= VAULT_REACH,
     update(time, cam, me) {
+      if(me) {
+        const [px,py]=S(me.x,me.y);
+        for(const {image} of houses) {
+          const bounds=image.getBounds();
+          const covered=px>bounds.left&&px<bounds.right&&py-24>bounds.top&&py-24<bounds.bottom;
+          image.setAlpha(Phaser.Math.Linear(image.alpha,covered?0.3:1,0.16));
+        }
+        for(const image of barriers) {
+          const b=image.getBounds();image.setAlpha(px>b.left&&px<b.right&&py-24>b.top&&py-24<b.bottom?0.35:1);
+        }
+      }
+      for(let i=0;i<fog.length;i++) fog[i].setAlpha(0.65+0.18*Math.sin(time/4000+i));
       for (const citizen of citizens) {
-        citizen.image.y = citizen.sy + Math.sin(time / 540 + citizen.n.x) * 0.7;
-        citizen.label.setVisible(!!me && Math.hypot(me.x - citizen.n.x, me.y - citizen.n.y) <= 7);
+        const phase=(time/1600+citizen.n.x)% (citizen.route.length*2+4);
+        const step=Math.max(0,Math.min(citizen.route.length-1,phase<citizen.route.length+2?phase-2:citizen.route.length*2+2-phase));
+        const a=citizen.route[Math.floor(step)],b=citizen.route[Math.min(citizen.route.length-1,Math.floor(step)+1)];
+        const x=Phaser.Math.Linear(a[0],b[0],step%1), y=Phaser.Math.Linear(a[1],b[1],step%1);
+        const [sx,sy]=S(x,y);citizen.image.setPosition(sx,sy).setDepth(sy);
+        citizen.label.setPosition(sx,sy-56).setDepth(sy+1).setVisible(!!me&&Math.hypot(me.x-x,me.y-y)<5);
       }
       for (const f of fires) {
         const k = 0.5 + 0.5 * Math.sin(time / 90 + f.ph) * Math.sin(time / 143 + f.ph * 2);

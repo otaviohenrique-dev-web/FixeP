@@ -52,7 +52,7 @@ async function entrar(acc) {
 }
 
 // o Garrick da cidade (ver packages/shared/src/economy.ts): perto dele aceita e entrega
-const GARRICK = { x: 20.5, y: 24 };
+const GARRICK = { x: 19, y: 21 };
 const FLAG = { x: 24, y: 22 };
 
 async function rodar(cls) {

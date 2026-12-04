@@ -28,7 +28,7 @@ async function join(room, tk = token) {
   r.onLeave((c) => (ev.left = c));
   return { r, ev, me: () => r.state.players.get(r.sessionId) };
 }
-const enemies = (r, core = Infinity) => { const a = []; r.state.enemies.forEach((e, id) => ["bone_king", "frost_alpha", "crypt_lord"].includes(e.kind) || Number(id.slice(1)) > core || a.push({ kind: e.kind, level: e.level, hp: e.hp, maxHp: e.maxHp })); return a; };
+const enemies = (r, core = Infinity) => { const a = []; r.state.enemies.forEach((e, id) => id.startsWith("training_") || ["bone_king", "frost_alpha", "crypt_lord"].includes(e.kind) || Number(id.slice(1)) > core || a.push({ kind: e.kind, level: e.level, hp: e.hp, maxHp: e.maxHp })); return a; };
 const bossOf = (r) => { let b = null; r.state.enemies.forEach((e, id) => { if (id === "boss") b = e.kind; }); return b; };
 const levels = (r, core) => enemies(r, core).map((e) => e.level).sort((a, b) => a - b).join(",");
 const kinds = (r, core) => { const c = {}; enemies(r, core).forEach((e) => (c[e.kind] = (c[e.kind] ?? 0) + 1)); return JSON.stringify(c); };

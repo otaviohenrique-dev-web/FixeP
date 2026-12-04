@@ -106,3 +106,12 @@ Para colocar o jogo em produção sólida e escalável sem retrabalho, a execuç
 - [ ] **REQ-4.1 (Moderação em UI):** Criar tela dedicada de moderação para admins (substituindo dependência exclusiva de comandos `/denuncias` no chat).
 - [ ] **REQ-4.2 (Telemetria e Funil):** Validar funil completo de eventos no banco real (`tools/funil_7dias.sql`) para medir retenção D1/D7.
 - [ ] **REQ-4.3 (Performance):** Garantir 60 FPS estáveis em dispositivos móveis médios nas zonas `240x240` com *culling* de câmera (renderizar apenas tiles/objetos visíveis no viewport).
+
+
+### Brasalume: ambientação, treinamento e desafios consensuais
+
+- Muralhas no perímetro e neblina externa; cercas da arena compartilham a grade de colisão do servidor, com acesso pelo lado oeste. Arena livre de árvores.
+- Casas e muralhas ficam parcialmente transparentes ao encobrir o jogador local. Os serviços ficam em frente às casas: Garrick na loja, Brasa na ferraria e Ossian no salão.
+- Moradores na escala dos jogadores, crianças menores e percursos de ambientação com pausas; alguns moradores permanecem fixos para futuras quests.
+- Treinamento: três bonecos de dano imortais e três de cura que perdem vida lentamente. Sem recompensas de abate.
+- Duelo consensual na cidade pelo menu de jogador: convite de 25 segundos, aposta igual em Tostões ou zero; equipamento alterado cancela o convite. Mochila e economia ficam bloqueadas durante o combate. Terceiros não causam dano nem curam duelistas. Vitória deixa o derrotado com 1 de vida e transfere a aposta entre os dois saldos em uma transação. Desconexão concede vitória ao adversário; distância superior a 20 tiles ou duração de 3 minutos encerra sem transferir aposta. Reinício do processo cancela duelos sem debitar apostas pendentes.

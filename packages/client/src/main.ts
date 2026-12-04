@@ -1,3 +1,5 @@
+import { duelEvent } from "./duel";
+import { dummyTex } from "./townart";
 import { healBloom, healHalo, airVortex, judgement } from "./cleric-fx";
 import { arrowShape, arrowRain, pierceMuzzle, pierceTrail, trapSnap } from "./archer-fx";
 import { mountWorldMap, type WorldMap } from "./worldmap";
@@ -552,7 +554,7 @@ class WorldScene extends Phaser.Scene {
     st.enemies.onAdd((e: any, id: string) => {
       const kd = enemyKind(String(e.kind));
       // os monstros têm kit de sprites; os chefes emprestam o corpo de um monstro, maior
-      const view = new ActorView(this, this.atlases.get(String(e.kind)), { color: kd.color, radius: e.kind === "skeleton" ? 12 : kd.boss ? 18 : 11, scale: kd.scale });
+      const view = new ActorView(this, this.atlases.get(String(e.kind)), { color: kd.color, radius: e.kind === "skeleton" ? 12 : kd.boss ? 18 : 11, scale: kd.scale, texture:id.startsWith("training_")?dummyTex(this,Number(id.slice(9))>=3):undefined });
 
       const at = toScreen(e.x, e.y);
       view.obj.setPosition(at.sx, at.sy);
@@ -561,7 +563,7 @@ class WorldScene extends Phaser.Scene {
       const mine = Number(this.me()?.level) || 1;
       // cor pela diferença para o seu nível: cinza = fácil, branco = igual, laranja = difícil, vermelho = perigoso
       const col = lv >= mine + 3 ? "#ff6a5a" : lv > mine ? "#ffb072" : lv < mine - 2 ? "#9aa3ad" : "#e8e2d0";
-      this.labels.set(`e:${id}`, this.add.text(0, 0, kd.name, { fontSize: "11px", color: "#e8e2d0", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
+      this.labels.set(`e:${id}`, this.add.text(0, 0, id.startsWith("training_")?(Number(id.slice(9))>=3?"Boneco de cura":"Boneco de treino"):kd.name, { fontSize: "11px", color: "#e8e2d0", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
       // nível: só o número, à direita da barra de vida, grande e com contorno grosso
       this.levelTags.set(`e:${id}`, this.add.text(0, 0, String(lv), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: col, stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
     });
@@ -571,6 +573,7 @@ class WorldScene extends Phaser.Scene {
     st.items.onRemove((_: any, id: string) => this.ground.remove(id));
     if (this.cls === "cleric" && this.savedQMode() === 1) room.send(Msg.QMode, { mode: 1 }); // lembra a escolha entre sessões
     // travessia aprovada pelo servidor: sai desta sala e entra na da nova zona, sem recarregar a página
+    room.onMessage("duel",(m)=>duelEvent(m,(type,payload)=>room.send(type,payload)));
     room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) this.worldMap.open(); });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
     room.onMessage(Evt.ActDenied, (m: { a: ActionId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão

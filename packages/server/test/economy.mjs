@@ -62,7 +62,7 @@ console.log("\n== 2. Comerciante (distância, saldo, espaço) ==");
   A.room.send("shop_buy", { npc: NPC, id: "pocao_de_vida", qty: 1 }); // longe: nasce a 5 tiles dele
   await sleep(300);
   check("longe do comerciante não compra", A.st.snap.iron === 50000 && /perto/i.test(lastNotice(A.st)), lastNotice(A.st));
-  await goto(A, 19, 25.5);
+  await goto(A, 19, 21);
   A.room.send("shop_buy", { npc: NPC, id: "pocao_de_vida", qty: 3 });
   await sleep(300);
   check("perto: compra 3 poções pelo preço (14 cada)", A.st.snap.iron === 50000 - 42 && count(A.st.snap, "pocao_de_vida") === 8, `iron ${A.st.snap.iron}`);
@@ -87,7 +87,7 @@ console.log("\n== 2. Comerciante (distância, saldo, espaço) ==");
   const poor = await account("Pobre");
   const P = await enter(poor);
   P.room.send("shop_sell", { npc: NPC, slot: 0, qty: 1 });
-  await goto(P, 19, 25.5);
+  await goto(P, 19, 21);
   for (let i = 0; i < 9; i++) { const s = slotOf(P.st.snap, "warrior_armor_rare"); if (s >= 0) P.room.send("shop_sell", { npc: NPC, slot: s, qty: 1 }); }
   // esvazia o saldo vendendo e comprando não é possível; usa troca: manda tudo para A
   await P.room.leave();
@@ -118,16 +118,16 @@ console.log("\n== 3. Quebrar (confirmação) ==");
 
 console.log("\n== 4. Ferreira (fusão) ==");
 {
-  await goto(A, 29, 25.5); // a ferreira está em (29, 24)
+  await goto(A, 34, 22); // a ferreira está em (29, 24)
   const base = count(A.st.snap, "warrior_armor_common");
   A.room.send("smith_merge", { npc: "merchant", slots: [0, 1, 2] }); // NPC errado
   await sleep(250);
   check("NPC errado não funde", count(A.st.snap, "warrior_armor_common") === base);
   // as armaduras comuns estão nos espaços 4..; acha 3 iguais (restam 2 depois de quebrar 1: compra mais uma)
-  await goto(A, 19, 25.5);
+  await goto(A, 19, 21);
   A.room.send("shop_buy", { npc: "merchant", id: "warrior_armor_common", qty: 1 });
   await sleep(300);
-  await goto(A, 29, 25.5);
+  await goto(A, 34, 22);
   const slots = A.st.snap.inv.flatMap((s, i) => (s?.id === "warrior_armor_common" ? [i] : [])).slice(0, 3);
   const ironB = A.st.snap.iron, tot = totalItems(A.st.snap);
   A.room.send("smith_merge", { npc: "smith", slots });

@@ -1,3 +1,4 @@
+import { BRASALUME_DUMMIES } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
@@ -148,6 +149,8 @@ export class ZoneRoom extends Room<ZoneState> {
   private anuncioTimer?: ReturnType<typeof setInterval>;
   private static anuncioIndex = 0;
   private zone!: ZoneDef;
+  private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;gearA:string;gearB:string}>();
+  private duelSeq=0;
   private mapaCidade: MapaParseadoFrixeP | null = null;
 
   private dispararAnuncio(customText?: string) {
@@ -171,6 +174,10 @@ export class ZoneRoom extends Room<ZoneState> {
       if (this.mapaCidade.largura !== this.zone.w || this.mapaCidade.altura !== this.zone.h) throw new Error("Dimensões de Brasalume divergem do TMJ");
     }
     this.setState(new ZoneState());
+    if(zid===HUB_ZONE) for(const d of BRASALUME_DUMMIES) {
+      const e=new Enemy();e.kind="skeleton";e.x=e.sx=d.x;e.y=e.sy=d.y;e.level=1;
+      e.maxHp=10000;e.hp=d.heal?2000:10000;this.state.enemies.set(d.id,e);
+    }
     this.state.zoneId = zid;
     // salva o progresso pendente a cada 30 s (além de ao sair e ao subir de nível)
     this.saver = setInterval(() => void this.saveAll(), 30_000);
@@ -203,6 +210,8 @@ export class ZoneRoom extends Room<ZoneState> {
       this.state.enemies.set("boss", boss);
     }
 
+    this.onMessage("duel_invite",(c,q)=>this.duelInvite(c,q));
+    this.onMessage("duel_reply",(c,q)=>this.duelReply(c,q));
     // Cliente envia INTENÇÃO (alvo / ação), nunca posição nem dano. Servidor valida e simula.
     this.onMessage(Msg.MoveTo, (client, p: MoveToPayload) => {
       if (!this.allow(client)) return;
@@ -514,6 +523,7 @@ export class ZoneRoom extends Room<ZoneState> {
   // ------------------------------------------------------------------ baú da cidade
   /** Operação no baú pessoal: abre/lê do banco na 1ª vez, valida distância e estado, aplica, grava (bolsa+baú juntos) e devolve as fotografias. */
   private async vaultOp(client: Client, op: (p: Player, v: Vault) => { ok: true } | { ok: false; error: string }) {
+    if(this.duelFor(client.sessionId)?.[1].active)return this.notify(client.sessionId,"Termine o duelo para usar o baú.");
     if (!this.allow(client)) return;
     if (this.gmTravado(client.sessionId)) return;
     const p = this.state.players.get(client.sessionId);
@@ -566,6 +576,7 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private async travel(id: string, p: Player, portal: Pick<PortalDef, "to">, fromDeath = false) {
+    if(this.duelFor(id))return this.notify(id,"Termine o duelo antes de viajar.");
     if (p.traveling || !ZONES[portal.to]) return;
     if (!fromDeath) { // em combate não se atravessa nem se usa o portão (a morte leva à cidade normalmente)
       const wait = TRAVEL_COMBAT_LOCK_S - (this.t - p.combatAt);
@@ -635,6 +646,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** dano de jogador em jogador: só se AMBOS estão em PvP (quem não está nunca é alvo) */
   private canPvpHit(by: string, o: Player, oid: string): boolean {
+    if(this.zone.safe)return this.dueling(by,oid)&&!o.dead&&!o.shield&&this.t>=o.invulnUntil;
     if (!this.zone.pvp || oid === by || o.dead || !o.pvp || o.shield || this.t < o.invulnUntil || o.gmInvuln || (o.gm && o.gmInvis)) return false; // PvP só na arena (Modo Deus: invisível ou invulnerável não é alvo)
     const a = this.state.players.get(by);
     if (!a || a.dead || !a.pvp) return false;
@@ -643,6 +655,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** inimigo de quem agiu no PvP (os dois em PvP e de grupos diferentes): curas, bônus e área de apoio só valem para aliados */
   private hostile(byId: string, by: Player, oid: string, o: Player): boolean {
+    if(this.dueling(byId,oid))return true;
     if (oid === byId || !by.pvp || !o.pvp) return false;
     return !(by.party && by.party === o.party);
   }
@@ -665,6 +678,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.players.forEach((o, oid) => {
       if (!this.canPvpHit(by, o, oid) || !inArea(o)) return;
       this.damagePvp(by, oid, o, baseDmg);
+      if(this.zone.safe&&!this.dueling(by,oid))return;
       if (cc?.stunS) this.stunPlayer(oid, o, cc.stunS);
       if (cc?.rootS) this.rootPlayer(oid, o, cc.rootS);
     });
@@ -837,6 +851,7 @@ export class ZoneRoom extends Room<ZoneState> {
    * para os outros caminhos enquanto o banco decide. O resultado volta por Evt.MarketDone, mais a mochila e as minhas listagens.
    */
   private marketOp(client: Client, npcId: unknown, kind: MarketDoneEvent["kind"], op: (a: { charId: string; name: string; inv: Player["inv"] }) => Promise<{ ok: true; msg: string } | { ok: false; error: string }>) {
+    if(this.duelFor(client.sessionId)?.[1].active)return this.notify(client.sessionId,"Termine o duelo para alterar a mochila ou negociar.");
     if (!this.allow(client)) return;
     if (this.gmTravado(client.sessionId)) return;
     const sid = client.sessionId;
@@ -861,14 +876,17 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** Operação de economia: valida taxa, vida, viagem, troca em andamento e (se houver NPC) a distância; depois grava e devolve a fotografia. */
   private econOp(client: Client, npcId: unknown, kind: NpcKind | null, op: (p: Player) => { ok: true; msg: string } | { ok: false; error: string }) {
+    if(this.duelFor(client.sessionId)?.[1].active)return this.notify(client.sessionId,"Termine o duelo para alterar a mochila ou negociar.");
     if (!this.allow(client)) return;
     const p = this.state.players.get(client.sessionId);
     if (!p || p.dead || p.traveling) return;
     if (p.trading) return this.notify(client.sessionId, "Termine ou cancele a troca primeiro.");
     if (p.marketBusy) return this.notify(client.sessionId, "Aguarde a operação do mercado.");
     if (kind && !this.npcNear(p, npcId, kind)) return this.notify(client.sessionId, "Chegue mais perto do NPC.");
+    const gearBefore=this.duelGear(p);
     const r = op(p);
     if (!r.ok) return this.notify(client.sessionId, r.error);
+    const duel=this.duelFor(client.sessionId);if(duel&&!duel[1].active&&this.duelGear(p)!==gearBefore)this.endDuel(duel[0],"Convite cancelado: equipamento alterado.");
     p.invDirty = true;
     this.refreshStats(p);
     this.sendInv(client.sessionId, p);
@@ -919,6 +937,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private tradeBusy(id: string) { return this.trades.has(id) || this.tradeInvites.has(id); }
 
   private tradeInvite(client: Client, rawName: unknown) {
+    if(this.duelFor(client.sessionId))return;
     if (!this.allow(client)) return;
     const me = this.state.players.get(client.sessionId);
     if (!me || me.dead || me.traveling || typeof rawName !== "string") return;
@@ -947,6 +966,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const a = this.state.players.get(inv.from), b = this.state.players.get(client.sessionId);
     if (!a || !b || a.dead || b.dead || a.traveling || b.traveling || a.marketBusy || b.marketBusy || this.trades.has(inv.from) || this.trades.has(client.sessionId)) return this.notify(client.sessionId, "A troca não está mais disponível.");
     if (dist(a.x, a.y, b.x, b.y) > TRADE_RANGE) return this.notify(client.sessionId, "Longe demais para trocar.");
+    if(this.duelFor(client.sessionId)||[...this.duels.values()].some(d=>this.state.players.get(d.a)===a||this.state.players.get(d.b)===a||this.state.players.get(d.a)===b||this.state.players.get(d.b)===b))return;
     const tr: Trade = { a: inv.from, b: client.sessionId, offer: { [inv.from]: emptyOffer(), [client.sessionId]: emptyOffer() }, ready: {}, rev: 1, seq: {} };
     this.trades.set(tr.a, tr);
     this.trades.set(tr.b, tr);
@@ -1033,12 +1053,15 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private invOp(client: Client, op: (p: Player) => { ok: true } | { ok: false; error: string }) {
+    if(this.duelFor(client.sessionId)?.[1].active)return this.notify(client.sessionId,"Termine o duelo para alterar a mochila ou negociar.");
     if (!this.allow(client)) return;
     const p = this.state.players.get(client.sessionId);
     if (!p || p.dead) return;
     if (p.trading || p.marketBusy) return this.notify(client.sessionId, p.trading ? "Termine ou cancele a troca primeiro." : "Aguarde a operação do mercado.");
+    const gearBefore=this.duelGear(p);
     const r = op(p);
     if (!r.ok) return this.notify(client.sessionId, r.error);
+    const duel=this.duelFor(client.sessionId);if(duel&&!duel[1].active&&this.duelGear(p)!==gearBefore)this.endDuel(duel[0],"Convite cancelado: equipamento alterado.");
     p.invDirty = true;
     this.refreshStats(p);
     this.sendInv(client.sessionId, p);
@@ -1268,6 +1291,8 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   async onLeave(client: Client) {
+    const duel=this.duelFor(client.sessionId);
+    if(duel) this.endDuel(duel[0],"O adversário desconectou: duelo encerrado.",duel[1].active?(duel[1].a===client.sessionId?duel[1].b:duel[1].a):undefined);
     const tr = this.trades.get(client.sessionId);
     if (tr) this.closeTrade(tr, "O outro jogador saiu.");
     this.tradeInvites.delete(client.sessionId);
@@ -1744,6 +1769,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.updateTraps();
     this.updateGround();
     this.updateTrades();
+    this.updateDuels();
     if (this.pending.length) {
       const due = this.pending.filter((x) => this.t >= x.at);
       if (due.length) {
@@ -1752,6 +1778,58 @@ export class ZoneRoom extends Room<ZoneState> {
       }
     }
     this.state.enemies.forEach((e, id) => this.updateEnemy(id, e, dt));
+  }
+
+  private duelFor(id:string) {return [...this.duels.entries()].find(([,d])=>d.a===id||d.b===id);}
+  private duelGear(p:Player) {return JSON.stringify([p.inv.equip,p.inv.equipAf,p.inv.equipRf,p.inv.equipGm,p.talentos,p.variacoes]);}
+  private dueling(a:string,b:string) {const d=this.duelFor(a)?.[1];return !!d?.active&&(d.a===b||d.b===b)&&a!==b;}
+  private duelInvite(c:Client,q:{name?:unknown;stake?:unknown}) {
+    if(!this.allow(c)||this.zone.id!==HUB_ZONE)return;
+    const a=this.state.players.get(c.sessionId), target=typeof q?.name==="string"?this.achaJogador(q.name):undefined;
+    if(!a||!target||target[0]===c.sessionId)return;
+    const [bid,b]=target,stake=q?.stake;
+    if(typeof stake!=="number"||!Number.isSafeInteger(stake)||stake<0||stake>1000000000)return;
+    if(this.duelFor(c.sessionId)||this.duelFor(bid)||[a,b].some(p=>p.dead||p.traveling||p.gm||p.gmUsado||p.trading||p.marketBusy||p.vaultBusy)||dist(a.x,a.y,b.x,b.y)>12)return this.notify(c.sessionId,"Duelo indisponível. Aproxime-se e termine outras operações.");
+    if(a.inv.iron<stake||b.inv.iron<stake)return this.notify(c.sessionId,"Os dois precisam ter os Tostões da aposta.");
+    const id=String(++this.duelSeq),d={a:c.sessionId,b:bid,stake,until:this.t+25,active:false,gearA:this.duelGear(a),gearB:this.duelGear(b)};
+    this.duels.set(id,d);
+    for(const sid of [d.a,d.b])this.clients.getById(sid)?.send("duel",{id,state:"pending",from:a.name,to:b.name,stake,recipient:sid===d.b,ms:25000});
+  }
+  private duelReply(c:Client,q:{id?:unknown;accept?:unknown}) {
+    if(!this.allow(c)||typeof q?.id!=="string")return;
+    const d=this.duels.get(q.id);if(!d||d.active||![d.a,d.b].includes(c.sessionId))return;
+    if(q.accept!==true)return this.endDuel(q.id,"Convite cancelado.");
+    if(c.sessionId!==d.b)return;
+    const a=this.state.players.get(d.a),b=this.state.players.get(d.b);
+    if(!a||!b||this.t>=d.until||[a,b].some(p=>p.dead||p.traveling||p.trading||p.marketBusy||p.vaultBusy||p.inv.iron<d.stake)||this.duelGear(a)!==d.gearA||this.duelGear(b)!==d.gearB||dist(a.x,a.y,b.x,b.y)>12)return this.endDuel(q.id,"O convite deixou de ser válido.");
+    d.active=true;d.until=this.t+180;
+    for(const sid of [d.a,d.b]) {const p=this.state.players.get(sid)!;this.breakShield(p);p.invulnUntil=0;this.clients.getById(sid)?.send("duel",{id:q.id,state:"active",text:"Duelo iniciado! Distância máxima: 20 tiles. Duração: 3 minutos.",ms:180000});}
+  }
+  private endDuel(id:string,text:string,winner?:string) {
+    const d=this.duels.get(id);if(!d)return;this.duels.delete(id);
+    const a=this.state.players.get(d.a),b=this.state.players.get(d.b);
+    if(d.active&&a&&b) {
+      if(winner&&d.stake>0) {
+        const win=winner===d.a?a:b,lose=winner===d.a?b:a;
+        // Os saldos ficam reservados em memória: operações econômicas são bloqueadas durante o duelo.
+        lose.inv.iron-=d.stake;win.inv.iron+=d.stake;
+        const ra=this.repo.inventoryRows(a.inv),rb=this.repo.inventoryRows(b.inv);
+        const pr=Promise.all([a.saveChain,b.saveChain]).then(()=>this.repo.saveInventoryPair([a.charId,ra],[b.charId,rb])).catch(e=>{a.invDirty=b.invDirty=true;console.error("[duelo] persistência pendente",(e as Error).message);});
+        a.saveChain=b.saveChain=pr;this.sendInv(d.a,a);this.sendInv(d.b,b);
+      }
+      for(const p of [a,b]) {p.hp=Math.max(1,p.hp);p.stunUntil=p.rootUntil=p.pullUntil=0;p.dashLeft=0;p.tx=p.x;p.ty=p.y;}
+      this.projs=this.projs.filter(p=>![d.a,d.b].includes(p.owner));
+      for(const tr of this.traps.filter(t=>[d.a,d.b].includes(t.owner)))this.removeTrap(tr,"gone");
+    }
+    for(const sid of [d.a,d.b])this.clients.getById(sid)?.send("duel",{id,state:"ended",text});
+  }
+  private updateDuels() {
+    for(const [id,d] of this.duels) {
+      const a=this.state.players.get(d.a),b=this.state.players.get(d.b);
+      if(!a||!b||this.t>=d.until){this.endDuel(id,"Duelo encerrado pelo tempo limite, sem aposta transferida.");continue;}
+      if(this.duelGear(a)!==d.gearA||this.duelGear(b)!==d.gearB)this.endDuel(id,"Convite cancelado: equipamento ou build alterado.");
+      else if(d.active&&dist(a.x,a.y,b.x,b.y)>20)this.endDuel(id,"Duelo encerrado: jogadores se afastaram, sem aposta transferida.");
+    }
   }
 
   private canStandInTown(x: number, y: number): boolean {
@@ -1888,6 +1966,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** Variação de habilidade (C2.2): só na cidade, só no nível da habilidade, só variação da própria classe e slot. id null = volta à base. */
   private escolherVariacao(id: string, pl: Player, p: { slot?: unknown; id?: unknown }) {
+    if(this.duelFor(id)?.[1].active)return this.notify(id,"Termine o duelo para mudar variações.");
     if (pl.dead) return;
     if (!this.zone.safe) return this.notify(id, "Troque as variações na cidade.");
     const slot = p?.slot as VariacaoSlot;
@@ -1910,6 +1989,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** Gasta 1 ponto num talento (C2.3). A validação (pontos, máximo, porta do ramo) é a do shared; o servidor grava e manda o estado. */
   private escolherTalento(sid: string, pl: Player, p: { id?: unknown }) {
+    if(this.duelFor(sid)?.[1].active)return this.notify(sid,"Termine o duelo para mudar talentos.");
     if (pl.dead) return;
     const id = typeof p?.id === "string" ? p.id : "";
     const cls = pl.cls as CharClass;
@@ -1948,6 +2028,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** Motivo para não trocar de build agora (builds, C2.4), ou null. Trocar exige cidade segura, personagem vivo e sem combate recente. */
   private loadoutBloqueio(pl: Player): string | null {
+    if([...this.duels.values()].some(d=>d.active&&(this.state.players.get(d.a)===pl||this.state.players.get(d.b)===pl)))return "Termine o duelo para alterar a build.";
     if (pl.dead) return "Você está morto.";
     if (!this.zone.safe) return "Troque de build na cidade (Brasalume).";
     const falta = LOADOUT_COMBAT_LOCK_S - (this.t - pl.combatAt);
@@ -2216,8 +2297,9 @@ export class ZoneRoom extends Room<ZoneState> {
       case "healAoe": {
         const base = (def.heal ?? 0) * power;
         let healed = 0;
+        if(this.zone.id===HUB_ZONE) for(const d of BRASALUME_DUMMIES) if(d.heal&&dist(d.x,d.y,p.x,p.y)<=(def.radius??0)) this.healDummy(d.id,Math.round(base),id);
         this.state.players.forEach((o, oid) => {
-          if (o.dead || this.hostile(id, p, oid, o) || dist(o.x, o.y, p.x, p.y) > (def.radius ?? 0)) return;
+          if ((this.duelFor(oid)?.[1].active&&oid!==id) || o.dead || this.hostile(id, p, oid, o) || dist(o.x, o.y, p.x, p.y) > (def.radius ?? 0)) return;
           this.healPlayer(oid, o, Math.round(base * this.healStackMult(o)), undefined, true, id); // área: sem "from" (só a cura focada desenha o raio do curandeiro); `by` diz quem curou (medidor)
           if (def.guardPct) this.grantGuard(o, def.guardPct, def.guardS ?? 0);
           if (def.cleanse) { o.stunUntil = 0; o.rootUntil = 0; } // purifica: aliado curado sai do atordoamento e das raízes
@@ -2232,10 +2314,12 @@ export class ZoneRoom extends Room<ZoneState> {
       case "healFocus": { // um só alvo: o jogador vivo mais perto da mira (até 2,2 tiles dela) dentro do alcance; sem ninguém ali, cura a si mesmo
         let target: [string, Player] = [id, p], bestD = Infinity;
         this.state.players.forEach((o, oid) => {
-          if (o.dead || o.traveling || this.hostile(id, p, oid, o) || dist(o.x, o.y, p.x, p.y) > (def.range ?? 9)) return;
+          if ((this.duelFor(oid)?.[1].active&&oid!==id) || o.dead || o.traveling || this.hostile(id, p, oid, o) || dist(o.x, o.y, p.x, p.y) > (def.range ?? 9)) return;
           const d = dist(o.x, o.y, ax, ay);
           if (d <= 2.2 && d < bestD) { bestD = d; target = [oid, o]; }
         });
+        const dummy=BRASALUME_DUMMIES.filter(d=>d.heal&&this.zone.id===HUB_ZONE&&dist(d.x,d.y,p.x,p.y)<=(def.range??9)&&dist(d.x,d.y,ax,ay)<=2.2).sort((a,b)=>dist(a.x,a.y,ax,ay)-dist(b.x,b.y,ax,ay))[0];
+        if(dummy) {this.healDummy(dummy.id,Math.round((def.heal??0)*power),id);break;}
         const [tid, t] = target;
         this.healPlayer(tid, t, Math.round((def.heal ?? 0) * power * this.healStackMult(t)), id, true); // acúmulos atuais valem para esta cura
         if (def.stackMax) this.addHealStack(t, def.stackMax, def.stackPct ?? 0, def.stackS ?? 0); // e este uso soma mais um
@@ -2266,6 +2350,12 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Bloqueia só a REGENERAÇÃO AUTOMÁTICA em repouso: apanhou há pouco, ou algum inimigo vivo está focando este jogador. Poções, habilidades de cura e aliados não passam por aqui. */
+  private healDummy(id:string,amount:number,by:string) {
+    const e=this.state.enemies.get(id);if(!e)return;
+    const healed=Math.min(amount,e.maxHp-e.hp);e.hp+=healed;
+    this.broadcast(Evt.Heal,{id,amount:healed,x:e.x,y:e.y,by});
+  }
+
   private healBlocked(id: string, p: Player): boolean {
     if (this.t - p.hurtAt < HEAL_BLOCK_AFTER_HIT_S) return true;
     let focused = false;
@@ -2275,6 +2365,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** `habilidade`: cura de habilidade (área/focada) avisa mesmo com a vida cheia: amount 0 e `excesso` = o que curaria (o número aparece para todos) */
   private healPlayer(id: string, p: Player, amount: number, from?: string, habilidade = false, by?: string) {
+    if(this.duelFor(id)?.[1].active&&(by??from??id)!==id)return;
     const before = p.hp;
     const bruto = Math.round(amount * (1 + p.gear.af.healPct / 100)); // Bênção (afixo): cura mais
     p.hp = Math.min(p.maxHp, p.hp + bruto);
@@ -2403,6 +2494,12 @@ export class ZoneRoom extends Room<ZoneState> {
   // ------------------------------------------------------------------ dano e recompensas
   private damageEnemy(by: string, eid: string, e: Enemy, baseDmg: number, refl = false) {
     if (e.st === "dead") return;
+    if(eid.startsWith("training_")) {
+      const d=BRASALUME_DUMMIES.find(d=>d.id===eid);
+      if(!d||d.heal) return;
+      const dmg=Math.max(1,Math.round(baseDmg));e.hp=Math.max(1,e.hp-dmg);
+      this.broadcast(Evt.Hit,{k:"e",id:eid,dmg,crit:false,x:e.x,y:e.y,by});return;
+    }
     if (this.t < e.shredUntil) baseDmg *= 1 + e.shredPct; // armadura quebrada: toda fonte de dano ganha o bônus
     // afixos de quem bate (o reflexo e o dano de inimigos não usam os afixos de quem está por perto)
     const attG = refl ? undefined : this.state.players.get(by)?.gear;
@@ -2655,6 +2752,10 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private updateEnemy(_id: string, e: Enemy, dt: number) {
+    if(_id.startsWith("training_")) {
+      e.st="idle";e.stunUntil=e.rootUntil=e.slowUntil=0;e.x=e.sx;e.y=e.sy;
+      e.hp=Math.max(1,Math.min(e.maxHp,e.hp+(Number(_id.slice(9))>=3?-80:250)*dt));return;
+    }
     if (e.st === "dead") {
       e.burning = false; // morto: a queimadura apaga (ela não renova depois da morte)
       e.burnUntil = 0;
@@ -2783,7 +2884,7 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private damagePlayer(id: string, p: Player, baseDmg: number, by?: string, crit = false, src?: { id: string; e: Enemy }) {
-    if (this.zone.safe) return; // cidade segura: NINGUÉM leva dano, venha de onde vier (área, armadilha, projétil)
+    if (this.zone.safe && (!by||!this.dueling(by,id))) return; // cidade segura: NINGUÉM leva dano, venha de onde vier (área, armadilha, projétil)
     if (p.shield) return; // bolha de chegada: imune a inimigos, chefes e PvP (também durante o load)
     if (p.gmInvuln || (p.gm && p.gmInvis)) return; // Modo Deus: invulnerável, e invisível não é alvo de nada
     if (p.gear.af.dodge > 0 && Math.random() * 100 < p.gear.af.dodge) return; // Passo Fantasma (afixo): esquivou o golpe
@@ -2802,6 +2903,10 @@ export class ZoneRoom extends Room<ZoneState> {
     const dmg = Math.max(1, Math.round((baseDmg * (1 - reduction)) / defenseMult(p.level))); // defesa por nível: quem está mais alto leva menos de cada golpe
     p.hp = Math.max(0, p.hp - dmg);
     this.broadcast(Evt.Hit, { k: "p", id, dmg, crit, x: p.x, y: p.y, by });
+    if(p.hp<=0&&this.duelFor(id)?.[1].active) {
+      p.hp=1;const duel=this.duelFor(id)!;
+      this.endDuel(duel[0],`${this.state.players.get(by!)?.name??"Adversário"} venceu o duelo!`,by);return;
+    }
     if (p.hp <= 0) {
       p.dead = true;
       p.stunUntil = p.rootUntil = p.pullUntil = 0; // morto: os controles acabam
