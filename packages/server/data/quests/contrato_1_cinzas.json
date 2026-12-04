@@ -1,0 +1,27 @@
+{
+  "id": "contrato_1_cinzas",
+  "nome": "Contrato: Limpeza das Cinzas",
+  "texto": "Repetível. Abata 15 esqueletos nas Cinzas.",
+  "nivelMin": 7,
+  "npc": "merchant",
+  "preRequisitos": [],
+  "repetivel": true,
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "skeleton",
+      "qtd": 15,
+      "zona": 1
+    }
+  ],
+  "recompensa": {
+    "xp": 250,
+    "ferro": 40,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      }
+    ]
+  }
+}

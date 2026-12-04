@@ -140,7 +140,7 @@ export function mountQuests(opts: {
 
     const body = el("div", "qst-body");
     // as concluídas saem daqui (ficam no Diário, em Entregues); a próxima só aparece depois da anterior
-    const pendentes = todasDoNpc(npc.id).filter((d) => !entregue(d.id));
+    const pendentes = todasDoNpc(npc.id).filter((d) => !entregue(d.id) || d.repetivel);
     const liberadas = pendentes.filter(liberada);
     const bloqueada = pendentes.find((d) => !liberada(d));
     for (const d of liberadas) body.append(questBlock(d));
@@ -170,7 +170,8 @@ export function mountQuests(opts: {
 
   function questBlock(d: QuestDef): HTMLElement {
     const q = estados.get(d.id);
-    const estado = q?.estado; // undefined = ainda não aceitou
+    // undefined = ainda não aceitou (contrato entregue volta a ficar disponível)
+    const estado = d.repetivel && q?.estado === "entregue" ? undefined : q?.estado;
     const blk = el("div", "qst-q");
     blk.append(el("h3", "", d.nome));
     let rotulo = "Disponível", cls = "";
@@ -180,7 +181,7 @@ export function mountQuests(opts: {
     blk.append(el("span", "qst-st " + cls, rotulo));
     blk.append(el("p", "", d.texto));
     const ul = el("ul");
-    d.objetivos.forEach((o, i) => ul.append(el("li", "", linhaObjetivo(o, q?.progresso[i] ?? 0))));
+    d.objetivos.forEach((o, i) => ul.append(el("li", "", linhaObjetivo(o, estado ? q?.progresso[i] ?? 0 : 0))));
     blk.append(ul);
     if (!estado && opts.getLevel() < d.nivelMin) blk.append(el("p", "qst-rew", `Requer nível ${d.nivelMin} (você é nível ${opts.getLevel()}).`));
     const r = d.recompensa;

@@ -1,0 +1,27 @@
+{
+  "id": "contrato_2_rei",
+  "nome": "Contrato: O Rei Voltou",
+  "texto": "Repetível. O Rei Ossudo sempre se ergue de novo. Derrube-o.",
+  "nivelMin": 7,
+  "npc": "merchant",
+  "preRequisitos": [],
+  "repetivel": true,
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "bone_king",
+      "qtd": 1,
+      "zona": 1
+    }
+  ],
+  "recompensa": {
+    "xp": 450,
+    "ferro": 80,
+    "itens": [
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 2
+      }
+    ]
+  }
+}

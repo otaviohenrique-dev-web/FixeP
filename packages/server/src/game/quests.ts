@@ -137,8 +137,8 @@ export function aceitar(qs: QuestMap, defs: Defs, id: string, nivel: number, inv
   const def = defs.get(id);
   if (!def) return { ok: false, error: "Essa missão não existe." };
   const atual = qs.get(id);
-  if (atual?.estado === "entregue") return { ok: false, error: "Você já concluiu essa missão." };
-  if (atual) return { ok: false, error: "Você já aceitou essa missão." };
+  if (atual?.estado === "entregue" && !def.repetivel) return { ok: false, error: "Você já concluiu essa missão." };
+  if (atual && atual.estado !== "entregue") return { ok: false, error: "Você já aceitou essa missão." };
   if (nivel < def.nivelMin) return { ok: false, error: `Você precisa ser nível ${def.nivelMin} para aceitar essa missão.` };
   for (const p of def.preRequisitos) {
     if (qs.get(p)?.estado !== "entregue") return { ok: false, error: `Antes, conclua: ${defs.get(p)?.nome ?? p}.` };

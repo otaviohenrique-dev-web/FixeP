@@ -1,0 +1,27 @@
+{
+  "id": "contrato_4_alfa",
+  "nome": "Contrato: Caçada ao Alfa",
+  "texto": "Repetível. Derrube o Lobo Alfa. Leve companhia.",
+  "nivelMin": 11,
+  "npc": "merchant",
+  "preRequisitos": [],
+  "repetivel": true,
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "frost_alpha",
+      "qtd": 1,
+      "zona": 2
+    }
+  ],
+  "recompensa": {
+    "xp": 900,
+    "ferro": 140,
+    "itens": [
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 3
+      }
+    ]
+  }
+}

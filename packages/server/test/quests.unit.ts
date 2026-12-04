@@ -293,6 +293,15 @@ console.log("\n== Tutorial (C1.4): cadeia, objetivos usar/equipar e recompensa p
   check("formato aceita quest sem dica (campo opcional)", !!validarFormatoQuest({ ...base0, dica: undefined }, "tutorial_3_habilidade.json").id);
 }
 
+// contratos repetíveis: podem ser aceitos de novo depois de entregues, com o progresso zerado
+{
+  const todas = carregarQuests();
+  const c = todas.get("contrato_2_rei")!;
+  const qs = new Map([[c.id, { id: c.id, estado: "entregue" as const, progresso: [1] }]]);
+  check("contrato entregue pode ser aceito de novo, zerado", aceitar(qs, todas, c.id, 10, emptyInventory()).ok && qs.get(c.id)!.progresso[0] === 0);
+  check("contrato em andamento não é aceito duas vezes", !aceitar(qs, todas, c.id, 10, emptyInventory()).ok);
+}
+
 const falhas = results.filter((r) => !r).length;
 console.log(`\n${results.length - falhas}/${results.length} verificações passaram`);
 if (falhas) process.exit(1);
