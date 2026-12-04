@@ -8,6 +8,7 @@ export * from "./sets";
 export * from "./mercado_precos";
 export * from "./coleta";
 export * from "./tmj-loader";
+export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
 // MAP_W/MAP_H/SPAWN são os da zona 1; cada zona tem os seus em ZONES (zones.ts).
 export const MAP_W = 40;

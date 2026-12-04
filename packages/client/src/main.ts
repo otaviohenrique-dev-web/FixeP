@@ -102,10 +102,10 @@ const NO_DRAW: unknown = new Proxy({}, { get: () => () => NO_DRAW });
 const DPR = Math.max(1, Math.min(COARSE ? 2 : 3, window.devicePixelRatio || 1)); // celular: no máximo 2x (menos pixels = mais FPS)
 const rdpr = () => DPR * config().escalaRender; // resolução do canvas: DPR da tela × escala de renderização (Configurações > Gráficos)
 /** PC: zoom pela roda do mouse (1 = padrão). Limites e passo; o valor escolhido fica salvo neste navegador */
-const ZOOM_PC_MIN = 0.75, ZOOM_PC_MAX = 1.5, ZOOM_PC_PASSO = 0.125;
+const ZOOM_PC_MIN = 1.05, ZOOM_PC_MAX = 1.35, ZOOM_PC_PASSO = 0.05;
 const ZOOM_PC_KEY = "frixep.zoom";
 function zoomPcSalvo(): number {
-  try { const v = Number(localStorage.getItem(ZOOM_PC_KEY)); return v >= ZOOM_PC_MIN && v <= ZOOM_PC_MAX ? v : 1; } catch { return 1; }
+  try { const v = Number(localStorage.getItem(ZOOM_PC_KEY)); return Number.isFinite(v) && v > 0 ? Math.min(ZOOM_PC_MAX, Math.max(ZOOM_PC_MIN, v)) : 1.15; } catch { return 1.15; }
 }
 const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do mapa em cada direção)
 // qualquer janela aberta (menu, mochila, baú, economia, missões, configurações) tira o foco do personagem: sem dash/atalhos de combate
@@ -168,6 +168,7 @@ class WorldScene extends Phaser.Scene {
   private town: TownLayer | null = null;
   private tmjFloorReady: Promise<boolean> | null = null;
   private tmjFloorOrigin = { x: 0, y: 0 };
+  private tmjFloorTiles: number[] | null = null;
   private worldMap!: WorldMap;
   private vault!: VaultUi;
   private pendingVault = false; // clicou no baú longe: abre quando chegar perto
@@ -671,7 +672,7 @@ class WorldScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(th.bg);
     if (zone.theme === "town") {
       const tmj = await this.drawTmjGround();
-      this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj); // adereços legados continuam até o mapa completo ser aprovado
+      this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj, this.tmjFloorTiles ?? undefined);
     }
     else this.drawGround(zone, th);
     this.gates = null;
@@ -691,6 +692,7 @@ class WorldScene extends Phaser.Scene {
         const map = await fetch("/mapas/brasalume.tmj", { cache: "no-store" }).then((r) => r.ok ? r.json() : null) as { width?: number; height?: number; layers?: { name?: string; data?: number[] }[] } | null;
         const layer = map?.layers?.find((l) => l.name === "chao");
         if (!map?.width || !map.height || !layer?.data?.length) return false;
+        this.tmjFloorTiles = layer.data;
         const image = await new Promise<HTMLImageElement>((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = "/assets/tiles/brasalume_ground_tiles.png"; });
         const ox = map.height * (TILE_W / 2) + 32, oy = 23;
         this.tmjFloorOrigin = { x: ox, y: oy };

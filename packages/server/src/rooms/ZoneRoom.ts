@@ -12,9 +12,10 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild,
+  EQUIP_SLOTS, type EquipBuild, isTileBloqueado, type MapaParseadoFrixeP,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
+import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
 import { verifySession, type AuthUser } from "../auth.js";
 
 /** Salas de zona vivas (para contar os jogadores online do jogo inteiro). */
@@ -147,6 +148,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private anuncioTimer?: ReturnType<typeof setInterval>;
   private static anuncioIndex = 0;
   private zone!: ZoneDef;
+  private mapaCidade: MapaParseadoFrixeP | null = null;
 
   private dispararAnuncio(customText?: string) {
     const text = customText || ANUNCIOS_ONLINE[ZoneRoom.anuncioIndex % ANUNCIOS_ONLINE.length];
@@ -154,7 +156,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.broadcast(Evt.Chat, { id: "system", name: "[FrixeP Online]", text });
   }
 
-  onCreate(options: { repo: Repo; balance: Balanceamento }) {
+  async onCreate(options: { repo: Repo; balance: Balanceamento }) {
     this.repo = options.repo;
     this.balance = options.balance;
     this.soltarBalance = this.balance.ouvir((mudou) => this.aplicarBalanceamento(mudou)); // ajuste do admin: vale já, nesta sala também
@@ -164,6 +166,10 @@ export class ZoneRoom extends Room<ZoneState> {
     // a zona vem do NOME da sala (definido no servidor), nunca de opções que o cliente mande
     const zid = ZONE_IDS.find((id) => zoneRoomName(id) === this.roomName) ?? 1;
     this.zone = ZONES[zid];
+    if (zid === HUB_ZONE) {
+      this.mapaCidade = await carregarMapaServidor("brasalume.tmj");
+      if (this.mapaCidade.largura !== this.zone.w || this.mapaCidade.altura !== this.zone.h) throw new Error("Dimensões de Brasalume divergem do TMJ");
+    }
     this.setState(new ZoneState());
     this.state.zoneId = zid;
     // salva o progresso pendente a cada 30 s (além de ao sair e ao subir de nível)
@@ -1175,7 +1181,8 @@ export class ZoneRoom extends Room<ZoneState> {
     arrivals.delete(auth.character.id);
     const gd = gmDestino.get(auth.character.id); // teleporte do Modo Deus entre zonas: nasce na coordenada pedida
     gmDestino.delete(auth.character.id);
-    const at = gd ?? ((from !== undefined && this.zone.arrive[from]) || this.spawnPoint(options?.load !== true));
+    const requested = gd ?? ((from !== undefined && this.zone.arrive[from]) || this.spawnPoint(options?.load !== true));
+    const at = this.canStandInTown(requested.x, requested.y) ? requested : this.zone.spawn;
     pl.x = pl.tx = at.x;
     pl.y = pl.ty = at.y;
     // o cliente de verdade avisa que vai carregar (options.load): a bolha já vale durante o load e só começa a contar no Msg.Ready.
@@ -1429,6 +1436,7 @@ export class ZoneRoom extends Room<ZoneState> {
         if (!dest) return bad("Zona inexistente.");
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > dest.w - 1 || y > dest.h - 1) return bad(`Coordenada dentro da zona: x de 0 a ${dest.w - 1}, y de 0 a ${dest.h - 1}.`);
         if (zona === this.zone.id) {
+          if (!this.canStandInTown(x, y)) return bad("Destino bloqueado por construção ou limite do mapa.");
           const antes = { x: p.x, y: p.y };
           p.x = p.tx = x;
           p.y = p.ty = y;
@@ -1445,8 +1453,10 @@ export class ZoneRoom extends Room<ZoneState> {
         if (!alvo || alvo[1] === p) return { ok: false, status: 404, erro: "Jogador não está nesta zona (puxar só vale na mesma zona)." };
         const [tid, t] = alvo;
         const antes = { x: t.x, y: t.y };
-        t.x = t.tx = clamp(p.x + 1, 0, this.zone.w - 1);
-        t.y = t.ty = clamp(p.y, 0, this.zone.h - 1);
+        const px = clamp(p.x + 1, 0, this.zone.w - 1), py = clamp(p.y, 0, this.zone.h - 1);
+        if (!this.canStandInTown(px, py)) return bad("Espaço ao lado do administrador está bloqueado.");
+        t.x = t.tx = px;
+        t.y = t.ty = py;
         this.notify(tid, `Um administrador puxou você até ele.`);
         return { ok: true, resumo: `${t.name} puxado até você`, antes, depois: { x: t.x, y: t.y }, detalhes: { jogador: t.charId } };
       }
@@ -1744,6 +1754,25 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.enemies.forEach((e, id) => this.updateEnemy(id, e, dt));
   }
 
+  private canStandInTown(x: number, y: number): boolean {
+    if (!this.mapaCidade) return true;
+    for (const dx of [-PLAYER_RADIUS, PLAYER_RADIUS]) for (const dy of [-PLAYER_RADIUS, PLAYER_RADIUS]) {
+      if (isTileBloqueado(this.mapaCidade, Math.floor(x + dx + 0.5), Math.floor(y + dy + 0.5))) return false;
+    }
+    return true;
+  }
+
+  private moveInTown(p: Player, x: number, y: number): void {
+    const nx = clamp(x, 0, this.zone.w - 1), ny = clamp(y, 0, this.zone.h - 1);
+    const sx = p.x, sy = p.y;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(nx - sx), Math.abs(ny - sy)) / 0.25));
+    for (let i = 1; i <= steps; i++) {
+      const tx = sx + (nx - sx) * i / steps, ty = sy + (ny - sy) * i / steps;
+      if (this.canStandInTown(tx, p.y)) p.x = tx;
+      if (this.canStandInTown(p.x, ty)) p.y = ty;
+    }
+  }
+
   private updatePlayer(id: string, p: Player, dt: number) {
     if (p.dead) {
       if (p.traveling || this.t < p.deadUntil) return;
@@ -1811,8 +1840,14 @@ export class ZoneRoom extends Room<ZoneState> {
 
     if (p.dashLeft > 0) {
       const step = Math.min(dt, p.dashLeft);
-      p.x = clamp(p.x + p.dashVx * step, 0, this.zone.w - 1);
-      p.y = clamp(p.y + p.dashVy * step, 0, this.zone.h - 1);
+      if (this.mapaCidade) {
+        const ox = p.x, oy = p.y;
+        this.moveInTown(p, p.x + p.dashVx * step, p.y + p.dashVy * step);
+        if (p.x === ox && p.y === oy) p.dashLeft = 0;
+      } else {
+        p.x = clamp(p.x + p.dashVx * step, 0, this.zone.w - 1);
+        p.y = clamp(p.y + p.dashVy * step, 0, this.zone.h - 1);
+      }
       p.dashLeft -= dt;
       if (p.dashLeft <= 0) { p.tx = p.x; p.ty = p.y; }
       return;
@@ -1823,8 +1858,14 @@ export class ZoneRoom extends Room<ZoneState> {
     const d = Math.hypot(dx, dy);
     if (d < 0.01) return;
     const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1)); // Modo Deus: velocidade ajustável (1 = normal)
-    p.x += (dx / d) * step;
-    p.y += (dy / d) * step;
+    if (this.mapaCidade) {
+      const ox = p.x, oy = p.y;
+      this.moveInTown(p, p.x + (dx / d) * step, p.y + (dy / d) * step);
+      if (p.x === ox && p.y === oy) { p.tx = p.x; p.ty = p.y; }
+    } else {
+      p.x += (dx / d) * step;
+      p.y += (dy / d) * step;
+    }
     p.face = Math.atan2(dy, dx);
   }
 

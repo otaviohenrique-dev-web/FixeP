@@ -276,9 +276,25 @@ export function houseTex(scene: Phaser.Scene, s: HouseSpec): Tex {
     const Dr: Pt = [D[0] - 2 * HX * ov, D[1]], Cr: Pt = [C[0], C[1] + 2 * HY * ov], Br: Pt = [B[0] + 2 * HX * ov, B[1]], Ar: Pt = [A[0], A[1] - 2 * HY * ov];
     const he = H - 3, hr = H + rise;
     const eave = (u: number) => up(lerp(Dr, Cr, u), he);
+    const farEave = (u: number) => up(lerp(Ar, Br, u), he);
     const ridge = (u: number) => up(lerp(lerp(Dr, Ar, 0.5), lerp(Cr, Br, 0.5), u), hr);
     const roofL = s.roof, roofD = shade(s.roof, 0.7);
     const slope = (u: number, t: number): Pt => lerp(eave(u), ridge(u), t);
+    const farSlope = (u: number, t: number): Pt => lerp(farEave(u), ridge(u), t);
+    // A água posterior também precisa ser pintada: sem ela o telhado fica aberto
+    // e a área triangular da empena aparece como um corte na textura.
+    poly(c, [farEave(0), farEave(1), ridge(1), ridge(0)], roofD);
+    const farRows = 5 + 2 * d, farPer = Math.round(5 * (w + 0.6));
+    for (let r = 0; r < farRows; r++) {
+      const t0 = r / farRows, t1 = (r + 1) / farRows;
+      poly(c, [farSlope(0, t0), farSlope(1, t0), farSlope(1, t1), farSlope(0, t1)], shade(roofD, 0.92 + rnd() * 0.13));
+      for (let k = 0; k < farPer; k++) {
+        const u = (k + (r % 2) * 0.5) / farPer;
+        if (u <= 1) line(c, farSlope(u, t0), farSlope(u, t1), "rgba(0,0,0,0.20)", 1);
+      }
+      line(c, farSlope(0, t0), farSlope(1, t0), "rgba(0,0,0,0.32)", 1);
+    }
+    line(c, farEave(0), farEave(1), shade(roofD, 0.7), 3);
     poly(c, [eave(0), eave(1), ridge(1), ridge(0)], roofL);
     const rows = 5 + 2 * d, per = Math.round(5 * (w + 0.6));
     for (let r = 0; r < rows; r++) { // fileiras de telhas: faixas com tom próprio e juntas desencontradas
@@ -311,6 +327,29 @@ export function houseTex(scene: Phaser.Scene, s: HouseSpec): Tex {
     const ctop = up(cb, chH + 12);
     poly(c, [[ctop[0] - 32 * cw - 2, ctop[1] - 16 * cw], [ctop[0] + 0, ctop[1] + 2], [ctop[0] + 32 * cw + 2, ctop[1] - 16 * cw], [ctop[0], ctop[1] - 32 * cw - 2]], "#26221d");
     if (big) { c.save(); c.globalCompositeOperation = "lighter"; halo(c, ctop[0], ctop[1] - 8 - 16 * cw, 18, "255,120,40", 0.4); c.restore(); }
+  });
+  return tex;
+}
+
+/** Silhuetas discretas para os moradores da cidade, sem placa de comércio. */
+export function citizenTex(scene: Phaser.Scene, variant: number): Tex {
+  const key = `town_citizen_${variant}`;
+  const tex: Tex = { key, ax: 32, ay: 84, w: 64, h: 88 };
+  if (scene.textures.exists(key)) return tex;
+  const robes = ["#746342", "#4c6271", "#73536a", "#597052"];
+  const trims = ["#b89153", "#a9b8ae", "#b69a68", "#c3ab70"];
+  canvasTex(scene, key, tex.w, tex.h, (c) => {
+    c.fillStyle = "rgba(0,0,0,0.27)"; c.beginPath(); c.ellipse(32, 83, 17, 5, 0, 0, 7); c.fill();
+    c.fillStyle = "#2b2827"; c.fillRect(23, 74, 6, 8); c.fillRect(35, 74, 6, 8);
+    c.fillStyle = robes[variant % robes.length];
+    poly(c, [[20, 74], [44, 74], [39, 43], [25, 43]], robes[variant % robes.length], "#292322", 1.5);
+    c.fillRect(18, 46, 6, 20); c.fillRect(40, 46, 6, 20);
+    c.fillStyle = trims[variant % trims.length]; c.fillRect(23, 63, 18, 3);
+    c.fillStyle = "#aa8165"; c.beginPath(); c.arc(32, 32, 9, 0, 7); c.fill();
+    c.fillStyle = variant % 2 ? "#342c2b" : "#4b3c30";
+    c.beginPath(); c.ellipse(32, 27, 10, 7, 0, Math.PI, 2 * Math.PI); c.fill();
+    c.fillRect(23, 26, 4, 9);
+    c.fillStyle = "#252321"; c.fillRect(28, 33, 2, 2); c.fillRect(35, 33, 2, 2);
   });
   return tex;
 }
