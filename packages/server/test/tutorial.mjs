@@ -98,6 +98,8 @@ async function rodar(cls) {
   const meu = P.me();
   P.r.send("act", { a: "skill1", ax: meu.x + 1, ay: meu.y });
   check(`${pre} usar a habilidade 1 completa o objetivo (pronta)`, await until(() => P.estado(T[2]) === "pronta"), JSON.stringify(P.q(T[2])));
+  await sleep(700); // Investida precisa terminar antes de voltar ao NPC.
+  await P.walk(GARRICK.x, GARRICK.y);
   P.r.send("quest_entregar", { id: T[2] });
   check(`${pre} entregar a 3 dá a poção`, await until(() => P.estado(T[2]) === "entregue") && P.contar("pocao_de_vida") >= 1, `pocoes=${P.contar("pocao_de_vida")}`);
 
