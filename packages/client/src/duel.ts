@@ -1,3 +1,4 @@
+export let duelOpponent: string | null = null;
 type Send = (type: string, payload: unknown) => void;
 let dialog: HTMLDialogElement | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -14,7 +15,9 @@ export function openDuelOffer(name:string,send:Send) {
   const slider=document.createElement("input");slider.type="range";slider.min="0";slider.max="10000";slider.value="0";slider.style.width="100%";slider.setAttribute("aria-label","Aposta em Tostões");slider.oninput=()=>amount.value=slider.value;amount.oninput=()=>slider.value=amount.value;d.append(slider);
   button(d,"Enviar desafio",()=>{const stake=Number(amount.value);if(!Number.isSafeInteger(stake)||stake<0||stake>1e9){amount.reportValidity();return;}send("duel_invite",{name,stake});close();});button(d,"Cancelar",close);
 }
-export function duelEvent(m:{id:string;state:string;from?:string;to?:string;stake?:number;recipient?:boolean;ms?:number;text?:string},send:Send) {
+export function duelEvent(m:{id:string;state:string;from?:string;to?:string;stake?:number;recipient?:boolean;ms?:number;text?:string;opponent?:string},send:Send) {
+  if(m.state==="active")duelOpponent=m.opponent??null;
+  if(m.state==="ended")duelOpponent=null;
   if(m.state==="pending") {
     const d=panel(m.recipient?`Duelo de ${m.from}`:`Convite para ${m.to}`),p=document.createElement("p");p.textContent=`Aposta de cada jogador: ${m.stake} Tostões. Equipamento alterado cancela o convite.`;d.append(p);
     const countdown=document.createElement("p"),end=Date.now()+25000;d.append(countdown);

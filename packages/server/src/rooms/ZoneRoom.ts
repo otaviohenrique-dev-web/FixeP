@@ -1803,7 +1803,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const a=this.state.players.get(d.a),b=this.state.players.get(d.b);
     if(!a||!b||this.t>=d.until||[a,b].some(p=>p.dead||p.traveling||p.trading||p.marketBusy||p.vaultBusy||p.inv.iron<d.stake)||this.duelGear(a)!==d.gearA||this.duelGear(b)!==d.gearB||dist(a.x,a.y,b.x,b.y)>12)return this.endDuel(q.id,"O convite deixou de ser válido.");
     d.active=true;d.until=this.t+180;
-    for(const sid of [d.a,d.b]) {const p=this.state.players.get(sid)!;this.breakShield(p);p.invulnUntil=0;this.clients.getById(sid)?.send("duel",{id:q.id,state:"active",text:"Duelo iniciado! Distância máxima: 20 tiles. Duração: 3 minutos.",ms:180000});}
+    for(const sid of [d.a,d.b]) {const p=this.state.players.get(sid)!;this.breakShield(p);p.invulnUntil=0;this.clients.getById(sid)?.send("duel",{id:q.id,state:"active",opponent:sid===d.a?d.b:d.a,text:"Duelo iniciado! Distância máxima: 20 tiles. Duração: 3 minutos.",ms:180000});}
   }
   private endDuel(id:string,text:string,winner?:string) {
     const d=this.duels.get(id);if(!d)return;this.duels.delete(id);
@@ -2753,6 +2753,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private updateEnemy(_id: string, e: Enemy, dt: number) {
     if(_id.startsWith("training_")) {
+      this.tickBurn(_id,e);
       e.st="idle";e.stunUntil=e.rootUntil=e.slowUntil=0;e.x=e.sx;e.y=e.sy;
       e.hp=Math.max(1,Math.min(e.maxHp,e.hp+(Number(_id.slice(9))>=3?-80:250)*dt));return;
     }

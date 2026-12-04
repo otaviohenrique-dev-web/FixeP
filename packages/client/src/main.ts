@@ -1,4 +1,4 @@
-import { duelEvent } from "./duel";
+import { duelEvent, duelOpponent } from "./duel";
 import { dummyTex } from "./townart";
 import { healBloom, healHalo, airVortex, judgement } from "./cleric-fx";
 import { arrowShape, arrowRain, pierceMuzzle, pierceTrail, trapSnap } from "./archer-fx";
@@ -1461,6 +1461,8 @@ class WorldScene extends Phaser.Scene {
     const me = this.me();
     if (!me) return { x: 0, y: 0 };
     if (a === "skill1" && this.cls === "cleric" && Number(me.qMode) === 1) { // Cura Focada: o jogador selecionado; no celular, o aliado mais ferido por perto; senão o próprio
+      const dummy=this.lockKey?.startsWith("e:training_")&&Number(this.lockKey.slice(11))>=3?this.state.enemies.get(this.lockKey.slice(2)):null;
+      if(dummy)return {x:dummy.x,y:dummy.y};
       const sel = this.selId ? this.state.players.get(this.selId) : undefined;
       if (sel && !sel.dead) return { x: sel.x, y: sel.y };
       if (this.touchMode) {
@@ -1514,10 +1516,10 @@ class WorldScene extends Phaser.Scene {
     const out: { key: string; x: number; y: number; r: number }[] = [];
     if (!me) return out;
     this.state.enemies.forEach((e: any, id: string) => { if (e.st !== "dead") out.push({ key: `e:${id}`, x: e.x, y: e.y, r: e.hp / Math.max(1, e.maxHp) }); });
-    if (me.pvp) {
+    if (me.pvp || duelOpponent) {
       const mine = String(me.party ?? "");
       this.state.players.forEach((p: any, id: string) => {
-        if (id === this.room.sessionId || p.dead || !p.pvp || (mine && p.party === mine)) return;
+        if (id === this.room.sessionId || p.dead || (id!==duelOpponent&&(!p.pvp || !!(mine && p.party === mine)))) return;
         out.push({ key: `p:${id}`, x: p.x, y: p.y, r: p.hp / Math.max(1, p.maxHp) });
       });
     }
