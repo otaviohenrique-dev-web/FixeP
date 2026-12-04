@@ -10,7 +10,7 @@ import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
-  type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent,
+  type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
   type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent,
 } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
@@ -25,6 +25,7 @@ import { modoQualidade } from "./quality";
 import { mountHud, type Hud } from "./hud";
 import { ehAdmin, gmVisivel, rotuloGm, indicadorGm } from "./gm/modo-deus";
 import { mountInventory, type InventoryUi } from "./inventory";
+import { mountInspect, type InspectUi } from "./inspect";
 import { sfx } from "./sfx";
 import { mountStats } from "./stats";
 import { mountJoystick } from "./touch";
@@ -133,6 +134,7 @@ class WorldScene extends Phaser.Scene {
   private pvpTag = new Map<string, string>(); // última marca de PvP aplicada ao nome de cada jogador
   private inv!: InventoryUi;
   private party!: PartyUi;
+  private inspect!: InspectUi;
   private sprites = new Map<string, ActorView>();
   private atlases = new Map<string, ActorAtlas>();
   private prevSt = new Map<string, string>();
@@ -404,6 +406,13 @@ class WorldScene extends Phaser.Scene {
     this.chatUi = chat;
     this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: String(this.me()?.name ?? ""), onFocus: (nome) => this.focarMembro(nome) });
     this.party.setTouch(this.touchMode);
+    this.inspect = mountInspect();
+    window.addEventListener("keydown", (e) => {
+      if (e.code !== "KeyY" || e.repeat || isTypingTarget() || this.chatUi.isTyping()) return;
+      if (this.inspect.isOpen()) { this.inspect.close(); return; }
+      const targetName = this.party.targetName();
+      if (targetName) this.room?.send(Msg.Inspect, { name: targetName });
+    });
     // painel de FPS e ping (canto superior direito; F3 liga/desliga)
     this.stats = mountStats({ sendPing: (t) => this.room?.send(Msg.Ping, { t }), game: this.game });
     this.input.on("wheel", (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.rodaZoom(dy)); // PC: zoom
@@ -628,12 +637,13 @@ class WorldScene extends Phaser.Scene {
     this.room.send(Msg.DicasSync, {}); // pede as dicas já vistas (C1.6)
     room.onMessage(Evt.Chat, (m: ChatEvent) => {
       this.chatUi.add(String(m.name), String(m.text), m.id === this.room.sessionId);
-      this.say(String(m.id), String(m.text)); // balão sobre a cabeça de quem falou
+      if (m.id !== "system") this.say(String(m.id), String(m.text)); // balão sobre a cabeça de quem falou (apenas jogadores)
     });
     room.onMessage(Evt.Party, (m: PartyEvent) => this.party.setParty(m));
     room.onMessage(Evt.PartyInvite, (m: PartyInviteEvent) => this.party.showInvite(m));
     room.onMessage(Evt.PartyInviteEnd, () => this.party.endInvite());
     room.onMessage(Evt.PartyChat, (m: PartyChatEvent) => this.chatUi.addGroup(String(m.name), String(m.text), String(m.name) === String(this.me()?.name)));
+    room.onMessage(Evt.Inspect, (m: InspectEvent) => this.inspect.open(m));
     room.send(Msg.PartySync, {});
     room.onMessage(Evt.Pong, (m: { t: number; online?: number }) => this.stats.onPong(m.t, m.online));
   }

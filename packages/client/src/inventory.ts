@@ -148,6 +148,7 @@ const CSS = `
 .iv-eqs svg{width:34px;height:34px;flex:none}
 .iv-ic{image-rendering:auto;object-fit:contain;flex:none;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}
 .iv-qty{position:absolute;right:3px;bottom:2px;font:700 10px/1 "Cinzel",Georgia,serif;text-shadow:0 1px 3px #000}
+.iv-rf{position:absolute;right:3px;top:2px;font:800 10px/1 "Cinzel",Georgia,serif;color:#ffd08a;text-shadow:0 1px 3px #000,0 0 4px rgba(0,0,0,.9);pointer-events:none}
 .iv-det{margin-top:10px;min-height:92px;padding:10px;border-radius:5px;background:rgba(6,12,20,.7);border:1px solid rgba(160,200,240,.2)}
 .iv-det h3{margin:0 0 2px;font:700 13px/1.2 "Cinzel",Georgia,serif}
 .iv-det p{margin:2px 0;font:400 12px/1.35 Georgia,serif;color:#9fc0e0}
@@ -458,7 +459,8 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     b.setAttribute("aria-pressed", String(sel?.kind === "equip" && sel.s === s));
     b.setAttribute("aria-label", def ? `${EQUIP_SLOT_NAME[s]}: ${def.name}` : `${EQUIP_SLOT_NAME[s]} vazio`);
     if (def) {
-      b.insertAdjacentHTML("afterbegin", icon(def));
+      const rf = snap.equipRf?.[s] ?? 0;
+      b.insertAdjacentHTML("afterbegin", `${icon(def)}${rf > 0 ? `<span class="iv-rf">+${rf}</span>` : ""}`);
       b.classList.add("full", ...pulse(def));
       b.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
       if (s === "weapon") b.classList.add("wglow", `w${RARITY_ORDER.indexOf(def.rarity)}`); // a arma brilha pela raridade: mais forte a cada nível
@@ -634,7 +636,8 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.setAttribute("aria-pressed", String(sel?.kind === "slot" && sel.i === i));
       b.setAttribute("aria-label", def ? `${def.name}${st!.qty > 1 ? ` x${st!.qty}` : ""}` : `Espaço vazio ${i + 1}`);
       if (def && st) {
-        b.innerHTML = `${icon(def)}${st.qty > 1 ? `<span class="iv-qty"></span>` : ""}`;
+        const rf = st.rf ?? 0;
+        b.innerHTML = `${icon(def)}${rf > 0 ? `<span class="iv-rf">+${rf}</span>` : ""}${st.qty > 1 ? `<span class="iv-qty"></span>` : ""}`;
         const q = b.querySelector(".iv-qty");
         if (q) q.textContent = String(st.qty);
         b.classList.add("full", ...pulse(def));
