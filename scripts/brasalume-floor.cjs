@@ -1,18 +1,30 @@
-// Run from repository root with Node 22+. Periodic stone field in isometric coordinates.
+// Run from repository root with Node 22+. Seamless stone, garden and arena sand.
 const {crc32,deflateSync}=require('node:zlib')
 const fs=require('node:fs')
-const data=Buffer.alloc(1025*184)
+const data=Buffer.alloc(1025*552)
 function random(a,b,c){
   let n=Math.imul(a+71,374761393)^Math.imul(b+19,668265263)^Math.imul(c+1,1274126177)
   n=Math.imul(n^(n>>>13),1274126177)
   return ((n^(n>>>16))>>>0)/4294967296
 }
-for(let id=0;id<16;id++){
+for(let id=0;id<48;id++){
+  const garden=id>=16&&id<32,sand=id>=32
   const coverage=new Uint8Array(64*23)
   for(let y=0;y<46;y++)for(let x=0;x<64;x++){
     const a=(x-31.5)/32,b=(y-22.5)/23
     if(Math.abs(a)+Math.abs(b)>1)continue
     coverage[(y%23)*64+(x+32*Math.floor(y/23))%64]++
+    if(garden||sand){
+      const grain=random(x%16,y%16,200+id%16)
+      const fleck=random(Math.floor(x/4),Math.floor(y/4),201)
+      const tone=grain*8-4
+      const grass=garden&&fleck>.72&&grain>.38
+      const rgb=sand
+        ? (fleck>.89?[133+tone,112+tone,79+tone]:[159+tone,137+tone,98+tone])
+        : (grass?[91+tone,103+tone,73+tone]:[119+tone,106+tone,83+tone])
+      data.set([Math.round(rgb[0]),Math.round(rgb[1]),Math.round(rgb[2]),255],(46*(id>>2)+y)*1025+1+4*(64*(id%4)+x))
+      continue
+    }
     // Fewer, larger stones keep the 64x46 pixel-art tile legible at game zoom.
     const u=(b+a+1)*2.35,v=(b-a+1)*2.35
     let first=Infinity,second=Infinity,tone,dx,dy,moss
@@ -43,6 +55,6 @@ function chunk(name,payload){
 }
 fs.writeFileSync('assets/tiles/brasalume_ground_tiles.png',Buffer.concat([
   Buffer.from('89504e470d0a1a0a','hex'),
-  chunk('IHDR',Buffer.concat([uint(256),uint(184),Buffer.from([8,6,0,0,0])])),
+  chunk('IHDR',Buffer.concat([uint(256),uint(552),Buffer.from([8,6,0,0,0])])),
   chunk('IDAT',deflateSync(data)),chunk('IEND',Buffer.alloc(0))
 ]))
