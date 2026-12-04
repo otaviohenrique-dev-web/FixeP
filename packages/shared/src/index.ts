@@ -22,6 +22,7 @@ export const Msg = {
   InvUnequip: "inv_unequip", // { slot: "weapon" | "armor" }
   InvUse: "inv_use", // { slot }
   InvDrop: "inv_drop", // { slot }: solta o item no chão (qualquer um pode pegar; quem soltou não o pega sozinho por alguns segundos)
+  InvDiscardGm: "inv_discard_gm", // { slot, confirm: true }: destrói um item vinculado ao GM sem criar drop ou moedas
   InvBreak: "inv_break", // { slot, confirm: true }: quebra (desmancha) um equipamento por tostões; de raro para cima o servidor exige confirm
   InvSort: "inv_sort", // {}: organiza a mochila (junta pilhas e ordena por tipo e raridade)
   Pickup: "pickup", // { id }: pega um item do chão (o servidor valida distância, dono e tempo de reserva; andar até o item também pega)

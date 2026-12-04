@@ -197,6 +197,7 @@ export interface InventorySnapshot {
   equipAf?: Partial<Record<EquipSlot, string[]>>; // afixos do que está equipado (ver afixos.ts)
   equipRf?: Partial<Record<EquipSlot, number>>; // nível de refino do que está equipado (ausente = +0)
   equipGm?: Partial<Record<EquipSlot, string[]>>; // gemas engastadas no que está equipado (ver engaste.ts)
+  equipGmv?: Partial<Record<EquipSlot, boolean>>; // equipamento vestido vinculado ao GM
   iron: number; // saldo de Tostões de Ferro
   obols: number; // saldo de Óbolos de Sangue
 }
