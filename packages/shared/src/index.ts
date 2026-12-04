@@ -84,6 +84,7 @@ export const Msg = {
   QuestSync: "quest_sync", // {}: pede o estado das quests (o cliente pede depois de registrar os receptores)
   DicaVista: "dica_vista", // { id }: o personagem viu esta dica (C1.6); o servidor valida o id e grava (uma vez por personagem)
   DicasSync: "dicas_sync", // {}: pede a lista de dicas já vistas (o cliente pede depois de registrar os receptores)
+  Inspect: "inspect", // { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
 } as const;
 
 /** Eventos enviados pelo servidor. */
@@ -129,6 +130,7 @@ export const Evt = {
   QuestDefs: "quest_defs", // QuestDefsEvent: definições das quests (nome, texto, objetivos, recompensa); vai ao pedir quest_sync
   DicasVistas: "dicas_vistas", // DicasVistasEvent: ids de dicas já vistas pelo personagem (ao entrar e a cada dicas_sync)
   Balance: "balance", // BalanceEvent: valores efetivos do balanceamento ao vivo (ao entrar e a cada mudança do admin)
+  Inspect: "inspect_res", // InspectEvent: equipamentos, IP e atributos de outro jogador
 } as const;
 
 // ------------------------------------------------------------ troca entre jogadores
@@ -171,6 +173,26 @@ export interface PvpEvent { s: "start" | "cancel" | "stop" | "on" | "off"; why?:
 export const CHAT_MAX_LEN = 200;
 export const TRADE_CHAT_MAX_LEN = 120; // chat privado da troca: mensagens curtas
 export interface ChatEvent { id: string; name: string; text: string }
+export interface InspectEvent {
+  name: string;
+  cls: CharClass;
+  level: number;
+  poder: number;
+  equip: Partial<Record<string, string>>;
+  equipAf?: Partial<Record<string, unknown[]>>;
+  equipRf?: Partial<Record<string, number>>;
+  equipGm?: Partial<Record<string, string[]>>;
+  stats: {
+    vida: number;
+    mana: number;
+    dano: number;
+    defesa: number;
+    critico: number;
+    velocidade: number;
+    alcance: number;
+    recarga: number;
+  };
+}
 
 export interface MoveToPayload {
   stop?: boolean; // true: para no ponto onde o personagem está AGORA, no servidor (ignora x e y)

@@ -34,6 +34,15 @@ export function jogadoresPorZona(): { zona: number; nome: string; jogadores: num
   return [...porZona.values()].sort((a, b) => a.zona - b.zona);
 }
 
+/** Anúncios de preparação para a grande evolução e migração para 3D */
+export const ANUNCIOS_3D: readonly string[] = [
+  "⚡ Os céus de FrixeP estão mudando! Uma enorme refatoração está em andamento com a grande migração para o mundo 3D. Preparem-se, heróis!",
+  "🔮 [Evolução 3D] Coleta de dados, estudo de sistemas e novas dimensões sendo forjadas nos bastidores: o futuro tridimensional de FrixeP está a caminho!",
+  "⚔️ [Aviso do Reino] Uma enorme transformação está por vir no reino. A era 3D de FrixeP está sendo construída... Mantenham suas lâminas afiadas!",
+  "✨ [FrixeP 3D] Grandes mudanças no horizonte! Estamos lapidando cada linha de código e geometria para elevar FrixeP a uma nova dimensão em 3D.",
+];
+const ANUNCIO_INTERVALO_MS = 5 * 60 * 1000; // a cada 5 minutos
+
 /** a conta está online agora (em alguma zona)? */
 export const contaOnline = (contaId: string): boolean => active.has(contaId);
 
@@ -131,7 +140,15 @@ export class ZoneRoom extends Room<ZoneState> {
   private soltarBalance?: () => void;
   private market!: Market;
   private saver?: ReturnType<typeof setInterval>;
+  private anuncioTimer?: ReturnType<typeof setInterval>;
+  private static anuncioIndex = 0;
   private zone!: ZoneDef;
+
+  private dispararAnuncio(customText?: string) {
+    const text = customText || ANUNCIOS_3D[ZoneRoom.anuncioIndex % ANUNCIOS_3D.length];
+    if (!customText) ZoneRoom.anuncioIndex++;
+    this.broadcast(Evt.Chat, { id: "system", name: "[FrixeP 3D]", text });
+  }
 
   onCreate(options: { repo: Repo; balance: Balanceamento }) {
     this.repo = options.repo;
@@ -147,6 +164,10 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.zoneId = zid;
     // salva o progresso pendente a cada 30 s (além de ao sair e ao subir de nível)
     this.saver = setInterval(() => void this.saveAll(), 30_000);
+    // transmite o anúncio de preparação para o 3D a cada 5 minutos
+    this.anuncioTimer = setInterval(() => {
+      if (this.state.players.size > 0) this.dispararAnuncio();
+    }, ANUNCIO_INTERVALO_MS);
     this.setPatchRate(1000 / TICK_RATE);
 
     expandSpawns(this.zone, mulGrupo).forEach((s, i) => {
@@ -296,6 +317,29 @@ export class ZoneRoom extends Room<ZoneState> {
       if (typeof p?.t === "number" && Number.isFinite(p.t)) client.send(Evt.Pong, { t: p.t, online: onlineCount() });
     });
     // chat da zona: o servidor limpa o texto, limita a taxa e usa o NOME DO PERSONAGEM (o cliente não manda nome)
+    this.onMessage(Msg.Inspect, (client, p: { name?: unknown }) => {
+      if (!this.allow(client)) return;
+      const targetName = typeof p?.name === "string" ? p.name.trim() : "";
+      if (!targetName) return;
+      let target: Player | undefined;
+      for (const pl of this.state.players.values()) {
+        if (pl.name === targetName) { target = pl; break; }
+      }
+      if (!target) return this.notify(client.sessionId, `Jogador "${targetName}" não está nesta zona.`);
+      const cls = this.classOf(target).id;
+      client.send(Evt.Inspect, {
+        name: target.name,
+        cls,
+        level: target.level,
+        poder: target.poder,
+        equip: { ...target.inv.equip },
+        equipAf: target.inv.equipAf ? { ...target.inv.equipAf } : undefined,
+        equipRf: target.inv.equipRf ? { ...target.inv.equipRf } : undefined,
+        equipGm: target.inv.equipGm ? { ...target.inv.equipGm } : undefined,
+        stats: statsDoPersonagem(cls, target.level, target.gear),
+      });
+    });
+
     this.onMessage(Msg.Chat, (client, p: { text?: unknown }) => {
       if (!this.allow(client)) return;
       // comandos de moderação (/silenciar, /banir, /desbanir, /denuncias) nunca vão ao chat
@@ -651,6 +695,10 @@ export class ZoneRoom extends Room<ZoneState> {
     if (!isAdmin(this.userIds.get(client.sessionId))) return this.notify(client.sessionId, "Comando reservado a administradores.");
     try {
       if (cmd.tipo === "uso") return this.notify(client.sessionId, cmd.texto);
+      if (cmd.tipo === "anuncio") {
+        this.dispararAnuncio(cmd.texto || undefined);
+        return this.notify(client.sessionId, "Anúncio de preparação 3D transmitido ao chat!");
+      }
       if (cmd.tipo === "denuncias") {
         const lista = await this.repo.denunciasAbertas();
         if (!lista.length) return this.notify(client.sessionId, "Nenhuma denúncia aberta.");
@@ -1440,6 +1488,7 @@ export class ZoneRoom extends Room<ZoneState> {
     liveRooms.delete(this);
     this.soltarBalance?.();
     clearInterval(this.saver);
+    if (this.anuncioTimer) clearInterval(this.anuncioTimer);
     await this.saveAll();
   }
 

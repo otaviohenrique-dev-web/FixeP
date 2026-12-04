@@ -33,6 +33,7 @@ export interface PartyUi {
   selectPlayer(t: MenuTarget): void;
   /** o jogador selecionado foi desfeito: some o cartão e o menu */
   clearTarget(): void;
+  targetName(): string | null;
   closeMenu(): void;
   setTouch(on: boolean): void;
   /** o jogador está em grupo, e é o líder? (o cliente só usa para habilitar botões; o servidor valida de verdade) */
@@ -441,7 +442,7 @@ export function mountParty(opts: PartyOptions): PartyUi {
         item("Trocar", send("trade_invite")),
       );
       // o que ainda não existe fica por último: no celular deitado o menu rola e as ações úteis têm de aparecer primeiro
-      menu.append(item("Ver Perfil", null, soon), item("Pedido de amizade", null, soon), item("Sussurrar", null, soon), item("Bloquear", null, soon));
+      menu.append(item("Inspecionar (Y)", send("inspect")), item("Pedido de amizade", null, soon), item("Sussurrar", null, soon), item("Bloquear", null, soon));
       menu.append(item("Denunciar", () => denunciar(t.name), undefined, true)); // sempre por último no menu do jogador
     }
     menu.classList.add("on");
@@ -503,6 +504,7 @@ export function mountParty(opts: PartyOptions): PartyUi {
       if (docked && menu.classList.contains("on")) openMenu(t, 0, 0, "dock"); // trocou de alvo com o menu aberto
     },
     clearTarget() { target = null; chip.classList.remove("on"); closeMenu(); },
+    targetName: () => target?.name ?? null,
     closeMenu,
     setTouch(on) { root.classList.toggle("touch", on); },
     state,
