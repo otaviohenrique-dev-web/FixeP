@@ -1,0 +1,31 @@
+{
+  "id": "contrato_5_espectros",
+  "nome": "Contrato: Vigília dos Mortos",
+  "texto": "Repetível. Abata 20 espectros nas Catacumbas.",
+  "nivelMin": 14,
+  "npc": "merchant",
+  "preRequisitos": [],
+  "repetivel": true,
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "wraith",
+      "qtd": 20,
+      "zona": 3
+    }
+  ],
+  "recompensa": {
+    "xp": 1200,
+    "ferro": 160,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 3
+      },
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 2
+      }
+    ]
+  }
+}

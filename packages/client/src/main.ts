@@ -770,7 +770,7 @@ class WorldScene extends Phaser.Scene {
       if (!d.npc) continue;
       const e = est.get(d.id);
       if (e === "pronta") entregar.push(d.npc);
-      else if (!e && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
+      else if ((!e || (e === "entregue" && d.repetivel)) && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
     }
     this.npcs?.setMarcas(entregar, aceitar);
   }

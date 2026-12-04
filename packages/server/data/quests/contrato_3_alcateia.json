@@ -1,0 +1,31 @@
+{
+  "id": "contrato_3_alcateia",
+  "nome": "Contrato: Alcateia",
+  "texto": "Repetível. Abata 15 lobos na Floresta Gélida.",
+  "nivelMin": 9,
+  "npc": "merchant",
+  "preRequisitos": [],
+  "repetivel": true,
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "wolf",
+      "qtd": 15,
+      "zona": 2
+    }
+  ],
+  "recompensa": {
+    "xp": 500,
+    "ferro": 70,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      },
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 1
+      }
+    ]
+  }
+}
