@@ -19,6 +19,7 @@ export interface TalentosUi {
   close(): void;
   toggle(): void;
   isOpen(): boolean;
+  refresh(): void;
 }
 
 interface TalentosOpts {
@@ -92,12 +93,11 @@ export function mountTalentos(opts: TalentosOpts): TalentosUi {
   document.body.append(back);
 
   let aberto = false;
-  let timer: number | undefined;
   let ramo: RamoIdx = 0; // aba escolhida (só o painel guarda; o estado de verdade é do servidor)
 
   function render() {
     const st = opts.estado();
-    const rolagem = (card.querySelector(".tl-body") as HTMLElement | null)?.scrollTop ?? 0; // o painel se redesenha a cada 700 ms: mantém a posição
+    const rolagem = (card.querySelector(".tl-body") as HTMLElement | null)?.scrollTop ?? 0;
     card.replaceChildren();
     const level = st?.level ?? 1;
     const esc: EscolhasTalentos = limparTalentos(st?.talentos, opts.cls, level);
@@ -149,7 +149,7 @@ export function mountTalentos(opts: TalentosOpts): TalentosUi {
       mais.title = pode.ok ? `Gastar 1 ponto em ${t.nome}` : pode.error;
       mais.setAttribute("aria-label", `Subir ${t.nome}`);
       if (pode.ok) { mais.style.position = "relative"; mais.append(criarPonto(false)); } // ponto verde pulsante no + que dá para usar
-      mais.addEventListener("click", () => { opts.subir(t.id); setTimeout(render, 250); });
+      mais.addEventListener("click", () => opts.subir(t.id));
       pe.append(mais);
       row.append(pe);
       lista.append(row);
@@ -166,7 +166,7 @@ export function mountTalentos(opts: TalentosOpts): TalentosUi {
     const reset = el("button", "tl-reset", `Resetar (${custo} tostões)`);
     reset.type = "button";
     reset.disabled = !cidade || gastos === 0;
-    reset.addEventListener("click", () => { opts.resetar(); setTimeout(render, 250); });
+    reset.addEventListener("click", () => opts.resetar());
     rodape.append(reset);
 
     card.append(topo, abas, corpo, rodape);
@@ -178,15 +178,12 @@ export function mountTalentos(opts: TalentosOpts): TalentosUi {
     aberto = true;
     back.classList.add("open");
     render();
-    timer = window.setInterval(render, 700); // acompanha o servidor (ponto gasto, nível, cidade)
     (card.querySelector(".qst-x") as HTMLElement | null)?.focus({ preventScroll: true });
   }
   function close() {
     if (!aberto) return;
     aberto = false;
     back.classList.remove("open");
-    if (timer !== undefined) window.clearInterval(timer);
-    timer = undefined;
   }
 
   back.addEventListener("click", (e) => { if (e.target === back) close(); });
@@ -196,5 +193,5 @@ export function mountTalentos(opts: TalentosOpts): TalentosUi {
     if (aberto) close(); else open();
   });
 
-  return { open, close, toggle: () => (aberto ? close() : open()), isOpen: () => aberto };
+  return { open, close, toggle: () => (aberto ? close() : open()), isOpen: () => aberto, refresh: () => { if (aberto) render(); } };
 }

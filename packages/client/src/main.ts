@@ -517,20 +517,34 @@ class WorldScene extends Phaser.Scene {
   /** receptores da sala atual (cada zona é uma sala): estado, eventos de combate, mochila, grupo e chat */
   private bindRoom(room: Room, zone: (typeof ZONES)[number]) {
     // colyseus.js 0.16: callbacks de coleção passam por getStateCallbacks
-    const $ = getStateCallbacks(this.room);
+    const $ = getStateCallbacks(room);
     const st = $(this.state);
+    const selfId = room.sessionId;
+    let stopPanelSync: (() => void)[] = [];
 
     st.players.onAdd((p: any, id: string) => {
-      const me = id === this.room.sessionId;
+      const me = id === selfId;
       const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me });
       const at = toScreen(p.x, p.y);
       view.obj.setPosition(at.sx, at.sy); // nasce na posição certa (sem deslizar desde a origem)
       this.sprites.set(`p:${id}`, view);
       this.levelTags.set(`p:${id}`, this.add.text(0, 0, String(Number(p.level) || 1), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: "#fff6dc", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
       this.labels.set(`p:${id}`, this.add.text(0, 0, rotuloGm(p.name, p), { fontSize: "11px", color: "#ddd", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
-      if (me) this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
+      if (me) {
+        this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
+        stopPanelSync.forEach((stop) => stop());
+        const player = $(p);
+        stopPanelSync = [
+          player.listen("level", () => { this.talentos.refresh(); this.variacoes.refresh(); }),
+          player.listen("talentos", () => this.talentos.refresh()),
+          player.listen("talentosResets", () => this.talentos.refresh()),
+          player.listen("variacoes", () => this.variacoes.refresh()),
+        ];
+        this.talentos.refresh();
+        this.variacoes.refresh();
+      }
     });
-    st.players.onRemove((_: any, id: string) => { this.dropSprite(`p:${id}`); if (id === this.room.sessionId) indicadorGm(false); });
+    st.players.onRemove((_: any, id: string) => { this.dropSprite(`p:${id}`); if (id === selfId) { stopPanelSync.forEach((stop) => stop()); stopPanelSync = []; indicadorGm(false); } });
 
     st.enemies.onAdd((e: any, id: string) => {
       const kd = enemyKind(String(e.kind));
