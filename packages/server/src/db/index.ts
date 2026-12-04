@@ -39,17 +39,19 @@ export function lerDatabaseCa(valor: string): string {
   }
 }
 
-function sslFor(url: string): pg.PoolConfig["ssl"] {
+/** Configura TLS do PostgreSQL. Em produção, uma CA explícita é obrigatória para validar o servidor. */
+export function sslForDatabase(url: string, env: NodeJS.ProcessEnv = process.env): pg.PoolConfig["ssl"] {
   const host = new URL(url).hostname;
   if (host === "localhost" || host === "127.0.0.1") return false;
-  const ca = process.env.DATABASE_CA; // certificado raiz do provedor (recomendado)
+  const ca = env.DATABASE_CA;
   if (ca) return { ca: lerDatabaseCa(ca), rejectUnauthorized: true };
-  console.warn("[db] DATABASE_CA não definido: TLS sem verificação de certificado. Defina DATABASE_CA em produção.");
+  if (env.NODE_ENV === "production") throw new Error("DATABASE_CA obrigatório em produção para validar o certificado do banco");
+  console.warn("[db] DATABASE_CA não definido: TLS sem verificação de certificado (somente fora de produção).");
   return { rejectUnauthorized: false };
 }
 
 async function openPostgres(url: string): Promise<Db> {
-  const pool = new pg.Pool({ connectionString: url, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, ssl: sslFor(url) });
+  const pool = new pg.Pool({ connectionString: url, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, ssl: sslForDatabase(url) });
   pool.on("error", (e) => console.error("[db] erro no pool:", e.message));
 
   // DB_SCHEMA (só para testes): usa um schema separado no mesmo banco, para os testes automatizados nunca
