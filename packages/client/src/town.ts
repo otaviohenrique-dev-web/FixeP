@@ -62,7 +62,7 @@ export interface TownLayer {
   chestPos: { x: number; y: number };
 }
 
-export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen, TILE_W: number, TILE_H: number): TownLayer {
+export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen, TILE_W: number, TILE_H: number, drawGround = true): TownLayer {
   const t0 = performance.now();
   scene.cameras.main.setBackgroundColor("#14101a");
   fxTextures(scene);
@@ -120,13 +120,13 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   const ox = (Hh + 4) * (TILE_W / 2), oy = 230;
   const gw = Math.ceil((W + Hh + 8) * (TILE_W / 2)), gh = Math.ceil(oy + (W + Hh + 3) * (TILE_H / 2) + 60);
   const groundKey = "town_ground_v2";
-  if (!scene.textures.exists(groundKey)) {
+  if (drawGround && !scene.textures.exists(groundKey)) {
     canvasTex(scene, groundKey, gw, gh, (c) => {
       c.translate(ox, oy);
       bakeGround(c, W, Hh, TILE_W, TILE_H, S, road, lamps, BRAZIERS);
     });
   }
-  scene.add.image(-ox, -oy, groundKey).setOrigin(0, 0).setDepth(-10);
+  if (drawGround) scene.add.image(-ox, -oy, groundKey).setOrigin(0, 0).setDepth(-10);
 
   // ---------------------------------------------------------------- casas
   const placed: Phaser.GameObjects.Image[] = [];
