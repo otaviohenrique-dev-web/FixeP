@@ -34,12 +34,16 @@ export function jogadoresPorZona(): { zona: number; nome: string; jogadores: num
   return [...porZona.values()].sort((a, b) => a.zona - b.zona);
 }
 
-/** Anúncios de preparação para a grande evolução e migração para 3D */
-export const ANUNCIOS_3D: readonly string[] = [
-  "⚡ Os céus de FrixeP estão mudando! Uma enorme refatoração está em andamento com a grande migração para o mundo 3D. Preparem-se, heróis!",
-  "🔮 [Evolução 3D] Coleta de dados, estudo de sistemas e novas dimensões sendo forjadas nos bastidores: o futuro tridimensional de FrixeP está a caminho!",
-  "⚔️ [Aviso do Reino] Uma enorme transformação está por vir no reino. A era 3D de FrixeP está sendo construída... Mantenham suas lâminas afiadas!",
-  "✨ [FrixeP 3D] Grandes mudanças no horizonte! Estamos lapidando cada linha de código e geometria para elevar FrixeP a uma nova dimensão em 3D.",
+/** Vislumbres do futuro de FrixeP Online; cada anúncio aparece separadamente durante a jogatina. */
+export const ANUNCIOS_ONLINE: readonly string[] = [
+  "🌿 Futuro de FrixeP Online: o Druida, curandeiro ligado à natureza, está entre as novas classes planejadas.",
+  "🔮 Bruxo e Necromante também estão nos planos de novas classes. Que caminhos sombrios você escolheria?",
+  "🐾 Companheiros de aventura! Pets estão entre as novidades previstas para acompanhar os heróis de FrixeP Online.",
+  "🐎 Montarias estão nos planos para as próximas jornadas. O mundo de FrixeP Online ainda vai crescer muito.",
+  "🗺️ Novas zonas de combate, maiores e cheias de caminhos, estão planejadas para expandir o mundo além dos mapas atuais.",
+  "⚒️ Minério, ervas e madeira: a coleta de recursos está prevista para alimentar novas aventuras e o Craft.",
+  "🗝️ Dungeons estão no horizonte! Prepare seu grupo para explorar desafios além das caçadas em campo aberto.",
+  "✨ A arte dos personagens, NPCs e monstros segue em evolução para dar uma identidade ainda mais forte ao mundo.",
 ];
 const ANUNCIO_INTERVALO_MS = 5 * 60 * 1000; // a cada 5 minutos
 
@@ -145,9 +149,9 @@ export class ZoneRoom extends Room<ZoneState> {
   private zone!: ZoneDef;
 
   private dispararAnuncio(customText?: string) {
-    const text = customText || ANUNCIOS_3D[ZoneRoom.anuncioIndex % ANUNCIOS_3D.length];
+    const text = customText || ANUNCIOS_ONLINE[ZoneRoom.anuncioIndex % ANUNCIOS_ONLINE.length];
     if (!customText) ZoneRoom.anuncioIndex++;
-    this.broadcast(Evt.Chat, { id: "system", name: "[FrixeP 3D]", text });
+    this.broadcast(Evt.Chat, { id: "system", name: "[FrixeP Online]", text });
   }
 
   onCreate(options: { repo: Repo; balance: Balanceamento }) {
@@ -164,7 +168,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.zoneId = zid;
     // salva o progresso pendente a cada 30 s (além de ao sair e ao subir de nível)
     this.saver = setInterval(() => void this.saveAll(), 30_000);
-    // transmite o anúncio de preparação para o 3D a cada 5 minutos
+    // transmite uma novidade futura de FrixeP Online a cada 5 minutos
     this.anuncioTimer = setInterval(() => {
       if (this.state.players.size > 0) this.dispararAnuncio();
     }, ANUNCIO_INTERVALO_MS);
@@ -708,7 +712,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (cmd.tipo === "uso") return this.notify(client.sessionId, cmd.texto);
       if (cmd.tipo === "anuncio") {
         this.dispararAnuncio(cmd.texto || undefined);
-        return this.notify(client.sessionId, "Anúncio de preparação 3D transmitido ao chat!");
+        return this.notify(client.sessionId, "Anúncio de FrixeP Online transmitido ao chat!");
       }
       if (cmd.tipo === "denuncias") {
         const lista = await this.repo.denunciasAbertas();
