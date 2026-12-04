@@ -166,6 +166,8 @@ class WorldScene extends Phaser.Scene {
   private ground!: GroundLayer;
   private npcs!: NpcLayer;
   private town: TownLayer | null = null;
+  private tmjFloorReady: Promise<boolean> | null = null;
+  private tmjFloorOrigin = { x: 0, y: 0 };
   private worldMap!: WorldMap;
   private vault!: VaultUi;
   private pendingVault = false; // clicou no baú longe: abre quando chegar perto
@@ -277,7 +279,7 @@ class WorldScene extends Phaser.Scene {
     this.resetWorld();
     T.mark("limpeza");
     this.loader.progress(0.15);
-    this.drawZoneMap(zone);
+    await this.drawZoneMap(zone);
     T.mark("mapa");
     this.loader.progress(0.35);
     this.artReady ??= this.loadArt();
@@ -664,15 +666,54 @@ class WorldScene extends Phaser.Scene {
 
 
   /** chão da zona: losangos 64x46 (iso.ts) em xadrez com variação por código, detalhes e borda do mapa */
-  private drawZoneMap(zone: (typeof ZONES)[number]) {
+  private async drawZoneMap(zone: (typeof ZONES)[number]) {
     const th = THEMES[zone.theme];
     this.cameras.main.setBackgroundColor(th.bg);
-    if (zone.theme === "town") this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H); // a cidade tem arte própria (praça, casas, luzes)
+    if (zone.theme === "town") {
+      const tmj = await this.drawTmjGround();
+      this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj); // adereços legados continuam até o mapa completo ser aprovado
+    }
     else this.drawGround(zone, th);
     this.gates = null;
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
     // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
     this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: ZONES[p.to].name, axis: gateAxis(zone, p), stone: zone.theme, glow: THEMES[ZONES[p.to].theme].portal })));
+  }
+
+  /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
+  private async drawTmjGround(): Promise<boolean> {
+    if (this.textures.exists("tmj_ground_brasalume")) {
+      this.add.image(-this.tmjFloorOrigin.x, -this.tmjFloorOrigin.y, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
+      return true;
+    }
+    this.tmjFloorReady ??= (async () => {
+      try {
+        const map = await fetch("/mapas/brasalume.tmj", { cache: "no-store" }).then((r) => r.ok ? r.json() : null) as { width?: number; height?: number; layers?: { name?: string; data?: number[] }[] } | null;
+        const layer = map?.layers?.find((l) => l.name === "chao");
+        if (!map?.width || !map.height || !layer?.data?.length) return false;
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = "/assets/tiles/brasalume_ground_tiles.png"; });
+        const ox = map.height * (TILE_W / 2) + 32, oy = 23;
+        this.tmjFloorOrigin = { x: ox, y: oy };
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil((map.width + map.height) * TILE_W / 2 + 64);
+        canvas.height = Math.ceil((map.width + map.height) * TILE_H / 2 + 46);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return false;
+        ctx.imageSmoothingEnabled = false;
+        for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+          const gid = layer.data[y * map.width + x] ?? 0;
+          if (!gid) continue;
+          const tx = (gid - 1) % 4, ty = Math.floor((gid - 1) / 4);
+          const sx = (x - y) * TILE_W / 2 + ox - TILE_W / 2;
+          const sy = (x + y) * TILE_H / 2 + oy - TILE_H / 2;
+          ctx.drawImage(image, tx * TILE_W, ty * TILE_H, TILE_W, TILE_H, sx, sy, TILE_W, TILE_H);
+        }
+        this.textures.addCanvas("tmj_ground_brasalume", canvas);
+        this.add.image(-ox, -oy, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
+        return true;
+      } catch (err) { console.warn("[tmj] piso de Brasalume indisponível, usando fallback", err); return false; }
+    })();
+    return this.tmjFloorReady;
   }
 
   /** o chão tem milhares de polígonos: é desenhado UMA vez numa textura (em cache por zona) e vira uma única imagem */
