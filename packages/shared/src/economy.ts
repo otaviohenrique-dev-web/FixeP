@@ -64,7 +64,7 @@ const npcPair = (mx: number, my: number, sx: number, sy: number, ax: number, ay:
 ];
 /** Os NPCs de ofício ficam só na cidade segura (zona 4), na praça: comerciante à esquerda da fonte, ferreira à direita. */
 export const ZONE_NPCS: Record<number, NpcDef[]> = {
-  4: npcPair(18, 18, 34, 20, 18, 10),
+  4: npcPair(18, 18, 34, 20, 18, 13),
 };
 export const zoneNpcs = (zoneId: number): NpcDef[] => ZONE_NPCS[zoneId] ?? [];
 

@@ -1,4 +1,4 @@
-import { BRASALUME_DUMMIES } from "@frixep/shared";
+import { BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
@@ -176,7 +176,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.setState(new ZoneState());
     if(zid===HUB_ZONE) for(const d of BRASALUME_DUMMIES) {
       const e=new Enemy();e.kind="skeleton";e.x=e.sx=d.x;e.y=e.sy=d.y;e.level=1;
-      e.maxHp=10000;e.hp=d.heal?2000:10000;this.state.enemies.set(d.id,e);
+      e.maxHp=10000;e.hp=d.heal?Math.ceil(e.maxHp*TRAINING_HP_FLOOR):e.maxHp;this.state.enemies.set(d.id,e);
     }
     this.state.zoneId = zid;
     // salva o progresso pendente a cada 30 s (além de ao sair e ao subir de nível)
@@ -2355,7 +2355,9 @@ export class ZoneRoom extends Room<ZoneState> {
   /** Bloqueia só a REGENERAÇÃO AUTOMÁTICA em repouso: apanhou há pouco, ou algum inimigo vivo está focando este jogador. Poções, habilidades de cura e aliados não passam por aqui. */
   private healDummy(id:string,amount:number,by:string) {
     const e=this.state.enemies.get(id);if(!e)return;
+    if(!BRASALUME_DUMMIES.some(d=>d.id===id&&d.heal)||amount<=0)return;
     const healed=Math.min(amount,e.maxHp-e.hp);e.hp+=healed;
+    e.trainingTotal+=healed;e.lastHurt=this.t;
     this.broadcast(Evt.Heal,{id,amount:healed,x:e.x,y:e.y,by});
   }
 
@@ -2497,12 +2499,8 @@ export class ZoneRoom extends Room<ZoneState> {
   // ------------------------------------------------------------------ dano e recompensas
   private damageEnemy(by: string, eid: string, e: Enemy, baseDmg: number, refl = false) {
     if (e.st === "dead") return;
-    if(eid.startsWith("training_")) {
-      const d=BRASALUME_DUMMIES.find(d=>d.id===eid);
-      if(!d||d.heal) return;
-      const dmg=Math.max(1,Math.round(baseDmg));e.hp=Math.max(1,e.hp-dmg);
-      this.broadcast(Evt.Hit,{k:"e",id:eid,dmg,crit:false,x:e.x,y:e.y,by});return;
-    }
+    const training=BRASALUME_DUMMIES.find(d=>d.id===eid);
+    if(training?.heal)return;
     if (this.t < e.shredUntil) baseDmg *= 1 + e.shredPct; // armadura quebrada: toda fonte de dano ganha o bônus
     // afixos de quem bate (o reflexo e o dano de inimigos não usam os afixos de quem está por perto)
     const attG = refl ? undefined : this.state.players.get(by)?.gear;
@@ -2514,6 +2512,11 @@ export class ZoneRoom extends Room<ZoneState> {
     const crit = !refl && !fixo && Math.random() < this.critChance(by);
     const variance = fixo ? 1 : 1 + (Math.random() * 2 - 1) * DAMAGE_VARIANCE;
     const dmg = Math.max(1, Math.round(baseDmg * variance * (crit ? CRIT.mult + (attG?.af.critDmg ?? 0) / 100 : 1)));
+    if(training) {
+      e.hp=Math.max(Math.ceil(e.maxHp*TRAINING_HP_FLOOR),e.hp-dmg);
+      e.trainingTotal+=dmg;e.lastHurt=this.t;
+      this.broadcast(Evt.Hit,{k:"e",id:eid,dmg,crit,x:e.x,y:e.y,by});return;
+    }
     const shown = Math.min(dmg, e.hp);
     e.hp = Math.max(0, e.hp - dmg);
     e.contrib.set(by, (e.contrib.get(by) ?? 0) + shown); // o dano real define a elegibilidade a XP e loot
@@ -2758,7 +2761,12 @@ export class ZoneRoom extends Room<ZoneState> {
     if(_id.startsWith("training_")) {
       this.tickBurn(_id,e);
       e.st="idle";e.stunUntil=e.rootUntil=e.slowUntil=0;e.x=e.sx;e.y=e.sy;
-      e.hp=Math.max(1,Math.min(e.maxHp,e.hp+(Number(_id.slice(9))>=3?-80:250)*dt));return;
+      if(this.t-e.lastHurt>=TRAINING_RESET_S) {
+        const heal=BRASALUME_DUMMIES.find(d=>d.id===_id)?.heal;
+        e.hp=heal?Math.ceil(e.maxHp*TRAINING_HP_FLOOR):e.maxHp;
+        e.trainingTotal=0;e.burnUntil=0;e.burning=false;
+      }
+      return;
     }
     if (e.st === "dead") {
       e.burning = false; // morto: a queimadura apaga (ela não renova depois da morte)

@@ -1971,10 +1971,15 @@ class WorldScene extends Phaser.Scene {
     });
     st.enemies.forEach((e: any, id: string) => {
       const key = `e:${id}`;
+      if(id.startsWith("training_")) {
+        const heal=Number(id.slice(9))>=3;
+        const text=`${heal?"Boneco de cura":"Boneco de treino"} • ${Math.round(e.hp/e.maxHp*100)}%\nCombo: ${Number(e.trainingTotal)||0}`;
+        const label=this.labels.get(key);if(label&&label.text!==text)label.setText(text);
+      }
       // o golpe cai quando o aviso (windup) termina: dispara a animação de ataque nessa virada
       if (this.prevSt.get(key) === "windup" && e.st === "recover") this.sprites.get(key)?.trigger("attack", time);
       this.prevSt.set(key, e.st);
-      place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: "enemy" });
+      place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: id.startsWith("training_")&&Number(id.slice(9))>=3?"ally":"enemy" });
     });
 
     const me = this.me();

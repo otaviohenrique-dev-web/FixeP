@@ -97,3 +97,7 @@ export const inBrasalumeArena = (x:number,y:number) => x>=78&&x<=107&&y>=36&&y<=
 export const BRASALUME_DUMMIES = Array.from({length:6},(_,i)=>({
  id:`training_${i}`,x:101,y:41+i*2,heal:i>=3
 }));
+
+/** Pausa entre combos; bonecos de cura reiniciam com o mesmo piso dos de dano. */
+export const TRAINING_RESET_S = 5;
+export const TRAINING_HP_FLOOR = 0.05;

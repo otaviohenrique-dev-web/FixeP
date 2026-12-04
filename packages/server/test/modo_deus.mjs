@@ -22,7 +22,7 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`);
 };
 const rnd = () => Math.random().toString(10).slice(2, 7);
-const AUCTIONEER = { x: 18, y: 10 }; // leiloeiro da zona 4 (shared/src/economy.ts)
+const AUCTIONEER = { x: 18, y: 13 }; // leiloeiro da zona 4 (shared/src/economy.ts)
 
 // chamada à API do painel: token do jogo sempre; token do painel quando houver
 async function api(metodo, caminho, { token, painel, corpo } = {}) {
