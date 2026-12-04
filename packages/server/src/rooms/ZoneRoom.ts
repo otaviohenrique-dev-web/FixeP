@@ -149,7 +149,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private anuncioTimer?: ReturnType<typeof setInterval>;
   private static anuncioIndex = 0;
   private zone!: ZoneDef;
-  private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;gearA:string;gearB:string}>();
+  private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;cx:number;cy:number;gearA:string;gearB:string}>();
   private duelSeq=0;
   private mapaCidade: MapaParseadoFrixeP | null = null;
 
@@ -1791,7 +1791,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if(typeof stake!=="number"||!Number.isSafeInteger(stake)||stake<0||stake>1000000000)return;
     if(this.duelFor(c.sessionId)||this.duelFor(bid)||[a,b].some(p=>p.dead||p.traveling||p.gm||p.gmUsado||p.trading||p.marketBusy||p.vaultBusy)||dist(a.x,a.y,b.x,b.y)>12)return this.notify(c.sessionId,"Duelo indisponível. Aproxime-se e termine outras operações.");
     if(a.inv.iron<stake||b.inv.iron<stake)return this.notify(c.sessionId,"Os dois precisam ter os Tostões da aposta.");
-    const id=String(++this.duelSeq),d={a:c.sessionId,b:bid,stake,until:this.t+25,active:false,gearA:this.duelGear(a),gearB:this.duelGear(b)};
+    const id=String(++this.duelSeq),d={a:c.sessionId,b:bid,stake,until:this.t+25,active:false,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,gearA:this.duelGear(a),gearB:this.duelGear(b)};
     this.duels.set(id,d);
     for(const sid of [d.a,d.b])this.clients.getById(sid)?.send("duel",{id,state:"pending",from:a.name,to:b.name,stake,recipient:sid===d.b,ms:25000});
   }
@@ -1803,7 +1803,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const a=this.state.players.get(d.a),b=this.state.players.get(d.b);
     if(!a||!b||this.t>=d.until||[a,b].some(p=>p.dead||p.traveling||p.trading||p.marketBusy||p.vaultBusy||p.inv.iron<d.stake)||this.duelGear(a)!==d.gearA||this.duelGear(b)!==d.gearB||dist(a.x,a.y,b.x,b.y)>12)return this.endDuel(q.id,"O convite deixou de ser válido.");
     d.active=true;d.until=this.t+180;
-    for(const sid of [d.a,d.b]) {const p=this.state.players.get(sid)!;this.breakShield(p);p.invulnUntil=0;this.clients.getById(sid)?.send("duel",{id:q.id,state:"active",opponent:sid===d.a?d.b:d.a,text:"Duelo iniciado! Distância máxima: 20 tiles. Duração: 3 minutos.",ms:180000});}
+    for(const sid of [d.a,d.b]) {const p=this.state.players.get(sid)!;this.breakShield(p);p.invulnUntil=0;this.clients.getById(sid)?.send("duel",{id:q.id,state:"active",opponent:sid===d.a?d.b:d.a,text:"Duelo iniciado! Sair do raio de 20 tiles conta como derrota. Duração: 3 minutos.",ms:180000});}
   }
   private endDuel(id:string,text:string,winner?:string) {
     const d=this.duels.get(id);if(!d)return;this.duels.delete(id);
@@ -1828,7 +1828,10 @@ export class ZoneRoom extends Room<ZoneState> {
       const a=this.state.players.get(d.a),b=this.state.players.get(d.b);
       if(!a||!b||this.t>=d.until){this.endDuel(id,"Duelo encerrado pelo tempo limite, sem aposta transferida.");continue;}
       if(this.duelGear(a)!==d.gearA||this.duelGear(b)!==d.gearB)this.endDuel(id,"Convite cancelado: equipamento ou build alterado.");
-      else if(d.active&&dist(a.x,a.y,b.x,b.y)>20)this.endDuel(id,"Duelo encerrado: jogadores se afastaram, sem aposta transferida.");
+      else if(d.active) {
+        const da=dist(a.x,a.y,d.cx,d.cy),db=dist(b.x,b.y,d.cx,d.cy);
+        if(Math.max(da,db)>20)this.endDuel(id,"Saída da área de duelo: vitória do adversário.",da>db?d.b:d.a);
+      }
     }
   }
 
