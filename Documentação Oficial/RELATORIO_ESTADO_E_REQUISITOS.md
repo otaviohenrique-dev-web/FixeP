@@ -88,7 +88,7 @@ Para colocar o jogo em produção sólida e escalável sem retrabalho, a execuç
 
 ### Fase 2: Pipeline de Mapas 2.5D (Tiled) e Substituição do Legado
 *Objetivo: Sair dos mapas provisórios de código e habilitar o mundo real do jogo.*
-- [ ] **REQ-2.1 (Fechamento de Design - `ZONAS.md`):** Definir números oficiais por zona: densidade de mobs, quantidade de dungeons, eventos e nós de coleta.
+- [x] **REQ-2.1 (Fechamento de Design - `ZONAS.md`):** Números oficiais por zona registrados em `docs/ZONAS.md`, incluindo estado atual, alvo de mobs em mapas 240×240, dungeons, eventos e nós de coleta.
 - [ ] **REQ-2.2 (Preview de Mapas):** Criar página/ferramenta isolada de preview para arquivos `.tmj` com a câmera 45° (`64x46`) e iluminação do jogo.
 - [ ] **REQ-2.3 (Loader `.tmj`):** Implementar leitura de camadas (`chao`, `decoracao`, `colisao`, `objetos`, `pontos`) no cliente e validação de colisão/spawns no servidor.
 - [ ] **REQ-2.4 (Nova Brasalume):** Montar e aprovar o mapa de Brasalume no Tiled e **remover o código legado** (`town.ts` e `townart.ts`).
