@@ -71,12 +71,61 @@ function selectScreen(token: string, lista: CharacterInfo[], max: number): Promi
     if (lista.length < max) {
       s.button(`Criar personagem (${lista.length} de ${max})`, "+", false, () => { sair(); void createScreen(token, () => ensureCharacter(token)).then(resolve); });
     }
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "fc-link";
+    del.textContent = "Excluir um personagem";
+    del.onclick = () => { sair(); void deleteScreen(token, lista).then(() => ensureCharacter(token)).then(resolve); };
+    s.panel.insertBefore(del, s.msg);
     const out = document.createElement("button");
     out.type = "button";
     out.className = "fc-link";
     out.textContent = "Voltar ao login";
     out.onclick = () => logout();
     s.panel.insertBefore(out, s.msg);
+  });
+}
+
+/** Exclusão: escolhe o personagem e digita o nome dele para confirmar. Resolve ao excluir ou ao voltar. */
+function deleteScreen(token: string, lista: CharacterInfo[]): Promise<void> {
+  return new Promise((resolve) => {
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    document.head.append(style);
+    const s = mountScreen("Excluir personagem", "É definitivo: nível, itens, baú, missões e anúncios do leilão se perdem.");
+    const sair = () => { s.destroy(); style.remove(); resolve(); };
+    let alvo: CharacterInfo | null = null;
+    const input = document.createElement("input");
+    input.className = "fc-input";
+    input.maxLength = NAME_MAX;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = "Escolha acima";
+    input.setAttribute("aria-label", "Nome do personagem a excluir");
+    for (const c of lista) {
+      s.button(`${escHtml(c.name)} · nível ${c.level}`, "&#10022;", false, () => {
+        alvo = c;
+        input.value = "";
+        input.placeholder = `Digite: ${c.name}`;
+        s.setMessage(`Para excluir, digite o nome ${c.name}.`);
+        input.focus();
+      });
+    }
+    s.panel.insertBefore(input, s.msg);
+    s.button("Excluir para sempre", "&#10005;", false, async () => {
+      if (!alvo) return s.setMessage("Escolha um personagem.");
+      if (input.value.trim() !== alvo.name) return s.setMessage(`Digite exatamente: ${alvo.name}`);
+      try {
+        const res = await fetch(`${apiUrl}/api/character/excluir`, { method: "POST", headers: authHeaders(token), body: JSON.stringify({ id: alvo.id, nome: alvo.name }) });
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 401) return logout();
+        if (!res.ok) return s.setMessage(body.error ?? "Não foi possível excluir.");
+        sair();
+      } catch {
+        s.setMessage("Servidor indisponível. Tente novamente.");
+      }
+    });
+    s.button("Voltar", "&#8249;", true, sair);
   });
 }
 
