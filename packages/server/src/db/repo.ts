@@ -179,6 +179,13 @@ export class Repo {
     }
   }
 
+  /** Exclui o personagem da própria conta; o nome digitado tem de ser igual. Mochila, baú, quests e anúncios saem em cascata. */
+  async deleteCharacter(accountId: string, charId: string, name: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ id: string }>(
+      "delete from characters where account_id = $1 and id::text = $2 and name = $3 returning id", [accountId, charId, name]);
+    return rows.length === 1;
+  }
+
   async saveProgress(charId: string, level: number, xp: number): Promise<void> {
     await this.db.query("update characters set level = $2, xp = $3, updated_at = now() where id = $1", [charId, level, xp]);
   }
