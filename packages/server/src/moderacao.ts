@@ -41,6 +41,7 @@ export type ComandoAdmin =
   | { tipo: "banir"; nome: string; motivo: string }
   | { tipo: "desbanir"; nome: string }
   | { tipo: "denuncias" }
+  | { tipo: "anuncio"; texto: string }
   | { tipo: "uso"; texto: string };
 
 /** lê o nome do alvo: "Nome" entre aspas (aceita espaços) ou a primeira palavra */
@@ -56,11 +57,12 @@ function lerNome(s: string): { nome: string; resto: string } | null {
 
 /** interpreta um comando de admin; null = não é comando de admin (texto de chat comum) */
 export function parseComandoAdmin(text: string): ComandoAdmin | null {
-  const m = /^\/(silenciar|banir|desbanir|denuncias)(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  const m = /^\/(silenciar|banir|desbanir|denuncias|anuncio|3d)(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if (!m) return null;
   const cmd = m[1].toLowerCase();
   const resto = (m[2] ?? "").trim();
   if (cmd === "denuncias") return { tipo: "denuncias" };
+  if (cmd === "anuncio" || cmd === "3d") return { tipo: "anuncio", texto: resto };
   const alvo = lerNome(resto);
   if (!alvo) return { tipo: "uso", texto: `Use: /${cmd} ${cmd === "silenciar" ? "<nome> <minutos> [motivo]" : cmd === "banir" ? "<nome> [motivo]" : "<nome>"} (nome com espaços: entre aspas)` };
   if (cmd === "desbanir") return { tipo: "desbanir", nome: alvo.nome };
