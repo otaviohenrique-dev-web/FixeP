@@ -710,6 +710,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     }
     const acts = document.createElement("div");
     acts.className = "iv-acts";
+    const gmVinculado = sel.kind === "slot" ? !!snap.inv[sel.i]?.gmv : !!snap.equipGmv?.[sel.s];
     const mk = (label: string, danger: boolean, fn: () => void) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -722,16 +723,21 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       const i = sel.i;
       if (def.kind === "potion") mk("Usar", false, () => opts.send(Msg.InvUse, { slot: i }));
       else mk("Equipar", false, () => { opts.send(Msg.InvEquip, { slot: i }); });
-      if (def.kind !== "potion" && opts.onBreak) mk(`Quebrar (+${breakValue(def.id) * snap.inv[i]!.qty})`, true, () => opts.onBreak!(i)); // abre o diálogo de confirmação
-      mk(confirmDrop ? "Confirmar?" : "Soltar", true, () => {
+      if (!gmVinculado && def.kind !== "potion" && opts.onBreak) mk(`Quebrar (+${breakValue(def.id) * snap.inv[i]!.qty})`, true, () => opts.onBreak!(i)); // abre o diálogo de confirmação
+      mk(confirmDrop ? (gmVinculado ? "Confirmar descarte?" : "Confirmar?") : (gmVinculado ? "Descartar item GM" : "Soltar"), true, () => {
         if (!confirmDrop) { confirmDrop = true; renderDetail(); return; }
         confirmDrop = false;
         sel = null;
-        opts.send(Msg.InvDrop, { slot: i });
+        opts.send(gmVinculado ? Msg.InvDiscardGm : Msg.InvDrop, { slot: i, confirm: true });
       });
     } else {
       const s = sel.s;
       mk("Desequipar", false, () => { sel = null; opts.send(Msg.InvUnequip, { slot: s }); });
+      if (gmVinculado) mk(confirmDrop ? "Confirmar descarte?" : "Descartar item GM", true, () => {
+        if (!confirmDrop) { confirmDrop = true; renderDetail(); return; }
+        confirmDrop = false; sel = null;
+        opts.send(Msg.InvDiscardGm, { slot: s, confirm: true });
+      });
     }
     detEl.append(acts);
   }

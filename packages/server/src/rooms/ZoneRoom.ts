@@ -66,7 +66,7 @@ import { isAdmin, parseComandoAdmin, type ComandoAdmin, sancaoEmCache, guardarSa
 import { travasAtivas, velocidadeValida, validarItemGm, bloqueioGm } from "../gm/modoDeus.js";
 import { GM_VEL_MIN, GM_VEL_MAX, MAX_COINS } from "@frixep/shared";
 import { Market } from "../game/market.js";
-import { snapshot, addItem, equipFromSlot, unequip, dropSlot, consumeOne, bonuses, validSlot, sortInventory, type Inventory } from "../game/inventory.js";
+import { snapshot, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, validSlot, sortInventory, type Inventory } from "../game/inventory.js";
 import { rollMobLoot, rollChestLoot, econTest, type Drop } from "../game/loot.js";
 import { craftItem } from "../game/craft.js";
 import { refinarItem } from "../game/refino.js";
@@ -259,6 +259,7 @@ export class ZoneRoom extends Room<ZoneState> {
       this.tryPickup(client.sessionId, pl, p.id, g);
     });
     this.onMessage(Msg.InvDrop, (client, p: { slot?: unknown }) => this.invOp(client, (pl) => this.dropToGround(client.sessionId, pl, p?.slot)));
+    this.onMessage(Msg.InvDiscardGm, (client, p: { slot?: unknown; confirm?: unknown }) => this.invOp(client, (pl) => discardGmItem(pl.inv, p?.slot, p?.confirm)));
     this.onMessage(Msg.InvBreak, (client, p: { slot?: unknown; confirm?: unknown }) => this.econOp(client, null, null, (pl) => {
       const r = breakSlot(pl.inv, p?.slot, p?.confirm);
       return r.ok ? { ok: true, msg: `${r.name} desmanchado: +${r.gain} Tostões.` } : r;
