@@ -1,3 +1,4 @@
+import { arrowShape, arrowRain, pierceMuzzle, pierceTrail, trapSnap } from "./archer-fx";
 import { mountWorldMap, type WorldMap } from "./worldmap";
 import { viewSize } from "./viewport";
 import { registerPwa } from "./pwa";
@@ -150,7 +151,7 @@ class WorldScene extends Phaser.Scene {
   private joyMoving = false;
   private deadUntil = 0;
   private cls: CharClass = "warrior";
-  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; obj: Phaser.GameObjects.Shape }>();
+  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; pierce?: boolean; obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics }>();
   private traps = new Map<string, Phaser.GameObjects.Shape[]>();
   private zoneId = 1;
   private tutorial!: TutorialUi; // bandeira do tutorial (C1.4)
@@ -1040,13 +1041,16 @@ class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- projéteis, armadilhas e cura
   private onProj(m: ProjEvent) {
     const color = m.look === "pierce" ? 0x9fe39f : m.look === "bolt" ? 0xfff2a8 : m.look === "fire" ? 0xff7a2a : m.look === "arcane" ? 0xb58cff : 0xe8d9a0;
-    const obj: Phaser.GameObjects.Shape =
+    const arrow = m.look !== "bolt" && m.look !== "arcane" && m.look !== "fire";
+    const pierce = m.look === "pierce";
+    const obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics =
       m.look === "bolt" || m.look === "arcane" || m.look === "fire"
         ? this.add.circle(0, 0, m.look === "fire" ? 10 : 6, color).setBlendMode(Phaser.BlendModes.ADD)
-        : this.add.ellipse(0, 0, m.look === "pierce" ? 26 : 18, m.look === "pierce" ? 6 : 4, color);
+        : arrowShape(this, pierce ? 46 : 26, pierce ? 0xffffff : 0xdfe6ee, pierce ? color : undefined);
     const d = dirScreen(m.dir);
+    if (arrow && pierce) { const o = toScreen(m.x, m.y); pierceMuzzle(this, o.sx, o.sy - 22, Math.atan2(d.y, d.x)); }
     obj.setRotation(Math.atan2(d.y, d.x)).setDepth(1e5);
-    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj });
+    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce });
   }
 
   private onProjEnd(m: ProjEndEvent) {
@@ -1078,6 +1082,7 @@ class WorldScene extends Phaser.Scene {
     parts?.forEach((o) => o.destroy());
     this.traps.delete(m.id);
     if (m.s === "boom") {
+      trapSnap(this, sx, sy, m.r * ELL_W, m.r * ELL_H, this.emitters.gold);
       this.ring(m.x, m.y, m.r, 0xffa040, 380, 0.2);
       this.emitters.orange.explode(26, sx, sy);
       this.cameras.main.shake(120, 0.004);
@@ -1181,16 +1186,10 @@ class WorldScene extends Phaser.Scene {
         } });
         break;
       }
-      case "arrows": {
-        const n = Math.round(5 + r * 3);
-        for (let i = 0; i < n; i++) {
-          const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
-          const tx = sx + Math.cos(a) * d * ELL_W / 2, ty = sy + Math.sin(a) * d * ELL_H / 2;
-          const delay = Math.random() * ms * 0.5, dur = ms * 0.5;
-          fall(tx + 90, ty - 330, tx, ty, delay, dur, () => this.add.ellipse(0, 0, 3, 24, 0xe8d9a0).setRotation(0.25), () => this.emitters.gold.explode(3, tx, ty));
-        }
+      case "arrows": // r > 3 = Salva Final
+        arrowRain(this, sx, sy, r * ELL_W, r * ELL_H, ms, r > 3, this.emitters.gold);
+        this.time.delayedCall(ms, () => sfx.boom());
         break;
-      }
       case "chains": { // correntes e raízes brotam do chão na área quando o servidor aplica o efeito
         ground(0x6a8a5a, 0.5);
         this.time.delayedCall(ms, () => {
@@ -1786,6 +1785,7 @@ class WorldScene extends Phaser.Scene {
       pr.left -= step;
       const { sx, sy } = toScreen(pr.x, pr.y);
       pr.obj.setPosition(sx, sy - 10);
+      if (pr.pierce) pierceTrail(this, sx, sy - 10, pr.obj.rotation);
       if (pr.left <= 0.001) { pr.obj.destroy(); this.projs.delete(id); }
     }
 
