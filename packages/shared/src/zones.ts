@@ -146,7 +146,7 @@ export const ZONES: Record<number, ZoneDef> = {
     boss: { kind: "crypt_lord", name: "Soberano das Catacumbas", x: 36, y: 8, level: 21, respawnS: 600, chest: { count: 3, min: "rare", weights: { uncommon: 25, rare: 75 } } },
   },
   4: {
-    id: 4, name: "Cidade de Brasalume", theme: "town", w: 48, h: 48,
+    id: 4, name: "Cidade de Brasalume", theme: "town", w: 120, h: 120,
     spawn: { x: 24, y: 30 },
     // a cidade tem UM só portão (norte, na muralha) e ele leva ao mapa-mundo: cada zona nova entra na lista do mapa, sem abrir portais novos na cidade.
     // chegando de qualquer zona de combate o jogador aparece logo dentro do portão (fora do raio dele)
