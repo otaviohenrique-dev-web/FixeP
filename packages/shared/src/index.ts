@@ -1,5 +1,5 @@
 import { ZONES, type EnemyKind } from "./zones";
-import type { Rarity } from "./items";
+import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
 export * from "./diario";
 export * from "./dicas";
@@ -182,7 +182,7 @@ export interface InspectEvent {
   cls: CharClass;
   level: number;
   poder: number;
-  equip: Partial<Record<string, string>>;
+  equip: Partial<Record<EquipSlot, string | null>>;
   equipAf?: Partial<Record<string, unknown[]>>;
   equipRf?: Partial<Record<string, number>>;
   equipGm?: Partial<Record<string, string[]>>;

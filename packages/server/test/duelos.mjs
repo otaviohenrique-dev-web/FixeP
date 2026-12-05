@@ -21,6 +21,11 @@ try {
  a.r.send("duel_invite",{name:`  ${b.name.toUpperCase()}  `,stake:0});
  await until(()=>a.events.some(e=>e.state==="pending")&&b.events.some(e=>e.state==="pending"));
  const invite=b.events.find(e=>e.state==="pending");assert.equal(invite.recipient,true);assert.equal(invite.from,a.name);assert.equal(invite.to,b.name);assert.equal(invite.stake,0);
+ assert.equal(invite.challenger.name,a.name);assert.equal(invite.challenger.cls,"warrior");
+ assert.equal(invite.challenger.poder,a.r.state.players.get(a.r.sessionId).poder);
+ let inspected;a.r.onMessage("inspect_res",m=>inspected=m);a.r.send("inspect",{name:a.name});await until(()=>inspected);
+ assert.deepEqual(invite.challenger,inspected);
+ assert.equal(a.events.find(e=>e.state==="pending").challenger,undefined);
  assert.equal(a.events.find(e=>e.state==="pending").recipient,false);assert.equal(observer.events.length,0);
  observer.r.send("duel_reply",{id:invite.id,accept:true});await sleep(150);assert.ok(!b.events.some(e=>e.state==="active"));
  b.r.send("duel_reply",{id:invite.id,accept:true});
