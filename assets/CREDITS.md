@@ -7,3 +7,5 @@ Arte gerada com a API oficial do [PixelLab](https://www.pixellab.ai/), com promp
 Primeiro lote, modo Pro, aprovado pelo responsável: carvalho, moradora com cesta, gato e banca de mercado. PNGs transparentes de 128×128, até 32 cores visíveis por imagem. Originais e prompts em `assets/source/pixellab/brasalume/`; os arquivos de produção ficam em `assets/props/brasalume/`, `assets/npcs/brasalume/` e `assets/animals/brasalume/`.
 
 A chave de API não faz parte dos arquivos do projeto.
+
+As vistas sudeste e noroeste da moradora e do gato foram geradas pelo recurso de rotações do PixelLab a partir das respectivas artes aprovadas. Os jobs consumiram duas gerações cada. Outras peças do segundo lote aguardam revisão visual antes de entrar no jogo.

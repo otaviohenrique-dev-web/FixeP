@@ -122,7 +122,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     placed.push(im);
     return im;
   };
-  const putArt = (asset: "tree" | "woman" | "cat" | "stall", gx: number, gy: number, scale: number) => {
+  const putArt = (asset: "tree" | "woman" | "cat" | "stall" | "woman_se" | "woman_nw" | "cat_se" | "cat_nw", gx: number, gy: number, scale: number) => {
     const [sx, sy] = S(gx, gy);
     const image = scene.add.image(sx, sy, townAssetKey(asset)).setOrigin(0.5, 0.95).setScale(scale).setDepth(sy);
     placed.push(image);
@@ -145,7 +145,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   const citizens = BRASALUME_CITIZENS.map((n) => {
     const isChild = n.id === "cid_ada" || n.id === "cid_nilo";
     const image = !isChild && n.look === 0
-      ? putArt("woman", n.x, n.y, 0.5)
+      ? putArt("woman_se", n.x, n.y, 0.5)
       : put(citizenTex(scene, n.look), n.x, n.y, undefined, isChild ? 0.43 : 0.6);
     const [sx, sy] = S(n.x, n.y);
     const label = scene.add.text(sx, sy - 56, n.name, {
@@ -186,7 +186,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   // A banca fica junto ao mercado existente; por enquanto é cenário decorativo.
   putArt("stall", 19.5, 18.4, 0.8);
   const cats = [[12, 32], [39, 30], [55, 47], [86, 77]] as const;
-  const catSprites = cats.map(([x, y], i) => ({ image: putArt("cat", x, y, 0.28), x, y, phase: i * 2.1 }));
+  const catSprites = cats.map(([x, y], i) => ({ image: putArt("cat_se", x, y, 0.28), x, y, phase: i * 2.1 }));
   const brazT = braziertTex(scene);
   const fires = BRAZIERS.map(([x, y]) => {
     const im = put(brazT, x, y);
@@ -267,12 +267,13 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
         const a=citizen.route[Math.floor(step)],b=citizen.route[Math.min(citizen.route.length-1,Math.floor(step)+1)];
         const x=Phaser.Math.Linear(a[0],b[0],step%1), y=Phaser.Math.Linear(a[1],b[1],step%1);
         const [sx,sy]=S(x,y);citizen.image.setPosition(sx,sy).setDepth(sy);
+        if(citizen.image.texture.key.startsWith("brasalume_woman_")) citizen.image.setTexture(townAssetKey(phase < citizen.route.length + 2 ? "woman_se" : "woman_nw"));
         citizen.label.setPosition(sx,sy-56).setDepth(sy+1).setVisible(!!me&&Math.hypot(me.x-x,me.y-y)<5);
       }
       for (const cat of catSprites) {
         const wander = Math.sin(time / 2200 + cat.phase) * 1.2;
         const [sx, sy] = S(cat.x + wander, cat.y);
-        cat.image.setPosition(sx, sy).setDepth(sy).setFlipX(Math.cos(time / 2200 + cat.phase) < 0);
+        cat.image.setPosition(sx, sy).setDepth(sy).setTexture(townAssetKey(Math.cos(time / 2200 + cat.phase) < 0 ? "cat_nw" : "cat_se"));
       }
       for (const f of fires) {
         const k = 0.5 + 0.5 * Math.sin(time / 90 + f.ph) * Math.sin(time / 143 + f.ph * 2);

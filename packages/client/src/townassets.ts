@@ -5,6 +5,10 @@ const TOWN_ASSETS = {
   woman: "/assets/npcs/brasalume/townswoman.png",
   cat: "/assets/animals/brasalume/cat.png",
   stall: "/assets/props/brasalume/market_stall.png",
+  woman_se: "/assets/npcs/brasalume/townswoman_south_east.png",
+  woman_nw: "/assets/npcs/brasalume/townswoman_north_west.png",
+  cat_se: "/assets/animals/brasalume/cat_south_east.png",
+  cat_nw: "/assets/animals/brasalume/cat_north_west.png",
 } as const;
 
 export type TownAsset = keyof typeof TOWN_ASSETS;
