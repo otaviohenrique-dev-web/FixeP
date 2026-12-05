@@ -331,6 +331,14 @@ export class Repo {
     await this.db.tx(async ({ query: q }) => { await this.writeInventoryTx(q, charId, ir); await this.writeVault(q, charId, vr); });
   }
 
+  /** Queda da mochila (morte no PvP): mochila sem os itens E volta à cidade na mesma transação. */
+  async saveQueda(charId: string, rows: InvRows, zona: number): Promise<void> {
+    await this.db.tx(async ({ query: q }) => {
+      await this.writeInventoryTx(q, charId, rows);
+      await q("update characters set zone = $2, updated_at = now() where id = $1", [charId, zona]);
+    });
+  }
+
   /** Troca o inventário (e o saldo) salvo pelo estado atual, numa transação. A fotografia é copiada ANTES de qualquer espera. */
   async saveInventory(charId: string, inv: Inventory): Promise<void> {
     const rows = this.inventoryRows(inv);

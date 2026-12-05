@@ -15,6 +15,20 @@ export interface PortalDef { x: number; y: number; r: number; to: number }
 export interface EnemySpawn { kind: EnemyKind; x: number; y: number; level: number; count?: number; spread?: number; levelMax?: number }
 /** Um inimigo já posicionado (resultado de `expandSpawns`). */
 export interface EnemyPlacement { kind: EnemyKind; x: number; y: number; level: number }
+/** Grau de risco das zonas de coleta: azul (sem PvP), amarela (PvP opcional) e preta (PvP obrigatório). */
+export type Risco = "azul" | "amarela" | "preta";
+export const RISCOS: Record<Risco, { nivel: number; nome: string; cor: string; simbolo: string; resumo: string; aviso: string }> = {
+  azul: { nivel: 1, nome: "Zona azul", cor: "#4aa8ff", simbolo: "🔵", resumo: "Sem PvP e sem perda · coleta Profana", aviso: "" },
+  amarela: {
+    nivel: 2, nome: "Zona amarela", cor: "#ffd23f", simbolo: "🟡", resumo: "PvP opcional · coleta Amaldiçoada",
+    aviso: "O PvP é opcional: só há dano entre dois jogadores que ligaram o modo PvP. Se você ligar e for abatido por outro jogador em PvP, os itens da MOCHILA caem no chão e qualquer um pode pegar. Equipamento vestido e moedas ficam com você.",
+  },
+  preta: {
+    nivel: 3, nome: "Zona preta", cor: "#e5484d", simbolo: "☠", resumo: "PvP o tempo todo, mochila em jogo · coleta Abissal",
+    aviso: "Todos fora do seu grupo são inimigos o tempo todo e NÃO há como desligar o PvP. Se outro jogador abater você, os itens da MOCHILA caem no chão e qualquer um pode pegar. Equipamento vestido e moedas ficam com você.",
+  },
+};
+
 export interface ZoneDef {
   id: number;
   name: string;
@@ -31,6 +45,8 @@ export interface ZoneDef {
   map?: string; // arquivo .tmj (data/mapas): colisão no servidor e chão desenhado em blocos no cliente
   pacifica?: boolean; // zona de coleta sem PvP (diferente de `safe`, que é a cidade)
   safe?: boolean; // zona segura (cidade): sem inimigos, sem dano e sem PvP, nem por habilidade de área ou armadilha
+  risco?: Risco; // zonas de coleta em cadeia (azul, amarela, preta)
+  pelaZona?: number; // não aparece como destino do portão da cidade: chega-se andando, pelos portais desta zona
   pvp?: boolean; // arena: o PvP vale SÓ aqui (jogadores ferem uns aos outros, sem fogo amigo de grupo); morrer renasce na arena, sem perda
   vault?: { x: number; y: number }; // baú de armazenamento fixo (só na cidade)
 }
@@ -173,17 +189,43 @@ export const ZONES: Record<number, ZoneDef> = {
     pvp: true,
   },
   6: {
-    // Orla de Cinzas: primeira zona grande (240x240, mapa .tmj), sem PvP e sem inimigos; os nós de coleta entram na próxima etapa.
-    // Chega-se pelo mapa-mundo do portão de Brasalume; o portal sul volta à cidade.
-    id: 6, name: "Orla de Cinzas", theme: "ash", w: 240, h: 240, map: "orla_de_cinzas.tmj", pacifica: true,
+    // Orla de Cinzas (zona azul): primeira zona grande (240x240, mapa .tmj), sem PvP e sem inimigos; coleta só de grau 1.
+    // Chega-se pelo mapa-mundo do portão de Brasalume; o portal sul volta à cidade e o norte leva ao Bosque Retorcido.
+    id: 6, name: "Orla de Cinzas", theme: "ash", w: 240, h: 240, map: "orla_de_cinzas.tmj", pacifica: true, risco: "azul",
     spawn: { x: 120, y: 235 },
-    arrive: { 4: { x: 120, y: 235 } },
-    portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 4 }],
+    arrive: { 4: { x: 120, y: 235 }, 7: { x: 120, y: 16 } },
+    portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 4 }, { x: 120, y: 13, r: PORTAL_RADIUS, to: 7 }],
+    enemies: [],
+    lootMult: 0,
+    drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
+  },
+  7: {
+    // Bosque Retorcido (zona amarela): PvP opcional, coleta só de grau 2. Entre a Orla (sul) e a Fenda (norte).
+    id: 7, name: "Bosque Retorcido", theme: "ash", w: 240, h: 240, map: "bosque_retorcido.tmj", risco: "amarela", pelaZona: 6,
+    spawn: { x: 120, y: 235 },
+    arrive: { 6: { x: 120, y: 235 }, 8: { x: 120, y: 16 } },
+    portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 6 }, { x: 120, y: 13, r: PORTAL_RADIUS, to: 8 }],
+    enemies: [],
+    lootMult: 0,
+    drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
+  },
+  8: {
+    // Fenda do Eclipse (zona preta): todos contra todos (menos o grupo), coleta só de grau 3. Só o portal sul.
+    id: 8, name: "Fenda do Eclipse", theme: "crypt", w: 240, h: 240, map: "fenda_do_eclipse.tmj", risco: "preta", pelaZona: 7,
+    spawn: { x: 120, y: 235 },
+    arrive: { 7: { x: 120, y: 235 } },
+    portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 7 }],
     enemies: [],
     lootMult: 0,
     drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
   },
 };
+
+/** Ir de `de` para `para` é descer para um risco maior (amarela ou preta)? Só nesse sentido há aviso e confirmação: fugir é imediato. */
+export function entradaPerigosa(de: number, para: number): boolean {
+  const n = (z: number) => { const r = ZONES[z]?.risco; return r ? RISCOS[r].nivel : 0; };
+  return n(para) >= 2 && n(para) > n(de);
+}
 
 /** Lista final de inimigos da zona: cada ponto de caça vira `count` inimigos espalhados (posições determinísticas: servidor e cliente concordam, sem sorteio).
  *  Os pontos de 1 inimigo ficam exatamente onde estão, então os ids antigos (e1, e2...) não mudam. */

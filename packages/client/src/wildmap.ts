@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { HX, HY } from "./iso";
-import { parsearMapaTmj } from "@frixep/shared";
+import { parsearMapaTmj, type Risco } from "@frixep/shared";
 import type { NoMapa } from "./gathering";
 import { townAssetKey, type TownAsset } from "./townassets";
 
@@ -9,6 +9,11 @@ import { townAssetKey, type TownAsset } from "./townassets";
  * (uma textura única de 240x240 passaria do limite do navegador). A colisão é do servidor.
  */
 const CHUNK = 16, TW = HX * 2, TH = HY * 2;
+/** Quanto mais fundo, mais escuro: véu sobre o chão e tom das árvores (a azul fica como está). */
+const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
+  amarela: { veu: "rgba(48,36,6,.45)", deco: 0xb0a070 },
+  preta: { veu: "rgba(14,4,30,.64)", deco: 0x71607f },
+};
 const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
 
 type Layers = { chao: number[]; decoracao: number[] };
@@ -21,7 +26,8 @@ export async function loadWildMap(file: string): Promise<Wild> {
   return { nos: parsearMapaTmj(map as unknown as Parameters<typeof parsearMapaTmj>[0]).nosColeta, layers: { chao: data("chao"), decoracao: data("decoracao") }, w: map.width, h: map.height, tiles };
 }
 
-export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeof loadWildMap>>, toScreen: (x: number, y: number) => { sx: number; sy: number }) {
+export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeof loadWildMap>>, toScreen: (x: number, y: number) => { sx: number; sy: number }, risco?: Risco) {
+  const sombra = risco ? SOMBRA[risco] : undefined;
   const { layers, w, h, tiles } = map;
   const live = new Map<string, { key: string; objects: Phaser.GameObjects.Image[] }>();
   const build = (cx: number, cy: number) => {
@@ -36,9 +42,14 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
       const gid = layers.chao[y * w + x] ?? 0;
       if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, (x - x0 - (y - y0)) * HX + ox - HX, (x - x0 + (y - y0)) * HY, TW, TH);
       const d = DECO[layers.decoracao[y * w + x] ?? 0];
-      if (d) { const p = toScreen(x, y); objects.push(scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy)); }
+      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); objects.push(im); }
     }
-    const key = `wild_${cx}_${cy}`;
+    if (sombra) { // escurece só onde há chão
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = sombra.veu;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    const key = `wild_${risco ?? ""}_${cx}_${cy}`;
     if (scene.textures.exists(key)) scene.textures.remove(key);
     scene.textures.addCanvas(key, canvas);
     const o = toScreen(x0, y0);

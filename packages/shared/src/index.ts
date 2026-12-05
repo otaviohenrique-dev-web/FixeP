@@ -114,6 +114,7 @@ export const Evt = {
   Buffs: "buffs", // BuffsEvent { list }: buffs positivos ativos do próprio jogador (só para o dono; ver buffs.ts)
   WorldMap: "world_map", // {}: o jogador pisou no portão da cidade: o cliente abre o mapa-mundo (escolher a zona); a escolha volta em Msg.Travel { to }
   Travel: "travel", // { zone }: travessia aprovada; o cliente sai da sala e entra na da nova zona
+  Risco: "risco", // { zone }: o portal leva a uma zona mais perigosa; o cliente mostra o aviso e confirma com Msg.Travel { to, risco: true }
   Pong: "pong", // resposta ao ping, só para quem perguntou
   Inv: "inv", // fotografia completa do inventário (só para o dono)
   Loot: "loot", // item recebido
@@ -632,6 +633,7 @@ export const NAME_MAX = 16;
 export const MAX_CHARACTERS_PER_ACCOUNT = 4;
 export interface CharacterInfo { id: string; name: string; class: CharClass; level: number; xp: number; zone?: number }
 export interface TravelEvent { zone: number }
+export interface RiscoEvent { zone: number }
 
 /** A ação como a classe a tem agora: o Clérigo troca o Q conforme a escolha (0 = cura em área, 1 = cura focada). */
 export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {

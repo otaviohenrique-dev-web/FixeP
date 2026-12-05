@@ -169,6 +169,9 @@ export class GroundItem extends Schema {
   @type("string") party = ""; // grupo do dono
   @type("number") lockS = 0; // segundos de reserva restantes NO MOMENTO em que o item apareceu (o cliente conta daí)
   // --- só no servidor ---
+  rf = 0; // refino do item no chão
+  gm: string[] = []; // gemas engastadas
+  bolsa = false; // caiu de uma mochila: não sai pelo limite de itens no chão
   unlockAt = 0;
   expireAt = 0;
   noAutoSid = ""; // quem soltou o item não o pega sozinho até noAutoUntil (senão voltaria na hora); o pedido explícito de pegar vale

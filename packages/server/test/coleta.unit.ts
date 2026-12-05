@@ -35,11 +35,15 @@ const mapa = await carregarMapaServidor("orla_de_cinzas.tmj"), entrada = { x: 12
 const a = posicoesDosNos(mapa, entrada, t0, 600), mesmo = posicoesDosNos(mapa, entrada, t0 + 1000, 600), depois = posicoesDosNos(mapa, entrada, t0 + 600_000, 600);
 const unicos = (l: [number, number, number][]) => new Set(l.map((n) => `${n[1]},${n[2]}`)).size === l.length;
 const quantos = (g: number, prof: string) => mapa.nosColeta.filter((n) => RECURSOS_COLETA[n.recursoId].tier === g && RECURSOS_COLETA[n.recursoId].profissao === prof).length;
-check("cada profissão tem 20 nós Profanos, 8 Amaldiçoados e 2 Abissais", PROFISSOES_LISTA.every((p) => quantos(1, p.id) === 20 && quantos(2, p.id) === 8 && quantos(3, p.id) === 2));
-check("os 24 materiais têm nó no mapa", new Set(mapa.nosColeta.map((n) => n.recursoId)).size === 24);
-check("120 nós, cada um num lugar livre e só seu", a.length === 120 && unicos(a) && unicos(depois) && a.every((n) => !isTileBloqueado(mapa, n[1], n[2])));
-check("o lugar não muda a cada instante", a.filter((n, i) => n[1] === mesmo[i][1] && n[2] === mesmo[i][2]).length >= 80);
-check("depois de um rodízio quase todos mudaram", a.filter((n, i) => n[1] !== depois[i][1] || n[2] !== depois[i][2]).length > 108);
+check("zona azul: cada profissão tem 24 nós Profanos e nenhum de outro grau", PROFISSOES_LISTA.every((p) => quantos(1, p.id) === 24 && quantos(2, p.id) === 0 && quantos(3, p.id) === 0));
+for (const [arq, grau, total] of [["bosque_retorcido.tmj", 2, 48], ["fenda_do_eclipse.tmj", 3, 16]] as const) {
+  const m = await carregarMapaServidor(arq), pos = posicoesDosNos(m, entrada, t0, 600);
+  check(`${arq}: ${total} nós, só de grau ${grau}, os 8 materiais do grau, em lugares livres e distintos`, m.largura === 240 && m.altura === 240 && pos.length === total && m.nosColeta.every((n) => RECURSOS_COLETA[n.recursoId].tier === grau) && new Set(m.nosColeta.map((n) => n.recursoId)).size === 8 && new Set(pos.map((n) => `${n[1]},${n[2]}`)).size === total && pos.every((n) => !isTileBloqueado(m, n[1], n[2])));
+}
+check("os 8 materiais Profanos têm nó na zona azul", new Set(mapa.nosColeta.map((n) => n.recursoId)).size === 8);
+check("96 nós, cada um num lugar livre e só seu", a.length === 96 && unicos(a) && unicos(depois) && a.every((n) => !isTileBloqueado(mapa, n[1], n[2])));
+check("o lugar não muda a cada instante", a.filter((n, i) => n[1] === mesmo[i][1] && n[2] === mesmo[i][2]).length >= 64);
+check("depois de um rodízio quase todos mudaram", a.filter((n, i) => n[1] !== depois[i][1] || n[2] !== depois[i][2]).length > 86);
 // XP das profissões no banco (PGlite com as mesmas migrações do Postgres)
 process.env.PGLITE_DIR = "memory"; delete process.env.DATABASE_URL;
 const db = await openDb(), repo = new Repo(db);

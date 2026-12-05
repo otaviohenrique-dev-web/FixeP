@@ -41,7 +41,7 @@ try {
   const mapa = JSON.parse(fs.readFileSync(new URL("../data/mapas/orla_de_cinzas.tmj", import.meta.url)));
   const nos = mapa.layers.find((l) => l.name === "pontos").objects.filter((o) => o.type === "coleta").map((o) => ({ id: o.id, x: Math.floor(o.x / 46), y: Math.floor(o.y / 46), r: o.properties[0].value }));
   const conta = (r) => nos.filter((n) => n.r === r).length;
-  assert(nos.length === 120 && conta("ferro_bruto") === 10 && conta("prata_palida") === 4 && conta("minerio_alma") === 1 && conta("couro_rasgado") === 10, "120 nós; graus altos mais escassos");
+  assert(nos.length === 96 && conta("ferro_bruto") === 12 && conta("couro_rasgado") === 12 && conta("prata_palida") === 0 && conta("minerio_alma") === 0, "96 nós, só de grau Profano");
   const avisos = [], inicios = [], loot = [], estados = [], profs = [];
   orla.room.onMessage("profissoes", (m) => profs.push(m));
   orla.room.onMessage("loot", (m) => loot.push(m));
@@ -51,13 +51,6 @@ try {
   await sleep(500);
   orla.room.send("prof_sync", {});
   assert(await until(() => profs.length > 0, 3000) && profs[0].xp.mineracao === 290 && profs[0].xp.esfolamento === 290, "o servidor informa o XP das profissões");
-  // nível 1: os graus 2 e 3 são recusados em qualquer profissão
-  for (const r of ["prata_palida", "minerio_alma", "flor_cadaver", "escama_quimera", "cerne_petrificado"]) {
-    avisos.length = 0;
-    orla.room.send("coletar", { id: nos.find((n) => n.r === r).id });
-    assert(await until(() => avisos.some((t) => /exige .+ nível [23]/i.test(t)), 3000) && !inicios.length, `nível 1 não coleta ${r}`);
-  }
-  avisos.length = 0;
   const grau1 = ["ferro_bruto", "pedra_negra", "musgo_cinzento", "erva_cicuta", "couro_rasgado", "osso_fendido", "madeira_podre", "tronco_cinzento"];
   orla.room.send("coletar", { id: nos.find((n) => n.r === grau1[0]).id });
   assert(await until(() => avisos.some((t) => /perto/i.test(t)), 3000) && !inicios.length, "longe do nó: recusa");
@@ -81,10 +74,6 @@ try {
   assert(ultimo.xp[profDo] === 290 + 10 * loot.length, `cada carga dá 10 XP (${profDo}: ${ultimo.xp[profDo]})`);
   assert(subidas.length === 1 && subidas[0].subiu.id === profDo && subidas[0].subiu.nivel === 2 && avisos.some((t) => /nível 2/.test(t)), "sobe para o nível 2 e avisa uma vez");
   assert(loot.every((m) => m.id === `mat_${alvo.r}`), "entrega o material do nó");
-  avisos.length = 0;
-  const g2 = { mineracao: "prata_palida", herborismo: "flor_cadaver", esfolamento: "escama_quimera", lenhador: "madeira_sangue" }[profDo];
-  orla.room.send("coletar", { id: nos.find((n) => n.r === g2).id });
-  assert(await until(() => avisos.some((t) => /perto/i.test(t)), 3000), "no nível 2 o grau Amaldiçoado é liberado (falta só chegar perto)");
   avisos.length = 0;
   orla.room.send("coletar", { id: alvo.id });
   assert(await until(() => avisos.some((t) => /esgotado/i.test(t)), 3000), "nó esgotado recusa");

@@ -47,6 +47,10 @@ config_suite() {
     test/cidade.mjs) echo "ECON_TEST=1|" ;;
     test/brasalume120.mjs|test/duelos.mjs) echo "TEST_START_ZONE=4 API_RATE_MULT=100|" ;;
     test/orla.mjs) echo "TEST_START_ZONE=4 ECON_TEST=1 COLETA_TEST=1 COLETA_ROTACAO_S=100000 PROF_TEST_XP=290 API_RATE_MULT=100|" ;;
+    # Zonas de risco (amarela e preta) com dois clientes: PvP, queda da mochila, portais.
+    test/zonas-pvp.mjs)
+      echo "TEST_START_ZONE=7 ECON_TEST=1 COLETA_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|ZONA=7"
+      echo "TEST_START_ZONE=8 ECON_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|ZONA=8" ;;
     test/autopocao.mjs|test/autopocao-disparo.mjs|test/cura-numeros.mjs) echo "ECON_TEST=1 TEST_START_ZONE=1 API_RATE_MULT=100|" ;;
     # Classes e inventário com loot garantido. DANO_FIXO_TEST=1: sem crítico nem variação (PD-01/PD-02).
     test/inventory.mjs|test/classes.mjs|test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs|test/rebalance.mjs|test/poder.mjs)
