@@ -55,6 +55,7 @@ import { mountDicas, tutorialFaixaAberta, type Dicas } from "./dicas";
 import type { DicasVistasEvent, ActiveBuff, QuestDef, QuestEstado } from "@frixep/shared";
 import { mountVault, type VaultUi } from "./vault";
 import { drawTown, type TownLayer } from "./town";
+import { loadTownAssets } from "./townassets";
 import { revealItem, showRarityReveal } from "./loot-fx";
 import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
@@ -674,6 +675,7 @@ class WorldScene extends Phaser.Scene {
     const th = THEMES[zone.theme];
     this.cameras.main.setBackgroundColor(th.bg);
     if (zone.theme === "town") {
+      await loadTownAssets(this);
       const tmj = await this.drawTmjGround();
       this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj, this.tmjFloorTiles ?? undefined);
     }

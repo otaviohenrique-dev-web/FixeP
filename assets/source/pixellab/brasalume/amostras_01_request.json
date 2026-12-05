@@ -1,0 +1,14 @@
+{
+  "description": "Production-ready high-detail pixel art for FrixeP Brasalume, a thriving welcoming medieval safe town inside a dark fantasy world. Cohesive refined isometric 3/4 view, camera elevated 45 degrees, matching warm cream plaster and timber-framed medieval houses. Natural restrained earth colors, warm muted accents, clean readable silhouettes, detailed elegant forms rather than chunky cartoons. Crisp intentional pixels, no dithering, no blurry painterly edges, no dramatic baked lighting. Exactly one complete separate asset per candidate, centered with transparent background, feet or base near bottom center, no terrain tile, no cast ground shadow, no UI, no lettering, no border. The four candidates are different assets, each following its own description.",
+  "size": 128,
+  "view": "top-down",
+  "target_palette": {
+    "max_colors": 32
+  },
+  "item_descriptions": [
+    "A mature European oak tree for a maintained medieval town, generous irregular crown with organic leafy clusters and visible branching, olive and sage greens with muted gold highlights, sturdy textured brown trunk, elegant detailed foliage, welcoming natural beauty, no fruit, complete roots to crown.",
+    "A full-body adult medieval townswoman, natural realistic human proportions, modest sage green dress, cream linen apron and coif, chestnut hair, carrying a wicker shopping basket with bread and herbs, calm purposeful standing pose, facing southeast in isometric 3/4 view. Refined readable face and fabric details, no oversized head, no chibi proportions.",
+    "A charming natural-proportioned ginger domestic cat with cream chest and paws, full body standing in a relaxed walking-ready pose facing southeast, curved tail, delicate whiskers and ears, softly striped fur, believable anatomy, friendly medieval town companion, not cartoonish, no collar ornament or accessories.",
+    "A complete small medieval produce market stall, sturdy aged timber frame and counter, muted terracotta linen awning, beautifully arranged wicker baskets with bread loaves, apples and bundled herbs, a small wooden scale, slightly lived-in and well maintained, no vendor, no text, readable richly crafted isometric object with warm commerce atmosphere."
+  ]
+}

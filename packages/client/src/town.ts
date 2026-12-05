@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { townAssetKey, type TownAsset } from "./townassets";
 import { drawVeil } from "./gate";
 import { HX, HY, ISO_K } from "./iso";
 import { BRASALUME_CITIZENS, BRASALUME_HOUSES, BRASALUME_BARRIERS, inBrasalumeArena, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
@@ -91,6 +92,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   const CRATES: [number, number][] = [[30.7, 22.8], [17.6, 26.8], [28.4, 17.0]];
   const BENCHES: { x: number; y: number; a: "x" | "y" }[] = [
     { x: 20.2, y: 20.2, a: "x" }, { x: 27.8, y: 20.2, a: "x" }, { x: 20.2, y: 28.2, a: "x" }, { x: 12, y: 21.4, a: "x" }, { x: 36, y: 26.6, a: "x" },
+    { x: 58, y: 35, a: "y" }, { x: 95, y: 58, a: "y" }, { x: 60, y: 84, a: "y" },
   ];
   const BANNERS: [number, number, 0 | 1][] = [[21.5, 9, 0], [26.5, 9, 1], [21.5, 35, 1], [26.5, 35, 0], [21.5, 14, 1], [26.5, 14, 0]];
   const vault = zone.vault!;
@@ -121,6 +123,12 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     placed.push(im);
     return im;
   };
+  const putArt = (asset: TownAsset, gx: number, gy: number, scale: number) => {
+    const [sx, sy] = S(gx, gy);
+    const image = scene.add.image(sx, sy, townAssetKey(asset)).setOrigin(0.5, 0.95).setScale(scale).setDepth(sy);
+    placed.push(image);
+    return image;
+  };
   const houses = HOUSES.map(h => ({h, image: put(houseTex(scene,h),h.x+h.w-0.5,h.y+h.d-0.5)}));
   const barriers = BRASALUME_BARRIERS.map(b => put(barrierTex(scene,b.kind),b.x,b.y));
   // Bruma externa em pequenas texturas suaves: disfarça o corte do terreno sem cobrir as ruas.
@@ -136,7 +144,12 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   }
 
   const citizens = BRASALUME_CITIZENS.map((n) => {
-    const image = put(citizenTex(scene, n.look), n.x, n.y, undefined, n.id === "cid_ada" || n.id === "cid_nilo" ? 0.43 : 0.6);
+    const isChild = n.id === "cid_ada" || n.id === "cid_nilo";
+    const image = isChild ? putArt(n.id === "cid_ada" ? "girl" : "boy", n.x, n.y, 0.55)
+      : n.look === 0 ? putArt("woman_se", n.x, n.y, 0.5)
+      : n.look === 1 ? putArt("porter", n.x, n.y, 0.58)
+      : n.look === 3 ? putArt("adventurer", n.x, n.y, 0.58)
+      : put(citizenTex(scene, n.look), n.x, n.y, undefined, 0.6);
     const [sx, sy] = S(n.x, n.y);
     const label = scene.add.text(sx, sy - 56, n.name, {
       fontFamily: "Cinzel, Georgia, serif", fontSize: "11px", color: "#dfd7bf", stroke: "#111018", strokeThickness: 3,
@@ -160,21 +173,32 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
       if (hash(gx * 3, gy * 7) > 0.16 || keepClear(x, y)) continue;
       const k = hash(gx, gy * 2);
       const t = trees[k < 0.45 ? 0 : k < 0.75 ? 1 : 2];
-      put(t, x, y, undefined, 0.85 + hash(gx * 5, gy) * 0.35);
+      if (k < 0.45) putArt("tree", x, y, 0.9 + hash(gx * 5, gy) * 0.22);
+      else put(t, x, y, undefined, 0.85 + hash(gx * 5, gy) * 0.35);
       treeCount++;
     }
   }
+  for (const [x, y] of [[11, 39], [38, 44], [48, 62], [70, 30], [91, 85], [108, 68]] as const) {
+    if (!keepClear(x, y)) putArt("shrub", x, y, 0.72);
+  }
 
   // ---------------------------------------------------------------- lampiões e adereços
-  const lampT = lampTex(scene), barrelT = barrelTex(scene), crateT = crateTex(scene);
-  lamps.forEach(([x, y]) => put(lampT, x, y));
-  BARRELS.forEach(([x, y]) => put(barrelT, x, y));
-  CRATES.forEach(([x, y]) => put(crateT, x, y));
-  BENCHES.forEach((b) => put(benchTex(scene, b.a), b.x, b.y));
+  lamps.forEach(([x, y]) => putArt("street_lamp", x, y, 0.78));
+  BARRELS.forEach(([x, y]) => putArt("barrels", x, y, 0.72));
+  CRATES.forEach(([x, y]) => putArt("crates", x, y, 0.78));
+  BENCHES.forEach((b) => putArt(b.a === "x" ? "bench_x" : "bench_y", b.x, b.y, 0.85));
+  for (const [x, y] of [[14, 25], [37, 29], [58, 59], [83, 74], [98, 34]] as const) putArt("flower_planter", x, y, 0.8);
+  putArt("handcart", 16.5, 28.5, 0.95);
+  putArt("notice_board", 30.2, 25.8, 0.9);
   BANNERS.forEach(([x, y, v]) => put(bannerTex(scene, v), x, y));
-  const brazT = braziertTex(scene);
+  // A banca fica junto ao mercado existente; por enquanto é cenário decorativo.
+  putArt("stall", 19.5, 18.4, 0.8);
+  const cats = [[12, 32], [39, 30], [55, 47], [86, 77]] as const;
+  const catSprites = cats.map(([x, y], i) => ({ image: putArt("cat_se", x, y, 0.28), x, y, phase: i * 2.1 }));
+  const dogs = [[18, 37], [62, 64], [97, 92]] as const;
+  const dogSprites = dogs.map(([x, y], i) => ({ image: putArt("dog", x, y, 0.56), x, y, phase: i * 2.6 }));
   const fires = BRAZIERS.map(([x, y]) => {
-    const im = put(brazT, x, y);
+    const im = putArt("brazier", x, y, 0.9);
     const [sx, sy] = S(x, y);
     const flame = scene.add.image(sx, sy - 32, "town_flame").setBlendMode(Phaser.BlendModes.ADD).setDepth(sy + 1).setOrigin(0.5, 0.85);
     const glow = scene.add.image(sx, sy - 34, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xff8a2a).setDepth(9000).setScale(1.5);
@@ -183,9 +207,8 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   });
 
   // ---------------------------------------------------------------- fonte
-  const fT = fountainTex(scene);
   const [fx, fy] = S(CX, CY);
-  scene.add.image(fx, fy, fT.key).setOrigin(fT.ax / fT.w, fT.ay / fT.h).setDepth(fy + 18);
+  putArt("fountain", CX, CY, 1.9).setDepth(fy + 18);
   const ripples = [0, 1].map(() => scene.add.image(fx, fy - 17, "town_ring").setBlendMode(Phaser.BlendModes.ADD).setDepth(fy + 19).setTint(0xcff1ff));
   const fGlow = scene.add.image(fx, fy - 100, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fd8f0).setAlpha(0.18).setScale(1.6).setDepth(fy + 20);
 
@@ -252,7 +275,18 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
         const a=citizen.route[Math.floor(step)],b=citizen.route[Math.min(citizen.route.length-1,Math.floor(step)+1)];
         const x=Phaser.Math.Linear(a[0],b[0],step%1), y=Phaser.Math.Linear(a[1],b[1],step%1);
         const [sx,sy]=S(x,y);citizen.image.setPosition(sx,sy).setDepth(sy);
+        if(citizen.image.texture.key.startsWith("brasalume_woman_")) citizen.image.setTexture(townAssetKey(phase < citizen.route.length + 2 ? "woman_se" : "woman_nw"));
         citizen.label.setPosition(sx,sy-56).setDepth(sy+1).setVisible(!!me&&Math.hypot(me.x-x,me.y-y)<5);
+      }
+      for (const cat of catSprites) {
+        const wander = Math.sin(time / 2200 + cat.phase) * 1.2;
+        const [sx, sy] = S(cat.x + wander, cat.y);
+        cat.image.setPosition(sx, sy).setDepth(sy).setTexture(townAssetKey(Math.cos(time / 2200 + cat.phase) < 0 ? "cat_nw" : "cat_se"));
+      }
+      for (const dog of dogSprites) {
+        const wander = Math.sin(time / 2800 + dog.phase) * 1.0;
+        const [sx, sy] = S(dog.x + wander, dog.y);
+        dog.image.setPosition(sx, sy).setDepth(sy).setFlipX(Math.cos(time / 2800 + dog.phase) < 0);
       }
       for (const f of fires) {
         const k = 0.5 + 0.5 * Math.sin(time / 90 + f.ph) * Math.sin(time / 143 + f.ph * 2);
