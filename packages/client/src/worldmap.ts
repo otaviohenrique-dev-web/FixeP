@@ -29,7 +29,7 @@ export function mountWorldMap(onPick: (zoneId: number) => void): WorldMap {
     const b = document.createElement("button");
     b.type = "button";
     b.style.cssText = "display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px;background:#3a2b20;color:inherit;border:1px solid #6a5238;border-radius:6px;cursor:pointer;font:inherit";
-    b.innerHTML = `<b style="font-size:16px">${z.name}</b><br><span style="font-size:12px;opacity:.8">Inimigos nível ${lo}–${hi} · saque x${z.lootMult}</span>`;
+    b.innerHTML = `<b style="font-size:16px">${z.name}</b><br><span style="font-size:12px;opacity:.8">${z.pacifica ? "Zona pacífica · sem inimigos" : `Inimigos nível ${lo}–${hi} · saque x${z.lootMult}`}</span>`;
     b.onclick = () => { api.close(); onPick(z.id); };
     box.append(b);
   }

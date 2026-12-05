@@ -28,6 +28,8 @@ export interface ZoneDef {
   lootMult: number; // dificuldade relativa da zona (informativo; os números reais ficam em `drops` e `boss`)
   drops: ZoneDrops; // o que os inimigos comuns soltam
   boss?: ZoneBoss; // o chefe da zona (um por zona) e o baú que ele solta; a cidade não tem
+  map?: string; // arquivo .tmj (data/mapas): colisão no servidor e chão desenhado em blocos no cliente
+  pacifica?: boolean; // zona de coleta sem PvP (diferente de `safe`, que é a cidade)
   safe?: boolean; // zona segura (cidade): sem inimigos, sem dano e sem PvP, nem por habilidade de área ou armadilha
   pvp?: boolean; // arena: o PvP vale SÓ aqui (jogadores ferem uns aos outros, sem fogo amigo de grupo); morrer renasce na arena, sem perda
   vault?: { x: number; y: number }; // baú de armazenamento fixo (só na cidade)
@@ -150,7 +152,7 @@ export const ZONES: Record<number, ZoneDef> = {
     spawn: { x: 24, y: 30 },
     // a cidade tem UM só portão (norte, na muralha) e ele leva ao mapa-mundo: cada zona nova entra na lista do mapa, sem abrir portais novos na cidade.
     // chegando de qualquer zona de combate o jogador aparece logo dentro do portão (fora do raio dele)
-    arrive: { 1: { x: 24, y: 3 }, 2: { x: 24, y: 3 }, 3: { x: 24, y: 3 }, 5: { x: 24, y: 3 } },
+    arrive: { 1: { x: 24, y: 3 }, 2: { x: 24, y: 3 }, 3: { x: 24, y: 3 }, 5: { x: 24, y: 3 }, 6: { x: 24, y: 3 } },
     portals: [{ x: 24, y: 0, r: PORTAL_RADIUS, to: WORLD_GATE }], // y 0 = borda andável (o mapa prende em 0): o arco pintado fica na muralha logo acima
     enemies: [],
     lootMult: 0,
@@ -169,6 +171,17 @@ export const ZONES: Record<number, ZoneDef> = {
     lootMult: 0,
     drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
     pvp: true,
+  },
+  6: {
+    // Orla de Cinzas: primeira zona grande (240x240, mapa .tmj), sem PvP e sem inimigos; os nós de coleta entram na próxima etapa.
+    // Chega-se pelo mapa-mundo do portão de Brasalume; o portal sul volta à cidade.
+    id: 6, name: "Orla de Cinzas", theme: "ash", w: 240, h: 240, map: "orla_de_cinzas.tmj", pacifica: true,
+    spawn: { x: 120, y: 235 },
+    arrive: { 4: { x: 120, y: 235 } },
+    portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 4 }],
+    enemies: [],
+    lootMult: 0,
+    drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
   },
 };
 

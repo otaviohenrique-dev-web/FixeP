@@ -1,3 +1,4 @@
+import { TOOL_IDS } from "./items";
 import { ITEMS, RARITIES, rarityIndex, type ItemDef, type Rarity, type ItemKind } from "./items";
 import { ZONES } from "./zones";
 import type { CharClass } from "./index";
@@ -19,12 +20,14 @@ export const coinName = (id: string, qty: number) => (id === COIN_OBOL.id ? `${q
 const VALUE_BASE = [4, 12, 45, 170, 650, 2800, 13000, 60000]; // por raridade, na ordem de RARITIES (Lixo ... Ancestral), em tostões
 const VALUE_KIND: Partial<Record<ItemKind, number>> = { weapon: 1.4, offhand: 0.8, helmet: 0.8, armor: 1.2, boots: 0.7, cape: 0.7 };
 export const POTION_VALUE = 10;
+export const TOOL_VALUE = 20;
 export const MATERIAL_VALUE = 6; // material de craft: vende-se barato (vale mais para o craft do que para o comerciante)
 /** Preço médio de mercado de um item: raridade x tipo x nível exigido. */
 export function itemValue(def: ItemDef | string | undefined): number {
   const d = typeof def === "string" ? ITEMS[def] : def;
   if (!d) return 0;
   if (d.kind === "potion") return POTION_VALUE;
+  if (d.tool) return TOOL_VALUE;
   if (d.kind === "material") return MATERIAL_VALUE;
   return Math.max(1, Math.round(VALUE_BASE[rarityIndex(d.rarity)] * (VALUE_KIND[d.kind] ?? 1) * (1 + d.minLevel * 0.015)));
 }
@@ -79,6 +82,7 @@ export function shopStock(cls: CharClass): string[] {
   const items = Object.values(ITEMS).filter((i) => i.cls === cls && i.rarity !== "junk" && rarityIndex(i.rarity) <= cap); // Lixo só cai de inimigo
   items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rarityIndex(a.rarity) - rarityIndex(b.rarity) || a.name.localeCompare(b.name, "pt"));
   for (const i of items) out.push(i.id);
+  out.push(...TOOL_IDS); // ferramentas de coleta servem a todas as classes
   return out;
 }
 

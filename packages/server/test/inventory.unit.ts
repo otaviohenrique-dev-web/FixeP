@@ -16,7 +16,7 @@ const rollChestLoot: typeof rollChestLootAll = (...a) => rollChestLootAll(...a).
 import { openDb } from "../src/db/index.js";
 import { Repo } from "../src/db/repo.js";
 // zonas de combate com inimigos comuns e chefe: fica de fora a cidade (segura) e a Arena Sangrenta (sem monstros, sem drops de abate)
-const COMBAT_ZONES = ZONE_IDS.filter((z) => !ZONES[z].safe && !ZONES[z].pvp);
+const COMBAT_ZONES = ZONE_IDS.filter((z) => !ZONES[z].safe && !ZONES[z].pvp && !ZONES[z].pacifica);
 
 const results: boolean[] = [];
 const check = (name: string, ok: boolean, detail = "") => {

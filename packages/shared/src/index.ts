@@ -88,11 +88,14 @@ export const Msg = {
   QuestSync: "quest_sync", // {}: pede o estado das quests (o cliente pede depois de registrar os receptores)
   DicaVista: "dica_vista", // { id }: o personagem viu esta dica (C1.6); o servidor valida o id e grava (uma vez por personagem)
   DicasSync: "dicas_sync", // {}: pede a lista de dicas já vistas (o cliente pede depois de registrar os receptores)
+  Coletar: "coletar", // { id }: começa a coletar o nó do mapa (o servidor confere distância, ferramenta e carga; mover ou levar dano interrompe)
+  ColetaSync: "coleta_sync", // {}: pede os nós que este personagem esgotou
   Inspect: "inspect", // { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
 } as const;
 
 /** Eventos enviados pelo servidor. */
 export const Evt = {
+  Coleta: "coleta", // ColetaEvent: início/fim da canalização e nós esgotados (só para o dono)
   Swing: "swing", // alguém executou uma ação (visual)
   Telegraph: "telegraph", // área que vai ser atingida (inimigo ou chuva de flechas)
   Hit: "hit", // dano aplicado

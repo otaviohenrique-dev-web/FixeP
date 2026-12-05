@@ -1,0 +1,69 @@
+import Phaser from "phaser";
+import { HX, HY } from "./iso";
+import { parsearMapaTmj } from "@frixep/shared";
+import type { NoMapa } from "./gathering";
+import { townAssetKey, type TownAsset } from "./townassets";
+
+/**
+ * Zonas grandes feitas em .tmj: o chão é desenhado em blocos de CHUNK x CHUNK tiles, criados só perto da câmera e descartados longe dela
+ * (uma textura única de 240x240 passaria do limite do navegador). A colisão é do servidor.
+ */
+const CHUNK = 16, TW = HX * 2, TH = HY * 2;
+const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
+
+type Layers = { chao: number[]; decoracao: number[] };
+type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
+
+export async function loadWildMap(file: string): Promise<Wild> {
+  const map = await fetch(`/mapas/${file}`, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`mapa ${file}: ${r.status}`); return r.json(); }) as { width: number; height: number; layers: { name: string; data?: number[] }[] };
+  const data = (n: string) => map.layers.find((l) => l.name === n)?.data ?? [];
+  const tiles = await new Promise<HTMLImageElement>((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = "/assets/tiles/brasalume_ground_tiles.png"; });
+  return { nos: parsearMapaTmj(map as unknown as Parameters<typeof parsearMapaTmj>[0]).nosColeta, layers: { chao: data("chao"), decoracao: data("decoracao") }, w: map.width, h: map.height, tiles };
+}
+
+export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeof loadWildMap>>, toScreen: (x: number, y: number) => { sx: number; sy: number }) {
+  const { layers, w, h, tiles } = map;
+  const live = new Map<string, { key: string; objects: Phaser.GameObjects.Image[] }>();
+  const build = (cx: number, cy: number) => {
+    const x0 = cx * CHUNK, y0 = cy * CHUNK, x1 = Math.min(w, x0 + CHUNK), y1 = Math.min(h, y0 + CHUNK);
+    const canvas = document.createElement("canvas");
+    canvas.width = CHUNK * TW; canvas.height = CHUNK * TH;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    const ox = CHUNK * HX;
+    const objects: Phaser.GameObjects.Image[] = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const gid = layers.chao[y * w + x] ?? 0;
+      if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, (x - x0 - (y - y0)) * HX + ox - HX, (x - x0 + (y - y0)) * HY, TW, TH);
+      const d = DECO[layers.decoracao[y * w + x] ?? 0];
+      if (d) { const p = toScreen(x, y); objects.push(scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy)); }
+    }
+    const key = `wild_${cx}_${cy}`;
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    scene.textures.addCanvas(key, canvas);
+    const o = toScreen(x0, y0);
+    objects.push(scene.add.image(o.sx - ox, o.sy - HY, key).setOrigin(0, 0).setDepth(-10));
+    live.set(`${cx},${cy}`, { key, objects });
+  };
+  return {
+    update(cam: Phaser.Cameras.Scene2D.Camera) {
+      const v = cam.worldView, m = 220;
+      // retângulo da tela -> faixa de tiles (inverso da projeção isométrica)
+      const corners = [[v.left - m, v.top - m], [v.right + m, v.top - m], [v.left - m, v.bottom + m], [v.right + m, v.bottom + m]]
+        .map(([sx, sy]) => [(sx / HX + sy / HY) / 2, (sy / HY - sx / HX) / 2]);
+      const range = (i: number, max: number) => [Math.max(0, Math.floor(Math.min(...corners.map((c) => c[i])) / CHUNK)), Math.min(Math.ceil(max / CHUNK) - 1, Math.floor(Math.max(...corners.map((c) => c[i])) / CHUNK))];
+      const [ax, bx] = range(0, w), [ay, by] = range(1, h);
+      const wanted = new Set<string>();
+      let built = 0;
+      for (let cx = ax; cx <= bx; cx++) for (let cy = ay; cy <= by; cy++) {
+        // o bloco só interessa se o losango dele tocar a tela
+        const left = (cx - cy - 1) * CHUNK * HX, top = (cx + cy) * CHUNK * HY;
+        if (left > v.right + m || left + 2 * CHUNK * HX < v.left - m || top > v.bottom + m || top + 2 * CHUNK * HY < v.top - m) continue;
+        const id = `${cx},${cy}`;
+        wanted.add(id);
+        if (!live.has(id) && built < 3) { build(cx, cy); built++; }
+      }
+      for (const [id, c] of live) if (!wanted.has(id)) { for (const o of c.objects) o.destroy(); scene.textures.remove(c.key); live.delete(id); }
+    },
+  };
+}

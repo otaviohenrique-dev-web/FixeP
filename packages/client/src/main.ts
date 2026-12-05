@@ -11,7 +11,7 @@ import Phaser from "phaser";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
-  type CharClass, type SkillFx, type ChestEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
+  type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
   type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent,
 } from "@frixep/shared";
@@ -34,6 +34,8 @@ import { mountJoystick } from "./touch";
 import { setMobileUi } from "./mobile";
 import { drawPlate, type PlateKind } from "./plate";
 import { GateLayer, gateAxis } from "./gate";
+import { createWildMap, loadWildMap } from "./wildmap";
+import { createGathering } from "./gathering";
 import { drawShieldBubble } from "./shield";
 import { mountLowHp, LOW_HP_RATIO, type LowHp } from "./lowhp";
 import { mountChat, type ChatUi } from "./chat";
@@ -163,6 +165,8 @@ class WorldScene extends Phaser.Scene {
   private tutorial!: TutorialUi; // bandeira do tutorial (C1.4)
   private rastreador!: RastreadorUi; // missões à esquerda: passo do tutorial e missões aceitas
   private dicas!: Dicas; // balão de dicas contextuais, uma vez por personagem (C1.6)
+  private wild: ReturnType<typeof createWildMap> | null = null; // chão em blocos das zonas .tmj
+  private gathering: ReturnType<typeof createGathering> | null = null; // nós de coleta da zona
   private gates: GateLayer | null = null; // portões da zona (estruturas de pedra no lugar dos antigos anéis)
   private lowHp!: LowHp; // moldura vermelha de vida baixa
   private shieldEnd = 0; // fim da bolha de chegada (relógio do navegador); 0 = sem contagem (carregando ou sem bolha)
@@ -352,6 +356,8 @@ class WorldScene extends Phaser.Scene {
     this.sprites.clear(); this.labels.clear(); this.levelTags.clear(); this.bubbles.clear(); this.prevSt.clear(); this.pvpTag.clear();
     this.projs.clear(); this.traps.clear(); this.floatFree.clear(); this.floatUsed = 0;
     this.town = null;
+    this.wild = null;
+    this.gathering = null;
     this.gates = null;
     this.shieldEnd = 0;
     this.worldMap?.close();
@@ -443,6 +449,11 @@ class WorldScene extends Phaser.Scene {
       }
       this.pendingNpc = null;
       this.pendingVault = false;
+      const no = this.gathering?.click(ptr.worldX, ptr.worldY, this.me()); // clicar num recurso: coleta, ou anda até ele
+      if (no) {
+        if (no !== "perto") { this.room.send(Msg.MoveTo, no); this.moveMarker(no.x, no.y); }
+        return;
+      }
       const other = this.playerAt(ptr.worldX, ptr.worldY); // clicar em outro jogador só o seleciona (círculo verde + opções ao lado do seu retrato)
       if (other) {
         const p = other.p;
@@ -642,6 +653,8 @@ class WorldScene extends Phaser.Scene {
       sfx.pickup();
       if (rarityIndex(d.rarity) >= rarityIndex("rare")) revealItem(d); // raro ou melhor: animação no centro da tela, proporcional à raridade
     });
+    room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
+    this.gathering?.sync();
     room.onMessage(Evt.Chest, (m: ChestEvent) => this.onChest(m));
     room.onMessage(Evt.Pvp, (m: PvpEvent) => {
       const say: Record<string, [string, string]> = {
@@ -683,7 +696,13 @@ class WorldScene extends Phaser.Scene {
       const tmj = await this.drawTmjGround();
       this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj, this.tmjFloorTiles ?? undefined);
     }
-    else this.drawGround(zone, th);
+    else if (zone.map) {
+      await loadTownAssets(this);
+      const wildMap = await loadWildMap(zone.map);
+      this.wild = createWildMap(this, wildMap, toScreen);
+      this.gathering = createGathering(this, wildMap.nos, toScreen, (t, m) => this.room?.send(t, m));
+      this.wild.update(this.cameras.main);
+    } else this.drawGround(zone, th);
     this.gates = null;
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
     // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
@@ -946,6 +965,7 @@ class WorldScene extends Phaser.Scene {
     if (time - this.joyAt < 100) return;
     this.joyAt = time;
     this.joyMoving = true;
+    this.gathering?.cancelPending();
     const g = toGrid(v.x, v.y);
     const n = Math.hypot(g.x, g.y) || 1;
     this.room.send(Msg.MoveTo, { x: me.x + (g.x / n) * 4, y: me.y + (g.y / n) * 4 });
@@ -1878,6 +1898,8 @@ class WorldScene extends Phaser.Scene {
     this.checkLock();
     this.updateChase(time);
     timed("marcas", () => this.drawMarks(time));
+    this.wild?.update(this.cameras.main);
+    this.gathering?.update(this.time.now, this.me());
     timed("portais", () => this.gates?.update(time));
     const frozen = time < this.hitstopUntil; // hitstop: congela a interpolação por instantes
     this.bars.clear();

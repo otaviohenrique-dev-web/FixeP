@@ -192,3 +192,11 @@ export const ZONAS_INICIAIS: Record<string, ConfiguracaoZona> = {
 };
 
 
+
+/** Distância máxima (tiles) entre o personagem e o nó para coletar. */
+export const COLETA_ALCANCE = 1.8;
+
+export type ColetaEvent =
+  | { s: "estado"; esgotados: [number, number][] } // [id do nó, segundos para voltar]
+  | { s: "inicio"; id: number; ms: number }
+  | { s: "fim" };

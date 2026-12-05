@@ -1,3 +1,4 @@
+import type { TipoFerramenta } from "./coleta";
 import type { ActionDef, ActionId, CharClass } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
@@ -81,6 +82,7 @@ export interface ItemDef {
   mana?: number; // máximo do recurso da classe
   regen?: number; // regeneração do recurso (por segundo)
   heal?: number; // poção: cura
+  tool?: { tipo: TipoFerramenta; tier: number }; // ferramenta de coleta: basta estar na mochila
   stack: number; // quantidade máxima por espaço
   desc: string;
 }
@@ -157,6 +159,14 @@ export const isMaterial = (id: string) => ITEMS[id]?.kind === "material";
 add({ id: "mat_ferro_bruto", name: "Ferro Bruto", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Ferro sem forja. Ingrediente de craft." });
 add({ id: "mat_couro_curtido", name: "Couro Curtido", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Couro tratado de lobo e bicho. Ingrediente de craft." });
 add({ id: "mat_essencia_arcana", name: "Essência Arcana", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Resíduo mágico de espectros e mortos-vivos. Ingrediente de craft." });
+// ---------------- coleta (Orla de Cinzas): materiais brutos e as ferramentas que os extraem
+add({ id: "minerio_cobre", name: "Minério de Cobre", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Tirado dos veios de cobre da Orla de Cinzas." });
+add({ id: "tora_pinheiro", name: "Tora de Pinheiro", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Madeira comum, cortada de pinheiros jovens." });
+add({ id: "folha_sangue", name: "Folha de Sangue-folha", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Folha rubra usada por boticários." });
+export const TOOL_IDS = ["ferr_picareta_t1", "ferr_machado_t1", "ferr_foice_t1"] as const;
+add({ id: "ferr_picareta_t1", name: "Picareta de Ferro", kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo: "picareta", tier: 1 }, desc: "Extrai veios de tier 1. Basta levar na mochila." });
+add({ id: "ferr_machado_t1", name: "Machado de Lenhador", kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo: "machado", tier: 1 }, desc: "Corta madeira de tier 1. Basta levar na mochila." });
+add({ id: "ferr_foice_t1", name: "Foice Curta", kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo: "foice", tier: 1 }, desc: "Colhe ervas de tier 1. Basta levar na mochila." });
 
 // ------------------------------------------------------------ itens antigos (migração)
 // Os itens da primeira versão viram o equivalente nas novas tabelas (mesma raridade e classe) quando o inventário é carregado.

@@ -13,9 +13,10 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, isTileBloqueado, type MapaParseadoFrixeP,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
+import { cargasDe, esgotados, gastarCarga, temFerramenta } from "../game/coleta.js";
 import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
 import { verifySession, type AuthUser } from "../auth.js";
 
@@ -152,6 +153,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;cx:number;cy:number;gearA:string;gearB:string}>();
   private duelSeq=0;
   private mapaCidade: MapaParseadoFrixeP | null = null;
+  private coletando = new Map<string, { no: number; x: number; y: number; inicio: number; fim: number }>(); // canalizações de coleta por sessão
 
   private dispararAnuncio(customText?: string) {
     const text = customText || ANUNCIOS_ONLINE[ZoneRoom.anuncioIndex % ANUNCIOS_ONLINE.length];
@@ -169,9 +171,10 @@ export class ZoneRoom extends Room<ZoneState> {
     // a zona vem do NOME da sala (definido no servidor), nunca de opções que o cliente mande
     const zid = ZONE_IDS.find((id) => zoneRoomName(id) === this.roomName) ?? 1;
     this.zone = ZONES[zid];
-    if (zid === HUB_ZONE) {
-      this.mapaCidade = await carregarMapaServidor("brasalume.tmj");
-      if (this.mapaCidade.largura !== this.zone.w || this.mapaCidade.altura !== this.zone.h) throw new Error("Dimensões de Brasalume divergem do TMJ");
+    const arquivo = zid === HUB_ZONE ? "brasalume.tmj" : this.zone.map;
+    if (arquivo) {
+      this.mapaCidade = await carregarMapaServidor(arquivo);
+      if (this.mapaCidade.largura !== this.zone.w || this.mapaCidade.altura !== this.zone.h) throw new Error(`Dimensões de ${this.zone.name} divergem do TMJ`);
     }
     this.setState(new ZoneState());
     if(zid===HUB_ZONE) for(const d of BRASALUME_DUMMIES) {
@@ -212,6 +215,16 @@ export class ZoneRoom extends Room<ZoneState> {
 
     this.onMessage("duel_invite",(c,q)=>this.duelInvite(c,q));
     this.onMessage("duel_reply",(c,q)=>this.duelReply(c,q));
+    this.onMessage(Msg.Coletar, (client, p: { id?: unknown }) => {
+      if (!this.allow(client)) return;
+      const pl = this.state.players.get(client.sessionId);
+      if (!pl || pl.dead || pl.traveling || pl.stunned || typeof p?.id !== "number") return;
+      this.comecarColeta(client.sessionId, pl, p.id);
+    });
+    this.onMessage(Msg.ColetaSync, (client) => {
+      const pl = this.state.players.get(client.sessionId);
+      if (pl && this.allow(client)) this.sendColeta(client.sessionId, { s: "estado", esgotados: esgotados(pl.charId, this.zone.id) });
+    });
     // Cliente envia INTENÇÃO (alvo / ação), nunca posição nem dano. Servidor valida e simula.
     this.onMessage(Msg.MoveTo, (client, p: MoveToPayload) => {
       if (!this.allow(client)) return;
@@ -604,6 +617,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private requestPvp(id: string, p: Player, on: boolean) {
     // o PvP agora vale SÓ na Arena Sangrenta (zona com `pvp`), e lá ele já está ligado o tempo todo: o pedido manual não existe mais
     if (this.zone.safe) return this.notify(id, "A cidade é um lugar de paz: o PvP não existe aqui.");
+    if (this.zone.pacifica) return this.notify(id, `${this.zone.name} é uma zona pacífica: o PvP não existe aqui.`);
     if (!p.pvp || !this.zone.pvp) return this.notify(id, "O PvP só existe na Arena Sangrenta.");
     if (!on) this.notify(id, "Na arena o PvP vale o tempo todo: não há como sair dele.");
   }
@@ -771,6 +785,52 @@ export class ZoneRoom extends Room<ZoneState> {
       console.error("[moderacao] denúncia:", (e as Error).message);
       this.notify(client.sessionId, "Erro ao registrar a denúncia.");
     }
+  }
+
+  // ------------------------------------------------------------------ coleta
+  private sendColeta(sid: string, ev: ColetaEvent) {
+    this.clients.getById(sid)?.send(Evt.Coleta, ev);
+  }
+
+  /** Valida distância, ferramenta e carga e abre a canalização. */
+  private comecarColeta(sid: string, p: Player, noId: number) {
+    const no = this.mapaCidade?.nosColeta.find((n) => n.id === noId);
+    const r = no ? RECURSOS_COLETA[no.recursoId] : undefined;
+    if (!no || !r) return;
+    if (p.trading || p.marketBusy) return this.notify(sid, "Termine a negociação antes de coletar.");
+    if (dist(p.x, p.y, no.tileX, no.tileY) > COLETA_ALCANCE) return this.notify(sid, "Chegue mais perto do recurso.");
+    if (!temFerramenta(p.inv, r)) return this.notify(sid, `Você precisa de uma ferramenta: ${r.ferramentaNecessaria} (o comerciante de Brasalume vende).`);
+    if (cargasDe(p.charId, `${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado, volte daqui a pouco.`);
+    if (this.coletando.get(sid)?.no === noId) return;
+    p.tx = p.x; p.ty = p.y;
+    this.coletando.set(sid, { no: noId, x: p.x, y: p.y, inicio: this.t, fim: this.t + r.tempoColetaMs / 1000 });
+    this.sendColeta(sid, { s: "inicio", id: noId, ms: r.tempoColetaMs });
+  }
+
+  private pararColeta(sid: string) {
+    if (this.coletando.delete(sid)) this.sendColeta(sid, { s: "fim" });
+  }
+
+  /** Mover, levar dano, atordoar ou negociar interrompe; ao completar, entrega o material, gasta uma carga e recomeça enquanto houver. */
+  private updateColeta(sid: string, p: Player) {
+    const c = this.coletando.get(sid);
+    if (!c) return;
+    if (p.dead || p.traveling || p.stunned || p.trading || p.marketBusy || p.hurtAt > c.inicio || Math.hypot(p.x - c.x, p.y - c.y) > 0.15 || Math.hypot(p.tx - c.x, p.ty - c.y) > 0.15) return this.pararColeta(sid);
+    if (this.t < c.fim) return;
+    const no = this.mapaCidade!.nosColeta.find((n) => n.id === c.no)!;
+    const r = RECURSOS_COLETA[no.recursoId];
+    const chave = `${this.zone.id}:${no.id}`;
+    if (!temFerramenta(p.inv, r) || cargasDe(p.charId, chave, r) <= 0) return this.pararColeta(sid);
+    const qtd = r.quantidadeMin + Math.floor(Math.random() * (r.quantidadeMax - r.quantidadeMin + 1));
+    const ganhou = qtd - addItem(p.inv, r.itemDropId, qtd);
+    if (ganhou <= 0) { this.notify(sid, "Mochila cheia."); return this.pararColeta(sid); }
+    const sobra = gastarCarga(p.charId, chave, r);
+    this.clients.getById(sid)?.send(Evt.Loot, { id: r.itemDropId, qty: ganhou });
+    p.invDirty = true;
+    this.sendInv(sid, p);
+    this.pararColeta(sid);
+    if (sobra > 0) this.comecarColeta(sid, p, no.id);
+    else this.sendColeta(sid, { s: "estado", esgotados: esgotados(p.charId, this.zone.id) });
   }
 
   // ------------------------------------------------------------------ inventário
@@ -1224,6 +1284,7 @@ export class ZoneRoom extends Room<ZoneState> {
       i.iron = 50000; i.obols = 2;
       for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
       addItem(i, "pocao_de_vida", 5);
+      if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta
       if (process.env.CRAFT_TEST === "1") for (const m of ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"]) for (let k = 0; k < 2; k++) addItem(i, m, 50); // CRAFT_TEST=1 (só testes): ingredientes para o craft
       pl.invDirty = true;
     }
@@ -1277,6 +1338,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.tradeInvites.delete(client.sessionId);
     this.buckets.delete(client.sessionId);
     this.chatAt.delete(client.sessionId);
+    this.coletando.delete(client.sessionId);
     const uid = this.userIds.get(client.sessionId);
     if (uid && active.get(uid)?.sid === client.sessionId) active.delete(uid);
     this.userIds.delete(client.sessionId);
@@ -1734,6 +1796,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (this.t >= this.questChegadaAt) { this.questChegadaAt = this.t + QUEST_CHEGADA_CHECK_S; this.checarChegadas(); } // quests "chegar": conferido 2 vezes por segundo, não a cada tick
     this.state.players.forEach((p, id) => {
       this.updatePlayer(id, p, dt);
+      this.updateColeta(id, p);
       this.updatePvp(id, p);
       this.autoPotTick(id, p);
       if (!p.dead && !p.traveling) { // pisou num portal: atravessa (sem apertar nada)
@@ -1947,7 +2010,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
     if (Math.hypot(p.tx - p.x, p.ty - p.y) < 0.01) return;
     // Na cidade, o próximo ponto pode ser um canto do chafariz (contorno até o destino pedido).
-    const alvo = this.mapaCidade ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
+    const alvo = this.zone.id === HUB_ZONE ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
     const dx = alvo.x - p.x, dy = alvo.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
     const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1)); // Modo Deus: velocidade ajustável (1 = normal)
