@@ -119,13 +119,15 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   }
   const lamps = LAMPS.filter(([x, y]) => !nearHouse(x, y, 0.2) && !(Math.abs(x - CX) < 2.2 && Math.abs(y - CY) < 2.2));
   const BRAZIERS: [number, number][] = [[21.2, 0.6], [26.8, 0.6], [20.6, 31.5], [27.4, 34]];
-  const BARRELS: [number, number][] = [[17.4, 22.2], [18.1, 22.9], [30.6, 22.1], [20.8, 26.6], [27.6, 16.4], [32.4, 14.4], [18.4, 16.8]];
-  const CRATES: [number, number][] = [[30.7, 22.8], [17.6, 26.8], [28.4, 17.0]];
+  // Estoque junto às fachadas; o centro da praça e as aproximações dos serviços ficam livres.
+  const BARRELS: [number, number][] = [[17.2, 17.0], [17.8, 17.4], [34.2, 20.2], [34.8, 20.5]];
+  const CRATES: [number, number][] = [[18.4, 17.2], [35.1, 20.0]];
   const BENCHES: { x: number; y: number; a: "x" | "y" }[] = [
-    { x: 20.2, y: 20.2, a: "x" }, { x: 27.8, y: 20.2, a: "x" }, { x: 20.2, y: 28.2, a: "x" }, { x: 12, y: 21.4, a: "x" }, { x: 36, y: 26.6, a: "x" },
+    { x: 19.3, y: 19.3, a: "x" }, { x: 28.7, y: 19.3, a: "x" },
+    { x: 19.3, y: 28.7, a: "x" }, { x: 28.7, y: 28.7, a: "x" },
     { x: 58, y: 35, a: "y" }, { x: 95, y: 58, a: "y" }, { x: 60, y: 84, a: "y" },
   ];
-  const BANNERS: [number, number, 0 | 1][] = [[21.5, 9, 0], [26.5, 9, 1], [21.5, 35, 1], [26.5, 35, 0], [21.5, 14, 1], [26.5, 14, 0]];
+  const BANNERS: [number, number, 0 | 1][] = [[21.5, 9, 0], [26.5, 9, 1], [21.5, 15, 0], [26.5, 15, 1], [21.5, 34, 0], [26.5, 34, 1]];
   const vault = zone.vault!;
   const npcs = zoneNpcs(zone.id);
   const keepClear = (gx: number, gy: number) =>
@@ -137,7 +139,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   // ---------------------------------------------------------------- CHÃO (UMA textura em cache)
   const ox = (Hh + 4) * (TILE_W / 2), oy = 230;
   const gw = Math.ceil((W + Hh + 8) * (TILE_W / 2)), gh = Math.ceil(oy + (W + Hh + 3) * (TILE_H / 2) + 60);
-  const groundKey = "town_ground_v2";
+  const groundKey = "town_ground_v3";
   if (drawGround && !scene.textures.exists(groundKey)) {
     canvasTex(scene, groundKey, gw, gh, (c) => {
       c.translate(ox, oy);
@@ -387,15 +389,25 @@ function bakeGround(c: Ctx, W: number, Hh: number, TW: number, TH: number, S: (x
       if (road[y * W + x]) {
         if (d <= PLAZA_R) { // praça: lajes grandes, anéis alternados e uma faixa escura de contorno
           const ring = d > 6.3 ? 0 : d > 2.9 ? 1 : 2;
-          const base = ring === 0 ? ((x + y) % 2 ? "#847a68" : "#8d826e") : ring === 1 ? ((x + y) % 2 ? "#a2977f" : "#ab9f86") : ((x + y) % 2 ? "#6e6554" : "#766c5a");
+          // Quatro passagens legíveis conduzem à fonte, sem atravessar o espaço dos NPCs.
+          const axis = (Math.abs(x - CX) <= 1 && Math.abs(y - CY) > 2) || (Math.abs(y - CY) <= 1 && Math.abs(x - CX) > 2);
+          const base = axis ? ((x + y) % 2 ? "#b6aa8e" : "#c0b496")
+            : ring === 0 ? ((x + y) % 2 ? "#847a68" : "#8d826e")
+            : ring === 1 ? ((x + y) % 2 ? "#9b917b" : "#a69b83")
+            : ((x + y) % 2 ? "#716958" : "#796f5d");
           poly(c, dia(sx, sy), "#5f5646");
           for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const) {
             const px = sx + (a - b) * (TW / 4) * 1.0, py = sy + (a + b) * (TH / 4) * 1.0;
             stone(px, py, 0.46, shade(base, 0.93 + hash(x * 3 + a * 2, y * 5 + b * 2) * 0.16), true);
           }
-          if (d > 6.0 && d < 6.9) poly(c, dia(sx, sy), "rgba(40,30,20,0.18)");
+          if (d > 6.0 && d < 6.9 && !axis) poly(c, dia(sx, sy), "rgba(40,30,20,0.18)");
         } else { // rua: paralelepípedos pequenos
-          const base = (x + y) % 2 ? "#8a7f6b" : "#92876f";
+          // Piso mais claro nos acessos aos serviços e no eixo do portão.
+          const service = (x >= 17 && x <= 20 && y >= 22 && y <= 25) ||
+            (x >= 28 && x <= 31 && y >= 22 && y <= 25) ||
+            (x >= 22 && x <= 26 && y >= 16 && y <= 20) ||
+            (x >= 29 && x <= 32 && y >= 28 && y <= 31);
+          const base = service ? ((x + y) % 2 ? "#a99b7d" : "#b5a689") : (x + y) % 2 ? "#8a7f6b" : "#92876f";
           poly(c, dia(sx, sy), "#5f5646");
           for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
             const px = sx + (i - j) * (TW / 6) * 0.98, py = sy + (i + j) * (TH / 6) * 0.98;
