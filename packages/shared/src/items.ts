@@ -1,4 +1,5 @@
 import type { TipoFerramenta } from "./coleta";
+import { GRAUS, PROFISSOES_LISTA } from "./profissoes";
 import type { ActionDef, ActionId, CharClass } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
@@ -159,14 +160,21 @@ export const isMaterial = (id: string) => ITEMS[id]?.kind === "material";
 add({ id: "mat_ferro_bruto", name: "Ferro Bruto", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Ferro sem forja. Ingrediente de craft." });
 add({ id: "mat_couro_curtido", name: "Couro Curtido", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Couro tratado de lobo e bicho. Ingrediente de craft." });
 add({ id: "mat_essencia_arcana", name: "Essência Arcana", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Resíduo mágico de espectros e mortos-vivos. Ingrediente de craft." });
-// ---------------- coleta (Orla de Cinzas): materiais brutos e as ferramentas que os extraem
+// ---------------- coleta: materiais antigos (saíram dos nós, mas ficam definidos para não sumir de mochilas salvas) e as ferramentas
 add({ id: "minerio_cobre", name: "Minério de Cobre", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Tirado dos veios de cobre da Orla de Cinzas." });
 add({ id: "tora_pinheiro", name: "Tora de Pinheiro", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Madeira comum, cortada de pinheiros jovens." });
 add({ id: "folha_sangue", name: "Folha de Sangue-folha", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Folha rubra usada por boticários." });
-export const TOOL_IDS = ["ferr_picareta_t1", "ferr_machado_t1", "ferr_foice_t1"] as const;
-add({ id: "ferr_picareta_t1", name: "Picareta de Ferro", kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo: "picareta", tier: 1 }, desc: "Extrai veios de tier 1. Basta levar na mochila." });
-add({ id: "ferr_machado_t1", name: "Machado de Lenhador", kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo: "machado", tier: 1 }, desc: "Corta madeira de tier 1. Basta levar na mochila." });
-add({ id: "ferr_foice_t1", name: "Foice Curta", kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo: "foice", tier: 1 }, desc: "Colhe ervas de tier 1. Basta levar na mochila." });
+export const TOOL_IDS = ["ferr_picareta_t1", "ferr_machado_t1", "ferr_foice_t1", "ferr_faca_esfola_t1"] as const;
+const ferramenta = (id: string, name: string, tipo: TipoFerramenta, desc: string) => add({ id, name, kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo, tier: 1 }, desc: `${desc} Basta levar na mochila.` });
+ferramenta("ferr_picareta_t1", "Picareta de Ferro", "picareta", "Extrai pedras e minérios.");
+ferramenta("ferr_machado_t1", "Machado de Lenhador", "machado", "Derruba árvores.");
+ferramenta("ferr_foice_t1", "Foice Curta", "foice", "Colhe ervas e fibras.");
+ferramenta("ferr_faca_esfola_t1", "Faca de Esfola", "faca_esfola", "Esfola carcaças.");
+// materiais das profissões (profissoes.ts); o Ferro Bruto já existe acima e é reaproveitado
+const USO_MATERIAL = { mineracao: "construções", herborismo: "roupas", esfolamento: "roupas", lenhador: "armas" } as const;
+for (const p of PROFISSOES_LISTA) for (const mat of p.materiais) {
+  if (!ITEMS[mat.itemId]) add({ id: mat.itemId, name: mat.nome, kind: "material", rarity: GRAUS[mat.grau].raridade, minLevel: 1, stack: 99, desc: `Material ${GRAUS[mat.grau].nome} de ${p.area}. Ingrediente de ${USO_MATERIAL[p.id]}.` });
+}
 
 // ------------------------------------------------------------ itens antigos (migração)
 // Os itens da primeira versão viram o equivalente nas novas tabelas (mesma raridade e classe) quando o inventário é carregado.

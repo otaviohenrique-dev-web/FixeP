@@ -11,7 +11,7 @@ import Phaser from "phaser";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
-  type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
+  type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
   type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent,
 } from "@frixep/shared";
@@ -44,6 +44,7 @@ import { GroundLayer } from "./ground";
 import { NpcLayer } from "./npcs";
 import { mountEconomy, type EconomyUi } from "./economy";
 import { mountDiario, type DiarioUi } from "./diario";
+import { mountProfissoes, type ProfissoesUi } from "./profissoes";
 import { montarEntradaPainel } from "./painel/entrada";
 import { mountVariacoes, type VariacoesUi } from "./variacoes";
 import { mountTalentos, type TalentosUi } from "./talentos";
@@ -181,6 +182,7 @@ class WorldScene extends Phaser.Scene {
   private pendingVault = false; // clicou no baú longe: abre quando chegar perto
   private econ!: EconomyUi;
   private diario!: DiarioUi;
+  private profissoes!: ProfissoesUi;
   private variacoes!: VariacoesUi;
   private talentos!: TalentosUi;
   private builds!: BuildsUi;
@@ -377,6 +379,7 @@ class WorldScene extends Phaser.Scene {
     this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, onBreak: (slot) => this.econ.confirmBreak(slot) });
     this.econ = mountEconomy({ send: (t, p) => this.room?.send(t, p), getClass: () => this.cls, getZone: () => this.zoneId, getLevel: () => this.me()?.level ?? 1, toast: (t, c) => this.inv.toast(t, c), onNpc: (n) => this.npcs.talk(n.id) });
     this.diario = mountDiario(); // rastreador e diário de quests (C1.3); depois do econ, que injeta o CSS de quests
+    this.profissoes = mountProfissoes(() => sfx.levelUp());
     this.variacoes = mountVariacoes({ // variações de habilidade (C2.2): a escolha é do servidor; o painel só mostra e pede
       cls: this.cls,
       estado: () => { const me = this.me(); return me ? { variacoes: String(me.variacoes ?? "{}"), level: Number(me.level) || 1 } : null; },
@@ -654,6 +657,8 @@ class WorldScene extends Phaser.Scene {
       if (rarityIndex(d.rarity) >= rarityIndex("rare")) revealItem(d); // raro ou melhor: animação no centro da tela, proporcional à raridade
     });
     room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
+    room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => this.profissoes.onEvent(m));
+    room.send(Msg.ProfSync, {});
     this.gathering?.sync();
     room.onMessage(Evt.Chest, (m: ChestEvent) => this.onChest(m));
     room.onMessage(Evt.Pvp, (m: PvpEvent) => {
@@ -700,7 +705,7 @@ class WorldScene extends Phaser.Scene {
       await loadTownAssets(this);
       const wildMap = await loadWildMap(zone.map);
       this.wild = createWildMap(this, wildMap, toScreen);
-      this.gathering = createGathering(this, wildMap.nos, toScreen, (t, m) => this.room?.send(t, m));
+      this.gathering = createGathering(this, wildMap.nos, toScreen, (t, m) => this.room?.send(t, m), (id) => this.profissoes.nivel(id));
       this.wild.update(this.cameras.main);
     } else this.drawGround(zone, th);
     this.gates = null;
@@ -1804,6 +1809,7 @@ class WorldScene extends Phaser.Scene {
     const itens: AtalhoJogo[] = [
       { label: "Medidor", tecla: "M", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
       { label: "Diário", tecla: "J", icone: ICONES_JOGO.diario, run: () => this.diario.toggle(), aberto: () => this.diario.isOpen() },
+      { label: "Profissões", tecla: "P", icone: ICONES_JOGO.oficio, run: () => this.profissoes.toggle(), aberto: () => this.profissoes.isOpen() },
       { label: "Mochila", tecla: "I", icone: ICONES_JOGO.mochila, run: () => this.inv.toggle(), aberto: () => this.inv.isOpen() },
       {
         label: "Talentos", tecla: "T", icone: ICONES_JOGO.talento, run: () => this.talentos.toggle(), aberto: () => this.talentos.isOpen(),

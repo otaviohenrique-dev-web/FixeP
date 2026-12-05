@@ -16,21 +16,33 @@
       "pvp": "segura",
       "drop_morte_pvp": "nenhum",
       "nos_coleta": {
-        "total_aproximado": 90,
+        "total_aproximado": 120,
         "instanciado_por_jogador": true,
         "distribuicao": [
-          {
-            "recurso_id": "cobre_bruto",
-            "quantidade": 35
-          },
-          {
-            "recurso_id": "madeira_comum",
-            "quantidade": 35
-          },
-          {
-            "recurso_id": "erva_simples",
-            "quantidade": 20
-          }
+          { "recurso_id": "ferro_bruto", "quantidade": 10 },
+          { "recurso_id": "pedra_negra", "quantidade": 10 },
+          { "recurso_id": "prata_palida", "quantidade": 4 },
+          { "recurso_id": "obsidiana_sangrenta", "quantidade": 4 },
+          { "recurso_id": "estilhaco_eclipse", "quantidade": 1 },
+          { "recurso_id": "minerio_alma", "quantidade": 1 },
+          { "recurso_id": "musgo_cinzento", "quantidade": 10 },
+          { "recurso_id": "erva_cicuta", "quantidade": 10 },
+          { "recurso_id": "flor_cadaver", "quantidade": 4 },
+          { "recurso_id": "esporo_nevoa", "quantidade": 4 },
+          { "recurso_id": "lagrima_mandragora", "quantidade": 1 },
+          { "recurso_id": "lotus_vazio", "quantidade": 1 },
+          { "recurso_id": "couro_rasgado", "quantidade": 10 },
+          { "recurso_id": "osso_fendido", "quantidade": 10 },
+          { "recurso_id": "escama_quimera", "quantidade": 4 },
+          { "recurso_id": "glandula_acida", "quantidade": 4 },
+          { "recurso_id": "coracao_petrificado", "quantidade": 1 },
+          { "recurso_id": "pele_demonio", "quantidade": 1 },
+          { "recurso_id": "madeira_podre", "quantidade": 10 },
+          { "recurso_id": "tronco_cinzento", "quantidade": 10 },
+          { "recurso_id": "madeira_sangue", "quantidade": 4 },
+          { "recurso_id": "ebano_retorcido", "quantidade": 4 },
+          { "recurso_id": "raiz_arvore_forca", "quantidade": 1 },
+          { "recurso_id": "cerne_petrificado", "quantidade": 1 }
         ]
       },
       "portais": [

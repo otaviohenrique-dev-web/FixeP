@@ -13,7 +13,7 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, GRAUS, PROFISSOES, PROFISSOES_LISTA, nivelProfissao, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
 import { cargasDe, esgotados, gastarCarga, posicoesDosNos, temFerramenta } from "../game/coleta.js";
@@ -95,7 +95,7 @@ import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } 
 interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
 interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number }
 interface Trade { a: string; b: string; offer: Record<string, TradeOffer>; ready: Record<string, boolean>; rev: number; seq: Record<string, number> }
-interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap }
+interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes }
 
 // uma sessão por conta em TODAS as zonas: conta -> (sala, sessão) atual; a chegada de uma travessia guarda de onde veio
 const active = new Map<string, { room: ZoneRoom; sid: string }>();
@@ -222,6 +222,10 @@ export class ZoneRoom extends Room<ZoneState> {
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || pl.traveling || pl.stunned || typeof p?.id !== "number") return;
       this.comecarColeta(client.sessionId, pl, p.id);
+    });
+    this.onMessage(Msg.ProfSync, (client) => {
+      const pl = this.state.players.get(client.sessionId);
+      if (pl && this.allow(client)) this.sendProfissoes(client.sessionId, pl);
     });
     this.onMessage(Msg.ColetaSync, (client) => {
       const pl = this.state.players.get(client.sessionId);
@@ -814,7 +818,25 @@ export class ZoneRoom extends Room<ZoneState> {
     return n ? { x: n[1], y: n[2] } : null;
   }
 
-  /** Valida distância, ferramenta e carga e abre a canalização. */
+  private sendProfissoes(sid: string, p: Player, subiu?: ProfissoesEvent["subiu"]) {
+    this.clients.getById(sid)?.send(Evt.Profissoes, { xp: p.profXp, ...(subiu ? { subiu } : {}) } satisfies ProfissoesEvent);
+  }
+
+  /** XP de uma carga coletada; subir de nível avisa e salva na hora. */
+  private darXpProfissao(sid: string, p: Player, id: ProfissaoId, ganho: number) {
+    const antes = p.profXp[id] ?? 0;
+    const g = ganharXpProfissao(antes, ganho);
+    if (g.xp === antes) return;
+    p.profXp[id] = g.xp;
+    p.profDirty = true;
+    this.sendProfissoes(sid, p, g.subiu ? { id, nivel: g.subiu } : undefined);
+    if (g.subiu) {
+      this.notifyOk(sid, `${PROFISSOES[id].nome}: nível ${g.subiu}, ${tituloProfissao(id, g.subiu)}! Grau ${GRAUS[g.subiu].nome} liberado.`);
+      void this.save(p);
+    }
+  }
+
+  /** Nível, distância, ferramenta e carga: confere e abre a canalização. */
   private comecarColeta(sid: string, p: Player, noId: number) {
     const no = this.mapaCidade?.nosColeta.find((n) => n.id === noId);
     const r = no ? RECURSOS_COLETA[no.recursoId] : undefined;
@@ -822,8 +844,12 @@ export class ZoneRoom extends Room<ZoneState> {
     const pos = this.posicaoDoNo(noId);
     if (!no || !r || !pos) return;
     if (p.trading || p.marketBusy) return this.notify(sid, "Termine a negociação antes de coletar.");
+    if (nivelProfissao(p.profXp[r.profissao] ?? 0) < GRAUS[r.tier].nivelNecessario) {
+      const n = GRAUS[r.tier].nivelNecessario;
+      return this.notify(sid, `${r.nome} (${GRAUS[r.tier].nome}) exige ${PROFISSOES[r.profissao].nome} nível ${n}: ${tituloProfissao(r.profissao, n)}.`);
+    }
     if (dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.notify(sid, "Chegue mais perto do recurso.");
-    if (!temFerramenta(p.inv, r)) return this.notify(sid, `Você precisa de uma ferramenta: ${r.ferramentaNecessaria} (o comerciante de Brasalume vende).`);
+    if (!temFerramenta(p.inv, r)) return this.notify(sid, `Você precisa de uma ferramenta: ${ITEMS[TOOL_IDS.find((t) => ITEMS[t].tool?.tipo === r.ferramentaNecessaria)!].name} (o comerciante de Brasalume vende).`);
     if (cargasDe(p.charId, `${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado, volte daqui a pouco.`);
     if (this.coletando.get(sid)?.no === noId) return;
     p.tx = p.x; p.ty = p.y;
@@ -854,6 +880,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.clients.getById(sid)?.send(Evt.Loot, { id: r.itemDropId, qty: ganhou });
     p.invDirty = true;
     this.sendInv(sid, p);
+    this.darXpProfissao(sid, p, r.profissao, r.xpProfissao);
     this.pararColeta(sid);
     if (sobra > 0) this.comecarColeta(sid, p, no.id);
     else this.sendEstadoColeta(sid, p);
@@ -1257,7 +1284,8 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!op?.traveling) old.room.clients.getById(old.sid)?.leave(4001);
     }
     const quests = await this.repo.loadQuests(character.id);
-    return { user, character, inventory, quests };
+    const profissoes = await this.repo.loadProfissoes(character.id);
+    return { user, character, inventory, quests, profissoes };
   }
 
   onJoin(client: Client, options: { load?: boolean } | undefined, auth: JoinAuth) {
@@ -1293,6 +1321,9 @@ export class ZoneRoom extends Room<ZoneState> {
     pl.xp = auth.character.xp;
     pl.inv = auth.inventory;
     pl.quests = auth.quests;
+    pl.profXp = auth.profissoes;
+    const xpTeste = Number(process.env.PROF_TEST_XP); // PROF_TEST_XP (só testes): XP inicial de toda profissão ainda sem registro
+    if (xpTeste > 0 && process.env.NODE_ENV !== "production") for (const pr of PROFISSOES_LISTA) pl.profXp[pr.id] ??= xpValido(xpTeste);
     pl.autoPotAt = clampAutoPot(auth.character.auto_pot_at); // a escolha da auto-poção volta com o personagem
     pl.variacoes = JSON.stringify(limparEscolhas(auth.character.variacoes, pl.cls as CharClass, pl.level)); // as variações voltam com o personagem (C2.2)
     pl.talentos = JSON.stringify(limparTalentos(auth.character.talentos, pl.cls as CharClass, pl.level)); // os talentos também (C2.3)
@@ -1620,13 +1651,15 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private async doSave(p: Player) {
-    if (!p.charId || (!p.dirty && !p.invDirty && !p.vaultDirty && !p.questDirty.size)) return;
+    if (!p.charId || (!p.dirty && !p.invDirty && !p.vaultDirty && !p.questDirty.size && !p.profDirty)) return;
     const progress = p.dirty, inv = p.invDirty, vault = p.vaultDirty && !!p.vault;
     const qIds = [...p.questDirty];
     const qRows = qIds.map((id) => p.quests.get(id)).filter((q): q is QuestRt => !!q); // fotografia copiada agora (antes de qualquer espera)
-    p.dirty = p.invDirty = p.vaultDirty = false;
+    const prof = p.profDirty ? { ...p.profXp } : null;
+    p.dirty = p.invDirty = p.vaultDirty = p.profDirty = false;
     p.questDirty.clear();
     try {
+      if (prof) await this.repo.saveProfissoes(p.charId, prof);
       if (qRows.length) await this.repo.saveQuests(p.charId, qRows);
       if (progress) await this.repo.saveProgress(p.charId, p.level, p.xp);
       if (vault) await this.repo.saveInventoryAndVault(p.charId, p.inv, p.vault!); // bolsa e baú na MESMA transação
@@ -1635,6 +1668,7 @@ export class ZoneRoom extends Room<ZoneState> {
       p.dirty ||= progress; // tenta de novo no próximo ciclo
       p.invDirty ||= inv;
       p.vaultDirty ||= vault;
+      p.profDirty ||= !!prof;
       qIds.forEach((id) => p.questDirty.add(id));
       console.error("[db] falha ao salvar personagem:", (e as Error).message);
     }

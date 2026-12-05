@@ -7,6 +7,7 @@ export * from "./poder";
 export * from "./sets";
 export * from "./mercado_precos";
 export * from "./coleta";
+export * from "./profissoes";
 export * from "./tmj-loader";
 export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
@@ -89,12 +90,14 @@ export const Msg = {
   DicaVista: "dica_vista", // { id }: o personagem viu esta dica (C1.6); o servidor valida o id e grava (uma vez por personagem)
   DicasSync: "dicas_sync", // {}: pede a lista de dicas já vistas (o cliente pede depois de registrar os receptores)
   Coletar: "coletar", // { id }: começa a coletar o nó do mapa (o servidor confere distância, ferramenta e carga; mover ou levar dano interrompe)
+  ProfSync: "prof_sync", // {}: pede o XP das profissões de coleta deste personagem
   ColetaSync: "coleta_sync", // {}: pede os nós que este personagem esgotou
   Inspect: "inspect", // { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
 } as const;
 
 /** Eventos enviados pelo servidor. */
 export const Evt = {
+  Profissoes: "profissoes", // ProfissoesEvent: XP das profissões e aviso de nível novo (só para o dono)
   Coleta: "coleta", // ColetaEvent: início/fim da canalização e nós esgotados (só para o dono)
   Swing: "swing", // alguém executou uma ação (visual)
   Telegraph: "telegraph", // área que vai ser atingida (inimigo ou chuva de flechas)

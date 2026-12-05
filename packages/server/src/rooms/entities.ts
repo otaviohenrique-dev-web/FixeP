@@ -1,3 +1,4 @@
+import type { XpProfissoes } from "@frixep/shared";
 import { Schema, MapSchema, type } from "@colyseus/schema";
 import { SPAWN, CLASS_DEFS, SKELETON, emptyBonuses, type GearBonuses } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
@@ -101,6 +102,8 @@ export class Player extends Schema {
   regenAcc = 0; // fração de vida regenerada ainda não aplicada (hp é inteiro)
   quests: QuestMap = new Map(); // quests do personagem (C1.1): carregadas do banco ao entrar
   questDirty = new Set<string>(); // quests alteradas ainda não gravadas
+  profXp: XpProfissoes = {}; // XP das profissões de coleta: carregado do banco ao entrar
+  profDirty = false;
 
 }
 

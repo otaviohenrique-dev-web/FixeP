@@ -30,7 +30,15 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   deco.push(kind)
   colisao.push(kind && kind !== 4 ? 1 : 0) // arbusto (4) não bloqueia
 }
-// nós de coleta: 35 cobre, 35 pinheiro, 20 sangue-folha; ~30% nas clareiras (poi), o resto na beira das estradas
+// nós de coleta, por profissão (ids de packages/shared/src/profissoes.ts), 2 materiais por grau: [grau 1, grau 1, grau 2, grau 2, grau 3, grau 3]
+// quantos de cada: grau 1 = 10, grau 2 = 4, grau 3 = 1 (30 por profissão, 120 no mapa). As posições aqui são só o ponto de partida: o rodízio muda os lugares.
+const PROFS = [
+  ['ferro_bruto', 'pedra_negra', 'prata_palida', 'obsidiana_sangrenta', 'estilhaco_eclipse', 'minerio_alma'],
+  ['musgo_cinzento', 'erva_cicuta', 'flor_cadaver', 'esporo_nevoa', 'lagrima_mandragora', 'lotus_vazio'],
+  ['couro_rasgado', 'osso_fendido', 'escama_quimera', 'glandula_acida', 'coracao_petrificado', 'pele_demonio'],
+  ['madeira_podre', 'tronco_cinzento', 'madeira_sangue', 'ebano_retorcido', 'raiz_arvore_forca', 'cerne_petrificado'],
+]
+const QTD = [10, 10, 4, 4, 1, 1]
 const free = (x, y) => x > 5 && y > 5 && x < W - 6 && y < H - 6 && !colisao[y * W + x] && !deco[y * W + x] && Math.hypot(x - 120, y - 236) > 8
 const candidates = []
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -52,9 +60,7 @@ const take = (recurso, nome, total) => {
     if (got !== n) throw new Error(`faltou espaço para ${recurso} (${got}/${n})`)
   }
 }
-take('cobre_bruto', 'cobre', 35)
-take('madeira_comum', 'pinheiro', 35)
-take('erva_simples', 'sangue_folha', 20)
+for (const ids of PROFS) ids.forEach((id, i) => take(id, id, QTD[i]))
 const point = (id, name, type, x, y, props = []) => ({ id, name, type, point: true, x: x * TH + TH / 2, y: y * TH + TH / 2, width: 0, height: 0, properties: props })
 const layer = (id, name, data) => ({ id, name, type: 'tilelayer', width: W, height: H, x: 0, y: 0, visible: name !== 'colisao', opacity: 1, data })
 const map = {

@@ -83,7 +83,7 @@ const CONTROLES: [string, string][] = [
   ["Shift", "Esquiva"],
   ["F", "Beber a primeira poção"],
   ["Z", "Trocar o Q do Clérigo"],
-  ["J · I · T · V · B", "Diário, Mochila, Talentos, Variações e Builds"],
+  ["J · P · I · T · V · B", "Diário, Profissões, Mochila, Talentos, Variações e Builds"],
   ["F3", "Mostrar ou ocultar FPS e ping"],
   ["Esc", "Abrir o menu ou fechar a janela aberta"],
   ["Clique no chão", "Andar até o ponto (no celular: joystick)"],

@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { COLETA_ALCANCE, Msg, RECURSOS_COLETA, type ColetaEvent } from "@frixep/shared";
+import { COLETA_ALCANCE, GRAUS, Msg, PROFISSOES_LISTA, RECURSOS_COLETA, tituloProfissao, type ColetaEvent, type Grau, type ProfissaoId } from "@frixep/shared";
 import { canvasTex, groundShadow, poly, type Ctx } from "./townart";
 
 /** Nós de coleta de uma zona .tmj: desenho, clique, nós esgotados e barra de canalização. Quem decide tudo é o servidor. */
@@ -8,29 +8,43 @@ type Send = (type: string, msg: unknown) => void;
 type Me = { x: number; y: number } | null | undefined;
 
 const O = "#201a1c";
-const ARTE: Record<string, (c: Ctx) => void> = {
-  cobre_bruto: (c) => {
-    groundShadow(c, 32, 54, 24, 8, 0.35);
-    poly(c, [[8, 52], [14, 32], [28, 24], [38, 34], [36, 56], [18, 58]], "#6d655f", O, 1.5);
-    poly(c, [[28, 52], [36, 22], [48, 28], [56, 48], [46, 58], [32, 58]], "#837a72", O, 1.5);
-    for (const [x, y] of [[19, 40], [29, 34], [44, 35], [47, 48], [22, 51]]) poly(c, [[x, y - 5], [x + 5, y], [x, y + 4], [x - 4, y]], "#d98545", "#6a3416", 1);
+const tom = (hex: string, k: number) => "#" + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("");
+
+/** Desenho de cada nó: a forma diz a profissão, a cor diz o material; graus altos ganham brilho no chão e centelhas. */
+const FORMA: Record<ProfissaoId, (c: Ctx, cor: string) => void> = {
+  mineracao: (c, cor) => {
+    poly(c, [[8, 52], [14, 32], [28, 24], [38, 34], [36, 56], [18, 58]], "#5d5652", O, 1.5);
+    poly(c, [[28, 52], [36, 22], [48, 28], [56, 48], [46, 58], [32, 58]], "#746c66", O, 1.5);
+    for (const [x, y] of [[19, 40], [29, 34], [44, 35], [47, 48], [22, 51]]) poly(c, [[x, y - 6], [x + 5, y], [x, y + 4], [x - 4, y]], cor, tom(cor, 0.45), 1);
   },
-  madeira_comum: (c) => {
-    groundShadow(c, 32, 56, 17, 6, 0.35);
-    poly(c, [[28, 44], [36, 44], [37, 58], [27, 58]], "#6e4a2b", O, 1.5);
-    for (const [y, w] of [[48, 21], [36, 17], [24, 12]]) poly(c, [[32, y - 22], [32 + w, y], [32, y - 4], [32 - w, y]], "#3f6a45", O, 1.5);
-    poly(c, [[27, 52], [37, 49], [37, 53], [27, 56]], "#d9b25a"); // marca de corte
-  },
-  erva_simples: (c) => {
-    groundShadow(c, 32, 55, 18, 6, 0.3);
+  herborismo: (c, cor) => {
     for (const [x, y] of [[16, 42], [24, 32], [34, 28], [44, 34], [49, 45]]) {
-      poly(c, [[32, 56], [x - 6, y + 6], [x, y - 6], [x + 6, y + 6]], "#b8323c", O, 1.5);
-      poly(c, [[32, 56], [x - 1, y + 3], [x, y - 3], [x + 1, y + 3]], "#ef6a5e");
+      poly(c, [[32, 56], [x - 6, y + 6], [x, y - 6], [x + 6, y + 6]], cor, O, 1.5);
+      poly(c, [[32, 56], [x - 1, y + 3], [x, y - 3], [x + 1, y + 3]], tom(cor, 1.45));
     }
   },
+  esfolamento: (c, cor) => { // carcaça caída: corpo, costelas expostas e crânio
+    poly(c, [[8, 50], [16, 40], [34, 36], [48, 42], [52, 52], [38, 58], [18, 57]], cor, O, 1.5);
+    for (const x of [22, 29, 36]) poly(c, [[x, 47], [x + 2, 31], [x + 8, 28], [x + 5, 33], [x + 4, 47]], "#e4dcc4", O, 1);
+    poly(c, [[44, 44], [52, 38], [60, 43], [57, 52], [48, 52]], tom(cor, 1.3), O, 1.5);
+    poly(c, [[51, 43], [55, 43], [53, 47]], O);
+  },
+  lenhador: (c, cor) => { // árvore morta: tronco, galhos secos e a marca de corte
+    poly(c, [[27, 58], [29, 30], [18, 20], [21, 18], [30, 25], [31, 8], [35, 8], [35, 24], [45, 14], [48, 17], [37, 31], [38, 58]], cor, O, 1.5);
+    poly(c, [[27, 49], [38, 46], [38, 51], [27, 54]], tom(cor, 1.7));
+  },
 };
+function desenhar(c: Ctx, prof: ProfissaoId, cor: string, grau: Grau) {
+  groundShadow(c, 32, 55, 22, 7, 0.35);
+  if (grau > 1) { c.fillStyle = GRAUS[grau].cor + "55"; c.beginPath(); c.ellipse(32, 55, 27, 8, 0, 0, Math.PI * 2); c.fill(); }
+  FORMA[prof](c, cor);
+  if (grau > 1) for (const [x, y] of grau === 3 ? [[10, 24], [52, 18], [44, 8], [14, 44]] : [[11, 26], [52, 22]]) poly(c, [[x, y - 4], [x + 2, y], [x, y + 4], [x - 2, y]], GRAUS[grau].cor);
+}
+const ARTE: Record<string, (c: Ctx) => void> = Object.fromEntries(
+  PROFISSOES_LISTA.flatMap((p) => p.materiais.map((m): [string, (c: Ctx) => void] => [m.recursoId, (c) => desenhar(c, p.id, m.cor, m.grau)])),
+);
 
-export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x: number, y: number) => { sx: number; sy: number }, send: Send) {
+export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x: number, y: number) => { sx: number; sy: number }, send: Send, nivelDe: (id: ProfissaoId) => number) {
   const list = nos.filter((n) => RECURSOS_COLETA[n.recursoId] && ARTE[n.recursoId]).map((n) => {
     const key = `no_${n.recursoId}`;
     canvasTex(scene, key, 64, 64, ARTE[n.recursoId]);
@@ -90,7 +104,8 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
       label.setVisible(!!perto);
       if (perto) {
         const r = RECURSOS_COLETA[perto.recursoId];
-        label.setText(perto.volta > time ? `${r.nome}\nesgotado` : `${r.nome}\nclique para coletar`).setPosition(perto.sx, perto.sy + 28); // abaixo do nó, para não cobrir o nome e a vida do personagem
+        const falta = nivelDe(r.profissao) < r.tier;
+        label.setColor(GRAUS[r.tier].cor).setText(`${r.nome} · ${GRAUS[r.tier].nome}\n${perto.volta > time ? "esgotado" : falta ? `requer ${tituloProfissao(r.profissao, r.tier)} (nível ${r.tier})` : "clique para coletar"}`).setPosition(perto.sx, perto.sy + 28); // abaixo do nó, para não cobrir o nome e a vida do personagem
       }
       bar.clear();
       const n = canal && list.find((q) => q.id === canal!.id);
