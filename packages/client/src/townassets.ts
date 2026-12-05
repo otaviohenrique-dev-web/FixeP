@@ -2,6 +2,10 @@ import Phaser from "phaser";
 
 const TOWN_ASSETS = {
   tree: "/assets/props/brasalume/oak_tree.png",
+  tree_birch: "/assets/props/brasalume/tree_birch.png",
+  tree_apple: "/assets/props/brasalume/tree_apple.png",
+  tree_cypress: "/assets/props/brasalume/tree_cypress.png",
+  tree_linden: "/assets/props/brasalume/tree_linden.png",
   woman: "/assets/npcs/brasalume/townswoman.png",
   cat: "/assets/animals/brasalume/cat.png",
   stall: "/assets/props/brasalume/market_stall.png",

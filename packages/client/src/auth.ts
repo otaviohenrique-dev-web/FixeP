@@ -1,7 +1,9 @@
 import { mountLogin } from "./login";
 
-const API =import.meta.env.VITE_API_URL ?? `http://${location.hostname}:2567`;
-const KEY = "frixep_token";
+// Permite homologar uma cópia local do servidor em outra porta sem alterar o build de produção.
+const localPort = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get("serverPort")) : 0;
+const API = import.meta.env.VITE_API_URL ?? `http://${location.hostname}:${Number.isInteger(localPort) && localPort > 0 && localPort < 65536 ? localPort : 2567}`;
+const KEY = localPort ? `frixep_token_dev_${localPort}` : "frixep_token";
 
 export const apiUrl = API;
 export const wsUrl = API.replace(/^http/, "ws");

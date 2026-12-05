@@ -38,6 +38,7 @@ const LANES = [33, 40]; // vielas leste-oeste (x de 27 a 44)
 export interface TownLayer {
   update(time: number, cam: Phaser.Cameras.Scene2D.Camera, me: { x: number; y: number } | null): void;
   chestHit(wx: number, wy: number): boolean;
+  noticeHit(wx: number, wy: number): boolean;
   nearChest(gx: number, gy: number): boolean;
   chestPos: { x: number; y: number };
 }
@@ -71,6 +72,36 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   if (tmjGround?.length === W * Hh) for (let i = 0; i < road.length; i++) road[i] = tmjGround[i] > 0 && tmjGround[i] <= 16 ? 1 : 0;
   const occ = new Uint8Array(W * Hh); // 1 = ocupado por casa
   for (const h of HOUSES) for (let x = h.x; x < h.x + h.w; x++) for (let y = h.y; y < h.y + h.d; y++) occ[idx(x, y)] = 1;
+  for (const b of BRASALUME_BARRIERS) occ[idx(b.x, b.y)] = 1;
+  const street = (x: number, y: number) => x > 0 && y > 0 && x < W - 1 && y < Hh - 1 && !!road[idx(x, y)] && !occ[idx(x, y)] && !inBrasalumeArena(x, y) && Math.hypot(x - CX, y - CY) > 2.5;
+  const nearestStreet = (x: number, y: number): [number, number] | null => {
+    for (let r = 0; r <= 12; r++) for (let dx = -r; dx <= r; dx++) {
+      const dy = r - Math.abs(dx);
+      for (const yy of dy ? [y - dy, y + dy] : [y]) if (street(x + dx, yy)) return [x + dx, yy];
+    }
+    return null;
+  };
+  const streetPath = (from: [number, number], to: [number, number]): [number, number][] => {
+    const start = idx(...from), end = idx(...to);
+    const prev = new Int32Array(W * Hh).fill(-1);
+    const queue = new Int32Array(W * Hh);
+    let head = 0, tail = 0;
+    queue[tail++] = start; prev[start] = start;
+    while (head < tail && prev[end] < 0) {
+      const current = queue[head++], x = current % W, y = Math.floor(current / W);
+      for (const [nx, ny] of [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]) {
+        if (!street(nx, ny)) continue;
+        const next = idx(nx, ny);
+        if (prev[next] >= 0) continue;
+        prev[next] = current; queue[tail++] = next;
+      }
+    }
+    if (prev[end] < 0) return [];
+    const path: [number, number][] = [];
+    for (let at = end; at !== start; at = prev[at]) path.push([at % W, Math.floor(at / W)]);
+    return path.reverse();
+  };
+  const districts: [number, number][] = [[24, 24], [24, 59], [59, 59], [94, 60], [59, 94], [36, 95], [59, 30], [95, 30]];
   const nearHouse = (gx: number, gy: number, m: number) => HOUSES.some((h) => gx > h.x - 0.5 - m && gx < h.x + h.w - 0.5 + m && gy > h.y - 0.5 - m && gy < h.y + h.d - 0.5 + m);
   const nearRoad = (gx: number, gy: number, m: number) => {
     for (let x = Math.floor(gx - m); x <= Math.ceil(gx + m); x++) for (let y = Math.floor(gy - m); y <= Math.ceil(gy + m); y++) if (x >= 0 && y >= 0 && x < W && y < Hh && road[idx(x, y)] && Math.hypot(x - gx, y - gy) <= m + 0.6) return true;
@@ -143,7 +174,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     const [sx,sy]=S(x,y);fog.push(scene.add.image(sx,sy,fogKey).setScale(2.2).setDepth(sy+100));
   }
 
-  const citizens = BRASALUME_CITIZENS.map((n) => {
+  const citizens = BRASALUME_CITIZENS.map((n, citizenIndex) => {
     const isChild = n.id === "cid_ada" || n.id === "cid_nilo";
     const image = isChild ? putArt(n.id === "cid_ada" ? "girl" : "boy", n.x, n.y, 0.55)
       : n.look === 0 ? putArt("woman_se", n.x, n.y, 0.5)
@@ -154,27 +185,38 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     const label = scene.add.text(sx, sy - 56, n.name, {
       fontFamily: "Cinzel, Georgia, serif", fontSize: "11px", color: "#dfd7bf", stroke: "#111018", strokeThickness: 3,
     }).setOrigin(0.5).setDepth(sy + 1).setVisible(false);
-    // Percurso curto pela rua, com pausas nas extremidades; alguns moradores permanecem fixos.
-    const route: [number,number][]=[[n.x,n.y]];
-    if(n.look!==2) for(let k=1;k<=4;k++) {
-      const x=n.x+k,y=n.y;
-      if(x>=W-2||occ[idx(x,y)]||!road[idx(x,y)]||inBrasalumeArena(x,y)) break;
-      route.push([x,y]);
+    // Circuito pelas ruas entre bairros. Alguns moradores permanecem fixos para futuras quests.
+    const route: [number, number][] = [[n.x, n.y]];
+    if (n.look !== 2) {
+      const start = nearestStreet(n.x, n.y);
+      if (start) {
+        route.push(start);
+        let current = start;
+        for (let stop = 0; stop < 3; stop++) {
+          const target = districts[(citizenIndex * 3 + stop * 2) % districts.length];
+          const next = nearestStreet(...target);
+          if (!next) continue;
+          const leg = streetPath(current, next);
+          if (!leg.length) continue;
+          route.push(...leg, next, next, next);
+          current = next;
+        }
+        route.push(...streetPath(current, start), [n.x, n.y]);
+      }
     }
     return { n, image, label, sy, route };
   });
 
   // ---------------------------------------------------------------- árvores (poucas, variadas, só fora de ruas e casas)
-  const trees = [treeTex(scene, 0), treeTex(scene, 1), treeTex(scene, 2)];
+  const trees: TownAsset[] = ["tree", "tree_birch", "tree_apple", "tree_cypress", "tree_linden"];
   let treeCount = 0;
   for (let gx = 2; gx < W - 2; gx += 2) {
     for (let gy = 2; gy < Hh - 2; gy += 2) {
       const x = gx + (hash(gx, gy) - 0.5) * 1.6, y = gy + (hash(gy, gx) - 0.5) * 1.6;
       if (hash(gx * 3, gy * 7) > 0.16 || keepClear(x, y)) continue;
       const k = hash(gx, gy * 2);
-      const t = trees[k < 0.45 ? 0 : k < 0.75 ? 1 : 2];
-      if (k < 0.45) putArt("tree", x, y, 0.9 + hash(gx * 5, gy) * 0.22);
-      else put(t, x, y, undefined, 0.85 + hash(gx * 5, gy) * 0.35);
+      const t = trees[Math.min(trees.length - 1, Math.floor(k * trees.length))];
+      putArt(t, x, y, t === "tree_cypress" ? 0.9 : 0.88 + hash(gx * 5, gy) * 0.24);
       treeCount++;
     }
   }
@@ -189,7 +231,21 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   BENCHES.forEach((b) => putArt(b.a === "x" ? "bench_x" : "bench_y", b.x, b.y, 0.85));
   for (const [x, y] of [[14, 25], [37, 29], [58, 59], [83, 74], [98, 34]] as const) putArt("flower_planter", x, y, 0.8);
   putArt("handcart", 16.5, 28.5, 0.95);
-  putArt("notice_board", 30.2, 25.8, 0.9);
+  // Um único mural na praça, reservado para as missões dos novos aventureiros.
+  const notice = { x: 25.5, y: 28.2 };
+  const noticeImage = putArt("notice_board", notice.x, notice.y, 0.9);
+  scene.add.text(...S(notice.x, notice.y - 0.6), "MURAL DE MISSÕES", {
+    fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "11px", color: "#f4e6b8", stroke: "#000", strokeThickness: 3,
+  }).setOrigin(0.5).setDepth(S(notice.x, notice.y)[1] + 1);
+  const districtProps: ("bench_y" | "crates" | "barrels" | "flower_planter" | "shrub" | "handcart")[] = ["bench_y", "crates", "barrels", "flower_planter", "shrub", "handcart"];
+  for (let gx = 10; gx < W - 9; gx += 15) for (let gy = 10; gy < Hh - 9; gy += 15) {
+    if (inBrasalumeArena(gx, gy)) continue;
+    const candidates = [[gx - 2, gy], [gx + 2, gy], [gx, gy - 2], [gx, gy + 2]] as const;
+    const spot = candidates.find(([x, y]) => x > 2 && y > 2 && x < W - 3 && y < Hh - 3 && !road[idx(x, y)] && !occ[idx(x, y)] && !nearHouse(x, y, 1) && nearRoad(x, y, 2.5) && !inBrasalumeArena(x, y));
+    if (!spot) continue;
+    const pick = Math.floor(hash(gx, gy) * districtProps.length);
+    putArt(districtProps[pick], spot[0], spot[1], districtProps[pick] === "handcart" ? 0.8 : 0.75);
+  }
   BANNERS.forEach(([x, y, v]) => put(bannerTex(scene, v), x, y));
   // A banca fica junto ao mercado existente; por enquanto é cenário decorativo.
   putArt("stall", 19.5, 18.4, 0.8);
@@ -255,6 +311,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   return {
     chestPos: vault,
     chestHit: (wx, wy) => Math.abs(wx - vp[0]) < 40 && wy > vp[1] - 64 && wy < vp[1] + 26,
+    noticeHit: (wx, wy) => noticeImage.getBounds().contains(wx, wy),
     nearChest: (px, py) => Math.hypot(px - vault.x, py - vault.y) <= VAULT_REACH,
     update(time, cam, me) {
       if(me) {
@@ -270,12 +327,12 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
       }
       for(let i=0;i<fog.length;i++) fog[i].setAlpha(0.65+0.18*Math.sin(time/4000+i));
       for (const citizen of citizens) {
-        const phase=(time/1600+citizen.n.x)% (citizen.route.length*2+4);
-        const step=Math.max(0,Math.min(citizen.route.length-1,phase<citizen.route.length+2?phase-2:citizen.route.length*2+2-phase));
+        const phase=(time/1200+citizen.n.x*1.7)% Math.max(1, citizen.route.length - 1);
+        const step=phase;
         const a=citizen.route[Math.floor(step)],b=citizen.route[Math.min(citizen.route.length-1,Math.floor(step)+1)];
         const x=Phaser.Math.Linear(a[0],b[0],step%1), y=Phaser.Math.Linear(a[1],b[1],step%1);
         const [sx,sy]=S(x,y);citizen.image.setPosition(sx,sy).setDepth(sy);
-        if(citizen.image.texture.key.startsWith("brasalume_woman_")) citizen.image.setTexture(townAssetKey(phase < citizen.route.length + 2 ? "woman_se" : "woman_nw"));
+        if(citizen.image.texture.key.startsWith("brasalume_woman_")) citizen.image.setTexture(townAssetKey(b[0] < a[0] || b[1] < a[1] ? "woman_nw" : "woman_se"));
         citizen.label.setPosition(sx,sy-56).setDepth(sy+1).setVisible(!!me&&Math.hypot(me.x-x,me.y-y)<5);
       }
       for (const cat of catSprites) {
