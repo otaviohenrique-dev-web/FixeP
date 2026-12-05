@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { townAssetKey, type TownAsset } from "./townassets";
-import { drawVeil } from "./gate";
+import { drawGatehouse } from "./gatehouse";
 import { HX, HY, ISO_K } from "./iso";
 import { BRASALUME_CITIZENS, BRASALUME_HOUSES, BRASALUME_BARRIERS, inBrasalumeArena, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
 import {
@@ -12,7 +12,7 @@ import {
  * Brasalume, a cidade-hub segura. Tudo é gerado por código UMA vez e fica em cache de textura (sobrevive às travessias):
  *   - o CHÃO inteiro (grama, ruas, praça, caminhos até as portas, muralha, portão, fence, poças de luz dos lampiões) é UMA textura/Image;
  *   - casas, árvores, lampiões, fonte, baú... são Images de texturas pequenas (1 textura por tipo), ordenadas por profundidade;
- *   - animado: só 4 braseiros (chama+brilho), a brasa e a fumaça da ferraria, 2 ondas da fonte, o pulso do portão, o brilho do baú e um emissor de vaga-lumes
+ *   - animado: só 4 braseiros (chama+brilho), a brasa e a fumaça da ferraria, 2 ondas da fonte, a porta do portão (só quando se move), o brilho do baú e um emissor de vaga-lumes
  *     (tudo por seno, sem criar objetos nem Graphics por quadro). Nada depende do número de jogadores.
  * Nada daqui interfere na simulação: o servidor decide tudo.
  */
@@ -118,10 +118,10 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     for (const [dx, dy] of [[-5, 0], [5, 0], [0, -5], [0, 5]] as const) LAMPS.push([x + dx, y + dy]);
   }
   const lamps = LAMPS.filter(([x, y]) => !nearHouse(x, y, 0.2) && !(Math.abs(x - CX) < 2.2 && Math.abs(y - CY) < 2.2));
-  const BRAZIERS: [number, number][] = [[21.2, 0.6], [26.8, 0.6], [20.6, 31.5], [27.4, 34]];
+  const BRAZIERS: [number, number][] = [[19.8, 1.7], [28.2, 1.7], [20.6, 31.5], [27.4, 34]];
   // Estoque junto às fachadas; o centro da praça e as aproximações dos serviços ficam livres.
-  const BARRELS: [number, number][] = [[17.2, 17.0], [17.8, 17.4], [34.2, 20.2], [34.8, 20.5]];
-  const CRATES: [number, number][] = [[18.4, 17.2], [35.1, 20.0]];
+  const BARRELS: [number, number][] = [[17.2, 17.0], [17.8, 17.4]];
+  const CRATES: [number, number][] = [[18.4, 17.2]];
   const BENCHES: { x: number; y: number; a: "x" | "y" }[] = [
     { x: 19.3, y: 19.3, a: "x" }, { x: 28.7, y: 19.3, a: "x" },
     { x: 19.3, y: 28.7, a: "x" }, { x: 28.7, y: 28.7, a: "x" },
@@ -189,6 +189,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     c.fillStyle=g;c.fillRect(0,0,256,160);
   });
   for(let i=-4;i<124;i+=3) for(const [x,y] of [[i,-3],[i,122],[-3,i],[122,i]]) {
+    if (y < 0 && x > 16 && x < 32) continue; // a bruma não cobre o portão nem os guardas de fora
     const [sx,sy]=S(x,y);fog.push(scene.add.image(sx,sy,fogKey).setScale(2.2).setDepth(sy+100));
   }
 
@@ -303,16 +304,8 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   const ripples = [0, 1].map(() => scene.add.image(fx, fy - 30, "town_ring").setBlendMode(Phaser.BlendModes.ADD).setDepth(fy + 1).setTint(0xcff1ff));
   const fGlow = scene.add.image(fx, fy - 100, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fd8f0).setAlpha(0.18).setScale(1.6).setDepth(fy + 2);
 
-  // ---------------------------------------------------------------- portão (arte no chão; aqui só o pulso e o rótulo)
-  const [gx, gy] = S(GATE.x, GATE.y);
-  void gx; void gy;
-  const veilG = scene.add.graphics().setDepth(0.6); // véu de energia dourado dentro do arco da muralha
-  const veilAt = S(24, -0.5);
-  const [gax, gay] = S(24, -0.5);
-  scene.add
-    .text(gax, gay - 132, "➜ Portão de Brasalume", { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "14px", color: "#f4ecd2", stroke: "#000", strokeThickness: 4 })
-    .setOrigin(0.5)
-    .setDepth(1e5);
+  // ---------------------------------------------------------------- portão norte (torres, porta de pedra e guardas)
+  const gatehouse = drawGatehouse(scene, S);
 
   // ---------------------------------------------------------------- baú de armazenamento
   const cT = chestTex(scene);
@@ -393,10 +386,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
         ripples[i].setScale(0.12 + 0.62 * t, 0.12 + 0.62 * t).setAlpha(0.55 * (1 - t));
       }
       fGlow.setAlpha(0.15 + 0.05 * Math.sin(time / 600));
-      const p = 0.5 + 0.5 * Math.sin(time / 520);
-      veilG.clear();
-      drawVeil(veilG, veilAt[0], veilAt[1], [HX, HY], 2, 58, 12, time, 0xffc873);
-      void p;
+      gatehouse.update(time, me);
       flies.setPosition(cam.worldView.centerX, cam.worldView.centerY);
       const near = !!me && Math.hypot(me.x - vault.x, me.y - vault.y) <= VAULT_REACH;
       chestGlow.setAlpha(0.13 + 0.05 * Math.sin(time / 500));
