@@ -4,7 +4,7 @@ import { drawVeil } from "./gate";
 import { HX, HY, ISO_K } from "./iso";
 import { BRASALUME_CITIZENS, BRASALUME_HOUSES, BRASALUME_BARRIERS, inBrasalumeArena, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
 import {
-  houseTex, barrierTex, citizenTex, treeTex, lampTex, barrelTex, crateTex, benchTex, bannerTex, braziertTex, fxTextures, fountainTex, chestTex, canvasTex, isoBox, poly, line, rngOf, shade,
+  houseTex, smithyFx, barrierTex, citizenTex, treeTex, lampTex, barrelTex, crateTex, benchTex, bannerTex, braziertTex, fxTextures, fountainTex, chestTex, canvasTex, isoBox, poly, line, rngOf, shade,
   type HouseSpec, type Pt, type Tex, type Ctx,
 } from "./townart";
 
@@ -12,7 +12,7 @@ import {
  * Brasalume, a cidade-hub segura. Tudo é gerado por código UMA vez e fica em cache de textura (sobrevive às travessias):
  *   - o CHÃO inteiro (grama, ruas, praça, caminhos até as portas, muralha, portão, fence, poças de luz dos lampiões) é UMA textura/Image;
  *   - casas, árvores, lampiões, fonte, baú... são Images de texturas pequenas (1 textura por tipo), ordenadas por profundidade;
- *   - animado: só 4 braseiros (chama+brilho), 2 ondas da fonte, o pulso do portão, o brilho do baú e um emissor de vaga-lumes
+ *   - animado: só 4 braseiros (chama+brilho), a brasa e a fumaça da ferraria, 2 ondas da fonte, o pulso do portão, o brilho do baú e um emissor de vaga-lumes
  *     (tudo por seno, sem criar objetos nem Graphics por quadro). Nada depende do número de jogadores.
  * Nada daqui interfere na simulação: o servidor decide tudo.
  */
@@ -163,6 +163,22 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     return image;
   };
   const houses = HOUSES.map(h => ({h, image: put(houseTex(scene,h),h.x+h.w-0.5,h.y+h.d-0.5)}));
+  // Ferraria: brasa pulsando na chaminé e no respiro da empena, e fumaça subindo.
+  const smithy = houses.find(({h}) => h.id === "smith")!;
+  const fx2 = smithyFx(smithy.h);
+  const onSmithy = ([px, py]: Pt): Pt => [smithy.image.x + px, smithy.image.y + py];
+  const embers = [fx2.chimney, fx2.vent].map((p) => scene.add.image(...onSmithy(p), "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xff7a1e).setDepth(smithy.image.depth + 1));
+  canvasTex(scene, "town_smoke", 32, 32, (c) => {
+    const g = c.createRadialGradient(16, 16, 2, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.55, "rgba(255,255,255,0.7)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+  });
+  const smoke = scene.add
+    .particles(...onSmithy(fx2.chimney), "town_smoke", {
+      lifespan: { min: 2600, max: 3400 }, frequency: 220, quantity: 1, maxAliveParticles: 18,
+      x: { min: -4, max: 4 }, speedX: { min: 2, max: 14 }, speedY: { min: -30, max: -18 },
+      scale: { start: 0.4, end: 1.3 }, alpha: { start: 0.8, end: 0 }, tint: 0xd2ccc6,
+    })
+    .setDepth(smithy.image.depth + 2);
   const barriers = BRASALUME_BARRIERS.map(b => put(barrierTex(scene,b.kind),b.x,b.y));
   // Bruma externa em pequenas texturas suaves: disfarça o corte do terreno sem cobrir as ruas.
   const fog: Phaser.GameObjects.Image[]=[];
@@ -327,6 +343,9 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
           const b=image.getBounds();image.setAlpha(px>b.left&&px<b.right&&py-24>b.top&&py-24<b.bottom?0.35:1);
         }
       }
+      const heat = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 410);
+      embers.forEach((e, i) => e.setScale((i ? 0.3 : 0.38) + 0.1 * heat).setAlpha((0.35 + 0.3 * heat) * smithy.image.alpha));
+      smoke.setAlpha(smithy.image.alpha);
       for(let i=0;i<fog.length;i++) fog[i].setAlpha(0.65+0.18*Math.sin(time/4000+i));
       for (const citizen of citizens) {
         const phase=(time/1200+citizen.n.x*1.7)% Math.max(1, citizen.route.length - 1);
