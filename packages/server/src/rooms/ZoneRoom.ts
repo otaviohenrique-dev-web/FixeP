@@ -16,7 +16,7 @@ import {
   EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
-import { cargasDe, esgotados, gastarCarga, temFerramenta } from "../game/coleta.js";
+import { cargasDe, esgotados, gastarCarga, posicoesDosNos, temFerramenta } from "../game/coleta.js";
 import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
 import { verifySession, type AuthUser } from "../auth.js";
 
@@ -153,6 +153,8 @@ export class ZoneRoom extends Room<ZoneState> {
   private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;cx:number;cy:number;gearA:string;gearB:string}>();
   private duelSeq=0;
   private mapaCidade: MapaParseadoFrixeP | null = null;
+  private nos: [number, number, number][] = []; // onde cada nó de coleta está agora (muda no rodízio)
+  private nosAt = 0;
   private coletando = new Map<string, { no: number; x: number; y: number; inicio: number; fim: number }>(); // canalizações de coleta por sessão
 
   private dispararAnuncio(customText?: string) {
@@ -223,7 +225,7 @@ export class ZoneRoom extends Room<ZoneState> {
     });
     this.onMessage(Msg.ColetaSync, (client) => {
       const pl = this.state.players.get(client.sessionId);
-      if (pl && this.allow(client)) this.sendColeta(client.sessionId, { s: "estado", esgotados: esgotados(pl.charId, this.zone.id) });
+      if (pl && this.allow(client)) this.sendEstadoColeta(client.sessionId, pl);
     });
     // Cliente envia INTENÇÃO (alvo / ação), nunca posição nem dano. Servidor valida e simula.
     this.onMessage(Msg.MoveTo, (client, p: MoveToPayload) => {
@@ -273,7 +275,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!pl || pl.dead || pl.traveling) return;
       if (!ACTION_IDS.includes(p?.a) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
       // a mira é só uma direção: limita a valores sensatos (evita overflow em contas)
-      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, 140), clamp(p.ay, -100, 140));
+      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, this.zone.w + 100), clamp(p.ay, -100, this.zone.h + 100));
     });
 
     // Inventário: o cliente pede, o servidor valida e devolve a fotografia completa.
@@ -792,13 +794,35 @@ export class ZoneRoom extends Room<ZoneState> {
     this.clients.getById(sid)?.send(Evt.Coleta, ev);
   }
 
+  private sendEstadoColeta(sid: string, p: Player) {
+    this.atualizarNos();
+    this.sendColeta(sid, { s: "estado", nos: this.nos, esgotados: esgotados(p.charId, this.zone.id) });
+  }
+
+  /** Confere o rodízio uma vez por segundo; mudou algum nó de lugar, avisa todos. */
+  private atualizarNos() {
+    if (!this.mapaCidade?.nosColeta.length || this.t < this.nosAt) return;
+    this.nosAt = this.t + 1;
+    const novos = posicoesDosNos(this.mapaCidade, this.zone.spawn);
+    const mudou = this.nos.length > 0 && novos.some((n, i) => n[1] !== this.nos[i][1] || n[2] !== this.nos[i][2]);
+    this.nos = novos;
+    if (mudou) this.state.players.forEach((p, sid) => this.sendEstadoColeta(sid, p));
+  }
+
+  private posicaoDoNo(id: number): { x: number; y: number } | null {
+    const n = this.nos.find((q) => q[0] === id);
+    return n ? { x: n[1], y: n[2] } : null;
+  }
+
   /** Valida distância, ferramenta e carga e abre a canalização. */
   private comecarColeta(sid: string, p: Player, noId: number) {
     const no = this.mapaCidade?.nosColeta.find((n) => n.id === noId);
     const r = no ? RECURSOS_COLETA[no.recursoId] : undefined;
-    if (!no || !r) return;
+    this.atualizarNos();
+    const pos = this.posicaoDoNo(noId);
+    if (!no || !r || !pos) return;
     if (p.trading || p.marketBusy) return this.notify(sid, "Termine a negociação antes de coletar.");
-    if (dist(p.x, p.y, no.tileX, no.tileY) > COLETA_ALCANCE) return this.notify(sid, "Chegue mais perto do recurso.");
+    if (dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.notify(sid, "Chegue mais perto do recurso.");
     if (!temFerramenta(p.inv, r)) return this.notify(sid, `Você precisa de uma ferramenta: ${r.ferramentaNecessaria} (o comerciante de Brasalume vende).`);
     if (cargasDe(p.charId, `${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado, volte daqui a pouco.`);
     if (this.coletando.get(sid)?.no === noId) return;
@@ -820,6 +844,8 @@ export class ZoneRoom extends Room<ZoneState> {
     const no = this.mapaCidade!.nosColeta.find((n) => n.id === c.no)!;
     const r = RECURSOS_COLETA[no.recursoId];
     const chave = `${this.zone.id}:${no.id}`;
+    const pos = this.posicaoDoNo(no.id);
+    if (!pos || dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.pararColeta(sid); // o nó mudou de lugar
     if (!temFerramenta(p.inv, r) || cargasDe(p.charId, chave, r) <= 0) return this.pararColeta(sid);
     const qtd = r.quantidadeMin + Math.floor(Math.random() * (r.quantidadeMax - r.quantidadeMin + 1));
     const ganhou = qtd - addItem(p.inv, r.itemDropId, qtd);
@@ -830,7 +856,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.sendInv(sid, p);
     this.pararColeta(sid);
     if (sobra > 0) this.comecarColeta(sid, p, no.id);
-    else this.sendColeta(sid, { s: "estado", esgotados: esgotados(p.charId, this.zone.id) });
+    else this.sendEstadoColeta(sid, p);
   }
 
   // ------------------------------------------------------------------ inventário
@@ -1793,6 +1819,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private tick(dt: number) {
     this.t += dt;
+    this.atualizarNos();
     if (this.t >= this.questChegadaAt) { this.questChegadaAt = this.t + QUEST_CHEGADA_CHECK_S; this.checarChegadas(); } // quests "chegar": conferido 2 vezes por segundo, não a cada tick
     this.state.players.forEach((p, id) => {
       this.updatePlayer(id, p, dt);

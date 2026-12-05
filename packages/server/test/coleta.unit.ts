@@ -1,6 +1,7 @@
 // Regras de coleta: ferramenta na mochila, cargas por personagem, retorno do nó e loja.
-import { ITEMS, RECURSOS_COLETA, TOOL_IDS, buyPrice, shopStock } from "@frixep/shared";
-import { cargasDe, esgotados, gastarCarga, temFerramenta } from "../src/game/coleta.js";
+import { ITEMS, RECURSOS_COLETA, TOOL_IDS, buyPrice, isTileBloqueado, shopStock } from "@frixep/shared";
+import { carregarMapaServidor } from "../src/mapas/carregador-tmj.js";
+import { cargasDe, esgotados, gastarCarga, posicoesDosNos, temFerramenta } from "../src/game/coleta.js";
 import { addItem, emptyInventory } from "../src/game/inventory.js";
 
 let ok = 0, falhas = 0;
@@ -26,5 +27,12 @@ check("esgotado para quem coletou", cargasDe("a", "6:3", cobre, t0) === 0 && esg
 check("outro personagem tem o nó cheio", cargasDe("b", "6:3", cobre, t0) === cobre.cargasMaximas);
 const volta = t0 + cobre.respawnSegundos * 1000;
 check("volta cheio depois do tempo", cargasDe("a", "6:3", cobre, volta) === cobre.cargasMaximas && esgotados("a", 6, volta).length === 0);
+// rodízio de lugares
+const mapa = await carregarMapaServidor("orla_de_cinzas.tmj"), entrada = { x: 120, y: 235 };
+const a = posicoesDosNos(mapa, entrada, t0, 600), mesmo = posicoesDosNos(mapa, entrada, t0 + 1000, 600), depois = posicoesDosNos(mapa, entrada, t0 + 600_000, 600);
+const unicos = (l: [number, number, number][]) => new Set(l.map((n) => `${n[1]},${n[2]}`)).size === l.length;
+check("90 nós, cada um num lugar livre e só seu", a.length === 90 && unicos(a) && unicos(depois) && a.every((n) => !isTileBloqueado(mapa, n[1], n[2])));
+check("o lugar não muda a cada instante", a.filter((n, i) => n[1] === mesmo[i][1] && n[2] === mesmo[i][2]).length >= 60);
+check("depois de um rodízio quase todos mudaram", a.filter((n, i) => n[1] !== depois[i][1] || n[2] !== depois[i][2]).length > 80);
 console.log(`${ok}/${ok + falhas} verificações passaram`);
 process.exit(falhas ? 1 : 0);

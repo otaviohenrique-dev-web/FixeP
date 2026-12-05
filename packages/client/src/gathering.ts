@@ -35,8 +35,9 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
     const key = `no_${n.recursoId}`;
     canvasTex(scene, key, 64, 64, ARTE[n.recursoId]);
     const p = toScreen(n.tileX, n.tileY);
-    const img = scene.add.image(p.sx, p.sy, key).setOrigin(0.5, 54 / 64).setDepth(p.sy);
-    return { ...n, sx: p.sx, sy: p.sy, img, volta: 0 };
+    const img = scene.add.image(p.sx, p.sy, key).setOrigin(0.5, 54 / 64).setDepth(p.sy).setVisible(false); // aparece quando o servidor disser onde está
+    const timer = scene.add.text(p.sx, p.sy + 8, "", { fontFamily: "Cinzel, Georgia, serif", fontSize: "13px", fontStyle: "bold", color: "#ffd98a", stroke: "#111018", strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(1e5 - 1).setVisible(false);
+    return { ...n, sx: p.sx, sy: p.sy, img, timer, volta: 0 };
   });
   const label = scene.add.text(0, 0, "", { fontFamily: "Cinzel, Georgia, serif", fontSize: "12px", color: "#f4ecd2", stroke: "#111018", strokeThickness: 3, align: "center" }).setOrigin(0.5, 0).setDepth(1e5);
   const bar = scene.add.graphics().setDepth(1e5 + 1);
@@ -48,12 +49,22 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
     onEvent(ev: ColetaEvent) {
       if (ev.s === "inicio") canal = { id: ev.id, ms: ev.ms, de: now };
       else if (ev.s === "fim") canal = null;
-      else for (const [id, s] of ev.esgotados) { const n = list.find((q) => q.id === id); if (n) n.volta = now + s * 1000; }
+      else {
+        for (const [id, x, y] of ev.nos) { // o servidor diz onde cada nó está (rodízio de lugares)
+          const n = list.find((q) => q.id === id);
+          if (!n || (n.tileX === x && n.tileY === y && n.img.visible)) continue;
+          const p = toScreen(x, y);
+          Object.assign(n, { tileX: x, tileY: y, sx: p.sx, sy: p.sy });
+          n.img.setPosition(p.sx, p.sy).setDepth(p.sy).setVisible(true);
+          n.timer.setPosition(p.sx, p.sy + 8);
+        }
+        for (const n of list) { const e = ev.esgotados.find(([id]) => id === n.id); n.volta = e ? now + e[1] * 1000 : 0; }
+      }
     },
     /** Clique no mundo: se acertou um nó, coleta (ou manda andar até ele). Devolve o destino da caminhada, "perto" ou null (não era um nó). */
     click(wx: number, wy: number, me: Me): { x: number; y: number } | "perto" | null {
       pendente = null;
-      const n = list.find((q) => Math.abs(wx - q.sx) < 24 && wy > q.sy - 46 && wy < q.sy + 10);
+      const n = list.find((q) => q.img.visible && Math.abs(wx - q.sx) < 24 && wy > q.sy - 46 && wy < q.sy + 10);
       if (!n || !me) return null;
       if (Math.hypot(me.x - n.tileX, me.y - n.tileY) <= COLETA_ALCANCE - 0.1) { send(Msg.Coletar, { id: n.id }); return "perto"; }
       pendente = n.id;
@@ -65,8 +76,11 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
       now = time;
       let perto: (typeof list)[number] | undefined, best = 3;
       for (const n of list) {
-        n.img.setAlpha(n.volta > time ? 0.3 : 1);
-        const d = me ? Math.hypot(me.x - n.tileX, me.y - n.tileY) : 99;
+        const falta = Math.ceil((n.volta - time) / 1000);
+        n.img.setAlpha(falta > 0 ? 0.3 : 1);
+        n.timer.setVisible(falta > 0 && n.img.visible); // contagem regressiva sempre à vista sobre o nó esgotado
+        if (falta > 0) n.timer.setText(`${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, "0")}`);
+        const d = me && n.img.visible ? Math.hypot(me.x - n.tileX, me.y - n.tileY) : 99;
         if (d < best) { best = d; perto = n; }
       }
       if (pendente !== null && me) {
@@ -76,7 +90,7 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
       label.setVisible(!!perto);
       if (perto) {
         const r = RECURSOS_COLETA[perto.recursoId];
-        label.setText(perto.volta > time ? `${r.nome}\nesgotado (${Math.ceil((perto.volta - time) / 1000)} s)` : `${r.nome}\nclique para coletar`).setPosition(perto.sx, perto.sy + 24); // abaixo do nó, para não cobrir o nome e a vida do personagem
+        label.setText(perto.volta > time ? `${r.nome}\nesgotado` : `${r.nome}\nclique para coletar`).setPosition(perto.sx, perto.sy + 28); // abaixo do nó, para não cobrir o nome e a vida do personagem
       }
       bar.clear();
       const n = canal && list.find((q) => q.id === canal!.id);

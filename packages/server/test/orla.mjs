@@ -45,11 +45,17 @@ try {
   const avisos = [], inicios = [], loot = [], estados = [];
   orla.room.onMessage("loot", (m) => loot.push(m));
   orla.room.onMessage("notice", (m) => avisos.push(String(m.text)));
-  orla.room.onMessage("coleta", (m) => (m.s === "inicio" ? inicios.push(m.id) : m.s === "estado" && estados.push(...m.esgotados)));
+  orla.room.onMessage("coleta", (m) => { if (m.s === "inicio") inicios.push(m.id); else if (m.s === "estado") { estados.push(...m.esgotados); for (const [id, x, y] of m.nos) Object.assign(nos.find((n) => n.id === id), { x, y }); } });
+  orla.room.send("coleta_sync", {});
+  await sleep(500);
   orla.room.send("coletar", { id: nos[0].id });
   assert(await until(() => avisos.some((t) => /perto/i.test(t)), 3000) && !inicios.length, "longe do nó: recusa");
-  const alvo = nos.slice().sort((a, b) => Math.hypot(a.x - 120, a.y - 229) - Math.hypot(b.x - 120, b.y - 229))[0];
-  const chega = async () => { orla.room.send("move_to", { x: alvo.x, y: alvo.y }); await until(() => Math.hypot(orla.me().x - alvo.x, orla.me().y - alvo.y) < 0.1, 15000); };
+  const col = mapa.layers.find((l) => l.name === "colisao").data;
+  const livre = (x, y) => [-0.4, 0.4].every((dx) => [-0.4, 0.4].every((dy) => !col[Math.floor(y + dy + 0.5) * 240 + Math.floor(x + dx + 0.5)]));
+  const reta = (n) => Array.from({ length: 400 }, (_, i) => i / 399).every((t) => livre(120 + (n.x - 120) * t, 235 + (n.y - 235) * t)); // o teste anda em linha reta
+  const alvo = nos.filter(reta).sort((a, b) => Math.hypot(a.x - 120, a.y - 229) - Math.hypot(b.x - 120, b.y - 229))[0];
+  assert(!!alvo, "há um nó em linha reta da entrada");
+  const chega = async () => { orla.room.send("move_to", { x: alvo.x, y: alvo.y }); await until(() => Math.hypot(orla.me().x - alvo.x, orla.me().y - alvo.y) < 0.1, 40000); };
   await chega();
   orla.room.send("coletar", { id: alvo.id });
   assert(await until(() => inicios.includes(alvo.id), 3000), "começa a canalizar");
@@ -63,7 +69,15 @@ try {
   orla.room.send("coletar", { id: alvo.id });
   assert(await until(() => avisos.some((t) => /esgotado/i.test(t)), 3000), "nó esgotado recusa");
   orla.room.send("move_to", { x: 120, y: 235 });
-  await until(() => Math.hypot(orla.me().x - 120, orla.me().y - 235) < 0.2, 15000);
+  await until(() => Math.hypot(orla.me().x - 120, orla.me().y - 235) < 0.2, 40000);
+  // esquiva: segue a mira também longe da origem do mapa (y > 140)
+  await sleep(1000);
+  const antes = { x: orla.me().x, y: orla.me().y };
+  orla.room.send("act", { a: "dodge", ax: antes.x, ay: antes.y + 5 });
+  await sleep(900);
+  assert(orla.me().y > antes.y + 0.8 && Math.abs(orla.me().x - antes.x) < 0.4, `esquiva segue a mira para o sul (${(orla.me().x - antes.x).toFixed(2)}, ${(orla.me().y - antes.y).toFixed(2)})`);
+  orla.room.send("move_to", { x: 120, y: 235 });
+  await until(() => Math.hypot(orla.me().x - 120, orla.me().y - 235) < 0.2, 8000);
   orla.room.send("move_to", { x: 120, y: 238 });
   assert(await until(() => orla.ev.travel === 4, 8000), "o portal sul volta a Brasalume");
 } finally {

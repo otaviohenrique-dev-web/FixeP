@@ -195,8 +195,10 @@ export const ZONAS_INICIAIS: Record<string, ConfiguracaoZona> = {
 
 /** Distância máxima (tiles) entre o personagem e o nó para coletar. */
 export const COLETA_ALCANCE = 1.8;
+/** De quanto em quanto tempo cada nó muda de lugar (em três levas desencontradas, para o mapa não trocar todo de uma vez). */
+export const COLETA_ROTACAO_S = 600;
 
 export type ColetaEvent =
-  | { s: "estado"; esgotados: [number, number][] } // [id do nó, segundos para voltar]
+  | { s: "estado"; nos: [number, number, number][]; esgotados: [number, number][] } // nós [id, x, y] onde estão agora; esgotados [id, segundos para voltar]
   | { s: "inicio"; id: number; ms: number }
   | { s: "fim" };
