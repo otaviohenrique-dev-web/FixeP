@@ -1,5 +1,24 @@
 {
   "background_job_id": "9c4c8ea7-6c60-45f8-b163-7ee8d8644e1c",
   "object_id": "dbe81858-2807-417f-9b9b-9b6ef0820b39",
-  "status": "queued"
+  "status": "completed",
+  "generations": 15,
+  "created_object_ids": [
+    "a6170f51-1341-4302-8f78-bb365ac82a73",
+    "7fa36356-a0e6-4b1e-93a5-5e8a2777304e",
+    "614b3b45-8130-41ea-ba06-8265e967557a",
+    "d38478af-de05-4e16-8c97-ddefaf1092c6",
+    "c490766d-2304-493a-9d51-1f40a983ea85",
+    "fd0de2d8-b45b-42ba-bc11-7763db9eb07c",
+    "983e753b-81b2-4903-90d3-669bbf233588",
+    "66258b19-bc67-411e-b6b2-3ded0c684cb2",
+    "054d9b16-eaac-4704-a52c-01bf08998c12",
+    "8cfd20e8-834d-46f0-b080-ed85916d151a",
+    "24fd5e43-06f8-465d-bb6d-603aa4d3790b",
+    "9be63cb2-dd5c-4812-83df-e904897a6548",
+    "353b6a87-28b3-44b6-89da-7fb91fc1151f",
+    "15633258-c662-49ab-8d03-afcb3d01b38e",
+    "3ea9ef5a-c442-47c7-870f-2f8ee9672749",
+    "4923b753-0024-4c62-8fee-7446cbad8a0a"
+  ]
 }

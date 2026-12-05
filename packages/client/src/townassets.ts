@@ -9,6 +9,22 @@ const TOWN_ASSETS = {
   woman_nw: "/assets/npcs/brasalume/townswoman_north_west.png",
   cat_se: "/assets/animals/brasalume/cat_south_east.png",
   cat_nw: "/assets/animals/brasalume/cat_north_west.png",
+  bench_x: "/assets/props/brasalume/bench_x.png",
+  bench_y: "/assets/props/brasalume/bench_y.png",
+  crates: "/assets/props/brasalume/crates.png",
+  barrels: "/assets/props/brasalume/barrels.png",
+  street_lamp: "/assets/props/brasalume/street_lamp.png",
+  brazier: "/assets/props/brasalume/brazier.png",
+  flower_planter: "/assets/props/brasalume/flower_planter.png",
+  shrub: "/assets/props/brasalume/shrub.png",
+  fountain: "/assets/props/brasalume/fountain.png",
+  dog: "/assets/animals/brasalume/dog.png",
+  boy: "/assets/npcs/brasalume/boy.png",
+  girl: "/assets/npcs/brasalume/girl.png",
+  porter: "/assets/npcs/brasalume/porter.png",
+  adventurer: "/assets/npcs/brasalume/adventurer.png",
+  handcart: "/assets/props/brasalume/handcart.png",
+  notice_board: "/assets/props/brasalume/notice_board.png",
 } as const;
 
 export type TownAsset = keyof typeof TOWN_ASSETS;

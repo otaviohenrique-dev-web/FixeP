@@ -8,4 +8,6 @@ Primeiro lote, modo Pro, aprovado pelo responsável: carvalho, moradora com cest
 
 A chave de API não faz parte dos arquivos do projeto.
 
-As vistas sudeste e noroeste da moradora e do gato foram geradas pelo recurso de rotações do PixelLab a partir das respectivas artes aprovadas. Os jobs consumiram duas gerações cada. Outras peças do segundo lote aguardam revisão visual antes de entrar no jogo.
+As vistas sudeste e noroeste da moradora e do gato foram geradas pelo recurso de rotações do PixelLab a partir das respectivas artes aprovadas. Os jobs consumiram duas gerações cada.
+
+Segundo lote, também aprovado pelo responsável: dois bancos, caixas, barris, lampião, braseiro, jardineira, arbusto, chafariz, cão, duas crianças, carregador, aventureira, carroça e mural de avisos. As 16 imagens originais e a prévia estão em `assets/source/pixellab/brasalume/`; os PNGs de produção estão distribuídos em `assets/props/brasalume/`, `assets/npcs/brasalume/` e `assets/animals/brasalume/`. O job consumiu 15 gerações da franquia PixelLab.
