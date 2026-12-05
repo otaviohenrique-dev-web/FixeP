@@ -1784,12 +1784,18 @@ export class ZoneRoom extends Room<ZoneState> {
   private duelGear(p:Player) {return JSON.stringify([p.inv.equip,p.inv.equipAf,p.inv.equipRf,p.inv.equipGm,p.talentos,p.variacoes]);}
   private dueling(a:string,b:string) {const d=this.duelFor(a)?.[1];return !!d?.active&&(d.a===b||d.b===b)&&a!==b;}
   private duelInvite(c:Client,q:{name?:unknown;stake?:unknown}) {
-    if(!this.allow(c)||this.zone.id!==HUB_ZONE)return;
-    const a=this.state.players.get(c.sessionId), target=typeof q?.name==="string"?this.achaJogador(q.name):undefined;
-    if(!a||!target||target[0]===c.sessionId)return;
+    if(!this.allow(c))return;
+    if(this.zone.id!==HUB_ZONE)return this.notify(c.sessionId,"Envie desafios de duelo na cidade de Brasalume.");
+    const a=this.state.players.get(c.sessionId);
+    if(!a)return;
+    const name=typeof q?.name==="string"?q.name.normalize("NFC").trim().toLowerCase():"";
+    // O menu envia o nome exibido, não o charId usado pelas ferramentas administrativas.
+    const target=[...this.state.players.entries()].find(([,p])=>p.name.normalize("NFC").toLowerCase()===name);
+    if(!target||target[0]===c.sessionId)return this.notify(c.sessionId,"Jogador não encontrado nesta zona para o duelo.");
     const [bid,b]=target,stake=q?.stake;
-    if(typeof stake!=="number"||!Number.isSafeInteger(stake)||stake<0||stake>1000000000)return;
-    if(this.duelFor(c.sessionId)||this.duelFor(bid)||[a,b].some(p=>p.dead||p.traveling||p.gm||p.gmUsado||p.trading||p.marketBusy||p.vaultBusy)||dist(a.x,a.y,b.x,b.y)>12)return this.notify(c.sessionId,"Duelo indisponível. Aproxime-se e termine outras operações.");
+    if(typeof stake!=="number"||!Number.isSafeInteger(stake)||stake<0||stake>1000000000)return this.notify(c.sessionId,"Informe uma aposta inteira entre zero e 1 bilhão de Tostões.");
+    if([a,b].some(p=>p.gm||p.gmUsado))return this.notify(c.sessionId,"Personagens que usaram o Modo Deus não podem participar de duelos.");
+    if(this.duelFor(c.sessionId)||this.duelFor(bid)||[a,b].some(p=>p.dead||p.traveling||p.trading||p.marketBusy||p.vaultBusy)||dist(a.x,a.y,b.x,b.y)>12)return this.notify(c.sessionId,"Duelo indisponível. Aproxime-se e termine outras operações.");
     if(a.inv.iron<stake||b.inv.iron<stake)return this.notify(c.sessionId,"Os dois precisam ter os Tostões da aposta.");
     const id=String(++this.duelSeq),d={a:c.sessionId,b:bid,stake,until:this.t+25,active:false,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,gearA:this.duelGear(a),gearB:this.duelGear(b)};
     this.duels.set(id,d);
