@@ -23,7 +23,7 @@ concurrency:
 jobs:
   mudancas:
     name: Detectar mudanças
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows, x64]
     outputs:
       codigo: ${{ github.event_name == 'push' || steps.filtro.outputs.codigo == 'true' }}
     steps:
@@ -45,7 +45,7 @@ jobs:
     name: Typecheck e unitárias
     needs: mudancas
     if: needs.mudancas.outputs.codigo == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows, x64]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -54,9 +54,9 @@ jobs:
           node-version: 22
           cache: npm
       - name: Instalar dependências (npm ci)
-        run: npm ci
+        run: npm.cmd ci
       - name: Conferir tipos (typecheck)
-        run: npm run typecheck
+        run: npm.cmd run typecheck
       - name: Suítes unitárias (sem servidor)
         run: bash test/run-all.sh --so-unit
         working-directory: packages/server
@@ -65,7 +65,7 @@ jobs:
     name: Suítes do servidor (grupo ${{ matrix.grupo }}/4)
     needs: mudancas
     if: needs.mudancas.outputs.codigo == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows, x64]
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -78,7 +78,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Instalar dependências (npm ci)
-        run: npm ci
+        run: npm.cmd ci
       - name: Suítes com servidor de teste
         run: bash test/run-all.sh --grupo ${{ matrix.grupo }} --de 4
         working-directory: packages/server
@@ -87,7 +87,7 @@ jobs:
     name: Typecheck e suítes do servidor
     needs: [mudancas, typecheck, servidor]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows, x64]
     steps:
       - name: Conferir resultado dos jobs
         env:
