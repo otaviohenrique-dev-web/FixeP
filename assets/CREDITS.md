@@ -1,0 +1,9 @@
+# Créditos dos assets
+
+## Brasalume — PixelLab
+
+Arte gerada com a API oficial do [PixelLab](https://www.pixellab.ai/), com prompts originais para FrixeP e conta fornecida pelo responsável pelo projeto. Uso sujeito aos termos aplicáveis da conta PixelLab.
+
+Primeiro lote, modo Pro, aprovado pelo responsável: carvalho, moradora com cesta, gato e banca de mercado. PNGs transparentes de 128×128, até 32 cores visíveis por imagem. Originais e prompts em `assets/source/pixellab/brasalume/`; os arquivos de produção ficam em `assets/props/brasalume/`, `assets/npcs/brasalume/` e `assets/animals/brasalume/`.
+
+A chave de API não faz parte dos arquivos do projeto.

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { townAssetKey } from "./townassets";
 import { drawVeil } from "./gate";
 import { HX, HY, ISO_K } from "./iso";
 import { BRASALUME_CITIZENS, BRASALUME_HOUSES, BRASALUME_BARRIERS, inBrasalumeArena, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
@@ -121,6 +122,12 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     placed.push(im);
     return im;
   };
+  const putArt = (asset: "tree" | "woman" | "cat" | "stall", gx: number, gy: number, scale: number) => {
+    const [sx, sy] = S(gx, gy);
+    const image = scene.add.image(sx, sy, townAssetKey(asset)).setOrigin(0.5, 0.95).setScale(scale).setDepth(sy);
+    placed.push(image);
+    return image;
+  };
   const houses = HOUSES.map(h => ({h, image: put(houseTex(scene,h),h.x+h.w-0.5,h.y+h.d-0.5)}));
   const barriers = BRASALUME_BARRIERS.map(b => put(barrierTex(scene,b.kind),b.x,b.y));
   // Bruma externa em pequenas texturas suaves: disfarça o corte do terreno sem cobrir as ruas.
@@ -136,7 +143,10 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   }
 
   const citizens = BRASALUME_CITIZENS.map((n) => {
-    const image = put(citizenTex(scene, n.look), n.x, n.y, undefined, n.id === "cid_ada" || n.id === "cid_nilo" ? 0.43 : 0.6);
+    const isChild = n.id === "cid_ada" || n.id === "cid_nilo";
+    const image = !isChild && n.look === 0
+      ? putArt("woman", n.x, n.y, 0.5)
+      : put(citizenTex(scene, n.look), n.x, n.y, undefined, isChild ? 0.43 : 0.6);
     const [sx, sy] = S(n.x, n.y);
     const label = scene.add.text(sx, sy - 56, n.name, {
       fontFamily: "Cinzel, Georgia, serif", fontSize: "11px", color: "#dfd7bf", stroke: "#111018", strokeThickness: 3,
@@ -160,7 +170,8 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
       if (hash(gx * 3, gy * 7) > 0.16 || keepClear(x, y)) continue;
       const k = hash(gx, gy * 2);
       const t = trees[k < 0.45 ? 0 : k < 0.75 ? 1 : 2];
-      put(t, x, y, undefined, 0.85 + hash(gx * 5, gy) * 0.35);
+      if (k < 0.45) putArt("tree", x, y, 0.9 + hash(gx * 5, gy) * 0.22);
+      else put(t, x, y, undefined, 0.85 + hash(gx * 5, gy) * 0.35);
       treeCount++;
     }
   }
@@ -172,6 +183,10 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   CRATES.forEach(([x, y]) => put(crateT, x, y));
   BENCHES.forEach((b) => put(benchTex(scene, b.a), b.x, b.y));
   BANNERS.forEach(([x, y, v]) => put(bannerTex(scene, v), x, y));
+  // A banca fica junto ao mercado existente; por enquanto é cenário decorativo.
+  putArt("stall", 19.5, 18.4, 0.8);
+  const cats = [[12, 32], [39, 30], [55, 47], [86, 77]] as const;
+  const catSprites = cats.map(([x, y], i) => ({ image: putArt("cat", x, y, 0.28), x, y, phase: i * 2.1 }));
   const brazT = braziertTex(scene);
   const fires = BRAZIERS.map(([x, y]) => {
     const im = put(brazT, x, y);
@@ -253,6 +268,11 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
         const x=Phaser.Math.Linear(a[0],b[0],step%1), y=Phaser.Math.Linear(a[1],b[1],step%1);
         const [sx,sy]=S(x,y);citizen.image.setPosition(sx,sy).setDepth(sy);
         citizen.label.setPosition(sx,sy-56).setDepth(sy+1).setVisible(!!me&&Math.hypot(me.x-x,me.y-y)<5);
+      }
+      for (const cat of catSprites) {
+        const wander = Math.sin(time / 2200 + cat.phase) * 1.2;
+        const [sx, sy] = S(cat.x + wander, cat.y);
+        cat.image.setPosition(sx, sy).setDepth(sy).setFlipX(Math.cos(time / 2200 + cat.phase) < 0);
       }
       for (const f of fires) {
         const k = 0.5 + 0.5 * Math.sin(time / 90 + f.ph) * Math.sin(time / 143 + f.ph * 2);
