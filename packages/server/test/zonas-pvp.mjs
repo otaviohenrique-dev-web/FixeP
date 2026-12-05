@@ -119,7 +119,7 @@ if (ZONA === 7) {
   check("confirmando, atravessa para a amarela", await until(() => D.ev.travel === 7, 5000));
   await D.r.leave(true); await sleep(300);
   D = await join(D, 7, { load: true });
-  check("chega junto do portal sul da amarela, protegido, com PvP desligado", Math.hypot(D.me().x - 120, D.me().y - 235) < 0.5 && D.me().shield && !D.me().pvp);
+  check("chega junto do portal sul da amarela, com PvP desligado", Math.hypot(D.me().x - 120, D.me().y - 235) < 0.5 && !D.me().pvp); // sem bolha aqui: ela tem intervalo de 60 s e acabou de ser dada na azul
   await D.r.leave(true);
   const E = await join(B, 4);
   await vai(E, 24, 0, 20000);
@@ -138,6 +138,9 @@ if (ZONA === 7) {
   check("o portal para a preta avisa antes", await until(() => D.ev.risco.includes(8), 8000) && D.ev.travel !== 8);
   D.r.send("travel", { to: 8, risco: true });
   check("confirmando, entra na preta", await until(() => D.ev.travel === 8, 5000));
+  await D.r.leave(true); await sleep(300);
+  D = await join(D, 8, { load: true });
+  check("chega junto do portal sul da preta, protegido pela bolha", Math.hypot(D.me().x - 120, D.me().y - 235) < 0.5 && D.me().shield && D.me().pvp);
   await D.r.leave(true);
 }
 console.log(`\n${n} verificações passaram`);
