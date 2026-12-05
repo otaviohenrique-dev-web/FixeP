@@ -467,10 +467,15 @@ export function bannerTex(scene: Phaser.Scene, v: 0 | 1): Tex {
     c.fillStyle = "#2c2824"; c.fillRect(ax - 2, ay - 100, 4, 100);
     line(c, [ax - 14, ay - 98], [ax + 14, ay - 98], "#2c2824", 3);
     c.fillStyle = "#d9b25a"; c.beginPath(); c.arc(ax - 14, ay - 98, 2.5, 0, 7); c.arc(ax + 14, ay - 98, 2.5, 0, 7); c.fill();
-    const col = v ? "#2c4a78" : "#7a2a2a";
+    const col = v ? "#2f4a86" : "#84303a";
     poly(c, [[ax - 12, ay - 96], [ax + 12, ay - 96], [ax + 12, ay - 44], [ax, ay - 34], [ax - 12, ay - 44]], col, "#d9b25a", 1.5);
     poly(c, [[ax - 12, ay - 96], [ax - 2, ay - 96], [ax - 2, ay - 38], [ax - 12, ay - 44]], "rgba(255,255,255,0.08)");
-    c.fillStyle = "#e8cf8a"; c.beginPath(); c.arc(ax, ay - 74, 6, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(ax + 2, ay - 75, 5, 0, 7); c.fill(); // lua crescente
+    c.fillStyle = v ? "#e9edf4" : "#e9c66a"; // flor-de-lis
+    const y = ay - 70;
+    poly(c, [[ax, y - 12], [ax + 3.5, y - 4], [ax, y + 4], [ax - 3.5, y - 4]], c.fillStyle as string);
+    for (const k of [-1, 1]) { c.beginPath(); c.moveTo(ax + k * 1.5, y + 3); c.quadraticCurveTo(ax + k * 4, y - 9, ax + k * 9, y - 3); c.quadraticCurveTo(ax + k * 5, y - 4, ax + k * 4, y + 3); c.fill(); }
+    c.fillRect(ax - 6, y + 3, 12, 3);
+    poly(c, [[ax - 2, y + 6], [ax + 2, y + 6], [ax, y + 12]], c.fillStyle as string);
   });
   return { key, ax, ay, w: W, h: H };
 }

@@ -28,6 +28,16 @@ try {
     room.send("move_to", { x, y });
     assert(await until(() => me() && Math.hypot(me().x - x, me().y - y) < 0.6, 13000), `alcança (${x}, ${y})`);
   };
+  room.send("move_to", { x: 24, y: 20 }); // do outro lado do chafariz, em linha reta
+  await sleep(2500);
+  assert(me().y > 25.4, "não atravessa o chafariz");
+  await walk(28, 27);
+  await walk(28, 21);
+  await walk(24, 20);
+  assert(me().y < 21, "contorna o chafariz");
+  await walk(28, 21);
+  await walk(28, 27);
+  await walk(24, 30);
   await walk(24, 55);
   await walk(44, 60);
   await walk(55, 60);

@@ -14,37 +14,43 @@ for(let id=0;id<48;id++){
     const a=(x-31.5)/32,b=(y-22.5)/23
     if(Math.abs(a)+Math.abs(b)>1)continue
     coverage[(y%23)*64+(x+32*Math.floor(y/23))%64]++
-    if(garden||sand){
-      const grain=random(x%16,y%16,200+id%16)
+    const put=(rgb)=>data.set([rgb[0],rgb[1],rgb[2],255],(46*(id>>2)+y)*1025+1+4*(64*(id%4)+x))
+    if(sand){
+      const tone=random(x%16,y%16,200+id%16)*8-4
       const fleck=random(Math.floor(x/4),Math.floor(y/4),201)
-      const tone=grain*8-4
-      const grass=garden&&fleck>.72&&grain>.38
-      const rgb=sand
-        ? (fleck>.89?[133+tone,112+tone,79+tone]:[159+tone,137+tone,98+tone])
-        : (grass?[91+tone,103+tone,73+tone]:[119+tone,106+tone,83+tone])
-      data.set([Math.round(rgb[0]),Math.round(rgb[1]),Math.round(rgb[2]),255],(46*(id>>2)+y)*1025+1+4*(64*(id%4)+x))
+      put((fleck>.89?[150,126,90]:[176,153,111]).map(v=>Math.round(v+tone)))
       continue
     }
-    // Fewer, larger stones keep the 64x46 pixel-art tile legible at game zoom.
-    const u=(b+a+1)*2.35,v=(b-a+1)*2.35
-    let first=Infinity,second=Infinity,tone,dx,dy,moss
-    for(let i=Math.floor(u)-2;i<=Math.floor(u)+2;i++)
-      for(let j=Math.floor(v)-2;j<=Math.floor(v)+2;j++){
-        const p=(i+6)%6,q=(j+6)%6
-        // Only interior stones vary. Every edge has identical neighbors.
-        const seed=p>0&&p<5&&q>0&&q<5?id:0
-        const rand=k=>random(p,q,seed*5+k)
-        const h=u-i-.5+(rand(0)-.5)*.46,k=v-j-.5+(rand(1)-.5)*.46
-        const d=Math.hypot(h,k)*.65+Math.max(Math.abs(h),Math.abs(k))*.35
-        if(d<first){
-          second=first; first=d; tone=rand(2); dx=h; dy=k; moss=rand(3)
-        }else second=Math.min(second,d)
+    if(garden){
+      // Manchas largas de dois verdes próximos e tufos pequenos; sem ruído pixel a pixel.
+      const patch=random(Math.floor((x+(id%5))/7),Math.floor((y+(id%3))/5),210+id)
+      let rgb=patch>.62?[99,122,58]:[91,114,55]
+      const cx=Math.floor(x/6),cy=Math.floor(y/5),px=x-cx*6,py=y-cy*5
+      const tuft=random(cx,cy,230+id)
+      const inside=Math.abs(a)+Math.abs(b)<.86
+      if(inside&&tuft>.58){
+        if((py===1&&(px===1||px===3))||(py===2&&px===2))rgb=[130,153,70]
+        else if(py===3&&px>=1&&px<=3)rgb=[70,92,46]
       }
-    const noise=random(x,y,100),gap=second-first+noise*.028
-    const shade=gap<.12?91:154+tone*30+(gap<.24?(dx+dy<0?18:-20):0)
-    const n=shade+Math.floor(noise*5)-2
-    const green=moss<.09&&gap<.19&&noise>.32
-    data.set(green?[112,112,76,255]:[n+9,n,n-9,255],(46*(id>>2)+y)*1025+1+4*(64*(id%4)+x))
+      if(inside&&tuft<.025&&id%4===0){
+        if(px===2&&py===2)rgb=[238,214,120]
+        else if((Math.abs(px-2)===1&&py===2)||(px===2&&Math.abs(py-2)===1))rgb=[232,228,214]
+      }
+      put(rgb)
+      continue
+    }
+    // Paralelepípedos 4x4 alinhados aos eixos isométricos, em fiadas desencontradas.
+    const u=(a+b+1)/2*4, v=(b-a+1)/2*4
+    const row=Math.min(3,Math.max(0,Math.floor(v))), shift=(row%2)*.5
+    const uu=u+shift, cell=Math.floor(uu), fu=uu-cell, fv=v-Math.floor(v)
+    const crosses=shift>0&&(cell<=0||cell>=4)
+    const tone=random(((cell%4)+4)%4,row,crosses?7:11+id)
+    const warm=random(((cell%4)+4)%4,row,crosses?9:300+id)
+    if(fu<.09||fv<.11){put([122,110,95]);continue}
+    let lum=Math.round(163+tone*22)
+    if(fu<.24||fv<.28)lum+=15
+    else if(fu>.84||fv>.82)lum-=13
+    put([lum+8,lum-1,lum-(warm>.8?24:15)])
   }
   if(!coverage.every(n=>n===1))throw Error('Gap or overlap: '+id)
 }
