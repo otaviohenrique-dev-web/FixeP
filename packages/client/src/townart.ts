@@ -94,6 +94,15 @@ export interface HouseSpec {
   seed: number;
 }
 
+/** Boca da chaminé e respiro da empena da ferraria, em px a partir da âncora de `houseTex` (mesma geometria do desenho). */
+export function smithyFx(s: HouseSpec): { chimney: Pt; vent: Pt } {
+  const H = s.floors === 2 ? 78 : 48, rise = 16 + 9 * s.d, ov = 0.3, cw = 0.55, chH = 40;
+  const D: Pt = [-HX * s.w, -HY * s.w], C: Pt = [0, 0], B: Pt = [HX * s.d, -HY * s.d], A: Pt = [D[0] + B[0], D[1] + B[1]];
+  const Dr: Pt = [D[0] - 2 * HX * ov, D[1]], Cr: Pt = [C[0], C[1] + 2 * HY * ov], Br: Pt = [B[0] + 2 * HX * ov, B[1]], Ar: Pt = [A[0], A[1] - 2 * HY * ov];
+  const base = lerp(up(lerp(Dr, Cr, 0.2), H - 3), up(lerp(lerp(Dr, Ar, 0.5), lerp(Cr, Br, 0.5), 0.2), H + rise), 0.62);
+  return { chimney: [base[0], base[1] - chH - 16 * cw], vent: [HX * s.d / 2, -HY * s.d / 2 - H - rise * 0.32] };
+}
+
 export function houseTex(scene: Phaser.Scene, s: HouseSpec): Tex {
   const key = `town_h_${s.id}`;
   const { w, d } = s;
