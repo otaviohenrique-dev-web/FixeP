@@ -228,6 +228,21 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
 
   // ---------------------------------------------------------------- lampiões e adereços
   lamps.forEach(([x, y]) => putArt("street_lamp", x, y, 0.78));
+  if (!drawGround) for (const [x, y] of [...lamps, ...BRAZIERS]) { // o piso pronto do Tiled não traz as poças de luz
+    const [sx, sy] = S(x, y);
+    scene.add.image(sx, sy, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9a3c).setAlpha(0.09).setScale(1.8, 1.8 * ISO_K).setDepth(-9);
+  }
+  // Jardins: canteiros e arbustos na grama que margeia as ruas, e floreiras nos quatro cantos da fonte.
+  for (let gx = 2; gx < W - 2; gx += 2) for (let gy = 2; gy < Hh - 2; gy += 2) {
+    const x = gx + (hash(gx * 11, gy) - 0.5) * 0.6, y = gy + (hash(gx, gy * 13) - 0.5) * 0.6;
+    if (road[idx(gx, gy)] || occ[idx(gx, gy)] || inBrasalumeArena(x, y) || !nearRoad(x, y, 1.2) || nearHouse(x, y, 0.6)) continue;
+    if (npcs.some((n) => Math.hypot(x - n.x, y - n.y) < 2.4) || lamps.some(([lx, ly]) => Math.hypot(x - lx, y - ly) < 1.2)) continue;
+    if (Math.hypot(x - vault.x, y - vault.y) < 2.6 || Math.hypot(x - GATE.x, y - GATE.y) < 5) continue;
+    const k = hash(gx * 17, gy * 19);
+    if (k < 0.2) putArt("flower_planter", x, y, 0.66);
+    else if (k < 0.44) putArt("shrub", x, y, 0.5 + hash(gx, gy * 3) * 0.2);
+  }
+  for (const [dx, dy] of [[-2.1, 0], [2.1, 0], [0, -2.1], [0, 2.1]] as const) putArt("flower_planter", CX + dx, CY + dy, 0.6);
   BARRELS.forEach(([x, y]) => putArt("barrels", x, y, 0.72));
   CRATES.forEach(([x, y]) => putArt("crates", x, y, 0.78));
   BENCHES.forEach((b) => putArt(b.a === "x" ? "bench_x" : "bench_y", b.x, b.y, 0.85));
@@ -266,9 +281,11 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
 
   // ---------------------------------------------------------------- fonte
   const [fx, fy] = S(CX, CY);
-  putArt("fountain", CX, CY, 1.9).setDepth(fy + 18);
-  const ripples = [0, 1].map(() => scene.add.image(fx, fy - 17, "town_ring").setBlendMode(Phaser.BlendModes.ADD).setDepth(fy + 19).setTint(0xcff1ff));
-  const fGlow = scene.add.image(fx, fy - 100, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fd8f0).setAlpha(0.18).setScale(1.6).setDepth(fy + 20);
+  // A arte (176x190) é ancorada no centro da base da bacia, não na borda de baixo.
+  // A colisão impede de entrar na bacia, então a linha do centro basta: quem está ao sul fica na frente.
+  putArt("fountain", CX, CY, 1).setOrigin(0.5, 0.66).setDepth(fy);
+  const ripples = [0, 1].map(() => scene.add.image(fx, fy - 30, "town_ring").setBlendMode(Phaser.BlendModes.ADD).setDepth(fy + 1).setTint(0xcff1ff));
+  const fGlow = scene.add.image(fx, fy - 100, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fd8f0).setAlpha(0.18).setScale(1.6).setDepth(fy + 2);
 
   // ---------------------------------------------------------------- portão (arte no chão; aqui só o pulso e o rótulo)
   const [gx, gy] = S(GATE.x, GATE.y);

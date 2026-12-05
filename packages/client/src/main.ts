@@ -719,6 +719,31 @@ class WorldScene extends Phaser.Scene {
           const sy = (x + y) * TILE_H / 2 + oy - TILE_H / 2;
           ctx.drawImage(image, tx * TILE_W, ty * TILE_H, TILE_W, TILE_H, sx, sy, TILE_W, TILE_H);
         }
+        // meio-fio: faixa de pedra clara onde o calçamento encosta na grama
+        const at = (x: number, y: number) => (x < 0 || y < 0 || x >= map.width! || y >= map.height! ? 0 : layer.data![y * map.width! + x] ?? 0);
+        const grass = (g: number) => g > 16 && g <= 32;
+        const hw = TILE_W / 2, hh = TILE_H / 2;
+        for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+          const g = at(x, y);
+          if (!g || g > 16) continue;
+          const cx = (x - y) * hw + ox, cy = (x + y) * hh + oy;
+          const N = [cx, cy - hh], E = [cx + hw, cy], So = [cx, cy + hh], O = [cx - hw, cy];
+          for (const [dx, dy, a, b] of [[0, -1, N, E], [1, 0, E, So], [0, 1, So, O], [-1, 0, O, N]] as const) {
+            if (!grass(at(x + dx, y + dy))) continue;
+            const inset = (p: readonly number[], k: number) => [p[0] + (cx - p[0]) * k, p[1] + (cy - p[1]) * k] as const;
+            const band = (k0: number, k1: number, color: string) => {
+              const q = [inset(a, k0), inset(b, k0), inset(b, k1), inset(a, k1)];
+              ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (const p of q.slice(1)) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill();
+            };
+            band(0, 0.26, "#d3c7ac"); band(0, 0.05, "#6c604c"); band(0.26, 0.31, "#8f816a");
+            ctx.strokeStyle = "#8f816a"; ctx.lineWidth = 1;
+            for (const t of [0.33, 0.66]) {
+              const m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+              const p0 = inset(m, 0.03), p1 = inset(m, 0.27);
+              ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+            }
+          }
+        }
         this.textures.addCanvas("tmj_ground_brasalume", canvas);
         this.add.image(-ox, -oy, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
         return true;

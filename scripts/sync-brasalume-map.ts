@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { BRASALUME_HOUSES, BRASALUME_BARRIERS } from "../packages/shared/src/brasalume.ts";
+import { BRASALUME_HOUSES, BRASALUME_BARRIERS, BRASALUME_FOUNTAIN_BLOCKS } from "../packages/shared/src/brasalume.ts";
 
 // Run after brasalume-terrain.cjs. Keeps Tiled's other layers and objects intact.
 const path = "packages/server/data/mapas/brasalume.tmj";
@@ -50,17 +50,15 @@ for (const h of BRASALUME_HOUSES) {
   ground[start] = stone(startX, startY);
 }
 
+// O gramado chega até as paredes: só a viela da porta é pavimentada.
 for (const h of BRASALUME_HOUSES) {
-  for (let y = h.y - 1; y <= h.y + h.d; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) {
-    const at = index(x, y);
-    if (ground[at] <= 32) ground[at] = stone(x, y);
-  }
   for (let y = h.y; y < h.y + h.d; y++) for (let x = h.x; x < h.x + h.w; x++) {
     collision[index(x, y)] = 1;
   }
 }
 
 for (const b of BRASALUME_BARRIERS) collision[index(b.x,b.y)] = 1;
+for (const t of BRASALUME_FOUNTAIN_BLOCKS) collision[index(t.x,t.y)] = 1;
 
 let layer = 0;
 const output = source.replace(/("data"\s*:\s*\[)([\s\S]*?)(\])/g, (all, open: string, body: string, close: string) => {
