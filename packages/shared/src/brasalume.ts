@@ -97,6 +97,47 @@ export const inBrasalumeArena = (x:number,y:number) => x>=78&&x<=107&&y>=36&&y<=
 /** Bacia do chafariz no centro da praça (24, 24): 3×3 tiles que ninguém atravessa. */
 export const BRASALUME_FOUNTAIN_BLOCKS = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: 24 + dx, y: 24 + dy })));
 
+/**
+ * Próximo ponto a seguir para ir de (x, y) até (tx, ty) contornando o chafariz. O jogo não tem busca de
+ * caminho: sem isto, quem anda em linha reta do ponto de nascimento ao portão norte trava na bacia.
+ * Com o caminho livre, ou com o destino dentro da bacia, devolve o próprio destino.
+ */
+export function desvioDoChafariz(x: number, y: number, tx: number, ty: number, raio: number): { x: number; y: number } {
+  const xs = BRASALUME_FOUNTAIN_BLOCKS.map((t) => t.x), ys = BRASALUME_FOUNTAIN_BLOCKS.map((t) => t.y);
+  // área em que o CENTRO de um corpo desse raio não pode estar (o tile vai de t-0,5 a t+0,5)
+  const x0 = Math.min(...xs) - 0.5 - raio, x1 = Math.max(...xs) + 0.5 + raio;
+  const y0 = Math.min(...ys) - 0.5 - raio, y1 = Math.max(...ys) + 0.5 + raio;
+  const dentro = (px: number, py: number) => px > x0 && px < x1 && py > y0 && py < y1;
+  const cruza = (ax: number, ay: number, bx: number, by: number) => { // recorte de Liang-Barsky
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[ax - bx, ax - x0], [bx - ax, x1 - ax], [ay - by, ay - y0], [by - ay, y1 - ay]]) {
+      if (p === 0) { if (q <= 0) return false; continue; }
+      if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+    }
+    return t1 - t0 > 1e-9;
+  };
+  const destino = { x: tx, y: ty };
+  if (dentro(tx, ty) || dentro(x, y) || !cruza(x, y, tx, ty)) return destino;
+  const folga = 0.1;
+  const nos = [{ x, y }, ...[x0 - folga, x1 + folga].flatMap((cx) => [y0 - folga, y1 + folga].map((cy) => ({ x: cx, y: cy }))), destino];
+  // Dijkstra entre a origem, os quatro cantos e o destino
+  const custo = nos.map((_, i) => (i === 0 ? 0 : Infinity)), anterior = nos.map(() => -1), visto = new Set<number>();
+  while (visto.size < nos.length) {
+    let i = -1;
+    for (let k = 0; k < nos.length; k++) if (!visto.has(k) && (i < 0 || custo[k] < custo[i])) i = k;
+    visto.add(i);
+    for (let j = 1; j < nos.length; j++) {
+      const passo = Math.hypot(nos[j].x - nos[i].x, nos[j].y - nos[i].y);
+      if (visto.has(j) || (i === 0 && passo < 0.05) || cruza(nos[i].x, nos[i].y, nos[j].x, nos[j].y)) continue;
+      if (custo[i] + passo < custo[j]) { custo[j] = custo[i] + passo; anterior[j] = i; }
+    }
+  }
+  let n = nos.length - 1;
+  if (anterior[n] < 0) return destino;
+  while (anterior[n] > 0) n = anterior[n];
+  return nos[n];
+}
+
 export const BRASALUME_DUMMIES = Array.from({length:6},(_,i)=>({
  id:`training_${i}`,x:101,y:41+i*2,heal:i>=3
 }));

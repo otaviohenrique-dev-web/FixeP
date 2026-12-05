@@ -28,15 +28,17 @@ try {
     room.send("move_to", { x, y });
     assert(await until(() => me() && Math.hypot(me().x - x, me().y - y) < 0.6, 13000), `alcança (${x}, ${y})`);
   };
-  room.send("move_to", { x: 24, y: 20 }); // do outro lado do chafariz, em linha reta
-  await sleep(2500);
-  assert(me().y > 25.4, "não atravessa o chafariz");
-  await walk(28, 27);
-  await walk(28, 21);
+  // do outro lado do chafariz, num clique só: contorna sem nunca pisar na bacia
+  const dentro = () => me().x > 22.1 && me().x < 25.9 && me().y > 22.1 && me().y < 25.9;
+  let pisou = false;
+  const vigia = setInterval(() => { if (me() && dentro()) pisou = true; }, 40);
   await walk(24, 20);
-  assert(me().y < 21, "contorna o chafariz");
-  await walk(28, 21);
-  await walk(28, 27);
+  await walk(24, 30); // e volta, como quem sai do portão norte
+  clearInterval(vigia);
+  assert(!pisou, "contorna o chafariz sem atravessá-lo");
+  room.send("move_to", { x: 24, y: 24 }); // clique no meio da bacia: para na borda
+  await sleep(2500);
+  assert(me().y > 25.4, "não entra no chafariz");
   await walk(24, 30);
   await walk(24, 55);
   await walk(44, 60);
