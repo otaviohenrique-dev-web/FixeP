@@ -6,7 +6,7 @@ const room:any=new ZoneRoom();room.setState(new ZoneState());room.zone=ZONES[4];
 room.repo={inventoryRows:(i:any)=>structuredClone(i),saveInventoryPair:async()=>{}};
 room.allow=()=>true;room.notify=()=>{};room.sendInv=()=>{};room.broadcast=()=>{};
 const messages:any[]=[];
-for(const id of ["a","b","c"]) {const p=new Player();p.name=id;p.charId=`personagem-${id}`;p.x=24;p.y=30;p.hp=p.maxHp=100;p.inv={iron:1000,equip:{},slots:[]};p.gear={af:{dodge:0,reflect:0},dr:0,crit:0,kit:{}};p.saveChain=Promise.resolve();room.state.players.set(id,p);room.clients.push({sessionId:id,send:(type:string,payload:any)=>messages.push({id,type,...payload})});}
+for(const id of ["a","b","c"]) {const p=new Player();p.name=id;p.charId=`personagem-${id}`;p.x=24;p.y=30;p.hp=p.maxHp=100;p.inv={iron:1000,equip:{},slots:[]};room.refreshStats(p);p.saveChain=Promise.resolve();room.state.players.set(id,p);room.clients.push({sessionId:id,send:(type:string,payload:any)=>messages.push({id,type,...payload})});}
 const a=room.state.players.get("a"),b=room.state.players.get("b"),c=room.state.players.get("c");
 const invite=(stake=100)=>{room.duelInvite({sessionId:"a"},{name:"b",stake});return [...room.duels.keys()][0];};
 assert.equal(room.canPvpHit("a",b,"b"),false);

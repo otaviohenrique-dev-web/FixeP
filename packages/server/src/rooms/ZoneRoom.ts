@@ -1,4 +1,4 @@
-import { BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR } from "@frixep/shared";
+import { type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
@@ -346,28 +346,7 @@ export class ZoneRoom extends Room<ZoneState> {
         if (pl.name === targetName) { target = pl; break; }
       }
       if (!target) return this.notify(client.sessionId, `Jogador "${targetName}" não está nesta zona.`);
-      const cls = this.classOf(target).id;
-      const ps = statsDoPersonagem(cls, target.level, target.gear);
-      const critPct = Math.min(100, Math.round((CRIT.chance * 100) + target.gear.crit + (target.gear.kit.crit ?? 0)));
-      client.send(Evt.Inspect, {
-        name: target.name,
-        cls,
-        level: target.level,
-        poder: target.poder,
-        equip: { ...target.inv.equip },
-        equipAf: target.inv.equipAf ? { ...target.inv.equipAf } : undefined,
-        equipRf: target.inv.equipRf ? { ...target.inv.equipRf } : undefined,
-        equipGm: target.inv.equipGm ? { ...target.inv.equipGm } : undefined,
-        stats: {
-          hp: target.maxHp,
-          mana: target.maxMana,
-          dano: Math.round(ps.dano),
-          defesaPct: Math.round(target.gear.dr * 100),
-          criticoPct: critPct,
-          cdrPct: Math.round(target.gear.cdr * 100),
-          velocidade: Number(MOVE_SPEED.toFixed(1)),
-        },
-      });
+      client.send(Evt.Inspect, this.inspectSnapshot(target));
     });
 
     this.onMessage(Msg.Chat, (client, p: { text?: unknown }) => {
@@ -1780,6 +1759,31 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.enemies.forEach((e, id) => this.updateEnemy(id, e, dt));
   }
 
+  private inspectSnapshot(target:Player): InspectEvent {
+      const cls = this.classOf(target).id;
+      const ps = statsDoPersonagem(cls, target.level, target.gear);
+      const critPct = Math.min(100, Math.round((CRIT.chance * 100) + target.gear.crit + (target.gear.kit.crit ?? 0)));
+    return {
+        name: target.name,
+        cls,
+        level: target.level,
+        poder: target.poder,
+        equip: { ...target.inv.equip },
+        equipAf: target.inv.equipAf ? { ...target.inv.equipAf } : undefined,
+        equipRf: target.inv.equipRf ? { ...target.inv.equipRf } : undefined,
+        equipGm: target.inv.equipGm ? { ...target.inv.equipGm } : undefined,
+        stats: {
+          hp: target.maxHp,
+          mana: target.maxMana,
+          dano: Math.round(ps.dano),
+          defesaPct: Math.round(target.gear.dr * 100),
+          criticoPct: critPct,
+          cdrPct: Math.round(target.gear.cdr * 100),
+          velocidade: Number(MOVE_SPEED.toFixed(1)),
+        },
+      };
+  }
+
   private duelFor(id:string) {return [...this.duels.entries()].find(([,d])=>d.a===id||d.b===id);}
   private duelGear(p:Player) {return JSON.stringify([p.inv.equip,p.inv.equipAf,p.inv.equipRf,p.inv.equipGm,p.talentos,p.variacoes]);}
   private dueling(a:string,b:string) {const d=this.duelFor(a)?.[1];return !!d?.active&&(d.a===b||d.b===b)&&a!==b;}
@@ -1799,7 +1803,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if(a.inv.iron<stake||b.inv.iron<stake)return this.notify(c.sessionId,"Os dois precisam ter os Tostões da aposta.");
     const id=String(++this.duelSeq),d={a:c.sessionId,b:bid,stake,until:this.t+25,active:false,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,gearA:this.duelGear(a),gearB:this.duelGear(b)};
     this.duels.set(id,d);
-    for(const sid of [d.a,d.b])this.clients.getById(sid)?.send("duel",{id,state:"pending",from:a.name,to:b.name,stake,recipient:sid===d.b,ms:25000});
+    for(const sid of [d.a,d.b])this.clients.getById(sid)?.send("duel",{id,state:"pending",from:a.name,to:b.name,stake,recipient:sid===d.b,ms:25000,...(sid===d.b?{challenger:this.inspectSnapshot(a)}:{})});
   }
   private duelReply(c:Client,q:{id?:unknown;accept?:unknown}) {
     if(!this.allow(c)||typeof q?.id!=="string")return;

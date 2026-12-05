@@ -1,5 +1,5 @@
 import {
-  CLASS_DEFS,
+  CLASS_DEFS, setAtivo, setBonusLinhas,
   EQUIP_SLOTS,
   EQUIP_SLOT_NAME,
   ITEMS,
@@ -50,9 +50,7 @@ export interface InspectUi {
 }
 
 export function mountInspect(): InspectUi {
-  const style = document.createElement("style");
-  style.textContent = CSS;
-  document.head.appendChild(style);
+  ensureInspectStyle();
 
   const back = document.createElement("div");
   back.className = "in-back";
@@ -68,64 +66,85 @@ export function mountInspect(): InspectUi {
   back.addEventListener("click", (e) => { if (e.target === back) close(); });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && back.classList.contains("open")) close(); });
 
-  function open(d: InspectEvent) {
-    card.replaceChildren();
-    const head = document.createElement("div"); head.className = "in-head";
-    const portrait = document.createElement("canvas"); portrait.className = "in-portrait"; portrait.width = portrait.height = 64;
-    const image = new Image(); image.src = `/assets/placeholder/${d.cls}.png`;
-    image.onload = () => portrait.getContext("2d")?.drawImage(image, 0, 0, 64, 64, 0, 0, 64, 64);
-    portrait.setAttribute("role", "img"); portrait.setAttribute("aria-label", `Imagem da classe ${CLASS_DEFS[d.cls]?.name ?? d.cls}`);
-    const identity = document.createElement("div"); identity.className = "in-identity";
-    const title = document.createElement("h2"); title.className = "in-title"; title.textContent = d.name;
-    const sub = document.createElement("div"); sub.className = "in-sub"; sub.textContent = `Nível ${d.level} · ${CLASS_DEFS[d.cls]?.name ?? d.cls}`;
-    identity.append(title, sub);
-    const xb = document.createElement("button"); xb.type = "button"; xb.className = "in-x"; xb.textContent = "✕"; xb.setAttribute("aria-label", "Fechar inspeção"); xb.onclick = close;
-    head.append(portrait, identity, xb); card.append(head);
-
-    const ip = document.createElement("div"); ip.className = "in-ip"; ip.setAttribute("aria-label", `IP, poder total: ${d.poder}`);
-    const ipLabel = document.createElement("span"); ipLabel.textContent = "IP · PODER TOTAL";
-    const ipValue = document.createElement("strong"); ipValue.textContent = d.poder.toLocaleString("pt-BR");
-    ip.append(ipLabel, ipValue); card.append(ip);
-
-    const body = document.createElement("div"); body.className = "in-body";
-    const equipment = document.createElement("section");
-    const eqTitle = document.createElement("h3"); eqTitle.className = "in-sec"; eqTitle.textContent = "Equipamentos";
-    const doll = document.createElement("div"); doll.className = "in-doll"; doll.setAttribute("aria-label", "Equipamentos nas partes do corpo"); doll.innerHTML = silhouetteSvg();
-    const detail = document.createElement("div"); detail.className = "in-detail"; detail.textContent = "Selecione um espaço para ver o equipamento.";
-    for (const slot of EQUIP_SLOTS as readonly EquipSlot[]) {
-      const id = d.equip?.[slot]; const def = id ? ITEMS[id] : undefined; const rf = d.equipRf?.[slot] ?? 0;
-      const box = document.createElement("button"); box.type = "button"; box.className = "in-slot" + (def ? " full" : "");
-      box.style.setProperty("--x", `${POS[slot][0]}%`); box.style.setProperty("--y", `${POS[slot][1]}%`);
-      box.setAttribute("aria-label", `${EQUIP_SLOT_NAME[slot]}: ${def?.name ?? "vazio"}${rf ? ` +${rf}` : ""}`);
-      if (def) {
-        box.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
-        const img = document.createElement("img"); img.src = `/assets/items/item_${def.id}.png`; img.alt = "";
-        img.onerror = () => { const fallback = document.createElement("span"); fallback.innerHTML = ICONS[slot]; img.replaceWith(fallback); };
-        box.append(img);
-        if (rf) { const badge = document.createElement("span"); badge.className = "in-rf"; badge.textContent = `+${rf}`; box.append(badge); }
-      } else { const icon = document.createElement("span"); icon.innerHTML = ICONS[slot]; box.append(icon); }
-      const label = document.createElement("span"); label.className = "in-lbl"; label.textContent = slot === "offhand" ? "Secundária" : EQUIP_SLOT_NAME[slot]; box.append(label);
-      box.onclick = () => {
-        doll.querySelectorAll(".in-slot").forEach((item) => item.classList.remove("chosen")); box.classList.add("chosen");
-        detail.replaceChildren(); const name = document.createElement("b"); name.textContent = def ? `${def.name}${rf ? ` +${rf}` : ""}` : `${EQUIP_SLOT_NAME[slot]} vazio`;
-        if (def) name.style.color = RARITY_COLOR[def.rarity];
-        const kind = document.createElement("small"); kind.textContent = EQUIP_SLOT_NAME[slot]; detail.append(name, kind);
-      };
-      doll.append(box);
-    }
-    equipment.append(eqTitle, doll, detail);
-
-    const attributes = document.createElement("section");
-    const stTitle = document.createElement("h3"); stTitle.className = "in-sec"; stTitle.textContent = "Atributos";
-    const stGrid = document.createElement("div"); stGrid.className = "in-stats"; const st = d.stats;
-    const rows: [string, string][] = [
-      ["Vida máxima", st.hp.toLocaleString("pt-BR")], ["Recurso máximo", st.mana.toLocaleString("pt-BR")],
-      ["DPS estimado", st.dano.toLocaleString("pt-BR")], ["Redução de dano", `${st.defesaPct}%`],
-      ["Chance crítica", `${st.criticoPct}%`], ["Recarga (CDR)", `${st.cdrPct}%`], ["Velocidade", st.velocidade.toFixed(1)],
-    ];
-    for (const [key, value] of rows) { const row = document.createElement("div"); row.className = "in-stat"; const label = document.createElement("span"); label.textContent = key; const number = document.createElement("b"); number.textContent = value; row.append(label, number); stGrid.append(row); }
-    attributes.append(stTitle, stGrid); body.append(equipment, attributes); card.append(body); back.classList.add("open");
-  }
+  function open(d:InspectEvent) {renderInspectCard(card,d,close);back.classList.add("open");}
 
   return { open, close, isOpen: () => back.classList.contains("open") };
+}
+
+function ensureInspectStyle() {
+  if(document.getElementById("inspect-style"))return;
+  const style=document.createElement("style");style.id="inspect-style";style.textContent=CSS;document.head.append(style);
+}
+
+export function renderInspectCard(card:HTMLElement,d:InspectEvent,close?:()=>void) {
+  ensureInspectStyle();
+  card.replaceChildren();
+  const head = document.createElement("div"); head.className = "in-head";
+  const portrait = document.createElement("canvas"); portrait.className = "in-portrait"; portrait.width = portrait.height = 64;
+  const image = new Image(); image.src = `/assets/placeholder/${d.cls}.png`;
+  image.onload = () => portrait.getContext("2d")?.drawImage(image, 0, 0, 64, 64, 0, 0, 64, 64);
+  portrait.setAttribute("role", "img"); portrait.setAttribute("aria-label", `Imagem da classe ${CLASS_DEFS[d.cls]?.name ?? d.cls}`);
+  const identity = document.createElement("div"); identity.className = "in-identity";
+  const title = document.createElement("h2"); title.className = "in-title"; title.textContent = d.name;
+  const sub = document.createElement("div"); sub.className = "in-sub"; sub.textContent = `Nível ${d.level} · ${CLASS_DEFS[d.cls]?.name ?? d.cls}`;
+  identity.append(title, sub);
+  const xb = document.createElement("button"); xb.type = "button"; xb.className = "in-x"; xb.textContent = "✕"; xb.setAttribute("aria-label", "Fechar inspeção"); if(close) xb.onclick = close;
+  head.append(portrait, identity); if(close) head.append(xb); card.append(head);
+
+  const ip = document.createElement("div"); ip.className = "in-ip"; ip.setAttribute("aria-label", `IP, poder total: ${d.poder}`);
+  const ipLabel = document.createElement("span"); ipLabel.textContent = "IP · PODER TOTAL";
+  const ipValue = document.createElement("strong"); ipValue.textContent = d.poder.toLocaleString("pt-BR");
+  ip.append(ipLabel, ipValue); card.append(ip);
+
+  const body = document.createElement("div"); body.className = "in-body";
+  const equipment = document.createElement("section");
+  const eqTitle = document.createElement("h3"); eqTitle.className = "in-sec"; eqTitle.textContent = "Equipamentos";
+  const doll = document.createElement("div"); doll.className = "in-doll"; doll.setAttribute("aria-label", "Equipamentos nas partes do corpo"); doll.innerHTML = silhouetteSvg();
+  const detail = document.createElement("div"); detail.className = "in-detail"; detail.textContent = "Selecione um espaço para ver o equipamento.";
+  for (const slot of EQUIP_SLOTS as readonly EquipSlot[]) {
+    const id = d.equip?.[slot]; const def = id ? ITEMS[id] : undefined; const rf = d.equipRf?.[slot] ?? 0;
+    const box = document.createElement("button"); box.type = "button"; box.className = "in-slot" + (def ? " full" : "");
+    box.style.setProperty("--x", `${POS[slot][0]}%`); box.style.setProperty("--y", `${POS[slot][1]}%`);
+    box.setAttribute("aria-label", `${EQUIP_SLOT_NAME[slot]}: ${def?.name ?? "vazio"}${rf ? ` +${rf}` : ""}`);
+    if (def) {
+      box.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
+      const img = document.createElement("img"); img.src = `/assets/items/item_${def.id}.png`; img.alt = "";
+      img.onerror = () => { const fallback = document.createElement("span"); fallback.innerHTML = ICONS[slot]; img.replaceWith(fallback); };
+      box.append(img);
+      if (rf) { const badge = document.createElement("span"); badge.className = "in-rf"; badge.textContent = `+${rf}`; box.append(badge); }
+    } else { const icon = document.createElement("span"); icon.innerHTML = ICONS[slot]; box.append(icon); }
+    const label = document.createElement("span"); label.className = "in-lbl"; label.textContent = slot === "offhand" ? "Secundária" : EQUIP_SLOT_NAME[slot]; box.append(label);
+    box.onclick = () => {
+      doll.querySelectorAll(".in-slot").forEach((item) => item.classList.remove("chosen")); box.classList.add("chosen");
+      detail.replaceChildren(); const name = document.createElement("b"); name.textContent = def ? `${def.name}${rf ? ` +${rf}` : ""}` : `${EQUIP_SLOT_NAME[slot]} vazio`;
+      if (def) name.style.color = RARITY_COLOR[def.rarity];
+      const kind = document.createElement("small"); kind.textContent = EQUIP_SLOT_NAME[slot]; detail.append(name, kind);
+    };
+    doll.append(box);
+  }
+  equipment.append(eqTitle, doll, detail);
+
+  const attributes = document.createElement("section");
+  const stTitle = document.createElement("h3"); stTitle.className = "in-sec"; stTitle.textContent = "Atributos";
+  const stGrid = document.createElement("div"); stGrid.className = "in-stats"; const st = d.stats;
+  const rows: [string, string][] = [
+    ["Vida máxima", st.hp.toLocaleString("pt-BR")], ["Recurso máximo", st.mana.toLocaleString("pt-BR")],
+    ["DPS estimado", st.dano.toLocaleString("pt-BR")], ["Redução de dano", `${st.defesaPct}%`],
+    ["Chance crítica", `${st.criticoPct}%`], ["Recarga (CDR)", `${st.cdrPct}%`], ["Velocidade", st.velocidade.toFixed(1)],
+  ];
+  for (const [key, value] of rows) { const row = document.createElement("div"); row.className = "in-stat"; const label = document.createElement("span"); label.textContent = key; const number = document.createElement("b"); number.textContent = value; row.append(label, number); stGrid.append(row); }
+  const setsTitle=document.createElement("h3");setsTitle.className="in-sec";setsTitle.style.marginTop="16px";setsTitle.textContent="Conjuntos";
+  const sets=document.createElement("div");sets.className="in-detail";
+  const active=setAtivo(d.equip,d.cls);
+  if(!active?.n)sets.textContent="Nenhum conjunto equipado.";
+  else {
+    const name=document.createElement("b");name.textContent=`${active.set.nome} · ${active.n}/4 peças`;sets.append(name);
+    for(const count of [2,4] as const) {
+      const bonus=count===2?active.set.b2:active.set.b4;
+      const on=count===4?active.n>=4:active.n>=2&&active.n<4;
+      const line=document.createElement("small");line.textContent=`${count} peças · ${on?"Ativo":"Inativo"}: ${setBonusLinhas(bonus).join(", ")}`;
+      if(on)line.style.color="#acdba9";sets.append(line);
+    }
+  }
+  attributes.append(stTitle, stGrid,setsTitle,sets); body.append(equipment, attributes); card.append(body);
 }
