@@ -15,7 +15,7 @@ const road = new Set()
 const add = (x,y) => road.add(y*width+x)
 for(let y=0;y<48;y++)for(let x=0;x<48;x++){
   const main=(Math.abs(x-24)<=2||Math.abs(y-24)<=2)&&x>=1&&x<=46&&y<=46
-  if(main||Math.hypot(x-24,y-24)<=7.6)add(x,y)
+  if(main||Math.hypot(x-24,y-24)<=7.2)add(x,y)
 }
 for(const y of [33,40])for(let x=27;x<=44;x++)add(x,y)
 for(const [x,y,w,d] of houses){
@@ -66,7 +66,7 @@ const stone = (x,y) => {
   if(newRoad(x,y))return true
   if(x>=48||y>=48)return false
   if(road.has(y*width+x))return true
-  return houses.some(([hx,hy,w,d]) => x>=hx-1&&x<=hx+w&&y>=hy-1&&y<=hy+d)
+  return false
 }
 let index=0
 const output=source.replace(/("data"\s*:\s*\[)([\s\S]*?)(\])/,(_all,head,body,tail)=>{
@@ -75,7 +75,7 @@ const output=source.replace(/("data"\s*:\s*\[)([\s\S]*?)(\])/,(_all,head,body,ta
     index++
     if(arena(x,y)==='sand')return String(33+((Math.imul(x+11,73)^Math.imul(y+29,151))>>>0)%16)
     if(stone(x,y))return Number(number)<=16?number:String(1+((Math.imul(x+11,73)^Math.imul(y+29,151))>>>0)%16)
-    // Muted earth with sparse grass replaces the large, uniform paved field.
+    // Gramado em volta das casas e entre as ruas.
     return String(17+((Math.imul(x+11,73)^Math.imul(y+29,151))>>>0)%16)
   })
   return head+values+tail

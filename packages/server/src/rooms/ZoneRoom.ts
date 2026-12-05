@@ -1,4 +1,4 @@
-import { type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR } from "@frixep/shared";
+import { type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
@@ -1945,9 +1945,11 @@ export class ZoneRoom extends Room<ZoneState> {
     }
     if (p.rooted) { p.tx = p.x; p.ty = p.y; return; } // enraizado (Correntes): não anda
 
-    const dx = p.tx - p.x, dy = p.ty - p.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 0.01) return;
+    if (Math.hypot(p.tx - p.x, p.ty - p.y) < 0.01) return;
+    // Na cidade, o próximo ponto pode ser um canto do chafariz (contorno até o destino pedido).
+    const alvo = this.mapaCidade ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
+    const dx = alvo.x - p.x, dy = alvo.y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
     const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1)); // Modo Deus: velocidade ajustável (1 = normal)
     if (this.mapaCidade) {
       const ox = p.x, oy = p.y;
