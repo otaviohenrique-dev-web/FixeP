@@ -437,6 +437,10 @@ class WorldScene extends Phaser.Scene {
         else if (me) { this.pendingVault = true; const v = this.town.chestPos; this.room.send(Msg.MoveTo, { x: v.x, y: v.y + 1.8 }); this.moveMarker(v.x, v.y + 1.8); }
         return;
       }
+      if (this.town?.noticeHit(ptr.worldX, ptr.worldY)) {
+        this.diario.open();
+        return;
+      }
       this.pendingNpc = null;
       this.pendingVault = false;
       const other = this.playerAt(ptr.worldX, ptr.worldY); // clicar em outro jogador só o seleciona (círculo verde + opções ao lado do seu retrato)
