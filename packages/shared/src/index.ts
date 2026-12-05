@@ -1,11 +1,14 @@
 import { ZONES, type EnemyKind } from "./zones";
-import type { Rarity } from "./items";
+import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
 export * from "./diario";
 export * from "./dicas";
 export * from "./poder";
 export * from "./sets";
 export * from "./mercado_precos";
+export * from "./coleta";
+export * from "./tmj-loader";
+export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
 // MAP_W/MAP_H/SPAWN são os da zona 1; cada zona tem os seus em ZONES (zones.ts).
 export const MAP_W = 40;
@@ -22,6 +25,7 @@ export const Msg = {
   InvUnequip: "inv_unequip", // { slot: "weapon" | "armor" }
   InvUse: "inv_use", // { slot }
   InvDrop: "inv_drop", // { slot }: solta o item no chão (qualquer um pode pegar; quem soltou não o pega sozinho por alguns segundos)
+  InvDiscardGm: "inv_discard_gm", // { slot, confirm: true }: destrói um item vinculado ao GM sem criar drop ou moedas
   InvBreak: "inv_break", // { slot, confirm: true }: quebra (desmancha) um equipamento por tostões; de raro para cima o servidor exige confirm
   InvSort: "inv_sort", // {}: organiza a mochila (junta pilhas e ordena por tipo e raridade)
   Pickup: "pickup", // { id }: pega um item do chão (o servidor valida distância, dono e tempo de reserva; andar até o item também pega)
@@ -178,7 +182,7 @@ export interface InspectEvent {
   cls: CharClass;
   level: number;
   poder: number;
-  equip: Partial<Record<string, string>>;
+  equip: Partial<Record<EquipSlot, string | null>>;
   equipAf?: Partial<Record<string, unknown[]>>;
   equipRf?: Partial<Record<string, number>>;
   equipGm?: Partial<Record<string, string[]>>;

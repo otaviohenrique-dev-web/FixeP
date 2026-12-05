@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FrixeP · Preview de mapas</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #111827; color: #e5e7eb; }
+    header { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: 1rem 1.25rem; border-bottom: 1px solid #374151; }
+    h1 { font-size: 1.1rem; margin: 0 auto 0 0; }
+    label, button { border: 1px solid #4b5563; border-radius: .4rem; background: #1f2937; color: inherit; padding: .5rem .7rem; cursor: pointer; }
+    input { max-width: 15rem; }
+    button[data-active="true"] { border-color: #fbbf24; color: #fbbf24; }
+    #status { padding: .6rem 1.25rem; color: #9ca3af; }
+    main { overflow: auto; height: calc(100vh - 7rem); }
+    canvas { display: block; margin: 1rem auto 3rem; background: #0b1220; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Preview isolado de mapas Tiled</h1>
+    <label>Selecionar .tmj <input id="file" type="file" accept=".tmj,.json,application/json"></label>
+    <button data-light="day" data-active="true">Dia</button>
+    <button data-light="dusk">Entardecer</button>
+    <button data-light="night">Noite</button>
+  </header>
+  <div id="status">Selecione um arquivo .tmj para visualizar.</div>
+  <main><canvas id="map" width="1280" height="720"></canvas></main>
+  <script>
+    (() => {
+      const TILE_W = 64, TILE_H = 46, HALF_W = 32, HALF_H = 23;
+      const canvas = document.querySelector('#map'), ctx = canvas.getContext('2d');
+      const status = document.querySelector('#status');
+      let map = null, light = 'day';
+      const palettes = {
+        day: ['#315d45', '#387052', '#4b8b65'], dusk: ['#493d56', '#665071', '#8b6385'], night: ['#18293d', '#223b55', '#2e5270']
+      };
+      const prop = (obj, name, fallback = '') => (obj?.properties || []).find(p => p.name === name)?.value ?? fallback;
+      const iso = (x, y) => ({ x: (x - y) * HALF_W, y: (x + y) * HALF_H });
+      function diamond(x, y, color) {
+        ctx.beginPath(); ctx.moveTo(x, y - HALF_H); ctx.lineTo(x + HALF_W, y); ctx.lineTo(x, y + HALF_H); ctx.lineTo(x - HALF_W, y); ctx.closePath();
+        ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.stroke();
+      }
+      function draw() {
+        if (!map) return;
+        const w = map.width || 1, h = map.height || 1, palette = palettes[light];
+        canvas.width = Math.max(900, (w + h) * HALF_W + 120); canvas.height = Math.max(600, (w + h) * HALF_H + 120);
+        ctx.setTransform(1, 0, 0, 1, canvas.width / 2, 45);
+        ctx.clearRect(-canvas.width / 2, -45, canvas.width, canvas.height);
+        const ground = map.layers?.find(l => l.name === 'chao' && l.type === 'tilelayer') || map.layers?.find(l => l.type === 'tilelayer');
+        if (ground?.data) ground.data.forEach((tile, i) => { if (!tile) return; const p = iso(i % w, Math.floor(i / w)); diamond(p.x, p.y, palette[tile % palette.length]); });
+        (map.layers || []).filter(l => l.type === 'objectgroup').forEach(layer => (layer.objects || []).forEach(obj => {
+          const p = iso((obj.x || 0) / (map.tilewidth || TILE_W), (obj.y || 0) / (map.tileheight || TILE_H));
+          ctx.fillStyle = layer.name === 'pontos' ? '#fbbf24' : '#86efac'; ctx.beginPath(); ctx.arc(p.x, p.y - 8, 5, 0, Math.PI * 2); ctx.fill();
+        }));
+        status.textContent = `${prop(map, 'nome', 'Mapa sem nome')} · ${w}×${h} · iluminação ${light} · camadas: ${(map.layers || []).map(l => l.name).join(', ') || 'nenhuma'}`;
+      }
+      document.querySelector('#file').addEventListener('change', async e => { const file = e.target.files[0]; if (!file) return; try { map = JSON.parse(await file.text()); draw(); } catch { status.textContent = 'Arquivo inválido: selecione um .tmj JSON exportado pelo Tiled.'; } });
+      document.querySelectorAll('[data-light]').forEach(btn => btn.addEventListener('click', () => { light = btn.dataset.light; document.querySelectorAll('[data-light]').forEach(b => b.dataset.active = b === btn); draw(); }));
+    })();
+  </script>
+</body>
+</html>

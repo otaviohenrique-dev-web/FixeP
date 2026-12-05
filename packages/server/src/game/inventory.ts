@@ -29,6 +29,7 @@ export const snapshot = (inv: Inventory): InventorySnapshot => ({
   equipAf: Object.fromEntries(Object.entries(inv.equipAf ?? {}).filter(([, v]) => v?.length)) as Partial<Record<EquipSlot, string[]>>,
   equipRf: Object.fromEntries(Object.entries(inv.equipRf ?? {}).filter(([, v]) => v)) as Partial<Record<EquipSlot, number>>,
   equipGm: Object.fromEntries(Object.entries(inv.equipGm ?? {}).filter(([, v]) => v?.length)) as Partial<Record<EquipSlot, string[]>>,
+  equipGmv: { ...inv.equipGmv },
   iron: inv.iron,
   obols: inv.obols,
 });
@@ -156,6 +157,26 @@ export function dropSlot(inv: Inventory, idx: unknown): Result {
   const travado = bloqueioGm(inv.slots[idx]);
   if (travado) return { ok: false, error: travado };
   inv.slots[idx] = null;
+  return { ok: true };
+}
+
+/** Destrói apenas itens vinculados ao GM. Nunca gera drop, moedas ou materiais. */
+export function discardGmItem(inv: Inventory, slot: unknown, confirm: unknown): Result {
+  if (confirm !== true) return { ok: false, error: "Confirme o descarte do item GM." };
+  if (validSlot(slot)) {
+    const stack = inv.slots[slot];
+    if (!stack?.gmv) return { ok: false, error: "Só itens vinculados ao GM podem ser descartados aqui." };
+    inv.slots[slot] = null;
+    return { ok: true };
+  }
+  if (typeof slot !== "string" || !(EQUIP_SLOTS as readonly string[]).includes(slot)) return { ok: false, error: "Espaço inválido." };
+  const equipped = slot as EquipSlot;
+  if (!inv.equip[equipped] || !inv.equipGmv?.[equipped]) return { ok: false, error: "Só itens vinculados ao GM podem ser descartados aqui." };
+  inv.equip[equipped] = null;
+  setEquipAf(inv, equipped, undefined);
+  setEquipRf(inv, equipped, undefined);
+  setEquipGm(inv, equipped, undefined);
+  setEquipGmv(inv, equipped, false);
   return { ok: true };
 }
 

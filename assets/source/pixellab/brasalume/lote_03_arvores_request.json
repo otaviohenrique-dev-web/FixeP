@@ -1,0 +1,12 @@
+{
+  "description": "Four separate production-ready trees for FrixeP Brasalume, a safe lively medieval town. Match the approved mature oak pixel art exactly in refinement and natural proportions: 45-degree isometric 3/4 elevated view, restrained olive/sage/earth palette, crisp detailed pixels, transparent background, complete roots-to-crown object, clear silhouette, no terrain tile, no ground shadow, no baked lighting, no text, no dithering. Each candidate is a distinct tree species following its individual description.",
+  "size": 128,
+  "view": "top-down",
+  "target_palette": { "max_colors": 32 },
+  "item_descriptions": [
+    "Tall slender silver birch with pale textured bark, irregular light sage leaves and delicate branches, graceful safe-town garden tree.",
+    "Healthy orchard apple tree with low twisting trunk, rounded irregular olive foliage and a few small muted red fruits, medieval town orchard.",
+    "Elegant dark-green cypress with narrow tapered crown, subtle layered branches and natural brown trunk, planted beside medieval buildings.",
+    "Mature linden tree with broad asymmetric canopy, heart-shaped muted green leaves, warm textured trunk and restrained golden highlights."
+  ]
+}

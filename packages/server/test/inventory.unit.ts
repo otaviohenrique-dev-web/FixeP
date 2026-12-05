@@ -8,7 +8,7 @@ import {
   INV_SLOTS, ITEMS, CLASS_DEFS, ACTION_IDS, ZONES, ZONE_IDS, RARITIES, RARITIES_ALL, RARITY_NAME, WEAPON_TYPES, RARITY_COLOR, PLAYABLE_CLASSES,
   maxHpFor, maxManaFor, rarityIndex, gearBonuses, effectiveAction, migrateItemId, kitLines, rarityLiberada, EPIC_PLUS_MIN_BOSS_LEVEL, type CharClass, type Rarity,
 } from "@frixep/shared";
-import { emptyInventory, addItem, equipFromSlot, unequip, dropSlot, consumeOne, bonuses, snapshot, sortInventory, migrateInventory } from "../src/game/inventory.js";
+import { emptyInventory, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, snapshot, sortInventory, migrateInventory } from "../src/game/inventory.js";
 import { rollMobLoot as rollMobLootAll, rollChestLoot as rollChestLootAll, pickGear, pickRarity } from "../src/game/loot.js";
 // as moedas (sacolas e Óbolos) são testadas em economy.unit.ts; aqui só o equipamento e a poção
 const rollMobLoot: typeof rollMobLootAll = (...a) => rollMobLootAll(...a).filter((d) => ITEMS[d.id]);
@@ -77,6 +77,18 @@ console.log("\n== Equipar, trocar e desequipar ==");
 }
 
 console.log("\n== Entradas inválidas ==");
+{
+  const inv = emptyInventory();
+  addItem(inv, "espada_1m_common", 1, undefined, undefined, undefined, true);
+  addItem(inv, "pocao_de_vida", 1);
+  check("item GM não pode ser descartado sem confirmação", !discardGmItem(inv, 0, false).ok && !!inv.slots[0]);
+  check("item comum não pode ser descartado pela operação GM", !discardGmItem(inv, 1, true).ok && !!inv.slots[1]);
+  check("item GM é destruído sem criar drop ou recompensa", discardGmItem(inv, 0, true).ok && inv.slots[0] === null && inv.iron === 0);
+  addItem(inv, "espada_1m_common", 1, undefined, undefined, undefined, true);
+  check("item GM equipado mantém o vínculo", equipFromSlot(inv, 0, 99, "warrior").ok && snapshot(inv).equipGmv?.weapon === true);
+  check("item GM equipado pode ser descartado diretamente", discardGmItem(inv, "weapon", true).ok && inv.equip.weapon === null && !inv.equipGmv?.weapon);
+  check("equipamento comum não pode ser descartado pela operação GM", !discardGmItem(inv, "armor", true).ok);
+}
 {
   const lixo: unknown[] = [-1, INV_SLOTS, 99, 1.5, NaN, Infinity, "0", "x", null, undefined, {}, [], [0], true, { a: 1 }, "__proto__"];
   const inv2 = emptyInventory();

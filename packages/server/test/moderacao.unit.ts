@@ -31,6 +31,7 @@ check("banir sem motivo", parseComandoAdmin("/banir Bruno")?.tipo === "banir" &&
 const d1 = parseComandoAdmin("/desbanir Bruno");
 check("desbanir", d1?.tipo === "desbanir" && (d1 as any).nome === "Bruno");
 check("/denuncias", parseComandoAdmin("/denuncias")?.tipo === "denuncias");
+check("/online e /anuncio enviam texto personalizado", parseComandoAdmin("/online Novidade")?.tipo === "anuncio" && parseComandoAdmin("/anuncio Novidade")?.tipo === "anuncio");
 check("texto comum não é comando", parseComandoAdmin("oi, tudo bem?") === null && parseComandoAdmin("/g mensagem") === null);
 check("motivo limitado a 200 caracteres", (parseComandoAdmin("/banir Bruno " + "x".repeat(300)) as any).motivo.length === 200);
 

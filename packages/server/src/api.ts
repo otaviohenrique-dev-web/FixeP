@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { PLAYABLE_CLASSES, START_ZONE, MAX_CHARACTERS_PER_ACCOUNT, type CharClass } from "@frixep/shared";
+import { contaOnline } from "./rooms/ZoneRoom.js";
 import { exigirSessao, type AuthUser } from "./auth.js";
 import { registrarEvento } from "./telemetria.js";
 import { Repo, validateName } from "./db/repo.js";
@@ -115,6 +116,20 @@ export function apiRouter(repo: Repo, balance: Balanceamento): Router {
       res.status(201).json({ character: shape(out.character) });
     } catch (e) {
       console.error("[api] /character:", (e as Error).message);
+      res.status(500).json({ error: "Erro interno." });
+    }
+  });
+
+  r.post("/character/excluir", limit(10, 60_000), requireAuth, async (req, res) => {
+    const { id, nome } = req.body ?? {};
+    if (typeof id !== "string" || typeof nome !== "string") return res.status(400).json({ error: "Informe o personagem e o nome." });
+    // com a conta no jogo, o salvamento da sala ainda usaria o personagem
+    if (contaOnline(req.user!.id)) return res.status(409).json({ error: "Saia do jogo em todas as abas e aparelhos antes de excluir." });
+    try {
+      if (!(await repo.deleteCharacter(req.user!.id, id, nome))) return res.status(404).json({ error: "O nome não confere com o personagem." });
+      res.json({ ok: true });
+    } catch (e) {
+      console.error("[api] /character/excluir:", (e as Error).message);
       res.status(500).json({ error: "Erro interno." });
     }
   });

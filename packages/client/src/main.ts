@@ -1,3 +1,7 @@
+import { duelEvent, duelOpponent } from "./duel";
+import { dummyTex } from "./townart";
+import { healBloom, healHalo, airVortex, judgement } from "./cleric-fx";
+import { arrowShape, arrowRain, pierceMuzzle, pierceTrail, trapSnap } from "./archer-fx";
 import { mountWorldMap, type WorldMap } from "./worldmap";
 import { viewSize } from "./viewport";
 import { registerPwa } from "./pwa";
@@ -51,6 +55,7 @@ import { mountDicas, tutorialFaixaAberta, type Dicas } from "./dicas";
 import type { DicasVistasEvent, ActiveBuff, QuestDef, QuestEstado } from "@frixep/shared";
 import { mountVault, type VaultUi } from "./vault";
 import { drawTown, type TownLayer } from "./town";
+import { loadTownAssets } from "./townassets";
 import { revealItem, showRarityReveal } from "./loot-fx";
 import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
@@ -100,10 +105,10 @@ const NO_DRAW: unknown = new Proxy({}, { get: () => () => NO_DRAW });
 const DPR = Math.max(1, Math.min(COARSE ? 2 : 3, window.devicePixelRatio || 1)); // celular: no máximo 2x (menos pixels = mais FPS)
 const rdpr = () => DPR * config().escalaRender; // resolução do canvas: DPR da tela × escala de renderização (Configurações > Gráficos)
 /** PC: zoom pela roda do mouse (1 = padrão). Limites e passo; o valor escolhido fica salvo neste navegador */
-const ZOOM_PC_MIN = 0.75, ZOOM_PC_MAX = 1.5, ZOOM_PC_PASSO = 0.125;
+const ZOOM_PC_MIN = 1.05, ZOOM_PC_MAX = 1.35, ZOOM_PC_PASSO = 0.05;
 const ZOOM_PC_KEY = "frixep.zoom";
 function zoomPcSalvo(): number {
-  try { const v = Number(localStorage.getItem(ZOOM_PC_KEY)); return v >= ZOOM_PC_MIN && v <= ZOOM_PC_MAX ? v : 1; } catch { return 1; }
+  try { const v = Number(localStorage.getItem(ZOOM_PC_KEY)); return Number.isFinite(v) && v > 0 ? Math.min(ZOOM_PC_MAX, Math.max(ZOOM_PC_MIN, v)) : 1.15; } catch { return 1.15; }
 }
 const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do mapa em cada direção)
 // qualquer janela aberta (menu, mochila, baú, economia, missões, configurações) tira o foco do personagem: sem dash/atalhos de combate
@@ -152,7 +157,7 @@ class WorldScene extends Phaser.Scene {
   private joyMoving = false;
   private deadUntil = 0;
   private cls: CharClass = "warrior";
-  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; obj: Phaser.GameObjects.Shape }>();
+  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; pierce?: boolean; obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics }>();
   private traps = new Map<string, Phaser.GameObjects.Shape[]>();
   private zoneId = 1;
   private tutorial!: TutorialUi; // bandeira do tutorial (C1.4)
@@ -164,6 +169,9 @@ class WorldScene extends Phaser.Scene {
   private ground!: GroundLayer;
   private npcs!: NpcLayer;
   private town: TownLayer | null = null;
+  private tmjFloorReady: Promise<boolean> | null = null;
+  private tmjFloorOrigin = { x: 0, y: 0 };
+  private tmjFloorTiles: number[] | null = null;
   private worldMap!: WorldMap;
   private vault!: VaultUi;
   private pendingVault = false; // clicou no baú longe: abre quando chegar perto
@@ -275,7 +283,7 @@ class WorldScene extends Phaser.Scene {
     this.resetWorld();
     T.mark("limpeza");
     this.loader.progress(0.15);
-    this.drawZoneMap(zone);
+    await this.drawZoneMap(zone);
     T.mark("mapa");
     this.loader.progress(0.35);
     this.artReady ??= this.loadArt();
@@ -429,6 +437,10 @@ class WorldScene extends Phaser.Scene {
         else if (me) { this.pendingVault = true; const v = this.town.chestPos; this.room.send(Msg.MoveTo, { x: v.x, y: v.y + 1.8 }); this.moveMarker(v.x, v.y + 1.8); }
         return;
       }
+      if (this.town?.noticeHit(ptr.worldX, ptr.worldY)) {
+        this.diario.open();
+        return;
+      }
       this.pendingNpc = null;
       this.pendingVault = false;
       const other = this.playerAt(ptr.worldX, ptr.worldY); // clicar em outro jogador só o seleciona (círculo verde + opções ao lado do seu retrato)
@@ -515,25 +527,39 @@ class WorldScene extends Phaser.Scene {
   /** receptores da sala atual (cada zona é uma sala): estado, eventos de combate, mochila, grupo e chat */
   private bindRoom(room: Room, zone: (typeof ZONES)[number]) {
     // colyseus.js 0.16: callbacks de coleção passam por getStateCallbacks
-    const $ = getStateCallbacks(this.room);
+    const $ = getStateCallbacks(room);
     const st = $(this.state);
+    const selfId = room.sessionId;
+    let stopPanelSync: (() => void)[] = [];
 
     st.players.onAdd((p: any, id: string) => {
-      const me = id === this.room.sessionId;
+      const me = id === selfId;
       const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me });
       const at = toScreen(p.x, p.y);
       view.obj.setPosition(at.sx, at.sy); // nasce na posição certa (sem deslizar desde a origem)
       this.sprites.set(`p:${id}`, view);
       this.levelTags.set(`p:${id}`, this.add.text(0, 0, String(Number(p.level) || 1), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: "#fff6dc", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
       this.labels.set(`p:${id}`, this.add.text(0, 0, rotuloGm(p.name, p), { fontSize: "11px", color: "#ddd", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
-      if (me) this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
+      if (me) {
+        this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
+        stopPanelSync.forEach((stop) => stop());
+        const player = $(p);
+        stopPanelSync = [
+          player.listen("level", () => { this.talentos.refresh(); this.variacoes.refresh(); }),
+          player.listen("talentos", () => this.talentos.refresh()),
+          player.listen("talentosResets", () => this.talentos.refresh()),
+          player.listen("variacoes", () => this.variacoes.refresh()),
+        ];
+        this.talentos.refresh();
+        this.variacoes.refresh();
+      }
     });
-    st.players.onRemove((_: any, id: string) => { this.dropSprite(`p:${id}`); if (id === this.room.sessionId) indicadorGm(false); });
+    st.players.onRemove((_: any, id: string) => { this.dropSprite(`p:${id}`); if (id === selfId) { stopPanelSync.forEach((stop) => stop()); stopPanelSync = []; indicadorGm(false); } });
 
     st.enemies.onAdd((e: any, id: string) => {
       const kd = enemyKind(String(e.kind));
       // os monstros têm kit de sprites; os chefes emprestam o corpo de um monstro, maior
-      const view = new ActorView(this, this.atlases.get(String(e.kind)), { color: kd.color, radius: e.kind === "skeleton" ? 12 : kd.boss ? 18 : 11, scale: kd.scale });
+      const view = new ActorView(this, this.atlases.get(String(e.kind)), { color: kd.color, radius: e.kind === "skeleton" ? 12 : kd.boss ? 18 : 11, scale: kd.scale, texture:id.startsWith("training_")?dummyTex(this,Number(id.slice(9))>=3):undefined });
 
       const at = toScreen(e.x, e.y);
       view.obj.setPosition(at.sx, at.sy);
@@ -542,7 +568,7 @@ class WorldScene extends Phaser.Scene {
       const mine = Number(this.me()?.level) || 1;
       // cor pela diferença para o seu nível: cinza = fácil, branco = igual, laranja = difícil, vermelho = perigoso
       const col = lv >= mine + 3 ? "#ff6a5a" : lv > mine ? "#ffb072" : lv < mine - 2 ? "#9aa3ad" : "#e8e2d0";
-      this.labels.set(`e:${id}`, this.add.text(0, 0, kd.name, { fontSize: "11px", color: "#e8e2d0", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
+      this.labels.set(`e:${id}`, this.add.text(0, 0, id.startsWith("training_")?(Number(id.slice(9))>=3?"Boneco de cura":"Boneco de treino"):kd.name, { fontSize: "11px", color: "#e8e2d0", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
       // nível: só o número, à direita da barra de vida, grande e com contorno grosso
       this.levelTags.set(`e:${id}`, this.add.text(0, 0, String(lv), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: col, stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
     });
@@ -552,6 +578,7 @@ class WorldScene extends Phaser.Scene {
     st.items.onRemove((_: any, id: string) => this.ground.remove(id));
     if (this.cls === "cleric" && this.savedQMode() === 1) room.send(Msg.QMode, { mode: 1 }); // lembra a escolha entre sessões
     // travessia aprovada pelo servidor: sai desta sala e entra na da nova zona, sem recarregar a página
+    room.onMessage("duel",(m)=>duelEvent(m,(type,payload)=>room.send(type,payload)));
     room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) this.worldMap.open(); });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
     room.onMessage(Evt.ActDenied, (m: { a: ActionId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
@@ -648,15 +675,56 @@ class WorldScene extends Phaser.Scene {
 
 
   /** chão da zona: losangos 64x46 (iso.ts) em xadrez com variação por código, detalhes e borda do mapa */
-  private drawZoneMap(zone: (typeof ZONES)[number]) {
+  private async drawZoneMap(zone: (typeof ZONES)[number]) {
     const th = THEMES[zone.theme];
     this.cameras.main.setBackgroundColor(th.bg);
-    if (zone.theme === "town") this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H); // a cidade tem arte própria (praça, casas, luzes)
+    if (zone.theme === "town") {
+      await loadTownAssets(this);
+      const tmj = await this.drawTmjGround();
+      this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj, this.tmjFloorTiles ?? undefined);
+    }
     else this.drawGround(zone, th);
     this.gates = null;
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
     // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
     this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: ZONES[p.to].name, axis: gateAxis(zone, p), stone: zone.theme, glow: THEMES[ZONES[p.to].theme].portal })));
+  }
+
+  /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
+  private async drawTmjGround(): Promise<boolean> {
+    if (this.textures.exists("tmj_ground_brasalume")) {
+      this.add.image(-this.tmjFloorOrigin.x, -this.tmjFloorOrigin.y, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
+      return true;
+    }
+    this.tmjFloorReady ??= (async () => {
+      try {
+        const map = await fetch("/mapas/brasalume.tmj", { cache: "no-store" }).then((r) => r.ok ? r.json() : null) as { width?: number; height?: number; layers?: { name?: string; data?: number[] }[] } | null;
+        const layer = map?.layers?.find((l) => l.name === "chao");
+        if (!map?.width || !map.height || !layer?.data?.length) return false;
+        this.tmjFloorTiles = layer.data;
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = "/assets/tiles/brasalume_ground_tiles.png"; });
+        const ox = map.height * (TILE_W / 2) + 32, oy = 23;
+        this.tmjFloorOrigin = { x: ox, y: oy };
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil((map.width + map.height) * TILE_W / 2 + 64);
+        canvas.height = Math.ceil((map.width + map.height) * TILE_H / 2 + 46);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return false;
+        ctx.imageSmoothingEnabled = false;
+        for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+          const gid = layer.data[y * map.width + x] ?? 0;
+          if (!gid) continue;
+          const tx = (gid - 1) % 4, ty = Math.floor((gid - 1) / 4);
+          const sx = (x - y) * TILE_W / 2 + ox - TILE_W / 2;
+          const sy = (x + y) * TILE_H / 2 + oy - TILE_H / 2;
+          ctx.drawImage(image, tx * TILE_W, ty * TILE_H, TILE_W, TILE_H, sx, sy, TILE_W, TILE_H);
+        }
+        this.textures.addCanvas("tmj_ground_brasalume", canvas);
+        this.add.image(-ox, -oy, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
+        return true;
+      } catch (err) { console.warn("[tmj] piso de Brasalume indisponível, usando fallback", err); return false; }
+    })();
+    return this.tmjFloorReady;
   }
 
   /** o chão tem milhares de polígonos: é desenhado UMA vez numa textura (em cache por zona) e vira uma única imagem */
@@ -780,7 +848,7 @@ class WorldScene extends Phaser.Scene {
       if (!d.npc) continue;
       const e = est.get(d.id);
       if (e === "pronta") entregar.push(d.npc);
-      else if (!e && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
+      else if ((!e || (e === "entregue" && d.repetivel)) && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
     }
     this.npcs?.setMarcas(entregar, aceitar);
   }
@@ -1009,11 +1077,14 @@ class WorldScene extends Phaser.Scene {
         if (mine) sfx.whirl();
         break;
       }
-      case "healAoe":
-        this.ring(gx, gy, def.radius ?? 4, 0x7dff9a, 500, 0.2, false);
+      case "healAoe": { // raio 6 ou mais = Luz Divina
+        const o = toScreen(gx, gy), r = def.radius ?? 4;
+        healBloom(this, o.sx, o.sy, r * ELL_W, r * ELL_H, r >= 6, this.emitters.gold);
+        this.ring(gx, gy, r, 0x7dff9a, 500, 0.2, false);
         this.ring(gx, gy, 1.4, 0xc8ffd4, 380, 0.4);
         if (mine) sfx.heal();
         break;
+      }
       case "emberBuff":
         this.ring(gx, gy, def.radius ?? 5, 0xffb347, 600, 0.2, false);
         this.ring(gx, gy, 1.4, 0xffd08a, 420, 0.4);
@@ -1050,13 +1121,17 @@ class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- projéteis, armadilhas e cura
   private onProj(m: ProjEvent) {
     const color = m.look === "pierce" ? 0x9fe39f : m.look === "bolt" ? 0xfff2a8 : m.look === "fire" ? 0xff7a2a : m.look === "arcane" ? 0xb58cff : 0xe8d9a0;
-    const obj: Phaser.GameObjects.Shape =
+    const arrow = m.look !== "bolt" && m.look !== "arcane" && m.look !== "fire";
+    const pierce = m.look === "pierce";
+    const obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics =
       m.look === "bolt" || m.look === "arcane" || m.look === "fire"
         ? this.add.circle(0, 0, m.look === "fire" ? 10 : 6, color).setBlendMode(Phaser.BlendModes.ADD)
-        : this.add.ellipse(0, 0, m.look === "pierce" ? 26 : 18, m.look === "pierce" ? 6 : 4, color);
+        : arrowShape(this, pierce ? 46 : 26, pierce ? 0xffffff : 0xdfe6ee, pierce ? color : undefined);
     const d = dirScreen(m.dir);
+    if (arrow && pierce) { const o = toScreen(m.x, m.y); pierceMuzzle(this, o.sx, o.sy - 22, Math.atan2(d.y, d.x)); }
     obj.setRotation(Math.atan2(d.y, d.x)).setDepth(1e5);
-    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj });
+    if (m.look === "bolt") this.tweens.add({ targets: obj, scale: { from: 0.8, to: 1.45 }, duration: 90, yoyo: true, repeat: -1 });
+    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce });
   }
 
   private onProjEnd(m: ProjEndEvent) {
@@ -1088,6 +1163,7 @@ class WorldScene extends Phaser.Scene {
     parts?.forEach((o) => o.destroy());
     this.traps.delete(m.id);
     if (m.s === "boom") {
+      trapSnap(this, sx, sy, m.r * ELL_W, m.r * ELL_H, this.emitters.gold);
       this.ring(m.x, m.y, m.r, 0xffa040, 380, 0.2);
       this.emitters.orange.explode(26, sx, sy);
       this.cameras.main.shake(120, 0.004);
@@ -1099,6 +1175,7 @@ class WorldScene extends Phaser.Scene {
     if (m.amount > 0) this.medidor?.cura(m.by ?? m.from ?? m.id, m.amount); // quem curou: a área manda `by`; a focada manda `from`; senão a própria vítima
     const { sx, sy } = toScreen(m.x, m.y);
     if (m.from) { // cura focada: raio do curandeiro até o alvo
+      healHalo(this, sx, sy);
       const caster = this.state.players.get(m.from);
       if (caster && m.from !== m.id) this.beam(caster.x, caster.y, m.x, m.y, 0x7dff9a);
       else if (caster) this.ring(m.x, m.y, 1.1, 0x7dff9a, 420, 0.3);
@@ -1128,6 +1205,7 @@ class WorldScene extends Phaser.Scene {
     this.time.delayedCall(m.ms + 120, () => { outline.destroy(); inner.destroy(); });
     if (!m.friendly) sfx.warn();
     if (m.fx) this.skyFx(m.fx, m.x, m.y, m.r, m.ms);
+    else if (m.friendly) airVortex(this, sx, sy, w, h, m.ms, this.emitters.gold); // área aliada sem efeito do céu = Compressor de Ar
   }
 
   /** Skills que descem do céu (eixo Z, ideia do Diablo): objetos caem em diagonal até o alvo e o impacto acontece quando o servidor aplica o dano. */
@@ -1183,24 +1261,14 @@ class WorldScene extends Phaser.Scene {
         });
         break;
       }
-      case "holy": {
-        const beam = this.add.rectangle(sx, sy - 300, r * ELL_W * 0.5, 600, 0xfff2a8, 0).setDepth(1e6).setBlendMode(Phaser.BlendModes.ADD);
-        this.tweens.add({ targets: beam, alpha: 0.55, duration: ms, ease: "Quad.easeIn", onComplete: () => {
-          this.emitters.gold.explode(24, sx, sy - 6); ground(0xfff2a8, 1);
-          this.tweens.add({ targets: beam, alpha: 0, scaleX: 1.4, duration: 260, onComplete: () => beam.destroy() });
-        } });
+      case "holy":
+        judgement(this, sx, sy, r * ELL_W, r * ELL_H, ms, this.emitters.gold);
+        this.time.delayedCall(ms, () => sfx.boom());
         break;
-      }
-      case "arrows": {
-        const n = Math.round(5 + r * 3);
-        for (let i = 0; i < n; i++) {
-          const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
-          const tx = sx + Math.cos(a) * d * ELL_W / 2, ty = sy + Math.sin(a) * d * ELL_H / 2;
-          const delay = Math.random() * ms * 0.5, dur = ms * 0.5;
-          fall(tx + 90, ty - 330, tx, ty, delay, dur, () => this.add.ellipse(0, 0, 3, 24, 0xe8d9a0).setRotation(0.25), () => this.emitters.gold.explode(3, tx, ty));
-        }
+      case "arrows": // r > 3 = Salva Final
+        arrowRain(this, sx, sy, r * ELL_W, r * ELL_H, ms, r > 3, this.emitters.gold);
+        this.time.delayedCall(ms, () => sfx.boom());
         break;
-      }
       case "chains": { // correntes e raízes brotam do chão na área quando o servidor aplica o efeito
         ground(0x6a8a5a, 0.5);
         this.time.delayedCall(ms, () => {
@@ -1399,6 +1467,8 @@ class WorldScene extends Phaser.Scene {
     const me = this.me();
     if (!me) return { x: 0, y: 0 };
     if (a === "skill1" && this.cls === "cleric" && Number(me.qMode) === 1) { // Cura Focada: o jogador selecionado; no celular, o aliado mais ferido por perto; senão o próprio
+      const dummy=this.lockKey?.startsWith("e:training_")&&Number(this.lockKey.slice(11))>=3?this.state.enemies.get(this.lockKey.slice(2)):null;
+      if(dummy)return {x:dummy.x,y:dummy.y};
       const sel = this.selId ? this.state.players.get(this.selId) : undefined;
       if (sel && !sel.dead) return { x: sel.x, y: sel.y };
       if (this.touchMode) {
@@ -1452,10 +1522,10 @@ class WorldScene extends Phaser.Scene {
     const out: { key: string; x: number; y: number; r: number }[] = [];
     if (!me) return out;
     this.state.enemies.forEach((e: any, id: string) => { if (e.st !== "dead") out.push({ key: `e:${id}`, x: e.x, y: e.y, r: e.hp / Math.max(1, e.maxHp) }); });
-    if (me.pvp) {
+    if (me.pvp || duelOpponent) {
       const mine = String(me.party ?? "");
       this.state.players.forEach((p: any, id: string) => {
-        if (id === this.room.sessionId || p.dead || !p.pvp || (mine && p.party === mine)) return;
+        if (id === this.room.sessionId || p.dead || (id!==duelOpponent&&(!p.pvp || !!(mine && p.party === mine)))) return;
         out.push({ key: `p:${id}`, x: p.x, y: p.y, r: p.hp / Math.max(1, p.maxHp) });
       });
     }
@@ -1796,6 +1866,7 @@ class WorldScene extends Phaser.Scene {
       pr.left -= step;
       const { sx, sy } = toScreen(pr.x, pr.y);
       pr.obj.setPosition(sx, sy - 10);
+      if (pr.pierce) pierceTrail(this, sx, sy - 10, pr.obj.rotation);
       if (pr.left <= 0.001) { pr.obj.destroy(); this.projs.delete(id); }
     }
 
@@ -1906,10 +1977,15 @@ class WorldScene extends Phaser.Scene {
     });
     st.enemies.forEach((e: any, id: string) => {
       const key = `e:${id}`;
+      if(id.startsWith("training_")) {
+        const heal=Number(id.slice(9))>=3;
+        const text=`${heal?"Boneco de cura":"Boneco de treino"} • ${Math.round(e.hp/e.maxHp*100)}%\nCombo: ${Number(e.trainingTotal)||0}`;
+        const label=this.labels.get(key);if(label&&label.text!==text)label.setText(text);
+      }
       // o golpe cai quando o aviso (windup) termina: dispara a animação de ataque nessa virada
       if (this.prevSt.get(key) === "windup" && e.st === "recover") this.sprites.get(key)?.trigger("attack", time);
       this.prevSt.set(key, e.st);
-      place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: "enemy" });
+      place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: id.startsWith("training_")&&Number(id.slice(9))>=3?"ally":"enemy" });
     });
 
     const me = this.me();

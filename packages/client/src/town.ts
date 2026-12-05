@@ -1,9 +1,10 @@
 import Phaser from "phaser";
+import { townAssetKey, type TownAsset } from "./townassets";
 import { drawVeil } from "./gate";
 import { HX, HY, ISO_K } from "./iso";
-import { VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
+import { BRASALUME_CITIZENS, BRASALUME_HOUSES, BRASALUME_BARRIERS, inBrasalumeArena, VAULT_REACH, zoneNpcs, type ZoneDef } from "@frixep/shared";
 import {
-  houseTex, treeTex, lampTex, barrelTex, crateTex, benchTex, bannerTex, braziertTex, fxTextures, fountainTex, chestTex, canvasTex, isoBox, poly, line, rngOf, shade,
+  houseTex, barrierTex, citizenTex, treeTex, lampTex, barrelTex, crateTex, benchTex, bannerTex, braziertTex, fxTextures, fountainTex, chestTex, canvasTex, isoBox, poly, line, rngOf, shade,
   type HouseSpec, type Pt, type Tex, type Ctx,
 } from "./townart";
 
@@ -27,42 +28,22 @@ const GATE = { x: 24, y: 0 }; // o ÚNICO portão da cidade (muralha norte); cas
 
 // ---------------------------------------------------------------- casas
 // (x, y) = tile do canto de trás (menor x e y); w x d tiles. Portas: R olha para o leste (rua principal), L para o sul. `lane` = fileira da viela que a porta alcança.
-interface H extends HouseSpec { x: number; y: number; lane?: number }
-const mk = (id: string, kind: HouseSpec["kind"], x: number, y: number, w: number, d: number, floors: 1 | 2, wall: string, roof: string, door: "L" | "R", seed: number, lane?: number): H => ({
-  id, kind, x, y, w, d, floors, wall, roof, door, seed, lane, trim: kind === "smith" ? "#3a2a1c" : "#4a2e1a", stone: kind === "smith" ? "#8b867c" : "#7d7365",
-});
-const HOUSES: H[] = [
-  // noroeste (porta para a rua principal, a leste)
-  mk("hall", "hall", 14, 9, 4, 3, 2, "#e2d2b0", "#5e4a78", "R", 1),
-  mk("shop", "shop", 14, 17, 3, 3, 1, "#dbc7a3", "#8a4b36", "R", 2),
-  mk("nw1", "cottage", 7, 4, 3, 3, 1, "#cfb58f", "#6a7d4a", "R", 3),
-  mk("nw2", "cottage", 7, 12, 3, 3, 2, "#d8c4a0", "#7d4a6a", "R", 4),
-  // nordeste (porta para o sul, na rua leste-oeste)
-  mk("inn", "inn", 28, 16, 4, 3, 2, "#dccaa2", "#7a3a2c", "L", 5),
-  mk("smith", "smith", 33, 16, 3, 3, 1, "#8b867c", "#3f4650", "L", 6),
-  mk("ne1", "cottage", 38, 16, 3, 3, 1, "#cdb68e", "#5e6b8a", "L", 7),
-  mk("ne2", "cottage", 31, 8, 3, 3, 2, "#d6c19c", "#4f7a6a", "L", 8),
-  mk("ne3", "cottage", 36, 8, 3, 3, 1, "#c9ad84", "#8a4b36", "L", 9),
-  // sudoeste
-  mk("sw1", "cottage", 7, 29, 3, 3, 1, "#d0b890", "#8a5a36", "R", 10),
-  mk("sw2", "cottage", 14, 32, 4, 3, 2, "#c4aa82", "#5e6b8a", "R", 11),
-  mk("sw3", "cottage", 7, 36, 3, 3, 1, "#d6c19c", "#6a7d4a", "R", 12),
-  // sudeste (portas para as vielas das fileiras 33 e 40)
-  mk("se1", "cottage", 34, 28, 3, 3, 1, "#d4bd98", "#7d4a6a", "L", 13, 33),
-  mk("se2", "cottage", 39, 28, 3, 3, 2, "#cdb48c", "#6f5a8a", "L", 14, 33),
-  mk("se3", "cottage", 34, 35, 3, 3, 2, "#d0b890", "#4f7a6a", "L", 15, 40),
-  mk("se4", "cottage", 39, 35, 3, 3, 1, "#c8ae86", "#8a4b36", "L", 16, 40),
-];
+interface H extends HouseSpec { x: number; y: number }
+const HOUSES: H[] = BRASALUME_HOUSES.map((h) => ({ ...h,
+  trim: h.kind === "smith" ? "#3a2a1c" : "#4a2e1a",
+  stone: h.kind === "smith" ? "#8b867c" : "#7d7365",
+}));
 const LANES = [33, 40]; // vielas leste-oeste (x de 27 a 44)
 
 export interface TownLayer {
   update(time: number, cam: Phaser.Cameras.Scene2D.Camera, me: { x: number; y: number } | null): void;
   chestHit(wx: number, wy: number): boolean;
+  noticeHit(wx: number, wy: number): boolean;
   nearChest(gx: number, gy: number): boolean;
   chestPos: { x: number; y: number };
 }
 
-export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen, TILE_W: number, TILE_H: number): TownLayer {
+export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen, TILE_W: number, TILE_H: number, drawGround = true, tmjGround?: readonly number[]): TownLayer {
   const t0 = performance.now();
   scene.cameras.main.setBackgroundColor("#14101a");
   fxTextures(scene);
@@ -77,18 +58,50 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   for (let x = 0; x < W; x++) for (let y = 0; y < Hh; y++) if (inMain(x, y) || Math.hypot(x - CX, y - CY) <= PLAZA_R) setRoad(x, y);
   for (const ly of LANES) for (let x = 27; x <= 44; x++) setRoad(x, ly);
   const kdOf = (n: number) => Math.floor((n - 1) / 2);
-  for (const h of HOUSES) { // caminho da porta até a rua
+  for (const h of HOUSES) { // caminho da porta até a rua no fallback desenhado por código
+    if (h.x >= 48 || h.y >= 48) continue;
     if (h.door === "R") {
       const row = h.y + h.d - 1 - kdOf(h.d);
       for (let x = h.x + h.w; x <= 21; x++) setRoad(x, row);
     } else {
       const col = h.x + kdOf(h.w);
-      const end = h.lane ?? 21;
+      const end = h.y >= 28 ? (h.y < 35 ? 33 : 40) : 21;
       for (let y = h.y + h.d; y <= end; y++) setRoad(col, y);
     }
   }
+  if (tmjGround?.length === W * Hh) for (let i = 0; i < road.length; i++) road[i] = tmjGround[i] > 0 && tmjGround[i] <= 16 ? 1 : 0;
   const occ = new Uint8Array(W * Hh); // 1 = ocupado por casa
   for (const h of HOUSES) for (let x = h.x; x < h.x + h.w; x++) for (let y = h.y; y < h.y + h.d; y++) occ[idx(x, y)] = 1;
+  for (const b of BRASALUME_BARRIERS) occ[idx(b.x, b.y)] = 1;
+  const street = (x: number, y: number) => x > 0 && y > 0 && x < W - 1 && y < Hh - 1 && !!road[idx(x, y)] && !occ[idx(x, y)] && !inBrasalumeArena(x, y) && Math.hypot(x - CX, y - CY) > 2.5;
+  const nearestStreet = (x: number, y: number): [number, number] | null => {
+    for (let r = 0; r <= 12; r++) for (let dx = -r; dx <= r; dx++) {
+      const dy = r - Math.abs(dx);
+      for (const yy of dy ? [y - dy, y + dy] : [y]) if (street(x + dx, yy)) return [x + dx, yy];
+    }
+    return null;
+  };
+  const streetPath = (from: [number, number], to: [number, number]): [number, number][] => {
+    const start = idx(...from), end = idx(...to);
+    const prev = new Int32Array(W * Hh).fill(-1);
+    const queue = new Int32Array(W * Hh);
+    let head = 0, tail = 0;
+    queue[tail++] = start; prev[start] = start;
+    while (head < tail && prev[end] < 0) {
+      const current = queue[head++], x = current % W, y = Math.floor(current / W);
+      for (const [nx, ny] of [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]) {
+        if (!street(nx, ny)) continue;
+        const next = idx(nx, ny);
+        if (prev[next] >= 0) continue;
+        prev[next] = current; queue[tail++] = next;
+      }
+    }
+    if (prev[end] < 0) return [];
+    const path: [number, number][] = [];
+    for (let at = end; at !== start; at = prev[at]) path.push([at % W, Math.floor(at / W)]);
+    return path.reverse();
+  };
+  const districts: [number, number][] = [[24, 24], [24, 59], [59, 59], [94, 60], [59, 94], [36, 95], [59, 30], [95, 30]];
   const nearHouse = (gx: number, gy: number, m: number) => HOUSES.some((h) => gx > h.x - 0.5 - m && gx < h.x + h.w - 0.5 + m && gy > h.y - 0.5 - m && gy < h.y + h.d - 0.5 + m);
   const nearRoad = (gx: number, gy: number, m: number) => {
     for (let x = Math.floor(gx - m); x <= Math.ceil(gx + m); x++) for (let y = Math.floor(gy - m); y <= Math.ceil(gy + m); y++) if (x >= 0 && y >= 0 && x < W && y < Hh && road[idx(x, y)] && Math.hypot(x - gx, y - gy) <= m + 0.6) return true;
@@ -101,6 +114,9 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   for (const y of [7, 12, 17, 31, 37, 43]) LAMPS.push([21.2, y], [26.8, y]);
   for (const x of [9, 13, 18, 31, 36, 41]) LAMPS.push([x, 21.2], [x, 26.8]);
   LAMPS.push([21.4, 3.2], [26.6, 3.2]);
+  for (const [x, y] of [[24, 60], [60, 31], [60, 60], [96, 60], [60, 96], [94, 96]] as const) {
+    for (const [dx, dy] of [[-5, 0], [5, 0], [0, -5], [0, 5]] as const) LAMPS.push([x + dx, y + dy]);
+  }
   const lamps = LAMPS.filter(([x, y]) => !nearHouse(x, y, 0.2) && !(Math.abs(x - CX) < 2.2 && Math.abs(y - CY) < 2.2));
   const BRAZIERS: [number, number][] = [[21.2, 0.6], [26.8, 0.6], [20.6, 31.5], [27.4, 34]];
   // Estoque junto às fachadas; o centro da praça e as aproximações dos serviços ficam livres.
@@ -109,26 +125,28 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   const BENCHES: { x: number; y: number; a: "x" | "y" }[] = [
     { x: 19.3, y: 19.3, a: "x" }, { x: 28.7, y: 19.3, a: "x" },
     { x: 19.3, y: 28.7, a: "x" }, { x: 28.7, y: 28.7, a: "x" },
+    { x: 58, y: 35, a: "y" }, { x: 95, y: 58, a: "y" }, { x: 60, y: 84, a: "y" },
   ];
   const BANNERS: [number, number, 0 | 1][] = [[21.5, 9, 0], [26.5, 9, 1], [21.5, 15, 0], [26.5, 15, 1], [21.5, 34, 0], [26.5, 34, 1]];
   const vault = zone.vault!;
   const npcs = zoneNpcs(zone.id);
   const keepClear = (gx: number, gy: number) =>
-    nearHouse(gx, gy, 1.6) || nearRoad(gx, gy, 1.1) || Math.hypot(gx - CX, gy - CY) < 10 || Math.hypot(gx - vault.x, gy - vault.y) < 3.2 ||
+    inBrasalumeArena(gx, gy) || nearHouse(gx, gy, 1.6) || nearRoad(gx, gy, 1.1) || Math.hypot(gx - CX, gy - CY) < 10 || Math.hypot(gx - vault.x, gy - vault.y) < 3.2 ||
     Math.hypot(gx - 24, gy - 30) < 3.4 || gx < 2 || gy < 2.2 || gx > W - 3 || gy > Hh - 3 || BRAZIERS.some(([bx, by]) => Math.hypot(gx - bx, gy - by) < 2.4) ||
-    Math.hypot(gx - GATE.x, gy - GATE.y) < 6.5 || npcs.some((n) => Math.hypot(gx - n.x, gy - n.y) < 2.4) || lamps.some(([lx, ly]) => Math.hypot(gx - lx, gy - ly) < 1.3);
+    Math.hypot(gx - GATE.x, gy - GATE.y) < 6.5 || npcs.some((n) => Math.hypot(gx - n.x, gy - n.y) < 2.4) ||
+    BRASALUME_CITIZENS.some((n) => Math.hypot(gx - n.x, gy - n.y) < 1.8) || lamps.some(([lx, ly]) => Math.hypot(gx - lx, gy - ly) < 1.3);
 
   // ---------------------------------------------------------------- CHÃO (UMA textura em cache)
   const ox = (Hh + 4) * (TILE_W / 2), oy = 230;
   const gw = Math.ceil((W + Hh + 8) * (TILE_W / 2)), gh = Math.ceil(oy + (W + Hh + 3) * (TILE_H / 2) + 60);
   const groundKey = "town_ground_v3";
-  if (!scene.textures.exists(groundKey)) {
+  if (drawGround && !scene.textures.exists(groundKey)) {
     canvasTex(scene, groundKey, gw, gh, (c) => {
       c.translate(ox, oy);
       bakeGround(c, W, Hh, TILE_W, TILE_H, S, road, lamps, BRAZIERS);
     });
   }
-  scene.add.image(-ox, -oy, groundKey).setOrigin(0, 0).setDepth(-10);
+  if (drawGround) scene.add.image(-ox, -oy, groundKey).setOrigin(0, 0).setDepth(-10);
 
   // ---------------------------------------------------------------- casas
   const placed: Phaser.GameObjects.Image[] = [];
@@ -138,32 +156,107 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     placed.push(im);
     return im;
   };
-  for (const h of HOUSES) put(houseTex(scene, h), h.x + h.w - 0.5, h.y + h.d - 0.5, S(h.x + h.w - 0.5, h.y + h.d - 0.5)[1] + 0.5);
+  const putArt = (asset: TownAsset, gx: number, gy: number, scale: number) => {
+    const [sx, sy] = S(gx, gy);
+    const image = scene.add.image(sx, sy, townAssetKey(asset)).setOrigin(0.5, 0.95).setScale(scale).setDepth(sy);
+    placed.push(image);
+    return image;
+  };
+  const houses = HOUSES.map(h => ({h, image: put(houseTex(scene,h),h.x+h.w-0.5,h.y+h.d-0.5)}));
+  const barriers = BRASALUME_BARRIERS.map(b => put(barrierTex(scene,b.kind),b.x,b.y));
+  // Bruma externa em pequenas texturas suaves: disfarça o corte do terreno sem cobrir as ruas.
+  const fog: Phaser.GameObjects.Image[]=[];
+  const fogKey="town_border_fog";
+  canvasTex(scene,fogKey,256,160,c=>{
+    const g=c.createRadialGradient(128,80,0,128,80,128);
+    g.addColorStop(0,"rgba(117,126,139,0.55)");g.addColorStop(1,"rgba(38,42,55,0)");
+    c.fillStyle=g;c.fillRect(0,0,256,160);
+  });
+  for(let i=-4;i<124;i+=3) for(const [x,y] of [[i,-3],[i,122],[-3,i],[122,i]]) {
+    const [sx,sy]=S(x,y);fog.push(scene.add.image(sx,sy,fogKey).setScale(2.2).setDepth(sy+100));
+  }
+
+  const citizens = BRASALUME_CITIZENS.map((n, citizenIndex) => {
+    const isChild = n.id === "cid_ada" || n.id === "cid_nilo";
+    const image = isChild ? putArt(n.id === "cid_ada" ? "girl" : "boy", n.x, n.y, 0.55)
+      : n.look === 0 ? putArt("woman_se", n.x, n.y, 0.5)
+      : n.look === 1 ? putArt("porter", n.x, n.y, 0.58)
+      : n.look === 3 ? putArt("adventurer", n.x, n.y, 0.58)
+      : put(citizenTex(scene, n.look), n.x, n.y, undefined, 0.6);
+    const [sx, sy] = S(n.x, n.y);
+    const label = scene.add.text(sx, sy - 56, n.name, {
+      fontFamily: "Cinzel, Georgia, serif", fontSize: "11px", color: "#dfd7bf", stroke: "#111018", strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(sy + 1).setVisible(false);
+    // Circuito pelas ruas entre bairros. Alguns moradores permanecem fixos para futuras quests.
+    const route: [number, number][] = [[n.x, n.y]];
+    if (n.look !== 2) {
+      const start = nearestStreet(n.x, n.y);
+      if (start) {
+        route.push(start);
+        let current = start;
+        for (let stop = 0; stop < 3; stop++) {
+          const target = districts[(citizenIndex * 3 + stop * 2) % districts.length];
+          const next = nearestStreet(...target);
+          if (!next) continue;
+          const leg = streetPath(current, next);
+          if (!leg.length) continue;
+          route.push(...leg, next, next, next);
+          current = next;
+        }
+        route.push(...streetPath(current, start), [n.x, n.y]);
+      }
+    }
+    return { n, image, label, sy, route };
+  });
 
   // ---------------------------------------------------------------- árvores (poucas, variadas, só fora de ruas e casas)
-  const trees = [treeTex(scene, 0), treeTex(scene, 1), treeTex(scene, 2)];
+  const trees: TownAsset[] = ["tree", "tree_birch", "tree_apple", "tree_cypress", "tree_linden"];
   let treeCount = 0;
   for (let gx = 2; gx < W - 2; gx += 2) {
     for (let gy = 2; gy < Hh - 2; gy += 2) {
       const x = gx + (hash(gx, gy) - 0.5) * 1.6, y = gy + (hash(gy, gx) - 0.5) * 1.6;
-      if (hash(gx * 3, gy * 7) > 0.34 || keepClear(x, y)) continue;
+      if (hash(gx * 3, gy * 7) > 0.16 || keepClear(x, y)) continue;
       const k = hash(gx, gy * 2);
-      const t = trees[k < 0.45 ? 0 : k < 0.75 ? 1 : 2];
-      put(t, x, y, undefined, 0.85 + hash(gx * 5, gy) * 0.35);
+      const t = trees[Math.min(trees.length - 1, Math.floor(k * trees.length))];
+      putArt(t, x, y, t === "tree_cypress" ? 0.9 : 0.88 + hash(gx * 5, gy) * 0.24);
       treeCount++;
     }
   }
+  for (const [x, y] of [[11, 39], [38, 44], [48, 62], [70, 30], [91, 85], [108, 68]] as const) {
+    if (!keepClear(x, y)) putArt("shrub", x, y, 0.72);
+  }
 
   // ---------------------------------------------------------------- lampiões e adereços
-  const lampT = lampTex(scene), barrelT = barrelTex(scene), crateT = crateTex(scene);
-  lamps.forEach(([x, y]) => put(lampT, x, y));
-  BARRELS.forEach(([x, y]) => put(barrelT, x, y));
-  CRATES.forEach(([x, y]) => put(crateT, x, y));
-  BENCHES.forEach((b) => put(benchTex(scene, b.a), b.x, b.y));
+  lamps.forEach(([x, y]) => putArt("street_lamp", x, y, 0.78));
+  BARRELS.forEach(([x, y]) => putArt("barrels", x, y, 0.72));
+  CRATES.forEach(([x, y]) => putArt("crates", x, y, 0.78));
+  BENCHES.forEach((b) => putArt(b.a === "x" ? "bench_x" : "bench_y", b.x, b.y, 0.85));
+  for (const [x, y] of [[14, 25], [37, 29], [58, 59], [83, 74], [98, 34]] as const) putArt("flower_planter", x, y, 0.8);
+  putArt("handcart", 16.5, 28.5, 0.95);
+  // Um único mural na praça, reservado para as missões dos novos aventureiros.
+  const notice = { x: 25.5, y: 28.2 };
+  const noticeImage = putArt("notice_board", notice.x, notice.y, 0.9);
+  scene.add.text(...S(notice.x, notice.y - 0.6), "MURAL DE MISSÕES", {
+    fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "11px", color: "#f4e6b8", stroke: "#000", strokeThickness: 3,
+  }).setOrigin(0.5).setDepth(S(notice.x, notice.y)[1] + 1);
+  const districtProps: ("bench_y" | "crates" | "barrels" | "flower_planter" | "shrub" | "handcart")[] = ["bench_y", "crates", "barrels", "flower_planter", "shrub", "handcart"];
+  for (let gx = 10; gx < W - 9; gx += 15) for (let gy = 10; gy < Hh - 9; gy += 15) {
+    if (inBrasalumeArena(gx, gy)) continue;
+    const candidates = [[gx - 2, gy], [gx + 2, gy], [gx, gy - 2], [gx, gy + 2]] as const;
+    const spot = candidates.find(([x, y]) => x > 2 && y > 2 && x < W - 3 && y < Hh - 3 && !road[idx(x, y)] && !occ[idx(x, y)] && !nearHouse(x, y, 1) && nearRoad(x, y, 2.5) && !inBrasalumeArena(x, y));
+    if (!spot) continue;
+    const pick = Math.floor(hash(gx, gy) * districtProps.length);
+    putArt(districtProps[pick], spot[0], spot[1], districtProps[pick] === "handcart" ? 0.8 : 0.75);
+  }
   BANNERS.forEach(([x, y, v]) => put(bannerTex(scene, v), x, y));
-  const brazT = braziertTex(scene);
+  // A banca fica junto ao mercado existente; por enquanto é cenário decorativo.
+  putArt("stall", 19.5, 18.4, 0.8);
+  const cats = [[12, 32], [39, 30], [55, 47], [86, 77]] as const;
+  const catSprites = cats.map(([x, y], i) => ({ image: putArt("cat_se", x, y, 0.28), x, y, phase: i * 2.1 }));
+  const dogs = [[18, 37], [62, 64], [97, 92]] as const;
+  const dogSprites = dogs.map(([x, y], i) => ({ image: putArt("dog", x, y, 0.56), x, y, phase: i * 2.6 }));
   const fires = BRAZIERS.map(([x, y]) => {
-    const im = put(brazT, x, y);
+    const im = putArt("brazier", x, y, 0.9);
     const [sx, sy] = S(x, y);
     const flame = scene.add.image(sx, sy - 32, "town_flame").setBlendMode(Phaser.BlendModes.ADD).setDepth(sy + 1).setOrigin(0.5, 0.85);
     const glow = scene.add.image(sx, sy - 34, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xff8a2a).setDepth(9000).setScale(1.5);
@@ -172,9 +265,8 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   });
 
   // ---------------------------------------------------------------- fonte
-  const fT = fountainTex(scene);
   const [fx, fy] = S(CX, CY);
-  scene.add.image(fx, fy, fT.key).setOrigin(fT.ax / fT.w, fT.ay / fT.h).setDepth(fy + 18);
+  putArt("fountain", CX, CY, 1.9).setDepth(fy + 18);
   const ripples = [0, 1].map(() => scene.add.image(fx, fy - 17, "town_ring").setBlendMode(Phaser.BlendModes.ADD).setDepth(fy + 19).setTint(0xcff1ff));
   const fGlow = scene.add.image(fx, fy - 100, "town_glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fd8f0).setAlpha(0.18).setScale(1.6).setDepth(fy + 20);
 
@@ -221,8 +313,40 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   return {
     chestPos: vault,
     chestHit: (wx, wy) => Math.abs(wx - vp[0]) < 40 && wy > vp[1] - 64 && wy < vp[1] + 26,
+    noticeHit: (wx, wy) => noticeImage.getBounds().contains(wx, wy),
     nearChest: (px, py) => Math.hypot(px - vault.x, py - vault.y) <= VAULT_REACH,
     update(time, cam, me) {
+      if(me) {
+        const [px,py]=S(me.x,me.y);
+        for(const {image} of houses) {
+          const bounds=image.getBounds();
+          const covered=px>bounds.left&&px<bounds.right&&py-24>bounds.top&&py-24<bounds.bottom;
+          image.setAlpha(Phaser.Math.Linear(image.alpha,covered?0.3:1,0.16));
+        }
+        for(const image of barriers) {
+          const b=image.getBounds();image.setAlpha(px>b.left&&px<b.right&&py-24>b.top&&py-24<b.bottom?0.35:1);
+        }
+      }
+      for(let i=0;i<fog.length;i++) fog[i].setAlpha(0.65+0.18*Math.sin(time/4000+i));
+      for (const citizen of citizens) {
+        const phase=(time/1200+citizen.n.x*1.7)% Math.max(1, citizen.route.length - 1);
+        const step=phase;
+        const a=citizen.route[Math.floor(step)],b=citizen.route[Math.min(citizen.route.length-1,Math.floor(step)+1)];
+        const x=Phaser.Math.Linear(a[0],b[0],step%1), y=Phaser.Math.Linear(a[1],b[1],step%1);
+        const [sx,sy]=S(x,y);citizen.image.setPosition(sx,sy).setDepth(sy);
+        if(citizen.image.texture.key.startsWith("brasalume_woman_")) citizen.image.setTexture(townAssetKey(b[0] < a[0] || b[1] < a[1] ? "woman_nw" : "woman_se"));
+        citizen.label.setPosition(sx,sy-56).setDepth(sy+1).setVisible(!!me&&Math.hypot(me.x-x,me.y-y)<5);
+      }
+      for (const cat of catSprites) {
+        const wander = Math.sin(time / 2200 + cat.phase) * 1.2;
+        const [sx, sy] = S(cat.x + wander, cat.y);
+        cat.image.setPosition(sx, sy).setDepth(sy).setTexture(townAssetKey(Math.cos(time / 2200 + cat.phase) < 0 ? "cat_nw" : "cat_se"));
+      }
+      for (const dog of dogSprites) {
+        const wander = Math.sin(time / 2800 + dog.phase) * 1.0;
+        const [sx, sy] = S(dog.x + wander, dog.y);
+        dog.image.setPosition(sx, sy).setDepth(sy).setFlipX(Math.cos(time / 2800 + dog.phase) < 0);
+      }
       for (const f of fires) {
         const k = 0.5 + 0.5 * Math.sin(time / 90 + f.ph) * Math.sin(time / 143 + f.ph * 2);
         f.flame.setScale(0.9 + 0.25 * k, 0.9 + 0.35 * k).setAlpha(0.85 + 0.15 * k);

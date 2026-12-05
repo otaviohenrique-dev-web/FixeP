@@ -76,14 +76,26 @@ const CSS = `
 .md-rate{font:600 10px/1 ui-monospace,Consolas,"Courier New",monospace;color:#e4ecf7;opacity:.9;min-width:44px;text-align:right}
 .md-pct{font:600 10px/1 ui-monospace,Consolas,"Courier New",monospace;color:#f0dfb8;min-width:40px;text-align:right}
 .md-vazio{padding:10px 4px;font:400 12px/1.4 Georgia,serif;color:#8fb0cf;text-align:center}
-@media (max-width:620px){
-  .md-win{width:206px;top:max(104px,calc(env(safe-area-inset-top) + 100px));right:8px}
-  .md-row{height:26px}
+/* celular: faixa fixa no topo, centralizada, fora da área do joystick (que ocupa a metade de baixo da tela) */
+@media (max-width:620px), (pointer:coarse), (max-height:500px){
+  .md-win{top:max(118px,calc(env(safe-area-inset-top) + 114px));left:50%;right:auto;transform:translateX(-50%);width:min(232px,60vw);border-radius:7px}
+  .md-head{cursor:default;padding:5px 6px}
+  .md-title{font-size:10px}
+  .md-b{min-width:22px;height:20px}
+  .md-body{padding:6px 7px 7px}
+  .md-tab,.md-zero{height:22px}
+  .md-info{margin:5px 1px 4px;font-size:10px}
+  .md-list{max-height:84px;overflow-y:auto;overscroll-behavior:contain}
+  .md-row{height:22px}
   .md-cell{gap:4px;padding:0 5px;font-size:10px}
-  .md-cls{width:14px;height:14px;font-size:9px}
+  .md-cls{width:13px;height:13px;font-size:8px}
   .md-rate{display:none}
   .md-pct{min-width:34px}
-  .md-head{cursor:default}
+}
+/* celular deitado (tela baixa): a faixa vai para o canto superior direito, longe do joystick (metade esquerda) */
+@media (max-height:500px){
+  .md-win{top:max(54px,calc(env(safe-area-inset-top) + 50px));left:auto;right:12px;transform:none;width:min(220px,34vw)}
+  .md-list{max-height:60px}
 }
 @media (prefers-reduced-motion:reduce){.md-bar,.md-col{transition:none}}
 `;
@@ -110,8 +122,9 @@ export function mountMedidor(opts: MedidorOpts): Medidor {
   let ultimo = 0; // instante (performance.now) do último golpe/cura contado
   let aba: Aba = "dano";
   let aberto = false;
-  let recolhido = false;
-  try { recolhido = localStorage.getItem(KEY_REC) === "1"; } catch { /* sem armazenamento */ }
+  const celular = () => window.matchMedia("(max-width: 620px), (pointer: coarse), (max-height: 500px)").matches;
+  let recolhido = celular(); // no celular começa recolhido (só o cabeçalho), para não cobrir o jogo
+  try { const v = localStorage.getItem(KEY_REC); if (v !== null) recolhido = v === "1"; } catch { /* sem armazenamento */ }
 
   const style = document.createElement("style");
   style.textContent = CSS;
@@ -242,7 +255,7 @@ export function mountMedidor(opts: MedidorOpts): Medidor {
   // ---- arrastar (PC): pela barra de título; posição fica salva
   try {
     const s = JSON.parse(localStorage.getItem(KEY_POS) || "null");
-    if (s && Number.isFinite(s.x) && Number.isFinite(s.y)) {
+    if (s && Number.isFinite(s.x) && Number.isFinite(s.y) && !celular()) { // a posição salva é só do PC; no celular a faixa é fixa
       win.style.left = `${Math.max(0, Math.min(window.innerWidth - 120, s.x))}px`;
       win.style.top = `${Math.max(0, Math.min(window.innerHeight - 40, s.y))}px`;
       win.style.right = "auto";

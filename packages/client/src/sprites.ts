@@ -118,10 +118,12 @@ export class ActorView {
   private first = true;
   private prevNow = 0;
 
-  constructor(private scene: Phaser.Scene, private atlas: ActorAtlas | undefined, opts: { color: number; radius: number; mine?: boolean; scale?: number }) {
+  constructor(private scene: Phaser.Scene, private atlas: ActorAtlas | undefined, opts: { color: number; radius: number; mine?: boolean; scale?: number; texture?: string }) {
     this.baseColor = opts.color;
     this.escalaMundo = opts.scale ?? 1;
-    if (atlas) {
+    if(opts.texture) {
+      this.obj=scene.add.sprite(0,0,opts.texture).setOrigin(0.5,0.92);this.isSprite=false;this.headY=64;
+    } else if (atlas) {
       this.sprite = scene.add.sprite(0, 0, atlas.key, atlas.firstFrame).setOrigin(PIVOT_X / FRAME, PIVOT_Y / FRAME);
       this.obj = this.sprite;
       this.isSprite = true;

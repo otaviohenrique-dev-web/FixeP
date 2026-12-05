@@ -7,6 +7,7 @@ import { ZoneRoom } from "./rooms/ZoneRoom.js";
 import { authRouter } from "./auth.js";
 import { apiRouter } from "./api.js";
 import { openDb } from "./db/index.js";
+import { databaseHealthy } from "./health.js";
 import { Repo } from "./db/repo.js";
 import { Balanceamento } from "./balanceamento.js";
 import { origemPermitida } from "./origens.js";
@@ -24,8 +25,11 @@ avisarConfiguracaoPainel();
 
 const app = express();
 app.set("trust proxy", 1); // atrás do proxy (Render): IP real nos limites de taxa
-// /health fica ANTES do CORS: sempre liberado, qualquer Origin
-app.get("/health", (_req, res) => res.json({ ok: true }));
+// /health fica ANTES do CORS e comprova que o banco ainda responde; sem expor detalhes da conexão.
+app.get("/health", async (_req, res) => {
+  const ok = await databaseHealthy(() => db.query("select 1"));
+  res.status(ok ? 200 : 503).json({ ok });
+});
 app.use(
   cors({
     origin: (origin, callback) => {

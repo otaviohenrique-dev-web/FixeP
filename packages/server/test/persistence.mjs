@@ -36,6 +36,21 @@ check("/me sem token → 401", (await api(null, "/me")).status === 401);
 check("/me com token falso → 401", (await api("lixo", "/me")).status === 401);
 check("criar personagem sem token → 401", (await api(null, "/character", { name: "Abc" + rnd(), class: "warrior" })).status === 401);
 
+console.log("\n== Excluir personagem ==");
+{
+  const dono = await guest(), outro = await guest();
+  const nome = "Del" + rnd();
+  const c = (await (await api(dono, "/character", { name: nome, class: "warrior" })).json()).character;
+  check("outra conta não exclui", (await api(outro, "/character/excluir", { id: c.id, nome })).status === 404);
+  check("nome errado não exclui", (await api(dono, "/character/excluir", { id: c.id, nome: "x" })).status === 404);
+  const sala = await joinOk(dono);
+  check("com a conta no jogo não exclui", (await api(dono, "/character/excluir", { id: c.id, nome })).status === 409);
+  await sala?.leave();
+  await sleep(1500);
+  check("dono exclui", (await api(dono, "/character/excluir", { id: c.id, nome })).ok);
+  check("a lista fica vazia", (await (await api(dono, "/me")).json()).characters.length === 0);
+}
+
 console.log("\n== 2. Validação do nome e da classe ==");
 const bad = [
   ["curto demais", { name: "ab", class: "warrior" }],

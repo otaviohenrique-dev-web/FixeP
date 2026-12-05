@@ -63,7 +63,7 @@ check("aceitar longe do NPC é recusado", !P.quest() && P.said("Chegue mais pert
 P.r.send("quest_aceitar", { id: "nao_existe" });
 await until(() => P.said("não existe"));
 check("quest inexistente é recusada", P.said("não existe"));
-await P.walk(20.5, 24); // comerciante Garrick (19, 24)
+await P.walk(19, 21); // comerciante Garrick (19, 24)
 P.r.send("quest_aceitar", { id: QID });
 check("perto do NPC, aceita e a quest aparece como ativa", await until(() => P.quest()?.estado === "ativa"), JSON.stringify(P.quest()));
 P.r.send("quest_aceitar", { id: QID });
@@ -80,7 +80,7 @@ console.log("\n== Persistência: sair e voltar ==");
 await P.sair();
 P = await entrar(acc);
 check("depois de reconectar, o progresso (2) continua", await until(() => P.quest()?.progresso[0] === 2 && P.quest()?.estado === "ativa"), JSON.stringify(P.quest()));
-await P.walk(20.5, 24);
+await P.walk(19, 21);
 P.r.send("quest_teste_abate", { kind: "wolf", zona: 1 });
 P.r.send("quest_teste_abate", { kind: "skeleton", zona: 2 });
 await sleep(250);

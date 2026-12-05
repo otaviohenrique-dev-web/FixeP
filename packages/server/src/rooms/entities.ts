@@ -113,6 +113,7 @@ export class Enemy extends Schema {
   @type("number") face = 0;
   @type("number") hp = SKELETON.maxHp;
   @type("number") maxHp = SKELETON.maxHp;
+  @type("number") trainingTotal = 0; // dano ou cura acumulados desde o último reset
   @type("string") st: EnemyState = "idle";
   @type("number") level = 1;
   @type("boolean") stunned = false; // atordoado: não age (o cliente mostra estrelas)

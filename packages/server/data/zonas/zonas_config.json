@@ -1,0 +1,145 @@
+{
+  "versao": 1,
+  "padrao_mapa": {
+    "largura_tiles": 240,
+    "altura_tiles": 240,
+    "tile_width_px": 64,
+    "tile_height_px": 46,
+    "tempo_travessia_pe_seg": 150,
+    "tempo_travessia_montaria_seg": 90
+  },
+  "zonas": [
+    {
+      "id": "zona_1",
+      "nome": "Orla de Cinzas",
+      "arquivo_tmj": "zona_1_orla_cinzas.tmj",
+      "pvp": "segura",
+      "drop_morte_pvp": "nenhum",
+      "nos_coleta": {
+        "total_aproximado": 90,
+        "instanciado_por_jogador": true,
+        "distribuicao": [
+          {
+            "recurso_id": "cobre_bruto",
+            "quantidade": 35
+          },
+          {
+            "recurso_id": "madeira_comum",
+            "quantidade": 35
+          },
+          {
+            "recurso_id": "erva_simples",
+            "quantidade": 20
+          }
+        ]
+      },
+      "portais": [
+        {
+          "id": "portal_para_brasalume",
+          "destino_zona": "brasalume",
+          "destino_spawn": "entrada_sul"
+        },
+        {
+          "id": "portal_para_zona_2",
+          "destino_zona": "zona_2",
+          "destino_spawn": "entrada_oeste"
+        }
+      ],
+      "territorios": []
+    },
+    {
+      "id": "zona_2",
+      "nome": "Bosque Retorcido",
+      "arquivo_tmj": "zona_2_bosque_retorcido.tmj",
+      "pvp": "pvp_drop_mochila",
+      "drop_morte_pvp": "apenas_mochila",
+      "nos_coleta": {
+        "total_aproximado": 100,
+        "instanciado_por_jogador": false,
+        "distribuicao": [
+          {
+            "recurso_id": "ferro_bruto",
+            "quantidade": 35
+          },
+          {
+            "recurso_id": "madeira_nobre",
+            "quantidade": 35
+          },
+          {
+            "recurso_id": "gema_bruta",
+            "quantidade": 15
+          },
+          {
+            "recurso_id": "cobre_bruto",
+            "quantidade": 15
+          }
+        ]
+      },
+      "portais": [
+        {
+          "id": "portal_para_zona_1",
+          "destino_zona": "zona_1",
+          "destino_spawn": "entrada_leste"
+        },
+        {
+          "id": "portal_para_zona_3",
+          "destino_zona": "zona_3",
+          "destino_spawn": "entrada_norte"
+        }
+      ],
+      "territorios": [
+        {
+          "id": "posto_serraria_antiga",
+          "nome": "Serraria Antiga",
+          "ativo": false,
+          "bonus_futuro": "+15% rendimento de madeira e ferro na zona"
+        }
+      ]
+    },
+    {
+      "id": "zona_3",
+      "nome": "Fenda do Eclipse",
+      "arquivo_tmj": "zona_3_fenda_eclipse.tmj",
+      "pvp": "pvp_drop_mochila",
+      "drop_morte_pvp": "apenas_mochila",
+      "nos_coleta": {
+        "total_aproximado": 110,
+        "instanciado_por_jogador": false,
+        "distribuicao": [
+          {
+            "recurso_id": "metal_ancestral",
+            "quantidade": 40
+          },
+          {
+            "recurso_id": "erva_sombria",
+            "quantidade": 35
+          },
+          {
+            "recurso_id": "gema_bruta",
+            "quantidade": 20
+          },
+          {
+            "recurso_id": "ferro_bruto",
+            "quantidade": 15
+          }
+        ]
+      },
+      "portais": [
+        {
+          "id": "portal_para_zona_2",
+          "destino_zona": "zona_2",
+          "destino_spawn": "entrada_sul"
+        }
+      ],
+      "territorios": [
+        {
+          "id": "cidadela_cinza",
+          "nome": "Cidadela Cinza",
+          "ativo": false,
+          "bonus_futuro": "+20% rendimento de Umbrário e controle de taxa do portal"
+        }
+      ]
+    }
+  ]
+}
+

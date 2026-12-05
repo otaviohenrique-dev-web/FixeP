@@ -36,6 +36,7 @@ export interface QuestDef {
   preRequisitos: string[]; // ids de quests que precisam estar entregues antes
   objetivos: Objetivo[];
   recompensa: RecompensaQuest;
+  repetivel?: boolean; // contrato: depois de entregue pode ser aceito de novo
   dica?: DicaQuest; // só as quests do tutorial (faixa no topo da tela)
   fala?: string[]; // o que o NPC diz numa missão de conversar (uma fala por vez, antes de poder entregar)
 }
@@ -95,6 +96,8 @@ export function validarFormatoQuest(raw: unknown, origem: string): QuestDef {
     erro(origem, `"fala" deve ser uma lista de 1 a 8 textos de até 280 caracteres`);
   }
 
+  if (q.repetivel !== undefined && typeof q.repetivel !== "boolean") erro(origem, `"repetivel" deve ser true ou false (ou ausente)`);
+
   const r = q.recompensa;
   if (!isObj(r)) erro(origem, `"recompensa" é obrigatória (objeto com xp, ferro e itens)`);
   const rec = r as Record<string, unknown>;
@@ -117,6 +120,7 @@ export function validarFormatoQuest(raw: unknown, origem: string): QuestDef {
     preRequisitos: pre as string[],
     objetivos,
     recompensa: { xp: rec.xp as number, ferro: rec.ferro as number, itens },
+    ...(q.repetivel === true ? { repetivel: true } : {}),
     ...(dica !== undefined ? { dica: { toque: dica.toque, teclado: dica.teclado } } : {}),
     ...(fala !== undefined ? { fala: [...(fala as string[])] } : {}),
   };
