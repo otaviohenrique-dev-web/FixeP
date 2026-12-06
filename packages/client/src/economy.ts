@@ -5,7 +5,7 @@ import { bindItemTip } from "./itemtip";
 import {
   ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, MERGE_COUNT, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS,
   rarityIndex, itemValue, buyPrice, sellPrice, breakValue, shopStock, checkMerge, zoneRarityCap, coinName, CLASS_DEFS, type CharClass,
-  TRADE_CHAT_MAX_LEN, RARITIES, RARIDADES_CRAFT, PECA_NOME, PECAS_CRAFT, familiasArma, familiasSecundaria, nomeFamilia, receitaArma, receitaPeca, faltasReceita, materiaisDesmonte, precisaConfirmarDesmonte, progressoSet, nomeIngrediente, custoRefino, faltasRefino, bonusRefino, isRefinavel, rotuloRefino, MAX_REFINO, GEMAS, GEMA_BY_ID, espacosDe, EQUIP_SLOTS, type EquipSlot, type PecaCraft, type Rarity, type Receita, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
+  TRADE_CHAT_MAX_LEN, RARITIES, RARIDADES_CRAFT, PECA_NOME, PECAS_CRAFT, familiasArma, familiasSecundaria, nomeFamilia, receitaArma, receitaPeca, receitaFerramenta, receitaOficio, ferramentaId, PECAS_SET, PROFISSOES, PROFISSOES_LISTA, GRAUS, GRAUS_LISTA, type PecaSet, type Grau, type ProfissaoId, faltasReceita, materiaisDesmonte, precisaConfirmarDesmonte, progressoSet, nomeIngrediente, custoRefino, faltasRefino, bonusRefino, isRefinavel, rotuloRefino, MAX_REFINO, GEMAS, GEMA_BY_ID, espacosDe, EQUIP_SLOTS, type EquipSlot, type PecaCraft, type Rarity, type Receita, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
 } from "@frixep/shared";
 
 /**
@@ -204,7 +204,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
   const confirmSell = new Set<number>(); // venda de item raro: pede um segundo clique
   let smithTab: "merge" | "craft" | "refine" | "socket" | "dismantle" = "merge"; // ferreira: fundir, craftar, refinar, engastar ou desmontar
   // craft (aba Craftar): escolha atual; as famílias guardam a última escolha de cada tipo
-  const craftSel: { tipo: "arma" | "peca"; peca: PecaCraft; raridade: Rarity; arma: string; sec: string } = { tipo: "arma", peca: "armor", raridade: "common", arma: "", sec: "" };
+  const craftSel: { tipo: "arma" | "peca" | "ferramenta" | "oficio"; peca: PecaCraft; raridade: Rarity; arma: string; sec: string; prof: ProfissaoId; grau: Grau; oficio: PecaSet } = { tipo: "arma", peca: "armor", raridade: "common", arma: "", sec: "", prof: "mineracao", grau: 1, oficio: "armor" };
 
   const market = mountMarket({ send: opts.send, toast: opts.toast, getClass: opts.getClass });
   const closeNpc = () => { back.classList.remove("open"); market.close(); npc = null; picked.clear(); confirmSell.clear(); };
@@ -415,18 +415,26 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
       return w;
     };
     const lbl = (t: string) => el("div", "ec-craft-lbl", t);
-    list.append(lbl("Tipo"), seg<"arma" | "peca">([["arma", "Arma"], ["peca", "Peça de set"]], craftSel.tipo, (v) => { craftSel.tipo = v; }));
-    if (craftSel.tipo === "arma") {
+    list.append(lbl("Tipo"), seg<"arma" | "peca" | "ferramenta" | "oficio">([["arma", "Arma"], ["peca", "Peça de set"], ["ferramenta", "Ferramenta"], ["oficio", "Set de coleta"]], craftSel.tipo, (v) => { craftSel.tipo = v; }));
+    if (craftSel.tipo === "ferramenta") {
+      list.append(lbl("Ferramenta"), seg(PROFISSOES_LISTA.map((p) => [p.id, ITEMS[ferramentaId(p.ferramenta, 1)].name] as [ProfissaoId, string]), craftSel.prof, (v) => { craftSel.prof = v; }));
+      list.append(lbl("Grau"), seg(GRAUS_LISTA.map((g) => [String(g.grau), g.nome] as [string, string]), String(craftSel.grau), (v) => { craftSel.grau = Number(v) as Grau; }));
+    } else if (craftSel.tipo === "oficio") {
+      list.append(lbl("Peça comum, feita com materiais coletados"), seg(PECAS_SET.map((p) => [p, PECA_NOME[p]] as [PecaSet, string]), craftSel.oficio, (v) => { craftSel.oficio = v; }));
+    } else if (craftSel.tipo === "arma") {
       list.append(lbl("Arma da sua classe"), seg(armas.map((f) => [f, nomeFamilia(f)] as [string, string]), craftSel.arma, (v) => { craftSel.arma = v; }));
     } else {
       list.append(lbl("Peça"), seg(PECAS_CRAFT.map((p) => [p, PECA_NOME[p]] as [PecaCraft, string]), craftSel.peca, (v) => { craftSel.peca = v; }));
       if (craftSel.peca === "secundaria") list.append(lbl("Mão secundária"), seg(secs.map((f) => [f, nomeFamilia(f)] as [string, string]), craftSel.sec, (v) => { craftSel.sec = v; }));
     }
-    list.append(lbl("Raridade"), seg(RARIDADES_CRAFT.map((r) => [r, RARITY_NAME[r]] as [Rarity, string]), craftSel.raridade, (v) => { craftSel.raridade = v; }));
+    if (craftSel.tipo === "arma" || craftSel.tipo === "peca") list.append(lbl("Raridade"), seg(RARIDADES_CRAFT.map((r) => [r, RARITY_NAME[r]] as [Rarity, string]), craftSel.raridade, (v) => { craftSel.raridade = v; }));
 
-    const pecaSet = craftSel.tipo === "peca" && craftSel.peca !== "secundaria";
-    const r: Receita | null = craftSel.tipo === "arma"
-      ? receitaArma(craftSel.arma, craftSel.raridade)
+    const ferr = ferramentaId(PROFISSOES[craftSel.prof].ferramenta, craftSel.grau);
+    const pecaSet = (craftSel.tipo === "peca" && craftSel.peca !== "secundaria") || craftSel.tipo === "oficio";
+    const raridadeSet: Rarity = craftSel.tipo === "oficio" ? "common" : craftSel.raridade;
+    const r: Receita | null = craftSel.tipo === "ferramenta" ? receitaFerramenta(ferr)
+      : craftSel.tipo === "oficio" ? receitaOficio(craftSel.oficio, cls)
+      : craftSel.tipo === "arma" ? receitaArma(craftSel.arma, craftSel.raridade)
       : receitaPeca(craftSel.peca, craftSel.raridade, cls, craftSel.peca === "secundaria" ? craftSel.sec : undefined);
     const foot = el("div", "ec-foot");
     const note = el("p", "ec-note");
@@ -454,11 +462,11 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
         row.append(img ?? el("span"), nome, q);
         list.append(row);
       }
-      list.append(el("p", "ec-note", `Nível ${r.minLevel} · ${RARITY_NAME[r.raridade]} · ${item.desc}`));
+      list.append(el("p", "ec-note", item.tool ? `${item.desc} Coleta o próprio grau na velocidade normal e um grau acima com o dobro do tempo; em graus abaixo fica 1,5× mais rápida por grau.` : `Nível ${r.minLevel} · ${RARITY_NAME[r.raridade]} · ${item.desc}`));
       if (pecaSet) {
         const owned = (id: string) => snap.inv.some((st) => st?.id === id) || Object.values(snap.equip).includes(id);
-        const pr = progressoSet(cls, craftSel.raridade, owned);
-        list.append(lbl(`Set ${RARITY_NAME[craftSel.raridade]} de ${CLASS_DEFS[cls].name}: ${pr.tem} de ${pr.total} peças`));
+        const pr = progressoSet(cls, raridadeSet, owned);
+        list.append(lbl(`Set ${RARITY_NAME[raridadeSet]} de ${CLASS_DEFS[cls].name}: ${pr.tem} de ${pr.total} peças`));
         for (const p of pr.pecas) {
           const row = el("div", "ec-req " + (p.tem ? "ok" : "no"));
           row.append(el("span", "", p.nome), el("b", "", p.tem ? "tem" : "falta"));
@@ -473,11 +481,13 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
         note.textContent = "Faltam: " + faltas.map((f) => nomeIngrediente(f.id)).join(", ") + ".";
         note.classList.add("bad");
       } else {
-        note.textContent = "Pronto. O item sai com afixos sorteados; a receita é sempre a mesma.";
+        note.textContent = item.tool ? "Pronto. Basta levar a ferramenta na mochila." : "Pronto. O item sai com afixos sorteados; a receita é sempre a mesma.";
         go.disabled = false;
       }
       go.onclick = () => {
-        opts.send(Msg.Craft, { npc: n.id, tipo: craftSel.tipo, familia: craftSel.tipo === "arma" ? craftSel.arma : craftSel.peca === "secundaria" ? craftSel.sec : undefined, peca: craftSel.tipo === "peca" ? craftSel.peca : undefined, raridade: craftSel.raridade });
+        opts.send(Msg.Craft, craftSel.tipo === "ferramenta" ? { npc: n.id, tipo: "ferramenta", familia: ferr }
+          : craftSel.tipo === "oficio" ? { npc: n.id, tipo: "oficio", peca: craftSel.oficio }
+          : { npc: n.id, tipo: craftSel.tipo, familia: craftSel.tipo === "arma" ? craftSel.arma : craftSel.peca === "secundaria" ? craftSel.sec : undefined, peca: craftSel.tipo === "peca" ? craftSel.peca : undefined, raridade: craftSel.raridade });
       };
     }
     foot.append(note, go);

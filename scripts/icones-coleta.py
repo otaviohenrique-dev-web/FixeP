@@ -46,3 +46,17 @@ for nome, forma, cor, v in [
     ("madeira_podre", tora, "#5f5a34", 0), ("tronco_cinzento", tora, "#7d7a73", 0), ("madeira_sangue", tora, "#8a2a2a", 0), ("ebano_retorcido", tora, "#3a2c3f", 1), ("raiz_arvore_forca", tora, "#9a7434", 1), ("cerne_petrificado", cristal, "#6f9fb0", 1),
 ]:
     icone(f"mat_{nome}", forma(cor, v))
+
+# ---------------- ferramentas de grau 2 e 3 (mesma forma da de grau 1, outro metal) e materiais de mãos vazias
+for grau, metal, fio in [(2, "#7fa9d6", "#dcefff"), (3, "#d9822e", "#ffd98a")]:
+    m, c = rgb(metal), rgb(fio)
+    icone(f"ferr_picareta_t{grau}", [("l", [(5, 20), (16, 8)], W), ("p", [(5, 4), (14, 3), (20, 9), (21, 18), (17, 11), (12, 7)], m), ("l", [(9, 5), (14, 6)], c)])
+    icone(f"ferr_machado_t{grau}", [("l", [(5, 21), (17, 5)], W), ("p", [(12, 3), (4, 7), (5, 14), (11, 15), (15, 8)], m), ("p", [(5, 8), (5, 12), (8, 13)], c)])
+    icone(f"ferr_foice_t{grau}", [("l", [(6, 21), (11, 14)], W), ("p", [(10, 15), (19, 12), (20, 6), (15, 2), (6, 4), (14, 5), (16, 9), (9, 12)], m), ("l", [(12, 4), (17, 7)], c)])
+    icone(f"ferr_faca_esfola_t{grau}", [("l", [(5, 20), (10, 15)], W), ("p", [(9, 13), (18, 3), (21, 3), (20, 9), (12, 17)], m), ("l", [(8, 12), (13, 18)], c)])
+
+def lascas(c, v): return [("p", [(3, 19), (5, 13), (10, 12), (12, 18), (8, 21)], rgb(c)), ("p", [(12, 19), (14, 12), (20, 13), (21, 19), (16, 21)], rgb(c, 0.8)), ("p", [(8, 11), (11, 4), (16, 7), (14, 12)], rgb(c, 1.2))]
+def galhos(c, v): return [("l", [(3, 19), (21, 7)], rgb(c)), ("l", [(5, 6), (19, 19)], rgb(c, 0.8)), ("l", [(13, 13), (14, 3)], rgb(c, 1.3))]
+def fibras(c, v): return [("l", [(11, 21), (4, 5)], rgb(c, 0.8)), ("l", [(12, 21), (11, 3)], rgb(c, 1.2)), ("l", [(13, 21), (20, 6)], rgb(c)), ("l", [(8, 17), (16, 17)], rgb(c, 0.55))]
+for nome, forma, cor in [("pedra_solta", lascas, "#a8a29a"), ("galho_caido", galhos, "#8a6a48"), ("fibra_silvestre", fibras, "#b9a566"), ("resto_carcaca", osso, "#b0786c")]:
+    icone(f"mat_{nome}", forma(cor, 0))

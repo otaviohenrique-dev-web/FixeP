@@ -84,6 +84,8 @@ const take = (recurso, nome, total) => {
   }
 }
 for (const ids of PROFS) for (const id of ids.slice((grau - 1) * 2, grau * 2)) take(id, id, porMaterial)
+// mãos vazias (categoria inicial): só na zona azul, depois dos demais para não mexer nos pontos que já existiam
+if (grau === 1) for (const id of ['pedra_solta', 'fibra_silvestre', 'resto_carcaca', 'galho_caido']) take(id, id, porMaterial)
 const point = (id, name, type, x, y, props = []) => ({ id, name, type, point: true, x: x * TH + TH / 2, y: y * TH + TH / 2, width: 0, height: 0, properties: props })
 const layer = (id, name, data) => ({ id, name, type: 'tilelayer', width: W, height: H, x: 0, y: 0, visible: name !== 'colisao', opacity: 1, data })
 const destino = (z) => [{ name: 'destino_zona', type: 'string', value: z }]

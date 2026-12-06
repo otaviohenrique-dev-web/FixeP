@@ -1,4 +1,4 @@
-import { ITEMS, WEAPON_TYPES, RARITY_NAME, sortearAfixos, receitaArma, receitaPeca, faltasReceita, nomeIngrediente, isRaridadeCraft, familiasSecundaria, PECAS_CRAFT, type CharClass, type Receita, type PecaCraft, type Falta } from "@frixep/shared";
+import { ITEMS, WEAPON_TYPES, RARITY_NAME, sortearAfixos, receitaArma, receitaPeca, faltasReceita, nomeIngrediente, isRaridadeCraft, familiasSecundaria, receitaFerramenta, receitaOficio, PECAS_CRAFT, PECAS_SET, type PecaSet, type CharClass, type Receita, type PecaCraft, type Falta } from "@frixep/shared";
 import { addItem, type Inventory } from "./inventory.js";
 
 export type CraftResult = { ok: true; id: string; msg: string } | { ok: false; error: string };
@@ -24,6 +24,14 @@ export interface CraftPedido { tipo?: unknown; familia?: unknown; peca?: unknown
 
 /** A receita pedida, ou a mensagem de erro (classe, nível, formato). */
 function receitaDoPedido(p: CraftPedido, cls: CharClass, level: number): { ok: true; r: Receita } | { ok: false; error: string } {
+  // ferramentas e conjunto de coleta têm raridade fixa (não pedem `raridade`)
+  if (p?.tipo === "ferramenta" || p?.tipo === "oficio") {
+    const fixa = p.tipo === "ferramenta"
+      ? (typeof p.familia === "string" ? receitaFerramenta(p.familia) : null)
+      : (PECAS_SET.includes(p.peca as PecaSet) ? receitaOficio(p.peca as PecaSet, cls) : null);
+    if (!fixa) return { ok: false, error: p.tipo === "ferramenta" ? "Escolha uma ferramenta válida." : "Escolha uma peça válida." };
+    return level < fixa.minLevel ? { ok: false, error: `Requer nível ${fixa.minLevel} para craftar ${ITEMS[fixa.item].name}.` } : { ok: true, r: fixa };
+  }
   if (!isRaridadeCraft(p?.raridade)) return { ok: false, error: "Escolha uma raridade válida." };
   const raridade = p.raridade;
   let r: Receita | null = null;
@@ -60,7 +68,7 @@ export function craftItem(inv: Inventory, cls: CharClass, level: number, pedido:
   w.iron -= r.tostoes;
   w.obols -= r.obolos;
   const def = ITEMS[r.item];
-  const left = addItem(w, r.item, 1, sortearAfixos(def.kind, def.rarity, rng));
+  const left = addItem(w, r.item, 1, def.tool ? undefined : sortearAfixos(def.kind, def.rarity, rng));
   if (left > 0) return { ok: false, error: `Mochila cheia: libere um espaço para receber ${def.name}.` };
   inv.slots = w.slots;
   inv.iron = w.iron;

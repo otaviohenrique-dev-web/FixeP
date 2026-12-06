@@ -13,10 +13,10 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, GRAUS, PROFISSOES, PROFISSOES_LISTA, nivelProfissao, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
-import { cargasDe, esgotados, gastarCarga, posicoesDosNos, temFerramenta } from "../game/coleta.js";
+import { cargasDe, esgotados, faltaNivel, gastarCarga, posicoesDosNos, tempoDeColeta } from "../game/coleta.js";
 import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
 import { verifySession, type AuthUser } from "../auth.js";
 
@@ -159,7 +159,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;cx:number;cy:number;gearA:string;gearB:string}>();
   private duelSeq=0;
   private mapaCidade: MapaParseadoFrixeP | null = null;
-  private nos: [number, number, number][] = []; // onde cada nó de coleta está agora (muda no rodízio)
+  private coletaEnviado = new Map<string, string>(); // último estado de coleta enviado a cada sessão (só reenvia quando muda)
   private nosAt = 0;
   private quedas = 0; // mochilas sendo gravadas antes de caírem no chão (a sala não pode fechar no meio)
   private coletando = new Map<string, { no: number; x: number; y: number; inicio: number; fim: number }>(); // canalizações de coleta por sessão
@@ -866,22 +866,35 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private sendEstadoColeta(sid: string, p: Player) {
-    this.atualizarNos();
-    this.sendColeta(sid, { s: "estado", nos: this.nos, esgotados: esgotados(p.charId, this.zone.id) });
+    const ev = this.estadoColeta(p);
+    this.coletaEnviado.set(sid, JSON.stringify(ev));
+    this.sendColeta(sid, ev);
   }
 
-  /** Confere o rodízio uma vez por segundo; mudou algum nó de lugar, avisa todos. */
+  /** Nós como ESTE personagem os vê (lugar e quais estão sem carga). Nunca leva tempos. */
+  private estadoColeta(p: Player): ColetaEvent {
+    const mapa = this.mapaCidade;
+    if (!mapa?.nosColeta.length) return { s: "estado", nos: [], esgotados: [] };
+    return { s: "estado", nos: posicoesDosNos(mapa, this.zone.spawn, p.charId, this.zone.id), esgotados: esgotados(p.charId, this.zone.id, mapa) };
+  }
+
+  /** Uma vez por segundo: carga que voltou ou nó que mudou de lugar vira um novo estado para o dono (o cliente não conta tempo). */
   private atualizarNos() {
     if (!this.mapaCidade?.nosColeta.length || this.t < this.nosAt) return;
     this.nosAt = this.t + 1;
-    const novos = posicoesDosNos(this.mapaCidade, this.zone.spawn);
-    const mudou = this.nos.length > 0 && novos.some((n, i) => n[1] !== this.nos[i][1] || n[2] !== this.nos[i][2]);
-    this.nos = novos;
-    if (mudou) this.state.players.forEach((p, sid) => this.sendEstadoColeta(sid, p));
+    this.state.players.forEach((p, sid) => {
+      const antes = this.coletaEnviado.get(sid);
+      if (antes === undefined) return; // ainda não pediu o estado (coleta_sync)
+      const ev = this.estadoColeta(p), agora = JSON.stringify(ev);
+      if (agora === antes) return;
+      this.coletaEnviado.set(sid, agora);
+      this.sendColeta(sid, ev);
+    });
   }
 
-  private posicaoDoNo(id: number): { x: number; y: number } | null {
-    const n = this.nos.find((q) => q[0] === id);
+  private posicaoDoNo(p: Player, id: number): { x: number; y: number } | null {
+    if (!this.mapaCidade) return null;
+    const n = posicoesDosNos(this.mapaCidade, this.zone.spawn, p.charId, this.zone.id).find((q) => q[0] === id);
     return n ? { x: n[1], y: n[2] } : null;
   }
 
@@ -907,21 +920,22 @@ export class ZoneRoom extends Room<ZoneState> {
   private comecarColeta(sid: string, p: Player, noId: number) {
     const no = this.mapaCidade?.nosColeta.find((n) => n.id === noId);
     const r = no ? RECURSOS_COLETA[no.recursoId] : undefined;
-    this.atualizarNos();
-    const pos = this.posicaoDoNo(noId);
+    const pos = this.posicaoDoNo(p, noId);
     if (!no || !r || !pos) return;
     if (p.trading || p.marketBusy) return this.notify(sid, "Termine a negociação antes de coletar.");
-    if (nivelProfissao(p.profXp[r.profissao] ?? 0) < GRAUS[r.tier].nivelNecessario) {
-      const n = GRAUS[r.tier].nivelNecessario;
-      return this.notify(sid, `${r.nome} (${GRAUS[r.tier].nome}) exige ${PROFISSOES[r.profissao].nome} nível ${n}: ${tituloProfissao(r.profissao, n)}.`);
-    }
+    const travado = faltaNivel(p.profXp, r);
+    if (travado) return this.notify(sid, travado);
     if (dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.notify(sid, "Chegue mais perto do recurso.");
-    if (!temFerramenta(p.inv, r)) return this.notify(sid, `Você precisa de uma ferramenta: ${ITEMS[TOOL_IDS.find((t) => ITEMS[t].tool?.tipo === r.ferramentaNecessaria)!].name} (o comerciante de Brasalume vende).`);
-    if (cargasDe(p.charId, `${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado, volte daqui a pouco.`);
+    const ms = tempoDeColeta(p.inv, r);
+    if (ms === null) {
+      const minimo = Math.max(1, r.tier - 1) as Grau;
+      return this.notify(sid, `Você precisa de uma ferramenta de grau ${GRAUS[minimo].nome} ou melhor: ${ITEMS[ferramentaId(r.ferramentaNecessaria, minimo)].name} (a Ferreira de Brasalume fabrica).`);
+    }
+    if (cargasDe(p.charId, `${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado.`);
     if (this.coletando.get(sid)?.no === noId) return;
     p.tx = p.x; p.ty = p.y;
-    this.coletando.set(sid, { no: noId, x: p.x, y: p.y, inicio: this.t, fim: this.t + r.tempoColetaMs / 1000 });
-    this.sendColeta(sid, { s: "inicio", id: noId, ms: r.tempoColetaMs });
+    this.coletando.set(sid, { no: noId, x: p.x, y: p.y, inicio: this.t, fim: this.t + ms / 1000 });
+    this.sendColeta(sid, { s: "inicio", id: noId, ms });
   }
 
   private pararColeta(sid: string) {
@@ -937,13 +951,13 @@ export class ZoneRoom extends Room<ZoneState> {
     const no = this.mapaCidade!.nosColeta.find((n) => n.id === c.no)!;
     const r = RECURSOS_COLETA[no.recursoId];
     const chave = `${this.zone.id}:${no.id}`;
-    const pos = this.posicaoDoNo(no.id);
+    const pos = this.posicaoDoNo(p, no.id);
     if (!pos || dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.pararColeta(sid); // o nó mudou de lugar
-    if (!temFerramenta(p.inv, r) || cargasDe(p.charId, chave, r) <= 0) return this.pararColeta(sid);
+    if (tempoDeColeta(p.inv, r) === null || cargasDe(p.charId, chave, r) <= 0) return this.pararColeta(sid);
     const qtd = r.quantidadeMin + Math.floor(Math.random() * (r.quantidadeMax - r.quantidadeMin + 1));
     const ganhou = qtd - addItem(p.inv, r.itemDropId, qtd);
     if (ganhou <= 0) { this.notify(sid, "Mochila cheia."); return this.pararColeta(sid); }
-    const sobra = gastarCarga(p.charId, chave, r);
+    const sobra = gastarCarga(p.charId, chave, r, this.mapaCidade!.nosColeta.indexOf(no));
     this.clients.getById(sid)?.send(Evt.Loot, { id: r.itemDropId, qty: ganhou });
     p.invDirty = true;
     this.sendInv(sid, p);
@@ -1429,7 +1443,7 @@ export class ZoneRoom extends Room<ZoneState> {
       i.iron = 50000; i.obols = 2;
       for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
       addItem(i, "pocao_de_vida", 5);
-      if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta
+      if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS.filter((t) => ITEMS[t].tool!.tier === 1)) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta de grau 1
       if (process.env.CRAFT_TEST === "1") for (const m of ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"]) for (let k = 0; k < 2; k++) addItem(i, m, 50); // CRAFT_TEST=1 (só testes): ingredientes para o craft
       pl.invDirty = true;
     }
@@ -1484,6 +1498,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.buckets.delete(client.sessionId);
     this.chatAt.delete(client.sessionId);
     this.coletando.delete(client.sessionId);
+    this.coletaEnviado.delete(client.sessionId);
     const uid = this.userIds.get(client.sessionId);
     if (uid && active.get(uid)?.sid === client.sessionId) active.delete(uid);
     this.userIds.delete(client.sessionId);

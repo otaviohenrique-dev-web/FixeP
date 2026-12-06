@@ -65,6 +65,11 @@ if (ZONA === 7) {
   B.r.send("party_leave", {});
   await until(() => !B.me().party, 4000);
 }
+// trava de nível: conta nova não coleta o grau da zona (mesmo com as ferramentas do kit de teste)
+const grau = ZONA === 7 ? { no: 4, nivel: 2 } : { no: 4, nivel: 3 };
+A.ev.notice.length = 0;
+A.r.send("coletar", { id: grau.no });
+check(`conta nova não coleta grau ${grau.nivel} nesta zona`, await until(() => A.ev.notice.some((t) => t.includes(`nível ${grau.nivel}`)), 3000), A.ev.notice.join(" | "));
 check("PvP: há dano entre os dois", (await golpeia(A, B, 1)) > 0);
 if (ZONA === 7) {
   B.r.send("pvp", { on: false });

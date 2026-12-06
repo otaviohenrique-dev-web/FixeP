@@ -16,7 +16,7 @@ export interface DefinicaoGrau {
   nivelNecessario: Grau; // nível da profissão que libera o grau
   tempoColetaMs: number;
   cargas: number;
-  respawnSegundos: number;
+  recargaTotalSegundos: number; // de zero cargas até o máximo; cada carga volta sozinha a cada total / cargas
   quantidadeMin: number;
   quantidadeMax: number;
   xp: number; // por carga coletada
@@ -24,9 +24,9 @@ export interface DefinicaoGrau {
 
 /** Os graus (e tudo o que muda com eles) ficam só aqui: mudar a raridade da coleta é mexer nesta tabela. */
 export const GRAUS: Record<Grau, DefinicaoGrau> = {
-  1: { grau: 1, nome: "Profano", raridade: "common", cor: "#f2f2f2", nivelNecessario: 1, tempoColetaMs: 3000, cargas: 3, respawnSegundos: 60, quantidadeMin: 1, quantidadeMax: 3, xp: 10 },
-  2: { grau: 2, nome: "Amaldiçoado", raridade: "rare", cor: "#2f8bff", nivelNecessario: 2, tempoColetaMs: 4500, cargas: 2, respawnSegundos: 180, quantidadeMin: 1, quantidadeMax: 2, xp: 30 },
-  3: { grau: 3, nome: "Abissal", raridade: "legendary", cor: "#ff9d2e", nivelNecessario: 3, tempoColetaMs: 7000, cargas: 1, respawnSegundos: 600, quantidadeMin: 1, quantidadeMax: 1, xp: 80 },
+  1: { grau: 1, nome: "Profano", raridade: "common", cor: "#f2f2f2", nivelNecessario: 1, tempoColetaMs: 3000, cargas: 3, recargaTotalSegundos: 300, quantidadeMin: 1, quantidadeMax: 3, xp: 10 },
+  2: { grau: 2, nome: "Amaldiçoado", raridade: "rare", cor: "#2f8bff", nivelNecessario: 2, tempoColetaMs: 4500, cargas: 2, recargaTotalSegundos: 600, quantidadeMin: 1, quantidadeMax: 2, xp: 30 },
+  3: { grau: 3, nome: "Abissal", raridade: "legendary", cor: "#ff9d2e", nivelNecessario: 3, tempoColetaMs: 7000, cargas: 1, recargaTotalSegundos: 900, quantidadeMin: 1, quantidadeMax: 1, xp: 80 },
 };
 export const GRAUS_LISTA: readonly DefinicaoGrau[] = Object.values(GRAUS);
 
@@ -34,6 +34,9 @@ export const GRAUS_LISTA: readonly DefinicaoGrau[] = Object.values(GRAUS);
 export const PROFISSAO_XP_NIVEL: readonly number[] = [0, 300, 1800];
 export const PROFISSAO_NIVEL_MAX = PROFISSAO_XP_NIVEL.length;
 export const PROFISSAO_XP_MAX = PROFISSAO_XP_NIVEL[PROFISSAO_NIVEL_MAX - 1];
+
+/** Recursos de mãos vazias (categoria inicial): sem ferramenta, na zona azul, exigem só o nível 1. São os ingredientes das ferramentas de grau 1. */
+export const COLETA_MAO = { nome: "À mão", cor: "#d9cba8", tempoColetaMs: 2500, cargas: 3, recargaTotalSegundos: 180, quantidadeMin: 1, quantidadeMax: 2, xp: 5 } as const;
 
 export type ProfissaoId = "mineracao" | "herborismo" | "esfolamento" | "lenhador";
 
@@ -53,6 +56,7 @@ export interface DefinicaoProfissao {
   titulos: readonly [string, string, string]; // um por nível
   ferramenta: TipoFerramenta;
   materiais: readonly DefinicaoMaterial[];
+  aMao: DefinicaoMaterial; // o recurso que se pega sem ferramenta (fora da lista dos graus)
 }
 
 const m = (grau: Grau, recursoId: string, nome: string, no: string, cor: string): DefinicaoMaterial => ({ grau, recursoId, itemId: `mat_${recursoId}`, nome, no, cor });
@@ -61,6 +65,7 @@ export const PROFISSOES: Record<ProfissaoId, DefinicaoProfissao> = {
   mineracao: {
     id: "mineracao", area: "Mineração e Escavação", nome: "Escavador de Abismos", ferramenta: "picareta",
     titulos: ["Quebra-Pedras", "Garimpeiro das Sombras", "Mestre do Subsolo"],
+    aMao: m(1, "pedra_solta", "Pedra Lascada", "Pedras Soltas", "#a8a29a"),
     materiais: [
       m(1, "ferro_bruto", "Ferro Bruto", "Veio de Ferro Bruto", "#c07a4a"),
       m(1, "pedra_negra", "Pedra Negra", "Rocha Negra", "#3b3844"),
@@ -73,6 +78,7 @@ export const PROFISSOES: Record<ProfissaoId, DefinicaoProfissao> = {
   herborismo: {
     id: "herborismo", area: "Herborismo e Botânica", nome: "Colhedor de Pragas", ferramenta: "foice",
     titulos: ["Catador de Raízes", "Ervanário Maldito", "Senhor da Flora Pútrida"],
+    aMao: m(1, "fibra_silvestre", "Fibra Áspera", "Fibras Silvestres", "#b9a566"),
     materiais: [
       m(1, "musgo_cinzento", "Musgo Cinzento", "Moita de Musgo Cinzento", "#8d9a8a"),
       m(1, "erva_cicuta", "Erva-Cicuta", "Touceira de Cicuta", "#6f9a3a"),
@@ -85,6 +91,7 @@ export const PROFISSOES: Record<ProfissaoId, DefinicaoProfissao> = {
   esfolamento: {
     id: "esfolamento", area: "Esfolamento e Caça", nome: "Esfolador de Aberrações", ferramenta: "faca_esfola",
     titulos: ["Retalhador", "Esfolador de Feras", "Açougueiro de Pesadelos"],
+    aMao: m(1, "resto_carcaca", "Tendão Roído", "Restos de Carcaça", "#9a5a50"),
     materiais: [
       m(1, "couro_rasgado", "Couro Rasgado", "Carcaça Rasgada", "#8a5a3c"),
       m(1, "osso_fendido", "Osso Fendido", "Ossada Fendida", "#d8cfb4"),
@@ -97,6 +104,7 @@ export const PROFISSOES: Record<ProfissaoId, DefinicaoProfissao> = {
   lenhador: {
     id: "lenhador", area: "Extração de Madeira", nome: "Lenhador de Bosques Mortos", ferramenta: "machado",
     titulos: ["Cortador de Galhos", "Lenhador Sombrio", "Carrasco das Florestas"],
+    aMao: m(1, "galho_caido", "Galho Ressequido", "Galhos Caídos", "#8a6a48"),
     materiais: [
       m(1, "madeira_podre", "Madeira Podre", "Toco Apodrecido", "#6f6a3e"),
       m(1, "tronco_cinzento", "Tronco Cinzento", "Árvore Cinzenta", "#8b8780"),

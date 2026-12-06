@@ -1,5 +1,5 @@
 import type { TipoFerramenta } from "./coleta";
-import { GRAUS, PROFISSOES_LISTA } from "./profissoes";
+import { GRAUS, type Grau, PROFISSOES_LISTA } from "./profissoes";
 import type { ActionDef, ActionId, CharClass } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
@@ -164,16 +164,25 @@ add({ id: "mat_essencia_arcana", name: "Essência Arcana", kind: "material", rar
 add({ id: "minerio_cobre", name: "Minério de Cobre", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Tirado dos veios de cobre da Orla de Cinzas." });
 add({ id: "tora_pinheiro", name: "Tora de Pinheiro", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Madeira comum, cortada de pinheiros jovens." });
 add({ id: "folha_sangue", name: "Folha de Sangue-folha", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Folha rubra usada por boticários." });
-export const TOOL_IDS = ["ferr_picareta_t1", "ferr_machado_t1", "ferr_foice_t1", "ferr_faca_esfola_t1"] as const;
-const ferramenta = (id: string, name: string, tipo: TipoFerramenta, desc: string) => add({ id, name, kind: "material", rarity: "common", minLevel: 1, stack: 1, tool: { tipo, tier: 1 }, desc: `${desc} Basta levar na mochila.` });
-ferramenta("ferr_picareta_t1", "Picareta de Ferro", "picareta", "Extrai pedras e minérios.");
-ferramenta("ferr_machado_t1", "Machado de Lenhador", "machado", "Derruba árvores.");
-ferramenta("ferr_foice_t1", "Foice Curta", "foice", "Colhe ervas e fibras.");
-ferramenta("ferr_faca_esfola_t1", "Faca de Esfola", "faca_esfola", "Esfola carcaças.");
+// Ferramentas em 3 graus (ids ferr_<tipo>_t<grau>; as já salvas em mochilas são as de grau 1). São feitas na Ferreira.
+const FERRAMENTAS: Record<TipoFerramenta, { desc: string; nomes: readonly [string, string, string] }> = {
+  picareta: { desc: "Extrai pedras e minérios.", nomes: ["Picareta de Ferro", "Picareta de Prata Pálida", "Picareta do Eclipse"] },
+  machado: { desc: "Derruba árvores.", nomes: ["Machado de Lenhador", "Machado de Sangue", "Machado da Árvore-Forca"] },
+  foice: { desc: "Colhe ervas e fibras.", nomes: ["Foice Curta", "Foice de Prata Pálida", "Foice do Vazio"] },
+  faca_esfola: { desc: "Esfola carcaças.", nomes: ["Faca de Esfola", "Faca de Obsidiana", "Faca de Demônio"] },
+};
+export const ferramentaId = (tipo: TipoFerramenta, grau: Grau): string => `ferr_${tipo}_t${grau}`;
+export const TOOL_IDS: readonly string[] = (Object.keys(FERRAMENTAS) as TipoFerramenta[]).flatMap((tipo) => FERRAMENTAS[tipo].nomes.map((name, i) => {
+  const grau = (i + 1) as Grau, id = ferramentaId(tipo, grau);
+  add({ id, name, kind: "material", rarity: GRAUS[grau].raridade, minLevel: 1, stack: 1, tool: { tipo, tier: grau }, desc: `${FERRAMENTAS[tipo].desc} Ferramenta de grau ${GRAUS[grau].nome}. Basta levar na mochila.` });
+  return id;
+}));
 // materiais das profissões (profissoes.ts); o Ferro Bruto já existe acima e é reaproveitado
 const USO_MATERIAL = { mineracao: "construções", herborismo: "roupas", esfolamento: "roupas", lenhador: "armas" } as const;
-for (const p of PROFISSOES_LISTA) for (const mat of p.materiais) {
-  if (!ITEMS[mat.itemId]) add({ id: mat.itemId, name: mat.nome, kind: "material", rarity: GRAUS[mat.grau].raridade, minLevel: 1, stack: 99, desc: `Material ${GRAUS[mat.grau].nome} de ${p.area}. Ingrediente de ${USO_MATERIAL[p.id]}.` });
+for (const p of PROFISSOES_LISTA) for (const mat of [p.aMao, ...p.materiais]) {
+  const origem = mat === p.aMao ? "recolhido à mão" : GRAUS[mat.grau].nome;
+  const uso = mat === p.aMao ? "ferramentas" : USO_MATERIAL[p.id];
+  if (!ITEMS[mat.itemId]) add({ id: mat.itemId, name: mat.nome, kind: "material", rarity: GRAUS[mat.grau].raridade, minLevel: 1, stack: 99, desc: `Material ${origem} de ${p.area}. Ingrediente de ${uso}.` });
 }
 
 // ------------------------------------------------------------ itens antigos (migração)

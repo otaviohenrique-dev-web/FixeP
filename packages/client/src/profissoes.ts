@@ -1,4 +1,4 @@
-import { GRAUS, GRAUS_LISTA, ITEMS, PROFISSOES, PROFISSOES_LISTA, PROFISSAO_NIVEL_MAX, PROFISSAO_XP_NIVEL, nivelProfissao, tituloProfissao, type ProfissoesEvent, type XpProfissoes } from "@frixep/shared";
+import { GRAUS, COLETA_MAO, GRAUS_LISTA, ITEMS, PROFISSOES, PROFISSOES_LISTA, PROFISSAO_NIVEL_MAX, PROFISSAO_XP_NIVEL, nivelProfissao, tituloProfissao, type ProfissoesEvent, type XpProfissoes } from "@frixep/shared";
 import { isTypingTarget } from "./keys";
 
 /**
@@ -84,6 +84,14 @@ export function mountProfissoes(aoSubir?: () => void): ProfissoesUi {
       fill.style.width = `${max ? 100 : Math.round(((v - de) / (ate - de)) * 100)}%`;
       bar.append(fill);
       blk.append(bar, el("p", "pf-xp", max ? `${v} XP · nível máximo` : `${v} / ${ate} XP para o nível ${n + 1} (${tituloProfissao(p.id, n + 1)})`));
+      const mao = el("div", "pf-g");
+      const maoNome = el("b", "", COLETA_MAO.nome);
+      maoNome.style.color = COLETA_MAO.cor;
+      const maoImg = el("img");
+      maoImg.src = `/assets/items/item_${p.aMao.itemId}.png`;
+      maoImg.alt = "";
+      mao.append(maoNome, maoImg, el("span", "", `${p.aMao.nome} (sem ferramenta)`));
+      blk.append(mao);
       for (const g of GRAUS_LISTA) {
         const livre = n >= g.nivelNecessario;
         const row = el("div", "pf-g" + (livre ? "" : " travado"));

@@ -54,7 +54,7 @@ console.log("\n== Compra ==");
   const id = shopStock("warrior").find((x) => x === "espada_1m_common")!;
   const p = buyPrice(id);
   // o dev mudou a regra: o comerciante NÃO vende mais verde (incomum); só comum e poção. Verdes saem de drop, quest e craft.
-  check("o comerciante vende poção e equipamento só COMUM, da classe do jogador", shopStock("mage")[0] === "pocao_de_vida" && shopStock("mage").slice(1).every((x) => (ITEMS[x].cls === "mage" || !!ITEMS[x].tool) && ITEMS[x].rarity === "common") && shopStock("mage").length > 3);
+  check("o comerciante vende poção e equipamento só COMUM, da classe do jogador", shopStock("mage")[0] === "pocao_de_vida" && shopStock("mage").slice(1).every((x) => ITEMS[x].cls === "mage" && ITEMS[x].rarity === "common") && shopStock("mage").length > 3);
   check("nenhum item verde (incomum) ou acima aparece na loja de nenhuma classe", (["warrior", "archer", "cleric", "mage"] as const).every((c) => shopStock(c).every((x) => x === "pocao_de_vida" || ITEMS[x].rarity === "common")));
   check("o verde do guerreiro (espada de uma mão incomum) não está à venda nem se compra", !shopStock("warrior").includes("espada_1m_uncommon") && !buyItem(i, "warrior", "espada_1m_uncommon", 1).ok);
   const r = buyItem(i, "warrior", id, 1);

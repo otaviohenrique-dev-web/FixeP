@@ -1,37 +1,68 @@
-// Cargas e retorno dos nós de coleta. Na Zona 1 cada personagem tem os seus próprios nós (ninguém rouba o recurso do outro).
-import { ITEMS, COLETA_ROTACAO_S, isTileBloqueado, type MapaParseadoFrixeP, type DefinicaoRecurso } from "@frixep/shared";
+// Cargas, recarga e lugar dos nós de coleta. TUDO é por personagem: cada um tem as suas cargas e as suas posições,
+// então o nó que um jogador esgota (e que por isso muda de lugar) continua onde estava para os outros.
+// Fica em memória: sobrevive à troca de zona e zera quando o servidor reinicia.
+import { ITEMS, COLETA_ROTACAO_S, GRAUS, PROFISSOES, RECURSOS_COLETA, isTileBloqueado, nivelProfissao, tempoComFerramenta, tituloProfissao, type XpProfissoes, type MapaParseadoFrixeP, type DefinicaoRecurso, type TipoFerramenta } from "@frixep/shared";
 import type { Inventory } from "./inventory.js";
 
-type Estado = { cargas: number; voltaEm: number };
-const estados = new Map<string, Map<string, Estado>>(); // personagem -> "zona:nó" -> estado (sobrevive à troca de zona; zera ao reiniciar o servidor)
+/** `marco`: início da recarga da próxima carga. `geracao`: quantas vezes o nó já mudou de lugar. `mudaEm`: virada marcada (0 = nenhuma). */
+type Estado = { cargas: number; marco: number; geracao: number; mudaEm: number };
+const estados = new Map<string, Map<string, Estado>>(); // personagem -> "zona:nó" -> estado
 
-export function temFerramenta(inv: Inventory, r: DefinicaoRecurso): boolean {
-  return inv.slots.some((s) => { const t = s ? ITEMS[s.id]?.tool : undefined; return !!t && t.tipo === r.ferramentaNecessaria && t.tier >= r.tierMinimoFerramenta; });
+/** Trava de nível: recurso de grau N exige a profissão no nível N, seja qual for a zona ou a ferramenta. Devolve o aviso, ou null se liberado. */
+export function faltaNivel(xp: XpProfissoes, r: DefinicaoRecurso): string | null {
+  const n = GRAUS[r.tier].nivelNecessario;
+  if (nivelProfissao(xp[r.profissao] ?? 0) >= n) return null;
+  return `${r.nome} (${GRAUS[r.tier].nome}) exige ${PROFISSOES[r.profissao].nome} nível ${n}: ${tituloProfissao(r.profissao, n)}.`;
+}
+
+/** Grau da melhor ferramenta deste tipo na mochila (0 = nenhuma). */
+export function grauFerramenta(inv: Inventory, tipo: TipoFerramenta): number {
+  return inv.slots.reduce((g, s) => { const t = s ? ITEMS[s.id]?.tool : undefined; return t?.tipo === tipo ? Math.max(g, t.tier) : g; }, 0);
+}
+/** Tempo de canalização para este inventário; null = falta ferramenta (ou ela está dois graus abaixo). */
+export const tempoDeColeta = (inv: Inventory, r: DefinicaoRecurso): number | null => tempoComFerramenta(r, grauFerramenta(inv, r.ferramentaNecessaria));
+
+const rotacaoPadrao = () => Number(process.env.COLETA_ROTACAO_S) || COLETA_ROTACAO_S;
+/** Primeira virada do rodízio depois de `agora` para o nó de índice `i` no mapa. */
+export function proximaVirada(i: number, agora: number, rotacaoS = rotacaoPadrao()): number {
+  const desloc = (i % 3) * (rotacaoS / 3);
+  return ((Math.floor((agora / 1000 + desloc) / rotacaoS) + 1) * rotacaoS - desloc) * 1000;
+}
+
+/** Aplica o que o tempo fez: devolve as cargas que voltaram (uma por intervalo) e faz a mudança de lugar marcada. */
+function atualizar(e: Estado, r: DefinicaoRecurso, agora: number): Estado {
+  const intervalo = (r.recargaTotalSegundos * 1000) / r.cargasMaximas;
+  if (e.cargas < r.cargasMaximas) {
+    const voltaram = Math.max(0, Math.floor((agora - e.marco) / intervalo));
+    e.cargas = Math.min(r.cargasMaximas, e.cargas + voltaram);
+    e.marco += voltaram * intervalo;
+  }
+  if (e.mudaEm && agora >= e.mudaEm) { e.geracao++; e.mudaEm = 0; }
+  return e;
 }
 
 export function cargasDe(char: string, no: string, r: DefinicaoRecurso, agora = Date.now()): number {
   const e = estados.get(char)?.get(no);
-  if (!e || (e.cargas <= 0 && agora >= e.voltaEm)) return r.cargasMaximas;
+  return e ? atualizar(e, r, agora).cargas : r.cargasMaximas;
+}
+
+/** Gasta uma carga; devolve quantas sobraram. Esgotou: marca a mudança de lugar para a próxima virada do rodízio. */
+export function gastarCarga(char: string, no: string, r: DefinicaoRecurso, indice: number, agora = Date.now(), rotacaoS = rotacaoPadrao()): number {
+  let m = estados.get(char);
+  if (!m) estados.set(char, (m = new Map()));
+  let e = m.get(no);
+  if (!e) m.set(no, (e = { cargas: r.cargasMaximas, marco: agora, geracao: 0, mudaEm: 0 }));
+  atualizar(e, r, agora);
+  if (e.cargas <= 0) return 0;
+  if (e.cargas === r.cargasMaximas) e.marco = agora; // estava cheio: a recarga começa agora (parcial: o relógio que já corria continua)
+  e.cargas--;
+  if (!e.cargas && !e.mudaEm) e.mudaEm = proximaVirada(indice, agora, rotacaoS);
   return e.cargas;
 }
 
-/** Gasta uma carga; devolve quantas sobraram. Zerou: o nó volta cheio depois do tempo de retorno. */
-export function gastarCarga(char: string, no: string, r: DefinicaoRecurso, agora = Date.now()): number {
-  const sobra = Math.max(0, cargasDe(char, no, r, agora) - 1);
-  let m = estados.get(char);
-  if (!m) estados.set(char, (m = new Map()));
-  m.set(no, { cargas: sobra, voltaEm: sobra ? 0 : agora + r.respawnSegundos * 1000 });
-  return sobra;
-}
-
-/** Nós esgotados deste personagem nesta zona: [id, segundos para voltar]. */
-export function esgotados(char: string, zona: number, agora = Date.now()): [number, number][] {
-  const out: [number, number][] = [];
-  for (const [chave, e] of estados.get(char) ?? []) {
-    const [z, id] = chave.split(":").map(Number);
-    if (z === zona && e.cargas <= 0 && e.voltaEm > agora) out.push([id, Math.ceil((e.voltaEm - agora) / 1000)]);
-  }
-  return out;
+/** Nós sem nenhuma carga para este personagem nesta zona (só os ids: o tempo de volta não sai do servidor). */
+export function esgotados(char: string, zona: number, mapa: MapaParseadoFrixeP, agora = Date.now()): number[] {
+  return mapa.nosColeta.filter((n) => { const r = RECURSOS_COLETA[n.recursoId]; return r && cargasDe(char, `${zona}:${n.id}`, r, agora) <= 0; }).map((n) => n.id);
 }
 
 // ---------------------------------------------------------------- rodízio de lugares
@@ -59,14 +90,19 @@ function pontosLivres(mapa: MapaParseadoFrixeP, entrada: { x: number; y: number 
   return out;
 }
 
-/** Onde cada nó está agora: [id, x, y]. Cada nó tem a sua fatia dos pontos (nunca dois no mesmo lugar) e sorteia um deles a cada rodízio. */
-export function posicoesDosNos(mapa: MapaParseadoFrixeP, entrada: { x: number; y: number }, agora = Date.now(), rotacaoS = Number(process.env.COLETA_ROTACAO_S) || COLETA_ROTACAO_S): [number, number, number][] {
+/**
+ * Onde cada nó está agora para este personagem: [id, x, y]. Cada nó tem a sua fatia dos pontos (nunca dois no mesmo lugar);
+ * o lugar só depende de quantas vezes o personagem já o fez mudar, e cada mudança cai num ponto diferente do anterior.
+ */
+export function posicoesDosNos(mapa: MapaParseadoFrixeP, entrada: { x: number; y: number }, char: string, zona: number, agora = Date.now()): [number, number, number][] {
   const livres = pontosLivres(mapa, entrada), n = mapa.nosColeta.length;
+  const fatia = Math.floor(livres.length / n);
   return mapa.nosColeta.map((no, i) => {
-    const vez = Math.floor((agora / 1000 + (i % 3) * (rotacaoS / 3)) / rotacaoS);
-    const fatia = Math.floor(livres.length / n);
     if (!fatia) return [no.id, no.tileX, no.tileY];
-    const [x, y] = livres[i + n * (sorte(i, vez) % fatia)];
+    const e = estados.get(char)?.get(`${zona}:${no.id}`), r = RECURSOS_COLETA[no.recursoId];
+    const geracao = e && r ? atualizar(e, r, agora).geracao : 0;
+    const passo = fatia > 1 ? 1 + (sorte(i, 1) % (fatia - 1)) : 0;
+    const [x, y] = livres[i + n * ((sorte(i, 0) + geracao * passo) % fatia)];
     return [no.id, x, y];
   });
 }

@@ -72,6 +72,13 @@ check("arma comum sai na mochila", slotOf(A.st.snap, "espada_1m_common") >= 0, l
 check("gasta 3 Ferro, 2 Couro, 2 Essência e 40 Tostões", count(A.st.snap, "mat_ferro_bruto") === 97 && count(A.st.snap, "mat_couro_curtido") === 98 && count(A.st.snap, "mat_essencia_arcana") === 98 && A.st.snap.iron === 50000 - 40, `${count(A.st.snap, "mat_ferro_bruto")}/${count(A.st.snap, "mat_couro_curtido")}/${count(A.st.snap, "mat_essencia_arcana")} iron ${A.st.snap.iron}`);
 check("a mensagem de sucesso diz o que foi gasto", /Craftado/.test(lastNotice(A)), lastNotice(A));
 
+await after(A, () => A.room.send("craft", { npc: SMITH.npc, tipo: "ferramenta", familia: "ferr_picareta_t1" }));
+check("ferramenta sem os materiais coletados: recusa e nada é gasto", /Faltam/.test(lastNotice(A)) && slotOf(A.st.snap, "ferr_picareta_t1") < 0 && A.st.snap.iron === 50000 - 40, lastNotice(A));
+await goto(A, MERCHANT.x, MERCHANT.y);
+await after(A, () => A.room.send("shop_buy", { npc: MERCHANT.npc, id: "ferr_picareta_t1", qty: 1 }));
+check("o comerciante não vende ferramenta", /não vende/i.test(lastNotice(A)) && slotOf(A.st.snap, "ferr_picareta_t1") < 0, lastNotice(A));
+await goto(A, SMITH.x, SMITH.y);
+
 console.log("\n== 4. Óbolos de Sangue: épico+ pede Óbolo (e só via craft)");
 await after(A, () => A.room.send("craft", { npc: SMITH.npc, tipo: "arma", familia: "espada_1m", raridade: "mythic" }));
 check("mítico com 2 Óbolos (pede 8): recusa, nada gasto", /Óbolos/.test(lastNotice(A)) && A.st.snap.obols === 2 && count(A.st.snap, "mat_ferro_bruto") === 97, lastNotice(A));

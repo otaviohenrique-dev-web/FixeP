@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { COLETA_ALCANCE, GRAUS, Msg, PROFISSOES_LISTA, RECURSOS_COLETA, tituloProfissao, type ColetaEvent, type Grau, type ProfissaoId } from "@frixep/shared";
+import { COLETA_ALCANCE, COLETA_MAO, GRAUS, Msg, PROFISSOES_LISTA, RECURSOS_COLETA, tituloProfissao, type ColetaEvent, type Grau, type ProfissaoId } from "@frixep/shared";
 import { canvasTex, groundShadow, poly, type Ctx } from "./townart";
 
 /** Nós de coleta de uma zona .tmj: desenho, clique, nós esgotados e barra de canalização. Quem decide tudo é o servidor. */
@@ -34,6 +34,20 @@ const FORMA: Record<ProfissaoId, (c: Ctx, cor: string) => void> = {
     poly(c, [[27, 49], [38, 46], [38, 51], [27, 54]], tom(cor, 1.7));
   },
 };
+/** Recursos de mãos vazias: pequenos montes soltos no chão. */
+const FORMA_MAO: Record<ProfissaoId, (c: Ctx, cor: string) => void> = {
+  mineracao: (c, cor) => { for (const [x, y, r] of [[22, 52, 7], [37, 55, 6], [34, 45, 5], [47, 50, 4]]) poly(c, [[x - r, y], [x - r / 2, y - r], [x + r / 2, y - r * 0.8], [x + r, y], [x + r / 3, y + r / 2], [x - r / 2, y + r / 2]], cor, O, 1.5); },
+  herborismo: (c, cor) => { for (const [x, y] of [[18, 38], [27, 33], [36, 36], [45, 40]]) poly(c, [[31, 57], [x - 2, y + 4], [x, y], [34, 57]], cor, O, 1); },
+  esfolamento: (c, cor) => {
+    poly(c, [[16, 52], [28, 45], [42, 48], [46, 55], [30, 58], [18, 57]], cor, O, 1.5);
+    poly(c, [[20, 46], [23, 43], [45, 57], [42, 59]], "#e4dcc4", O, 1);
+  },
+  lenhador: (c, cor) => {
+    poly(c, [[12, 52], [48, 42], [50, 46], [14, 57]], cor, O, 1.5);
+    poly(c, [[20, 42], [46, 56], [43, 59], [18, 46]], cor, O, 1.5);
+    poly(c, [[30, 49], [33, 38], [36, 39], [34, 50]], cor, O, 1.5);
+  },
+};
 function desenhar(c: Ctx, prof: ProfissaoId, cor: string, grau: Grau) {
   groundShadow(c, 32, 55, 22, 7, 0.35);
   if (grau > 1) { c.fillStyle = GRAUS[grau].cor + "55"; c.beginPath(); c.ellipse(32, 55, 27, 8, 0, 0, Math.PI * 2); c.fill(); }
@@ -41,7 +55,10 @@ function desenhar(c: Ctx, prof: ProfissaoId, cor: string, grau: Grau) {
   if (grau > 1) for (const [x, y] of grau === 3 ? [[10, 24], [52, 18], [44, 8], [14, 44]] : [[11, 26], [52, 22]]) poly(c, [[x, y - 4], [x + 2, y], [x, y + 4], [x - 2, y]], GRAUS[grau].cor);
 }
 const ARTE: Record<string, (c: Ctx) => void> = Object.fromEntries(
-  PROFISSOES_LISTA.flatMap((p) => p.materiais.map((m): [string, (c: Ctx) => void] => [m.recursoId, (c) => desenhar(c, p.id, m.cor, m.grau)])),
+  PROFISSOES_LISTA.flatMap((p): [string, (c: Ctx) => void][] => [
+    ...p.materiais.map((m): [string, (c: Ctx) => void] => [m.recursoId, (c) => desenhar(c, p.id, m.cor, m.grau)]),
+    [p.aMao.recursoId, (c) => { groundShadow(c, 32, 55, 19, 6, 0.3); FORMA_MAO[p.id](c, p.aMao.cor); }],
+  ]),
 );
 
 export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x: number, y: number) => { sx: number; sy: number }, send: Send, nivelDe: (id: ProfissaoId) => number) {
@@ -50,8 +67,7 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
     canvasTex(scene, key, 64, 64, ARTE[n.recursoId]);
     const p = toScreen(n.tileX, n.tileY);
     const img = scene.add.image(p.sx, p.sy, key).setOrigin(0.5, 54 / 64).setDepth(p.sy).setVisible(false); // aparece quando o servidor disser onde está
-    const timer = scene.add.text(p.sx, p.sy + 8, "", { fontFamily: "Cinzel, Georgia, serif", fontSize: "13px", fontStyle: "bold", color: "#ffd98a", stroke: "#111018", strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(1e5 - 1).setVisible(false);
-    return { ...n, sx: p.sx, sy: p.sy, img, timer, volta: 0 };
+    return { ...n, sx: p.sx, sy: p.sy, img, vazio: false };
   });
   const label = scene.add.text(0, 0, "", { fontFamily: "Cinzel, Georgia, serif", fontSize: "12px", color: "#f4ecd2", stroke: "#111018", strokeThickness: 3, align: "center" }).setOrigin(0.5, 0).setDepth(1e5);
   const bar = scene.add.graphics().setDepth(1e5 + 1);
@@ -70,9 +86,8 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
           const p = toScreen(x, y);
           Object.assign(n, { tileX: x, tileY: y, sx: p.sx, sy: p.sy });
           n.img.setPosition(p.sx, p.sy).setDepth(p.sy).setVisible(true);
-          n.timer.setPosition(p.sx, p.sy + 8);
         }
-        for (const n of list) { const e = ev.esgotados.find(([id]) => id === n.id); n.volta = e ? now + e[1] * 1000 : 0; }
+        for (const n of list) n.vazio = ev.esgotados.includes(n.id);
       }
     },
     /** Clique no mundo: se acertou um nó, coleta (ou manda andar até ele). Devolve o destino da caminhada, "perto" ou null (não era um nó). */
@@ -90,10 +105,7 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
       now = time;
       let perto: (typeof list)[number] | undefined, best = 3;
       for (const n of list) {
-        const falta = Math.ceil((n.volta - time) / 1000);
-        n.img.setAlpha(falta > 0 ? 0.3 : 1);
-        n.timer.setVisible(falta > 0 && n.img.visible); // contagem regressiva sempre à vista sobre o nó esgotado
-        if (falta > 0) n.timer.setText(`${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, "0")}`);
+        n.img.setAlpha(n.vazio ? 0.3 : 1); // sem carga: esmaecido (nenhum tempo de volta é mostrado)
         const d = me && n.img.visible ? Math.hypot(me.x - n.tileX, me.y - n.tileY) : 99;
         if (d < best) { best = d; perto = n; }
       }
@@ -105,7 +117,8 @@ export function createGathering(scene: Phaser.Scene, nos: NoMapa[], toScreen: (x
       if (perto) {
         const r = RECURSOS_COLETA[perto.recursoId];
         const falta = nivelDe(r.profissao) < r.tier;
-        label.setColor(GRAUS[r.tier].cor).setText(`${r.nome} · ${GRAUS[r.tier].nome}\n${perto.volta > time ? "esgotado" : falta ? `requer ${tituloProfissao(r.profissao, r.tier)} (nível ${r.tier})` : "clique para coletar"}`).setPosition(perto.sx, perto.sy + 28); // abaixo do nó, para não cobrir o nome e a vida do personagem
+        const grau = r.maoLivre ? COLETA_MAO : GRAUS[r.tier];
+        label.setColor(grau.cor).setText(`${r.nome} · ${grau.nome}\n${perto.vazio ? "esgotado" : falta ? `requer ${tituloProfissao(r.profissao, r.tier)} (nível ${r.tier})` : "clique para coletar"}`).setPosition(perto.sx, perto.sy + 28); // abaixo do nó, para não cobrir o nome e a vida do personagem
       }
       bar.clear();
       const n = canal && list.find((q) => q.id === canal!.id);

@@ -41,12 +41,12 @@ try {
   const mapa = JSON.parse(fs.readFileSync(new URL("../data/mapas/orla_de_cinzas.tmj", import.meta.url)));
   const nos = mapa.layers.find((l) => l.name === "pontos").objects.filter((o) => o.type === "coleta").map((o) => ({ id: o.id, x: Math.floor(o.x / 46), y: Math.floor(o.y / 46), r: o.properties[0].value }));
   const conta = (r) => nos.filter((n) => n.r === r).length;
-  assert(nos.length === 96 && conta("ferro_bruto") === 12 && conta("couro_rasgado") === 12 && conta("prata_palida") === 0 && conta("minerio_alma") === 0, "96 nós, só de grau Profano");
-  const avisos = [], inicios = [], loot = [], estados = [], profs = [];
+  assert(nos.length === 144 && conta("ferro_bruto") === 12 && conta("couro_rasgado") === 12 && conta("pedra_solta") === 12 && conta("galho_caido") === 12 && conta("prata_palida") === 0 && conta("minerio_alma") === 0, "144 nós: Profanos e de mãos vazias");
+  const avisos = [], inicios = [], loot = [], estados = [], profs = [], brutos = [];
   orla.room.onMessage("profissoes", (m) => profs.push(m));
   orla.room.onMessage("loot", (m) => loot.push(m));
   orla.room.onMessage("notice", (m) => avisos.push(String(m.text)));
-  orla.room.onMessage("coleta", (m) => { if (m.s === "inicio") inicios.push(m.id); else if (m.s === "estado") { estados.push(...m.esgotados); for (const [id, x, y] of m.nos) Object.assign(nos.find((n) => n.id === id), { x, y }); } });
+  orla.room.onMessage("coleta", (m) => { if (m.s === "inicio") inicios.push(m.id); else if (m.s === "estado") { brutos.push(m); estados.push(...m.esgotados); for (const [id, x, y] of m.nos) Object.assign(nos.find((n) => n.id === id), { x, y }); } });
   orla.room.send("coleta_sync", {});
   await sleep(500);
   orla.room.send("prof_sync", {});
@@ -68,7 +68,8 @@ try {
   assert(loot.length === 0 && profs.length === 1, "andar interrompe a coleta (sem material nem XP)");
   await chega();
   orla.room.send("coletar", { id: alvo.id });
-  assert(await until(() => estados.some(([id]) => id === alvo.id), 14000) && loot.length >= 2, `coleta até esgotar o nó (${alvo.r}, ${loot.length} entregas)`);
+  assert(await until(() => estados.includes(alvo.id), 14000) && loot.length >= 2, `coleta até esgotar o nó (${alvo.r}, ${loot.length} entregas)`);
+  assert(brutos.every((m) => Object.keys(m).join() === "s,nos,esgotados" && m.esgotados.every(Number.isInteger)), "o estado de coleta não leva tempo algum");
   const profDo = { ferro_bruto: "mineracao", pedra_negra: "mineracao", musgo_cinzento: "herborismo", erva_cicuta: "herborismo", couro_rasgado: "esfolamento", osso_fendido: "esfolamento", madeira_podre: "lenhador", tronco_cinzento: "lenhador" }[alvo.r];
   const ultimo = profs.at(-1), subidas = profs.filter((m) => m.subiu);
   assert(ultimo.xp[profDo] === 290 + 10 * loot.length, `cada carga dá 10 XP (${profDo}: ${ultimo.xp[profDo]})`);
@@ -77,6 +78,7 @@ try {
   avisos.length = 0;
   orla.room.send("coletar", { id: alvo.id });
   assert(await until(() => avisos.some((t) => /esgotado/i.test(t)), 3000), "nó esgotado recusa");
+  assert(avisos.every((t) => !/volte|segundo|minuto|\d:\d\d/i.test(t)), "o aviso não fala em tempo de retorno");
   // persistência: sai e volta; o XP vem do banco
   const xpAntes = ultimo.xp[profDo];
   await orla.room.leave(true);

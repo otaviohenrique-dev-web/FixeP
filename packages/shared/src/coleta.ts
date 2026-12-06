@@ -1,4 +1,4 @@
-import { GRAUS, PROFISSOES_LISTA, type Grau, type ProfissaoId } from "./profissoes";
+import { COLETA_MAO, GRAUS, PROFISSOES_LISTA, type Grau, type ProfissaoId } from "./profissoes";
 
 export type TipoFerramenta = 'picareta' | 'machado' | 'foice' | 'faca_esfola';
 
@@ -10,10 +10,10 @@ export interface DefinicaoRecurso {
   tier: Grau; // grau do material (profissoes.ts)
   profissao: ProfissaoId;
   ferramentaNecessaria: TipoFerramenta;
-  tierMinimoFerramenta: 1 | 2 | 3;
+  maoLivre: boolean; // coleta sem ferramenta (a categoria inicial)
   tempoColetaMs: number;
   cargasMaximas: number;
-  respawnSegundos: number;
+  recargaTotalSegundos: number; // de zero ao máximo de cargas
   itemDropId: string;
   quantidadeMin: number;
   quantidadeMax: number;
@@ -35,17 +35,33 @@ export interface ConfiguracaoZona {
 export const VELOCIDADE_BASE_TILES_SEG = 1.6;
 export const MULTIPLICADOR_MONTARIA_GALOPE = 1.67;
 
-/** Um recurso (nó) por material de profissão; tempos, cargas, retorno e XP vêm do grau. Uma ferramenta serve a todos os graus: quem libera o grau é o nível. */
+/**
+ * Um recurso (nó) por material de profissão; tempos, cargas, recarga e XP vêm do grau. Há ainda um recurso de mãos vazias
+ * por profissão (`maoLivre`). O nível da profissão libera o grau; a ferramenta decide a velocidade (e se dá para coletar).
+ */
 export const RECURSOS_COLETA: Record<string, DefinicaoRecurso> = Object.fromEntries(
-  PROFISSOES_LISTA.flatMap((p) => p.materiais.map((mat): [string, DefinicaoRecurso] => {
-    const g = GRAUS[mat.grau];
+  PROFISSOES_LISTA.flatMap((p) => [p.aMao, ...p.materiais].map((mat): [string, DefinicaoRecurso] => {
+    const maoLivre = mat === p.aMao;
+    const g = maoLivre ? COLETA_MAO : GRAUS[mat.grau];
     return [mat.recursoId, {
-      id: mat.recursoId, nome: mat.no, tier: mat.grau, profissao: p.id, ferramentaNecessaria: p.ferramenta, tierMinimoFerramenta: 1,
-      tempoColetaMs: g.tempoColetaMs, cargasMaximas: g.cargas, respawnSegundos: g.respawnSegundos, itemDropId: mat.itemId,
+      id: mat.recursoId, nome: mat.no, tier: mat.grau, profissao: p.id, ferramentaNecessaria: p.ferramenta, maoLivre,
+      tempoColetaMs: g.tempoColetaMs, cargasMaximas: g.cargas, recargaTotalSegundos: g.recargaTotalSegundos, itemDropId: mat.itemId,
       quantidadeMin: g.quantidadeMin, quantidadeMax: g.quantidadeMax, xpProfissao: g.xp,
     }];
   })),
 );
+
+/** Ferramenta acima do grau do recurso: cada grau de diferença divide o tempo por este fator. */
+export const FERRAMENTA_ACELERA = 1.5;
+/** Ferramenta um grau abaixo do recurso: o tempo é multiplicado por isto (dois graus abaixo não coleta). */
+export const FERRAMENTA_FRACA_MULT = 2;
+/** Tempo de canalização com a ferramenta de grau `grauFerramenta` (0 = nenhuma). null = não dá para coletar. */
+export function tempoComFerramenta(r: DefinicaoRecurso, grauFerramenta: number): number | null {
+  if (r.maoLivre) return r.tempoColetaMs;
+  const acima = grauFerramenta - r.tier;
+  if (!grauFerramenta || acima < -1) return null;
+  return acima < 0 ? r.tempoColetaMs * FERRAMENTA_FRACA_MULT : Math.round(r.tempoColetaMs / FERRAMENTA_ACELERA ** acima);
+}
 
 export const ZONAS_INICIAIS: Record<string, ConfiguracaoZona> = {
   brasalume: {
@@ -90,10 +106,11 @@ export const ZONAS_INICIAIS: Record<string, ConfiguracaoZona> = {
 
 /** Distância máxima (tiles) entre o personagem e o nó para coletar. */
 export const COLETA_ALCANCE = 1.8;
-/** De quanto em quanto tempo cada nó muda de lugar (em três levas desencontradas, para o mapa não trocar todo de uma vez). */
+/** Intervalo do rodízio de lugares (três levas desencontradas). Um nó só muda se o personagem o esgotou, na primeira virada depois disso. */
 export const COLETA_ROTACAO_S = 600;
 
 export type ColetaEvent =
-  | { s: "estado"; nos: [number, number, number][]; esgotados: [number, number][] } // nós [id, x, y] onde estão agora; esgotados [id, segundos para voltar]
+  // nós [id, x, y] onde estão agora PARA ESTE personagem; esgotados = ids sem carga. O tempo de volta nunca vai ao cliente.
+  | { s: "estado"; nos: [number, number, number][]; esgotados: number[] }
   | { s: "inicio"; id: number; ms: number }
   | { s: "fim" };
