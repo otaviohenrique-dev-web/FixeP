@@ -27,7 +27,7 @@ async function enter(acc, room) {
   return { r, ev, me: () => r.state.players.get(r.sessionId), boss: () => r.state.enemies.get("boss") };
 }
 
-// ---- 1) morrer numa zona de combate: corpo parado no lugar da queda e ida direta à cidade
+// ---- 1) cair para um inimigo numa zona de combate: o corpo fica no lugar e o personagem se levanta ali mesmo (sem ir à cidade)
 const acc = await account("Mt");
 let Z = await enter(acc, "zone4");
 Z.r.send("move_to", { x: 24, y: 0 });
@@ -41,17 +41,12 @@ const spawn = { x: 12, y: 31 }; // ponto de nascimento da zona 1 (clareira a sud
 Z.r.send("move_to", { x: 30, y: 16 }); // direto para os esqueletos
 check("morre numa zona de combate", await until(() => Z.me()?.dead, 90_000), `hp ${Z.me()?.hp}`);
 const body = { x: Z.me().x, y: Z.me().y };
-const samples = [];
-const t0 = Date.now();
-while (Date.now() - t0 < 14_000 && !Z.ev.travel.length) { if (Z.me()) samples.push({ x: Z.me().x, y: Z.me().y, dead: Z.me().dead }); await sleep(50); }
-check("ao morrer o corpo FICA onde caiu até a travessia (nunca vai ao ponto de nascimento da zona)", samples.length > 5 && samples.every((p) => Math.hypot(p.x - body.x, p.y - body.y) < 0.5 && p.dead), `${samples.length} amostras, corpo ${body.x.toFixed(1)},${body.y.toFixed(1)}`);
-check("e a ida à cidade (zona 4) é aprovada pelo servidor depois da contagem", Z.ev.travel.some((t) => t.zone === 4));
-check("longe do ponto de nascimento da zona 1 durante todo o tempo", samples.every((p) => Math.hypot(p.x - spawn.x, p.y - spawn.y) > 2) || Math.hypot(body.x - spawn.x, body.y - spawn.y) <= 2);
+const t0 = Date.now(); let viuBarra = false;
+while (Date.now() - t0 < 20_000 && Z.me()?.dead) { if (Z.me().rise >= 0) viuBarra = true; await sleep(100); }
+check("queda no PvE: não há viagem à cidade, o personagem se levanta no lugar", !Z.ev.travel.length && !Z.me().dead && Math.hypot(Z.me().x - body.x, Z.me().y - body.y) < 1.5, `travel ${Z.ev.travel.length}`);
+check("a barra de recuperação (rise) foi sincronizada enquanto caído", viuBarra);
+check("levanta com parte da vida", Z.me().hp > 0 && Z.me().hp < Z.me().maxHp, `hp ${Z.me().hp}/${Z.me().maxHp}`);
 await Z.r.leave(true);
-await sleep(500);
-const R = await enter(acc, "zone4");
-check("chega na cidade vivo, com a vida cheia e no ponto de nascimento da cidade (24; 30)", !R.me().dead && R.me().hp === R.me().maxHp && Math.hypot(R.me().x - 24, R.me().y - 30) < 0.6, `hp ${R.me().hp}/${R.me().maxHp} (${R.me().x}, ${R.me().y})`);
-await R.r.leave(true);
 
 // ---- 2) o chefe reseta a vida quando ninguém sobra vivo lutando (depois de uma carência de poucos segundos)
 console.log("\n== Chefe: reset sem ninguém lutando ==");
