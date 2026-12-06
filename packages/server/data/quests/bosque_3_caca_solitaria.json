@@ -1,0 +1,10 @@
+{
+  "id": "bosque_3_caca_solitaria",
+  "nome": "Caça Solitária",
+  "texto": "Os lobos andam em bando, mas um ou outro fica para trás. Abata 8 lobos separados no bosque.",
+  "nivelMin": 10,
+  "npc": "merchant",
+  "preRequisitos": ["bosque_2_pedreira"],
+  "objetivos": [{ "tipo": "abater", "kind": "wolf", "qtd": 8, "zona": 7 }],
+  "recompensa": { "xp": 640, "ferro": 45, "itens": [{ "id": "pocao_de_vida", "qtd": 2 }, { "id": "mat_couro_curtido", "qtd": 3 }] }
+}

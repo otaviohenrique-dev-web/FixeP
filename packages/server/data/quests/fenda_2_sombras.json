@@ -1,0 +1,10 @@
+{
+  "id": "fenda_2_sombras",
+  "nome": "Sombras do Eclipse",
+  "texto": "Espectros rondam a Fenda. Abata 8 deles e volte ao comerciante para receber a recompensa.",
+  "nivelMin": 16,
+  "npc": "merchant",
+  "preRequisitos": ["fenda_1_portal_do_eclipse"],
+  "objetivos": [{ "tipo": "abater", "kind": "wraith", "qtd": 8, "zona": 8 }],
+  "recompensa": { "xp": 900, "ferro": 80, "itens": [{ "id": "mat_essencia_arcana", "qtd": 3 }, { "id": "{classe}_helmet_uncommon", "qtd": 1 }] }
+}
