@@ -1,7 +1,10 @@
 import { RISCOS, ZONES } from "@frixep/shared";
 
+/** nível recomendado por zona (só aviso: a entrada continua livre) */
+const NIVEL_RECOMENDADO: Record<number, number> = { 8: 16 };
+
 /** Aviso antes de entrar numa zona de risco maior. Só DOM; quem decide a travessia é o servidor (a resposta vai com `risco: true`). */
-export function mountAvisoRisco(onEntrar: (zona: number) => void): { open(zona: number): void; close(): void } {
+export function mountAvisoRisco(onEntrar: (zona: number) => void, getLevel: () => number): { open(zona: number): void; close(): void } {
   const root = document.createElement("div");
   root.className = "aviso-risco";
   root.setAttribute("role", "alertdialog");
@@ -42,7 +45,8 @@ export function mountAvisoRisco(onEntrar: (zona: number) => void): { open(zona: 
       simbolo.style.color = titulo.style.color = faixa.style.color = box.style.borderColor = r.cor;
       titulo.textContent = z.name;
       faixa.textContent = r.nome;
-      texto.textContent = r.aviso;
+      const rec = NIVEL_RECOMENDADO[zona], nivel = getLevel();
+      texto.textContent = rec && nivel < rec ? `${r.aviso} Seu nível (${nivel}) está abaixo do recomendado (${rec}).` : r.aviso;
       root.style.display = "flex";
     },
     close,

@@ -2,9 +2,9 @@
   "id": "cadeia_10_lobos",
   "nome": "Lobos do Gelo",
   "texto": "Derrote 5 lobos na Floresta Gélida e volte para Garrick. Os lobos atacam em grupo: puxe um de cada vez.",
-  "nivelMin": 6,
+  "nivelMin": 8,
   "npc": "merchant",
   "preRequisitos": ["cadeia_09_floresta"],
   "objetivos": [{ "tipo": "abater", "kind": "wolf", "qtd": 5, "zona": 7 }],
-  "recompensa": { "xp": 296, "ferro": 30, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_couro_curtido", "qtd": 3 }] }
+  "recompensa": { "xp": 456, "ferro": 30, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_couro_curtido", "qtd": 3 }] }
 }
