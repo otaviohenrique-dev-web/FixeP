@@ -67,6 +67,7 @@ import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
 import { mountParty, type PartyUi } from "./party";
 import { checkGpu } from "./gpucheck";
+import { mountDurabilidadeHud } from "./durabilidadeHud";
 
 import { loadAtlases, ActorView, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
 import { TILE_W, TILE_H, chaoH } from "./iso";
@@ -143,6 +144,7 @@ class WorldScene extends Phaser.Scene {
   private room!: Room;
   private hud!: Hud;
   private pvpTag = new Map<string, string>(); // última marca de PvP aplicada ao nome de cada jogador
+  private duHud!: ReturnType<typeof mountDurabilidadeHud>;
   private inv!: InventoryUi;
   private party!: PartyUi;
   private inspect!: InspectUi;
@@ -389,6 +391,7 @@ class WorldScene extends Phaser.Scene {
     this.joy = mountJoystick();
     this.applyTouch();
     this.paintPortrait();
+    this.duHud = mountDurabilidadeHud();
     this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, onBreak: (slot) => this.econ.confirmBreak(slot) });
     this.econ = mountEconomy({ send: (t, p) => this.room?.send(t, p), getClass: () => this.cls, getZone: () => this.zoneId, getLevel: () => this.me()?.level ?? 1, toast: (t, c) => this.inv.toast(t, c), onNpc: (n) => this.npcs.talk(n.id) });
     this.diario = mountDiario(); // rastreador e diário de quests (C1.3); depois do econ, que injeta o CSS de quests
@@ -660,6 +663,7 @@ class WorldScene extends Phaser.Scene {
       this.inv.setSnapshot(s);
       this.econ.setSnapshot(s);
       this.vault.setInventory(s);
+      this.duHud.setSnapshot(s);
       let n = 0;
       for (const st of s.inv) if (st && ITEMS[st.id]?.kind === "potion") n += st.qty;
       this.hud.setPotion(n); // slot da poção na HUD: estoque e recarga

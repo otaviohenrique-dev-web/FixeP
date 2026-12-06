@@ -5,7 +5,7 @@ import { Player, Enemy, ZoneState } from "../src/rooms/entities.js";
 import { emptyInventory, addItem } from "../src/game/inventory.js";
 import { openDb } from "../src/db/index.js";
 import { Repo } from "../src/db/repo.js";
-import { GROUND_MAX, HUB_ZONE, ZONES, entradaPerigosa } from "@frixep/shared";
+import { PERDA_QUEDA, GROUND_MAX, HUB_ZONE, ZONES, entradaPerigosa } from "@frixep/shared";
 
 process.env.PGLITE_DIR = "memory"; delete process.env.DATABASE_URL;
 const db = await openDb(), repo = new Repo(db);
@@ -44,10 +44,12 @@ const ok = (nome: string, v: unknown) => { assert.ok(v, nome); n++; console.log(
   const z = sala(6); const a = z.P("a");
   z.room.damagePlayer("a", a, 100000, undefined);
   ok("queda: morte por inimigo vira queda", a.dead && a.quedaPve && a.rise === 0);
+  ok("queda: cada peça vestida perde durabilidade", a.inv.equipDu?.weapon === 100 - PERDA_QUEDA);
   for (let i = 0; i < 40; i++) { z.room.t += 0.2; z.room.updatePlayer("a", a, 0.2); }
   ok("queda: sozinho levanta em ~8 s, no mesmo lugar", !a.dead && a.x === 100 && a.hp > 1);
   z.P("b").hp = 1; z.room.damagePlayer("b", z.P("b"), 100000, "a");
   ok("queda: morte por jogador mantém o fluxo antigo", z.P("b").dead && !z.P("b").quedaPve && z.P("b").rise === -1);
+  ok("queda: morte por jogador não gasta durabilidade", z.P("b").inv.equipDu?.weapon === undefined);
   const g = sala(6); g.P("a").party = g.P("b").party = "g";
   g.room.damagePlayer("a", g.P("a"), 100000, undefined);
   const e: any = new Enemy(); e.st = "chase"; e.targetId = "b"; g.room.state.enemies.set("e1", e);
