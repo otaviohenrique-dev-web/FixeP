@@ -16,7 +16,7 @@ TW, TH = 64, 46
 
 # ------------------------------------------------------------------ atlas: gids novos (49 em diante, 4 variações cada)
 STONE, GRASS, SAND = 1, 17, 33
-WATER, SHALLOW, ASH, BURNT, ROCK, WOOD = 49, 53, 57, 61, 65, 69
+WATER, SHALLOW, ASH, BURNT, ROCK, WOOD, MOSS, BOG = 49, 53, 57, 61, 65, 69, 73, 77
 
 def hx(c): return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 
@@ -27,15 +27,17 @@ PALETAS = {
     "queim":  dict(base=["#3d3935", "#35312e", "#46423d"], marca="#7a3b22", tipo="brasa", marca2="#2a2724"),
     "rocha":  dict(base=["#5a5760", "#4e4b55", "#67646e"], marca="#36343c", tipo="rachadura", marca2="#79767f"),
     "madeira": dict(base=["#5e4128", "#6c4b2e", "#52371f"], marca="#33210f", tipo="tabua", marca2="#2a2420"),
+    "musgo":  dict(base=["#3b4a2c", "#344227", "#43532f"], marca="#29351f", tipo="ponto", marca2="#566a3b"),
+    "brejo":  dict(base=["#4a4a2c", "#41412a", "#545432"], marca="#2d2d1b", tipo="ponto", marca2="#6b6b3c"),
 }
-ORDEM = ["agua", "rasa", "cinza", "queim", "rocha", "madeira"]
+ORDEM = ["agua", "rasa", "cinza", "queim", "rocha", "madeira", "musgo", "brejo"]
 
 def estender_atlas():
     im = Image.open(ATLAS).convert("RGBA")
-    if im.height >= 46 * 18:  # já estendido: recomeça do original (as 12 primeiras linhas)
+    if im.height >= 46 * 13:  # já estendido: recomeça do original (as 12 primeiras linhas)
         im = im.crop((0, 0, 256, 46 * 12))
     molde = im.crop((0, 4 * 46, 64, 5 * 46)).split()[3]  # losango do tile de grama
-    out = Image.new("RGBA", (256, 46 * 18), (0, 0, 0, 0))
+    out = Image.new("RGBA", (256, 46 * 20), (0, 0, 0, 0))
     out.paste(im, (0, 0))
     for n, nome in enumerate(ORDEM):
         p = PALETAS[nome]
