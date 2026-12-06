@@ -53,8 +53,8 @@ console.log("== Cadeia de quests 1 a 10 (C1.5) ==");
   check("cadeia: nivelMin só sobe ao longo da cadeia (cada quest não é menor que o pré-requisito)",
     cadeia.every((d) => d.preRequisitos.every((p) => (porId.get(p)?.nivelMin ?? 0) <= d.nivelMin)));
   check("cadeia: níveis de 3 a 10", cadeia.every((d) => d.nivelMin >= 3 && d.nivelMin <= 10));
-  check("cadeia: abater na zona 1 até 4 e na zona 2 até 5; chefe da zona 1 só como quest opcional", cadeia.every((d) =>
-    d.objetivos.every((o) => o.tipo !== "abater" || (o.zona === 1 && o.qtd <= 4) || (o.zona === 2 && o.qtd <= 5) || (o.kind === "bone_king" && o.zona === 1 && o.qtd === 1 && d.nivelMin >= 8))));
+  check("cadeia: abater na Orla (zona 6) até 4 e no Bosque (zona 7) até 5; chefe da Orla só como quest opcional", cadeia.every((d) =>
+    d.objetivos.every((o) => o.tipo !== "abater" || (o.zona === 6 && o.qtd <= 4) || (o.zona === 7 && o.qtd <= 5) || (o.kind === "bone_king" && o.zona === 6 && o.qtd === 1 && d.nivelMin >= 8))));
   // o dev mudou a regra: QUEST é a maior fonte de XP (XP das quests x8; mob e chefe caíram, ver XP_MOB_MULT). Antes: 8% a 15% do nível.
   // Agora cada quest vale cerca de 1 nível do próprio nível (faixa 60% a 120%).
   check("cadeia: recompensa de XP entre 60% e 120% do XP do nível da quest (quest é a principal fonte de XP)", cadeia.every((d) => {
@@ -243,7 +243,7 @@ console.log("\n== Tutorial (C1.4): cadeia, objetivos usar/equipar e recompensa p
   check("todas as quests do tutorial têm dica (toque e teclado)", tut.every((d) => !!d.dica?.toque && !!d.dica?.teclado));
   check("passo 1 é chegar (zona 4); 2 abater esqueleto na zona 1; 3 usar skill1; 4 coletar poção; 5 equipar armadura",
     tut.find((d) => d.id === ids[0])!.objetivos[0].tipo === "chegar"
-    && JSON.stringify(tut.find((d) => d.id === ids[1])!.objetivos[0]) === JSON.stringify({ tipo: "abater", kind: "skeleton", qtd: 1, zona: 1 })
+    && JSON.stringify(tut.find((d) => d.id === ids[1])!.objetivos[0]) === JSON.stringify({ tipo: "abater", kind: "skeleton", qtd: 1, zona: 6 })
     && JSON.stringify(tut.find((d) => d.id === ids[2])!.objetivos[0]) === JSON.stringify({ tipo: "usar", acao: "skill1", qtd: 1 })
     && JSON.stringify(tut.find((d) => d.id === ids[3])!.objetivos[0]) === JSON.stringify({ tipo: "coletar", itemId: "pocao_de_vida", qtd: 1 })
     && JSON.stringify(tut.find((d) => d.id === ids[4])!.objetivos[0]) === JSON.stringify({ tipo: "equipar", slot: "armor" }));

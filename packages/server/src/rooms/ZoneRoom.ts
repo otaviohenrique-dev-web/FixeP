@@ -16,6 +16,7 @@ import {
   EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
+import { tileLivrePerto } from "../game/spawnLivre.js";
 import { cargasDe, esgotados, faltaNivel, gastarCarga, posicoesDosNos, tempoDeColeta } from "../game/coleta.js";
 import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
 import { verifySession, type AuthUser } from "../auth.js";
@@ -235,20 +236,23 @@ export class ZoneRoom extends Room<ZoneState> {
     }, ANUNCIO_INTERVALO_MS);
     this.setPatchRate(1000 / TICK_RATE);
 
-    expandSpawns(this.zone, mulGrupo).forEach((s, i) => {
+    const semInimigos = process.env.SEM_INIMIGOS_TEST === "1" && process.env.NODE_ENV !== "production"; // só nos testes: zona sem inimigos nem chefe (suítes de coleta, portais e PvP)
+    if (!semInimigos) expandSpawns(this.zone, mulGrupo).forEach((s, i) => {
       const e = new Enemy();
       e.kind = s.kind;
-      e.x = e.sx = s.x;
-      e.y = e.sy = s.y;
+      const [px, py] = tileLivrePerto(this.mapaCidade, s.x, s.y); // mapas .tmj: nunca nasce dentro de árvore, água ou parede
+      e.x = e.sx = px;
+      e.y = e.sy = py;
       e.level = s.level;
       e.maxHp = e.hp = enemyHp(s.level, s.kind);
       this.state.enemies.set(`e${i + 1}`, e);
     });
 
-    const b = this.zone.boss; // o chefe da zona (um só): volta sozinho depois de respawnS; a cidade segura não tem
+    const b = semInimigos ? undefined : this.zone.boss; // o chefe da zona (um só): volta sozinho depois de respawnS; a cidade segura não tem
     if (b) {
       const boss = new Enemy();
-      boss.kind = b.kind; boss.x = boss.sx = b.x; boss.y = boss.sy = b.y; boss.level = b.level;
+      const [bx, by] = tileLivrePerto(this.mapaCidade, b.x, b.y);
+      boss.kind = b.kind; boss.x = boss.sx = bx; boss.y = boss.sy = by; boss.level = b.level;
       boss.maxHp = boss.hp = enemyHp(b.level, b.kind);
       boss.nextSlam = 6;
       if (process.env.BOSS_TEST === "1" && process.env.NODE_ENV !== "production") { // só nos testes: chefe de 1 de vida, num canto livre da zona 1
@@ -3274,8 +3278,15 @@ export class ZoneRoom extends Room<ZoneState> {
     const d = Math.hypot(dx, dy);
     if (d < 0.01) return;
     const step = Math.min(d, speed * (this.t < e.slowUntil ? 1 - e.slowPct : 1) * dt);
-    e.x += (dx / d) * step;
-    e.y += (dy / d) * step;
+    let nx = e.x + (dx / d) * step, ny = e.y + (dy / d) * step;
+    const m = this.mapaCidade; // mapas .tmj: inimigo não atravessa árvore, água nem parede (desliza pelo eixo livre; sem eixo livre, para)
+    if (m && isTileBloqueado(m, Math.floor(nx + 0.5), Math.floor(ny + 0.5))) {
+      if (!isTileBloqueado(m, Math.floor(nx + 0.5), Math.floor(e.y + 0.5))) ny = e.y;
+      else if (!isTileBloqueado(m, Math.floor(e.x + 0.5), Math.floor(ny + 0.5))) nx = e.x;
+      else { e.face = Math.atan2(dy, dx); return; }
+    }
+    e.x = nx;
+    e.y = ny;
     e.face = Math.atan2(dy, dx);
   }
 

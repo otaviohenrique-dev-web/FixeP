@@ -197,9 +197,24 @@ export const ZONES: Record<number, ZoneDef> = {
     spawn: { x: 120, y: 235 },
     arrive: { 4: { x: 120, y: 235 }, 7: { x: 120, y: 16 } },
     portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 4 }, { x: 120, y: 13, r: PORTAL_RADIUS, to: 7 }],
-    enemies: [],
-    lootMult: 0,
-    drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
+    // Esqueletos (nível 1 a 7), mais fortes quanto mais longe da entrada. Pontos de grupo: o servidor desloca para o tile livre mais próximo se cair numa árvore ou parede.
+    enemies: [
+      { kind: "skeleton", x: 100, y: 200, level: 1, levelMax: 2, count: 5, spread: 7 },
+      { kind: "skeleton", x: 145, y: 205, level: 1, levelMax: 2, count: 5, spread: 7 },
+      { kind: "skeleton", x: 75, y: 200, level: 2, levelMax: 3, count: 6, spread: 9 },   // aldeia queimada
+      { kind: "skeleton", x: 150, y: 165, level: 3, levelMax: 3, count: 5, spread: 8 },
+      { kind: "skeleton", x: 55, y: 130, level: 3, levelMax: 4, count: 5, spread: 8 },   // naufrágios
+      { kind: "skeleton", x: 85, y: 120, level: 3, levelMax: 4, count: 5, spread: 10 },  // mata morta
+      { kind: "skeleton", x: 165, y: 125, level: 4, levelMax: 5, count: 7, spread: 12 }, // campo de ossadas
+      { kind: "skeleton", x: 198, y: 150, level: 4, levelMax: 5, count: 4, spread: 8 },  // mina
+      { kind: "skeleton", x: 85, y: 70, level: 5, levelMax: 5, count: 5, spread: 10 },
+      { kind: "skeleton", x: 50, y: 60, level: 5, levelMax: 6, count: 4, spread: 6 },    // farol
+      { kind: "skeleton", x: 200, y: 70, level: 5, levelMax: 6, count: 5, spread: 8 },   // arredores do forte
+      { kind: "skeleton", x: 130, y: 40, level: 6, levelMax: 7, count: 5, spread: 10 },
+    ],
+    lootMult: 1,
+    drops: { gear: 0.12, potion: 0.08, weights: { junk: 25, common: 30, uncommon: 70 }, material: 0.25, materials: { mat_ferro_bruto: 70, mat_couro_curtido: 20, mat_essencia_arcana: 10 } },
+    boss: { kind: "bone_king", name: "Rei Ossudo", x: 188, y: 56, level: 6, respawnS: 300, chest: { count: 2, min: "rare", weights: { uncommon: 40, rare: 60 } } }, // forte em ruínas
   },
   7: {
     // Bosque Retorcido (zona amarela): PvP opcional, coleta só de grau 2. Entre a Orla (sul) e a Fenda (norte).
@@ -207,9 +222,25 @@ export const ZONES: Record<number, ZoneDef> = {
     spawn: { x: 120, y: 235 },
     arrive: { 6: { x: 120, y: 235 }, 8: { x: 120, y: 16 } },
     portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 6 }, { x: 120, y: 13, r: PORTAL_RADIUS, to: 8 }],
-    enemies: [],
-    lootMult: 0,
-    drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
+    // Lobos do bosque (nível 8 a 12) e esqueletos na pedreira.
+    enemies: [
+      { kind: "wolf", x: 95, y: 205, level: 8, levelMax: 9, count: 5, spread: 9 },
+      { kind: "wolf", x: 150, y: 205, level: 8, levelMax: 9, count: 5, spread: 9 },
+      { kind: "wolf", x: 55, y: 185, level: 9, levelMax: 10, count: 6, spread: 12 },   // pântano
+      { kind: "wolf", x: 190, y: 190, level: 9, levelMax: 10, count: 5, spread: 10 },  // clareira
+      { kind: "wolf", x: 120, y: 160, level: 10, levelMax: 10, count: 4, spread: 8 },
+      { kind: "wolf", x: 45, y: 140, level: 10, levelMax: 11, count: 5, spread: 10 },
+      { kind: "wolf", x: 195, y: 140, level: 10, levelMax: 11, count: 5, spread: 10 },
+      { kind: "wolf", x: 80, y: 95, level: 11, levelMax: 12, count: 5, spread: 10 },
+      { kind: "wolf", x: 160, y: 95, level: 11, levelMax: 12, count: 5, spread: 10 },
+      { kind: "skeleton", x: 55, y: 55, level: 9, levelMax: 10, count: 6, spread: 12 }, // pedreira
+      { kind: "wolf", x: 110, y: 60, level: 11, levelMax: 12, count: 5, spread: 10 },
+      { kind: "wolf", x: 175, y: 65, level: 12, levelMax: 12, count: 5, spread: 10 },  // perto do covil
+      { kind: "wolf", x: 120, y: 48, level: 12, levelMax: 12, count: 4, spread: 8 },
+    ],
+    lootMult: 1.6,
+    drops: { gear: 0.14, potion: 0.1, weights: { junk: 20, common: 20, uncommon: 80 }, material: 0.25, materials: { mat_couro_curtido: 60, mat_ferro_bruto: 25, mat_essencia_arcana: 15 } },
+    boss: { kind: "frost_alpha", name: "Lobo Alfa", x: 192, y: 30, level: 11, respawnS: 420, chest: { count: 3, min: "rare", weights: { uncommon: 30, rare: 70 } } }, // covil (anel de rocha)
   },
   8: {
     // Fenda do Eclipse (zona preta): todos contra todos (menos o grupo), coleta só de grau 3. Só o portal sul.
@@ -217,9 +248,18 @@ export const ZONES: Record<number, ZoneDef> = {
     spawn: { x: 120, y: 235 },
     arrive: { 7: { x: 120, y: 235 } },
     portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 7 }],
-    enemies: [],
-    lootMult: 0,
-    drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },
+    // Espectros (nível 16 a 21) e esqueletos no ossário; a ilha de chegada e o altar central ficam sem inimigos.
+    enemies: [
+      { kind: "wraith", x: 58, y: 168, level: 16, levelMax: 17, count: 5, spread: 10 },
+      { kind: "wraith", x: 182, y: 168, level: 17, levelMax: 18, count: 5, spread: 10 },
+      { kind: "wraith", x: 44, y: 104, level: 18, levelMax: 19, count: 5, spread: 10 },
+      { kind: "skeleton", x: 196, y: 104, level: 18, levelMax: 19, count: 5, spread: 10 }, // ossário
+      { kind: "wraith", x: 66, y: 44, level: 20, levelMax: 21, count: 4, spread: 8 },
+      { kind: "wraith", x: 174, y: 44, level: 20, levelMax: 21, count: 4, spread: 8 },
+    ],
+    lootMult: 2.4,
+    drops: { gear: 0.16, potion: 0.12, weights: { junk: 15, common: 20, uncommon: 80 }, material: 0.25, materials: { mat_essencia_arcana: 60, mat_ferro_bruto: 20, mat_couro_curtido: 20 } },
+    boss: { kind: "crypt_lord", name: "Soberano das Catacumbas", x: 120, y: 30, level: 21, respawnS: 600, chest: { count: 3, min: "rare", weights: { uncommon: 25, rare: 75 } } }, // ilha do norte
   },
 };
 

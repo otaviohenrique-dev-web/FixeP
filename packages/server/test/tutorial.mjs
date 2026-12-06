@@ -85,7 +85,7 @@ async function rodar(cls) {
   // 2. abater 1 esqueleto (atalho de teste: a progressão é a mesma do combate)
   P.r.send("quest_aceitar", { id: T[1] });
   check(`${pre} a quest 2 abre depois da 1`, await until(() => P.estado(T[1]) === "ativa"), JSON.stringify(P.q(T[1])));
-  P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
+  P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
   check(`${pre} um esqueleto da zona 1 completa a 2`, await until(() => P.estado(T[1]) === "pronta"), JSON.stringify(P.q(T[1])));
   await P.walk(GARRICK.x, GARRICK.y); // volta ao Garrick para entregar
   P.r.send("quest_entregar", { id: T[1] });
