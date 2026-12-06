@@ -50,6 +50,7 @@ const LOADING_ART: Partial<Record<number, string>> = {
   [HUB_ZONE]: "/assets/ui/loading_brasalume.webp",
   6: "/assets/ui/loading_orla_de_cinzas.webp", // Orla de Cinzas
   7: "/assets/ui/loading_bosque_retorcido.webp", // Bosque Retorcido
+  8: "/assets/ui/loading_fenda_do_eclipse.webp", // Fenda do Eclipse
 };
 
 const CSS = `
