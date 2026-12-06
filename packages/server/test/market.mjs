@@ -112,7 +112,7 @@ const cA = count(A.st.snap, "warrior_armor_common");
 await sleep(4600);
 B.room.send("market_browse", { npc: NPC, filter: { rarity: "common", kind: "armor" } });
 await sleep(400);
-check("depois do prazo a listagem some da busca", !B.st.page.items.some((i) => i.seller === A.me().name));
+check("depois do prazo a listagem some da busca", !B.st.page.items.some((i) => i.seller === accA.name));
 A.room.send("market_my", { npc: NPC });
 await sleep(300);
 check("o vendedor a vê como vencida", A.st.mine.listings.some((x) => x.status === "expired"));

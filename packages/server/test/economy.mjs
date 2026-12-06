@@ -261,7 +261,7 @@ console.log("\n== 6. Troca entre jogadores ==");
     await sleep(250);
     A.room.send("trade_chat", { text: "  fechamos <b>por</b> 500?  " });
     await sleep(300);
-    const ok1 = A.st.tchat.length === 1 && B.st.tchat.length === 1 && B.st.tchat[0].name === A.me().name && !/[<>]/.test(B.st.tchat[0].text) && /fechamos/.test(B.st.tchat[0].text);
+    const ok1 = A.st.tchat.length === 1 && B.st.tchat.length === 1 && B.st.tchat[0].name === accA.name && !/[<>]/.test(B.st.tchat[0].text) && /fechamos/.test(B.st.tchat[0].text);
     check("a mensagem chega ao parceiro e ecoa ao remetente, já sanitizada", ok1, JSON.stringify(B.st.tchat));
     B.room.send("trade_chat", { text: "fechado" });
     await sleep(250);

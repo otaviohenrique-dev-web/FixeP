@@ -92,7 +92,8 @@ export const Msg = {
   Coletar: "coletar", // { id }: começa a coletar o nó do mapa (o servidor confere distância, ferramenta e carga; mover ou levar dano interrompe)
   ProfSync: "prof_sync", // {}: pede o XP das profissões de coleta deste personagem
   ColetaSync: "coleta_sync", // {}: pede os nós que este personagem esgotou
-  Inspect: "inspect", // { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
+  Inspect: "inspect", // { id } ou { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
+  NomesSync: "nomes_sync", // pede de novo os nomes dos jogadores da zona (depois de registrar o receptor)
 } as const;
 
 /** Eventos enviados pelo servidor. */
@@ -142,6 +143,7 @@ export const Evt = {
   DicasVistas: "dicas_vistas", // DicasVistasEvent: ids de dicas já vistas pelo personagem (ao entrar e a cada dicas_sync)
   Balance: "balance", // BalanceEvent: valores efetivos do balanceamento ao vivo (ao entrar e a cada mudança do admin)
   Inspect: "inspect_res", // InspectEvent: equipamentos, IP e atributos de outro jogador
+  Nomes: "nomes", // NomesEvent: nome de cada jogador COMO ESTE destinatário pode vê-lo (o estado da sala não leva nomes)
 } as const;
 
 // ------------------------------------------------------------ troca entre jogadores
@@ -662,3 +664,14 @@ export * from "./refino_stats";
 export * from "./modo_deus";
 export * from "./simulacao";
 export * from "./ajustes";
+
+// ------------------------------------------------------------ nome oculto e saída em combate
+/** Quem sai (fecha a página) em combate deixa o personagem no mapa até passar este tempo sem causar nem receber dano. */
+export const COMBAT_LOGOUT_S = 15;
+export const NOME_OCULTO = "Player Suspeito";
+export interface NomesEvent { nomes: { id: string; nome: string; oculto: boolean }[] }
+/** O nome do alvo fica oculto para quem olha? Zona preta: todo hostil (fora do grupo). Amarela: quem ligou o PvP. Membro do mesmo grupo sempre vê. */
+export function nomeOculto(risco: "azul" | "amarela" | "preta" | undefined, olha: { party: string }, alvo: { party: string; pvp: boolean }): boolean {
+  if (olha.party && olha.party === alvo.party) return false;
+  return risco === "preta" || (risco === "amarela" && alvo.pvp);
+}
