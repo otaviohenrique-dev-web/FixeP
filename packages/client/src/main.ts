@@ -2122,7 +2122,7 @@ class WorldScene extends Phaser.Scene {
       this.atualizarPrevia(time, me);
       if (me.dead) {
         if (!this.deadUntil) this.deadUntil = time + RESPAWN_S * 1000;
-        this.hud.setDead((this.deadUntil - time) / 1000, ZONES[this.zoneId]?.safe ? undefined : "Brasalume");
+        this.hud.setDead((this.deadUntil - time) / 1000, ZONES[this.zoneId]?.safe ? undefined : "Brasalume", Number(me.rise ?? -1));
       } else {
         this.deadUntil = 0;
         this.hud.setDead(null);

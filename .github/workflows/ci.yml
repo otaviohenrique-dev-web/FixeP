@@ -4,7 +4,7 @@ name: CI
 # - mudancas: detecta se o PR mexe só em docs/**, assets/** ou *.md (aí as suítes de servidor são puladas).
 #   No push para a main roda SEMPRE tudo.
 # - typecheck: conferência de tipos + suítes unitárias (sem servidor).
-# - servidor: suítes com servidor de teste, divididas em 4 grupos fixos em paralelo (test/run-all.sh --grupo N --de 4).
+# - servidor: suítes com servidor de teste, divididas em 6 grupos fixos em paralelo (test/run-all.sh --grupo N --de 6).
 # - "Typecheck e suítes do servidor": job agregador (checagem obrigatória da main). Passa se os outros passaram
 #   ou foram pulados de propósito; falha se algum falhou ou foi cancelado.
 on:
@@ -62,7 +62,7 @@ jobs:
         working-directory: packages/server
 
   servidor:
-    name: Suítes do servidor (grupo ${{ matrix.grupo }}/4)
+    name: Suítes do servidor (grupo ${{ matrix.grupo }}/6)
     needs: mudancas
     if: needs.mudancas.outputs.codigo == 'true'
     runs-on: ubuntu-latest
@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grupo: [1, 2, 3, 4]
+        grupo: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,7 +80,7 @@ jobs:
       - name: Instalar dependências (npm ci)
         run: npm ci
       - name: Suítes com servidor de teste
-        run: bash test/run-all.sh --grupo ${{ matrix.grupo }} --de 4
+        run: bash test/run-all.sh --grupo ${{ matrix.grupo }} --de 6
         working-directory: packages/server
 
   resultado:
