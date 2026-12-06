@@ -1,4 +1,4 @@
-import { RISCOS, WORLD_GATE, ZONES, type ZoneDef } from "@frixep/shared";
+import { RISCOS, ZONES, type ZoneDef } from "@frixep/shared";
 import { ISO_K } from "./iso";
 
 /**
@@ -152,7 +152,7 @@ function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt
   for (const o of z.portals) { // na janela pequena, portais fora do alcance ficam presos na borda: dão a direção
     const q = prende(proj(v, o.x, o.y));
     g.save(); g.translate(q.x, q.y); g.rotate(Math.PI / 4); g.fillStyle = "#6fe0ff"; const r = 6 * k; g.fillRect(-r, -r, r * 2, r * 2); g.lineWidth = 2 * px; g.strokeStyle = "#000"; g.strokeRect(-r, -r, r * 2, r * 2); g.restore();
-    if (opt.rotulos) texto(o.to === WORLD_GATE ? "Portão · mapa-múndi" : ZONES[o.to]?.name ?? "Portal", { x: q.x, y: q.y - 9 * k }, "#bff1ff");
+    if (opt.rotulos) texto(ZONES[o.to]?.name ?? "Portal", { x: q.x, y: q.y - 9 * k }, "#bff1ff");
   }
   if (z.vault) {
     const q = proj(v, z.vault.x, z.vault.y);

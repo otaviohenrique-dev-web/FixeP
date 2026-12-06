@@ -11,7 +11,7 @@ import Phaser from "phaser";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   RISCOS, type RiscoEvent,
-  Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
+  Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
   type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
@@ -35,6 +35,7 @@ import { mountJoystick } from "./touch";
 import { setMobileUi } from "./mobile";
 import { drawPlate, type PlateKind } from "./plate";
 import { GateLayer, gateAxis } from "./gate";
+import { PortalPreview } from "./portalprev";
 import { createWildMap, loadWildMap } from "./wildmap";
 import { mountAvisoRisco } from "./risco";
 import { createGathering } from "./gathering";
@@ -203,6 +204,7 @@ class WorldScene extends Phaser.Scene {
   private meuNome = "";
   private minimapa!: Minimapa;
   private minimapaEm = 0;
+  private portalPrev: PortalPreview | null = null; // prévia do destino de cada portal (mouse em cima ou, no celular, perto)
   private lockKey = ""; // alvo travado ("e:id" ou "p:id"; toque ou clique): as ações mirram nele
   private aimG!: Phaser.GameObjects.Graphics; // prévia da área da habilidade de área (arrastada com o dedo)
   private aimA: ActionId | null = null; // habilidade de área sendo mirada (botão segurado)
@@ -729,9 +731,11 @@ class WorldScene extends Phaser.Scene {
       this.wild.update(this.cameras.main);
     } else this.drawGround(zone, th);
     this.gates = null;
+    this.portalPrev?.destroy();
+    this.portalPrev = new PortalPreview(this, toScreen, zone, this.touchMode);
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
     // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
-    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: ZONES[p.to].name, axis: gateAxis(zone, p), stone: zone.theme, glow: corDoPortal(ZONES[p.to]) })));
+    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, axis: gateAxis(zone, p), stone: zone.theme, glow: corDoPortal(ZONES[p.to]) })));
   }
 
   /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
@@ -943,6 +947,13 @@ class WorldScene extends Phaser.Scene {
   private nomeDe(id: string): string { return this.nomes.get(id)?.nome ?? ""; }
   private cartao(id: string, p: any) {
     return { id, name: this.nomeDe(id), oculto: !!this.nomes.get(id)?.oculto, level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party };
+  }
+
+  private atualizarPrevia(time: number, me: any) {
+    if (!this.portalPrev) return;
+    let ptr: { x: number; y: number } | null = null;
+    if (!this.touchMode) { const p = this.input.activePointer; p.updateWorldPoint(this.cameras.main); ptr = toGrid(p.worldX, p.worldY); }
+    this.portalPrev.update(time, ptr, { x: me.x, y: me.y });
   }
 
   /** minimapa: 5 vezes por segundo basta; só lê o estado da sala */
@@ -2114,6 +2125,7 @@ class WorldScene extends Phaser.Scene {
       if (H.poder !== me.poder) { H.poder = me.poder; this.hud.setPoder(me.poder); this.inv.setPoder(me.poder); } // poder total: oficial do servidor; anima ao equipar
       this.updateBubbles(time);
       this.atualizarMinimapa(time);
+      this.atualizarPrevia(time, me);
       if (me.dead) {
         if (!this.deadUntil) this.deadUntil = time + RESPAWN_S * 1000;
         this.hud.setDead((this.deadUntil - time) / 1000, ZONES[this.zoneId]?.safe ? undefined : "Brasalume");

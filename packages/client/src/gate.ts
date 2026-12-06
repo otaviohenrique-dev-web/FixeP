@@ -15,7 +15,7 @@ type ToScreen = (x: number, y: number) => { sx: number; sy: number };
 export interface GateSpec {
   x: number; y: number; r: number;
   /** nome do destino (vai na placa) */
-  label: string;
+  label?: string;
   /** direção em que o vão se abre ao longo da muralha: "x" = a linha do vão corre no eixo x da grade, "y" = no eixo y */
   axis: "x" | "y";
   /** tema da zona do portão (pedra e tochas) */

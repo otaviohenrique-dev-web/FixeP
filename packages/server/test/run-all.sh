@@ -46,6 +46,7 @@ config_suite() {
     test/economy.mjs|test/market.mjs) echo "ECON_TEST=1 LOOT_TEST=1 MARKET_TTL_S=4|" ;;
     test/cidade.mjs) echo "ECON_TEST=1|" ;;
     test/brasalume120.mjs|test/duelos.mjs) echo "TEST_START_ZONE=4 API_RATE_MULT=100|" ;;
+    test/portais.mjs) echo "TEST_START_ZONE=4 API_RATE_MULT=100|" ;;
     test/orla.mjs) echo "TEST_START_ZONE=4 ECON_TEST=1 COLETA_TEST=1 COLETA_ROTACAO_S=100000 PROF_TEST_XP=290 API_RATE_MULT=100|" ;;
     # Coleta compartilhada: dois clientes no mesmo ponto.
     test/coleta-dupla.mjs) echo "TEST_START_ZONE=6 COLETA_ROTACAO_S=100000 API_RATE_MULT=100|" ;;
@@ -179,7 +180,10 @@ attempt_case() {
   port=$((PORT_NEXT++))
   # pula portas já em uso (servidor esquecido de outra rodada responderia no lugar do novo e falsearia o resultado)
   while curl -s -o /dev/null --max-time 1 "http://localhost:$port/health"; do port=$((PORT_NEXT++)); done
-  if start_server "$port" "$srv"; then
+  # TRAVEL_LIVRE_TEST: o menu do portão saiu do jogo; as suítes que viajam às zonas 1 a 3 mantêm o antigo (só em teste). Orla e portais testam a regra REAL.
+  local livre="TRAVEL_LIVRE_TEST=1"
+  case "$file" in test/orla.mjs|test/portais.mjs) livre="" ;; esac
+  if start_server "$port" "$srv $livre"; then
     # shellcheck disable=SC2086
     # limite de 5 min por tentativa: uma suíte travada falha e repete, em vez de gastar o limite do job inteiro
     timeout 300 env SERVER="http://localhost:$port" $suite node "$file" && rc=0
