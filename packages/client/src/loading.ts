@@ -3,7 +3,7 @@
  * quando a zona nova está pronta. Bloqueia o ponteiro (o cena também ignora o teclado enquanto `visible`).
  * Tudo em CSS (opacity/transform), sem trabalho de JavaScript por quadro.
  */
-import { RISCOS, type Risco } from "@frixep/shared";
+import { HUB_ZONE, RISCOS, type Risco } from "@frixep/shared";
 
 /** dicas para o computador (teclado e mouse) */
 const TIPS_PC = [
@@ -45,6 +45,13 @@ const TOQUE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)"
 const TIPS = TOQUE ? TIPS_TOQUE : TIPS_PC;
 
 const THEME_ACCENT: Record<string, string> = { ash: "#c9a86a", frost: "#7fd0ff", crypt: "#b07aff", town: "#ffc873" };
+/** Uma arte por zona; novos mapas podem entrar aqui sem alterar o layout do loading. */
+const LOADING_ART: Partial<Record<number, string>> = {
+  [HUB_ZONE]: "/assets/ui/loading_brasalume.webp",
+  6: "/assets/ui/loading_orla_de_cinzas.webp", // Orla de Cinzas
+  7: "/assets/ui/loading_bosque_retorcido.webp", // Bosque Retorcido
+  8: "/assets/ui/loading_fenda_do_eclipse.webp", // Fenda do Eclipse
+};
 
 const CSS = `
 .ld{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
@@ -52,6 +59,7 @@ const CSS = `
   transition:opacity .22s ease,visibility 0s linear .22s;touch-action:none;user-select:none;-webkit-user-select:none;--ac:#c9a86a}
 .ld.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .16s ease,visibility 0s}
 .ld.slow{transition-duration:.45s}
+.ld.illustrated{background-image:linear-gradient(180deg,rgba(5,4,8,.30),rgba(5,4,8,.48) 42%,rgba(5,4,8,.74) 100%),var(--ld-art);background-position:center;background-size:cover}
 .ld-sub{font:600 12px/1 "Cinzel",Georgia,serif;letter-spacing:.42em;text-transform:uppercase;color:#8d8270}
 .ld-name{font:700 clamp(26px,6vw,46px)/1.1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-align:center;padding:0 24px;color:#f3e8c8;text-shadow:0 0 22px var(--ac),0 2px 10px #000}
 .ld-bar{position:relative;width:min(320px,70vw);height:4px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px}
@@ -65,7 +73,7 @@ const CSS = `
 
 export interface LoadingScreen {
   /** mostra a tela (idempotente): `zone` = nome do destino, `theme` = cor de destaque, `verb` = linha pequena de cima */
-  show(opts: { zone: string; theme?: string; risco?: Risco; verb?: string }): void;
+  show(opts: { zoneId: number; zone: string; theme?: string; risco?: Risco; verb?: string }): void;
   /** 0..1 */
   progress(p: number): void;
   /** some com fade suave; `minMs` evita um piscar quando tudo já estava pronto */
@@ -111,13 +119,20 @@ export function mountLoading(): LoadingScreen {
 
   return {
     get visible() { return on; },
-    show({ zone, theme, risco, verb }) {
+    show({ zoneId, zone, theme, risco, verb }) {
       const r = risco ? RISCOS[risco] : null;
       sub.textContent = r ? `${verb ?? "Viajando para"} · ${r.simbolo} ${r.nome}` : verb ?? "Viajando para";
       name.textContent = zone;
       root.style.setProperty("--ac", r?.cor ?? THEME_ACCENT[theme ?? ""] ?? "#c9a86a");
+      const art = LOADING_ART[zoneId];
+      root.classList.toggle("illustrated", !!art);
+      if (art) root.style.setProperty("--ld-art", `url("${art}")`);
+      else root.style.removeProperty("--ld-art");
       if (!on) {
         tipIdx = (tipIdx + 1) % TIPS.length;
+        if (zoneId !== HUB_ZONE && TIPS[tipIdx].includes("A Cidade de Brasalume é segura")) {
+          tipIdx = (tipIdx + 1) % TIPS.length;
+        }
         tip.textContent = TIPS[tipIdx];
         fill.style.transition = "none";
         fill.style.transform = "scaleX(.04)";

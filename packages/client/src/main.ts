@@ -25,7 +25,7 @@ import { mountConfiguracoes } from "./configuracoes";
 import { aoMudarConfig, config, fatorEfeitos, iniciarConfig } from "./config";
 import { modoQualidade } from "./quality";
 import { mountHud, type Hud } from "./hud";
-import { mountMinimapa, type Minimapa, type PontoMapa } from "./minimapa";
+import { mountMinimapa, nomeMapa, type Minimapa, type PontoMapa } from "./minimapa";
 import { ehAdmin, gmVisivel, rotuloGm, indicadorGm } from "./gm/modo-deus";
 import { mountInventory, type InventoryUi } from "./inventory";
 import { mountInspect, type InspectUi } from "./inspect";
@@ -242,7 +242,7 @@ class WorldScene extends Phaser.Scene {
     this.busy = true;
     this.travelT0 = performance.now();
     this.loader.progress(0.05);
-    this.loader.show({ zone: z.name, theme: z.theme, risco: z.risco, verb });
+    this.loader.show({ zoneId: z.id, zone: z.name, theme: z.theme, risco: z.risco, verb });
   }
 
   /** travessia aprovada pelo servidor: sai da sala antiga e entra na da nova zona em paralelo ao fade (mesmo token, sem recarregar) */
@@ -283,7 +283,7 @@ class WorldScene extends Phaser.Scene {
     this.busy = true;
     const zone = ZONES[zoneId] ?? ZONES[START_ZONE];
     this.zoneId = zone.id;
-    this.loader.show({ zone: zone.name, theme: zone.theme, risco: zone.risco, verb: why === "boot" ? "Entrando em" : why === "reconnect" ? "Reconectando em" : "Viajando para" });
+    this.loader.show({ zoneId: zone.id, zone: zone.name, theme: zone.theme, risco: zone.risco, verb: why === "boot" ? "Entrando em" : why === "reconnect" ? "Reconectando em" : "Viajando para" });
     const T = timeline(`${why} → ${zone.name}`);
     if (why === "travel" && this.travelT0) T.t0 = this.travelT0; // na viagem o cronômetro já começou no portal
     const token = (this.sys.settings.data as { token: string }).token;
@@ -735,7 +735,7 @@ class WorldScene extends Phaser.Scene {
     this.portalPrev = new PortalPreview(this, toScreen, zone, this.touchMode);
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
     // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
-    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, axis: gateAxis(zone, p), stone: zone.theme, glow: corDoPortal(ZONES[p.to]) })));
+    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: nomeMapa(ZONES[p.to]), axis: gateAxis(zone, p), stone: zone.theme, glow: corDoPortal(ZONES[p.to]) })));
   }
 
   /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
@@ -2137,7 +2137,7 @@ checkGpu(); // avisa se o navegador está desenhando por software (sem a placa d
 const token = await ensureLogin();
 const character = await ensureCharacter(token); // sem personagem, mostra a criação antes de entrar no jogo
 const loader = mountLoading();
-loader.show({ zone: ZONES[character.zone ?? START_ZONE]?.name ?? "Brasalume", theme: ZONES[character.zone ?? START_ZONE]?.theme, risco: ZONES[character.zone ?? START_ZONE]?.risco, verb: "Entrando em" });
+loader.show({ zoneId: character.zone ?? START_ZONE, zone: ZONES[character.zone ?? START_ZONE]?.name ?? "Brasalume", theme: ZONES[character.zone ?? START_ZONE]?.theme, risco: ZONES[character.zone ?? START_ZONE]?.risco, verb: "Entrando em" });
 // clique com o botão direito dentro do jogo não abre o menu do navegador (Salvar imagem, Inspecionar...)
 document.getElementById("game")?.addEventListener("contextmenu", (e) => e.preventDefault());
 new Phaser.Game({
