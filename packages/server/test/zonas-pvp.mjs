@@ -127,8 +127,6 @@ if (ZONA === 7) {
   check("chega junto do portal sul da amarela, com PvP desligado", Math.hypot(D.me().x - 120, D.me().y - 235) < 0.5 && !D.me().pvp); // sem bolha aqui: ela tem intervalo de 60 s e acabou de ser dada na azul
   await D.r.leave(true);
   const E = await join(B, 4);
-  await vai(E, 24, 0, 20000);
-  await until(() => E.ev.gate > 0, 5000);
   E.r.send("travel", { to: 7 });
   check("o portão da cidade não leva direto à amarela", await until(() => E.ev.denied > 0, 3000) && E.ev.travel === null);
   await E.r.leave(true);

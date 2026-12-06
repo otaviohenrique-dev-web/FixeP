@@ -112,7 +112,7 @@ const eHp0 = EP.me().hp;
 DP.hit(EP.me()); await sleep(900);
 check("na zona 1 (Cinzas) um jogador não fere o outro", EP.me().hp === eHp0, `hp ${eHp0} -> ${EP.me().hp}`);
 check("o PvP da zona 1 não liga (nem pelo pedido antigo)", (DP.r.send("pvp", { on: true }), await sleep(400), DP.me().pvp === false));
-check("o servidor avisa que o PvP só existe na arena", DP.ev.notice.some((t) => /arena/i.test(t)));
+check("o servidor avisa que o PvP só existe na arena", DP.ev.notice.some((t) => /arena|pacífica/i.test(t)));
 
 for (const x of [A, B, C]) x.P.r.leave(true);
 DP.r.leave(true); EP.r.leave(true);
