@@ -125,7 +125,7 @@ check("com os 3 abates, a quest fica pronta (sem entregar)", await until(() => P
 check("o XP dos abates chegou ao cliente (combate real, sem atalho)", P.ev.xp > 0, `xp recebido ${P.ev.xp}`);
 
 // volta à cidade pelo portal sul das Cinzas e entrega ao Garrick
-P = await viajar(P, acc, 4, () => P.r.send("move_to", { x: PORTAL_ORLA_TO_CITY.x, y: PORTAL_ORLA_TO_CITY.y }));
+P = await viajar(P, acc, 4, () => { const longe = Math.hypot(P.me().x - 120, P.me().y - 222) > 3 && P.me().y < 222; const alvo = longe ? { x: 120, y: 222 } : PORTAL_ORLA_TO_CITY; P.r.send("move_to", alvo); }); // passa por (120,222): o trajeto reto fica preso em obstáculos
 check("volta à cidade com a quest pronta", P.room === "zone4" && P.estado() === "pronta", JSON.stringify(P.quest()));
 await P.walk(GARRICK.x, GARRICK.y);
 
