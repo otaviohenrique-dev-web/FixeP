@@ -1,7 +1,7 @@
 // Teste estático (sem servidor) da chegada nas zonas: TODO ponto de chegada (`arrive` de cada origem) e o `spawn` de cada zona
 // ficam fora do alcance de pisar no portão e numa clareira sem inimigos (comuns nem chefe), considerando o aggro de cada tipo e a coleira.
 // Uso: npx tsx test/chegada.unit.ts
-import { ZONES, expandSpawns, enemyKind, ARRIVAL_SAFE_RADIUS, ARRIVAL_GATE_DIST, ARRIVAL_SHIELD_S, WORLD_GATE, PORTAL_TRIGGER_RADIUS } from "@frixep/shared";
+import { ZONES, expandSpawns, enemyKind, ARRIVAL_SAFE_RADIUS, ARRIVAL_GATE_DIST, ARRIVAL_SHIELD_S, PORTAL_TRIGGER_RADIUS } from "@frixep/shared";
 
 let fails = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -27,7 +27,7 @@ for (const z of Object.values(ZONES)) {
   }
   // quem chega de uma zona aparece junto do portão de volta para essa zona
   for (const [from, p] of Object.entries(z.arrive)) {
-    const back = z.portals.find((q) => q.to === Number(from)) ?? (z.safe ? z.portals.find((q) => q.to === WORLD_GATE) : undefined);
+    const back = z.portals.find((q) => q.to === Number(from)) ?? (z.safe ? z.portals[0] : undefined);
     check(`${z.name}: chegada vindo da zona ${from} é junto do portão que leva de volta`, !!back && Math.hypot(back.x - p.x, back.y - p.y) <= ARRIVAL_GATE_DIST + 1.2);
   }
 }

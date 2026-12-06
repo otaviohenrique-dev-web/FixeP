@@ -8,7 +8,7 @@ export type EnemyKind = "skeleton" | "wolf" | "wraith" | "bone_king" | "frost_al
 export type ZoneTheme = "ash" | "frost" | "crypt" | "town";
 
 /** Destino especial de um portal: o PORTÃO da cidade. Pisar nele abre o mapa-mundo (o jogador escolhe a zona de combate); não leva a uma zona fixa. */
-export const WORLD_GATE = 0;
+export const WORLD_GATE = 0; // LEGADO: nenhum portal usa mais (o menu do portão saiu); fica só para o modo de teste TRAVEL_LIVRE_TEST
 export interface PortalDef { x: number; y: number; r: number; to: number }
 /** Ponto de caça (estilo MU): `count` inimigos espalhados num círculo de raio `spread` em volta de (x, y). Sem `count` é um inimigo só, exatamente em (x, y).
  *  `levelMax` faz o nível subir ao longo do grupo, de `level` até `levelMax`. A ordem da lista define os ids (e1, e2...): pontos novos vão sempre no FIM. */
@@ -166,10 +166,12 @@ export const ZONES: Record<number, ZoneDef> = {
   4: {
     id: 4, name: "Cidade de Brasalume", theme: "town", w: 120, h: 120,
     spawn: { x: 24, y: 30 },
-    // a cidade tem UM só portão (norte, na muralha) e ele leva ao mapa-mundo: cada zona nova entra na lista do mapa, sem abrir portais novos na cidade.
+    // a cidade tem o portão norte (leva direto à Orla de Cinzas) e o portal provisório da Arena. As zonas 1 a 3 não têm mais entrada pelo jogo normal (voltam na etapa 2).
     // chegando de qualquer zona de combate o jogador aparece logo dentro do portão (fora do raio dele)
-    arrive: { 1: { x: 24, y: 3 }, 2: { x: 24, y: 3 }, 3: { x: 24, y: 3 }, 5: { x: 24, y: 3 }, 6: { x: 24, y: 3 } },
-    portals: [{ x: 24, y: 0, r: PORTAL_RADIUS, to: WORLD_GATE }], // y 0 = borda andável (o mapa prende em 0): o arco pintado fica na muralha logo acima
+    arrive: { 1: { x: 24, y: 3 }, 2: { x: 24, y: 3 }, 3: { x: 24, y: 3 }, 5: { x: 9, y: 58 }, 6: { x: 24, y: 3 } },
+    // portal 0: o portão norte leva DIRETO à Orla de Cinzas (sem menu); y 0 = borda andável (o mapa prende em 0): o arco pintado fica na muralha logo acima
+    // portal 1: Arena Sangrenta, PROVISÓRIO (sai depois): disco rúnico no NO do minimapa (x pequeno, meio da muralha oeste). Para remover: apague este item, `arrive[5]` e o marcador em portalprev.ts
+    portals: [{ x: 24, y: 0, r: PORTAL_RADIUS, to: 6 }, { x: 6, y: 58, r: PORTAL_RADIUS, to: 5 }],
     enemies: [],
     lootMult: 0,
     drops: { gear: 0, potion: 0, weights: {}, material: 0, materials: {} },

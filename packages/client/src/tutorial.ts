@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { ZONES, ZONE_NPCS, WORLD_GATE, HUB_ZONE, PORTAL_TRIGGER_RADIUS, objetivoAtual, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent } from "@frixep/shared";
+import { ZONES, ZONE_NPCS, HUB_ZONE, PORTAL_TRIGGER_RADIUS, objetivoAtual, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent } from "@frixep/shared";
 
 /**
  * Tutorial de 5 quests (C1.4): a bandeira no chão apontando o ponto da quest "chegar". O texto do passo atual
@@ -41,10 +41,10 @@ export function textoPasso(def: QuestDef, estado: QuestEstado["estado"] | undefi
 
 type Ponto = { x: number; y: number; raio: number };
 
-/** Portal da zona atual que leva na direção de `alvo`: direto; senão o portão da cidade (mapa-mundo); senão volta à cidade. */
+/** Portal da zona atual que leva na direção de `alvo`: direto; senão o portão norte da cidade; senão volta à cidade. */
 function portalPara(zona: number, alvo: number): Ponto | null {
   const ps = ZONES[zona]?.portals ?? [];
-  const p = ps.find((q) => q.to === alvo) ?? (alvo !== TOWN ? ps.find((q) => q.to === WORLD_GATE) : undefined) ?? ps.find((q) => q.to === TOWN);
+  const p = ps.find((q) => q.to === alvo) ?? (alvo !== TOWN && ZONES[zona]?.safe ? ps[0] : undefined) ?? ps.find((q) => q.to === TOWN);
   return p ? { x: p.x, y: p.y, raio: PORTAL_TRIGGER_RADIUS } : null;
 }
 
