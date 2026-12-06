@@ -222,14 +222,14 @@ console.log("\n== Drops: raridade, teto por zona, taxas ==");
     check(`${z.name}: material de craft ≈ ${z.drops.material * 100}% por abate (muito frequente)`, Math.abs(mat / N - z.drops.material) < 0.02, `${((mat / N) * 100).toFixed(1)}%`);
     check(`${z.name}: itens de TODAS as classes caem (qualquer classe pode dropar qualquer classe)`, PLAYABLE_CLASSES.every((c) => (byCls[c] ?? 0) > gear * 0.18), JSON.stringify(byCls));
   }
-  // o dev mudou a regra: zona 1 agora tem raro (10%) na tabela; nada épico+ em nenhuma zona
-  check("zona 1: impossível épico ou melhor (raro é o teto)", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[1])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
-  check("zona 2: impossível épico ou melhor em inimigos comuns", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[2])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
-  // o dev mudou a regra: NENHUM épico+ de inimigo comum (antes lendário/mítico eram o teto de inimigos da zona 3)
+  // o dev mudou a regra: zona 6 (Orla) agora tem raro (10%) na tabela; nada épico+ em nenhuma zona
+  check("zona 6 (Orla): impossível épico ou melhor (raro é o teto)", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[6])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
+  check("zona 7 (Bosque): impossível épico ou melhor em inimigos comuns", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[7])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
+  // o dev mudou a regra: NENHUM épico+ de inimigo comum (antes lendário/mítico eram o teto de inimigos da zona 8 (Fenda))
   check("épico, lendário e mítico NUNCA saem de inimigos comuns de nenhuma zona (nem o teto antigo de lendário)", COMBAT_ZONES.every((z) => Array.from({ length: 50000 }, () => rollMobLoot(ZONES[z])).flat().every((d) => idx(d.id) <= rarityIndex("rare"))));
-  check("todo drop sorteado existe no catálogo", Array.from({ length: 4000 }, () => rollMobLoot(ZONES[3])).flat().every((d) => ITEMS[d.id] && d.qty >= 1));
+  check("todo drop sorteado existe no catálogo", Array.from({ length: 4000 }, () => rollMobLoot(ZONES[8])).flat().every((d) => ITEMS[d.id] && d.qty >= 1));
   // rng fixo: deterministico
-  check("rng no zero dá o primeiro da tabela (Lixo); rng alto não dá nada", rollMobLoot(ZONES[1], () => 0).some((d) => ITEMS[d.id].rarity === "junk" && ITEMS[d.id].kind !== "potion") && rollMobLoot(ZONES[1], () => 0.999).length === 0);
+  check("rng no zero dá o primeiro da tabela (Lixo); rng alto não dá nada", rollMobLoot(ZONES[6], () => 0).some((d) => ITEMS[d.id].rarity === "junk" && ITEMS[d.id].kind !== "potion") && rollMobLoot(ZONES[6], () => 0.999).length === 0);
   check("pickGear respeita a raridade pedida", RARITIES.every((r) => Array.from({ length: 300 }, () => ITEMS[pickGear(r, Math.random)].rarity).every((x) => x === r)));
 }
 
@@ -238,11 +238,11 @@ console.log("\n== Baús de chefe ==");
   const idx = (id: string) => rarityIndex(ITEMS[id].rarity);
   const gearOf = (z: number) => Array.from({ length: 4000 }, () => rollChestLoot(ZONES[z])).map((c) => c.filter((d) => ITEMS[d.id].kind !== "potion"));
   // o dev mudou a regra (design definitivo): baús de chefe param no RARO (piso raro no 1º item); épico+ fica reservado a chefe de nível >= 45
-  check("zona 1: o baú tem o nº de itens certo, o 1º é raro ou melhor e nada passa de raro", gearOf(1).every((c) => c.length === ZONES[1].boss!.chest.count && c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
-  check("zona 2: o baú nunca passa de raro e o 1º item é raro", gearOf(2).every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
-  const z3 = gearOf(3);
-  check("zona 3: o baú nunca passa de raro (o antigo épico/lendário/mítico saiu) e o 1º é raro", z3.every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
-  check("zona 3: o baú dá raro (e nada acima dele em 4000 baús)", z3.flat().some((d) => idx(d.id) === 2) && z3.flat().every((d) => idx(d.id) <= rarityIndex("rare")));
+  check("zona 6 (Orla): o baú tem o nº de itens certo, o 1º é raro ou melhor e nada passa de raro", gearOf(6).every((c) => c.length === ZONES[6].boss!.chest.count && c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
+  check("zona 7 (Bosque): o baú nunca passa de raro e o 1º item é raro", gearOf(7).every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
+  const z3 = gearOf(8);
+  check("zona 8 (Fenda): o baú nunca passa de raro (o antigo épico/lendário/mítico saiu) e o 1º é raro", z3.every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
+  check("zona 8 (Fenda): o baú dá raro (e nada acima dele em 4000 baús)", z3.flat().some((d) => idx(d.id) === 2) && z3.flat().every((d) => idx(d.id) <= rarityIndex("rare")));
   check("nenhuma zona atual dropa épico, lendário ou mítico: nem inimigos comuns (tabela) nem baús (tabela e piso)", COMBAT_ZONES.every((z) => Object.keys(ZONES[z].drops.weights).every((r) => rarityIndex(r as Rarity) <= rarityIndex("rare")) && Object.keys(ZONES[z].boss!.chest.weights).every((r) => rarityIndex(r as Rarity) <= rarityIndex("rare")) && rarityIndex(ZONES[z].boss!.chest.min) <= rarityIndex("rare")));
   check("chefe de nível 45 (hipotético) PODE sortear épico: a regra do sorteio libera; abaixo de 45 não", pickRarity({ epic: 1 }, () => 0, { chefe: EPIC_PLUS_MIN_BOSS_LEVEL }) === "epic" && pickRarity({ epic: 1 }, () => 0, { chefe: EPIC_PLUS_MIN_BOSS_LEVEL - 1 }) === "common" && rarityLiberada("mythic", { chefe: 60 }) && !rarityLiberada("epic", { chefe: 44 }));
   check("o mesmo sorteio num inimigo comum (sem origem de chefe) nunca dá épico, mesmo com peso total nele", Array.from({ length: 2000 }, () => pickRarity({ epic: 1, legendary: 1, mythic: 1 }, Math.random)).every((r) => rarityIndex(r) <= rarityIndex("rare")));

@@ -13,7 +13,7 @@ const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const FASE = process.env.LOADOUT_FASE ?? "1";
 const TOKEN_FILE = process.env.LOADOUT_TOKEN_FILE ?? "loadouts-token.txt";
-const SALA = FASE === "zona" ? "zone" : "zone4"; // "zone" = zona 1 (combate); "zone4" = cidade (Brasalume)
+const SALA = FASE === "zona" ? "zone6" : "zone4"; // "zone6" = Orla (combate); "zone4" = cidade (Brasalume)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => {

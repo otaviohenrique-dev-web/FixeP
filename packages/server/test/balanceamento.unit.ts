@@ -9,7 +9,7 @@ const check = (name: string, ok: boolean, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`);
 };
 const MAT = "mat_ferro_bruto";
-const zona2 = ZONES[2];
+const zona2 = ZONES[7];
 const sempreUm = () => 0.99; // rolagens todas "altas": só cai o que a tabela garante
 
 // sem nenhum ajuste: padrão do código

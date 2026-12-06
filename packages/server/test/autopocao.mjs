@@ -19,7 +19,7 @@ if (!cr.ok) throw new Error("criar personagem de teste falhou " + cr.status);
 
 // a bolsa chega pela mensagem "inv" (snapshot completo): guardamos a última para contar as poções
 async function enter() {
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const st = { inv: null };
   room.onMessage("inv", (snap) => (st.inv = snap));

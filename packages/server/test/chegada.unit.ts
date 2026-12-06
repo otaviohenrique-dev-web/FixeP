@@ -31,7 +31,7 @@ for (const z of Object.values(ZONES)) {
     check(`${z.name}: chegada vindo da zona ${from} é junto do portão que leva de volta`, !!back && Math.hypot(back.x - p.x, back.y - p.y) <= ARRIVAL_GATE_DIST + 1.2);
   }
 }
-check("os ids dos primeiros inimigos das Cinzas não mudaram (e1 e2 e3)", (() => { const e = expandSpawns(ZONES[1]); return e[0].x === 30 && e[0].y === 16 && e[1].x === 31 && e[1].y === 24 && e[2].x === 26 && e[2].y === 30; })());
+check("os primeiros inimigos da Orla (grupo em 100,200) ficam dentro do raio do grupo", (() => { const e = expandSpawns(ZONES[6]); return e[0].kind === "skeleton" && Math.hypot(e[0].x - 100, e[0].y - 200) <= 7.01; })());
 check("a bolha de chegada dura alguns segundos", ARRIVAL_SHIELD_S >= 5 && ARRIVAL_SHIELD_S <= 12, String(ARRIVAL_SHIELD_S));
 console.log(fails ? `\n${fails} FALHA(S)` : "\nTudo certo.");
 process.exit(fails ? 1 : 0);

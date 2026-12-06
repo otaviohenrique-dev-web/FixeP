@@ -1,6 +1,6 @@
 import { extrasDoBanco, extrasParaBanco, type ExtrasBanco } from "./extras.js";
 import { randomUUID } from "node:crypto";
-import { START_ZONE, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, type CharClass, type EquipSlot } from "@frixep/shared";
+import { START_ZONE, zonaValidaOuCidade, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, type CharClass, type EquipSlot } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
 import { emptyVault, type Vault } from "../game/vault.js";
 import type { QuestMap, QuestRt } from "../game/quests.js";
@@ -145,7 +145,8 @@ export class Repo {
       "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 and ($2::text is null or id::text = $2) order by created_at limit 1",
       [accountId, charId ?? null],
     );
-    return rows[0] ?? null;
+    const c = rows[0];
+    return c ? { ...c, zone: zonaValidaOuCidade(c.zone) } : null; // zona antiga removida (1 a 3) cai na cidade
   }
 
   /** todos os personagens da conta, do mais antigo para o mais novo (a tela de seleção) */
@@ -154,7 +155,7 @@ export class Repo {
       "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 order by created_at",
       [accountId],
     );
-    return rows;
+    return rows.map((c) => ({ ...c, zone: zonaValidaOuCidade(c.zone) })); // zona antiga removida (1 a 3) cai na cidade
   }
 
   /** até MAX_CHARACTERS_PER_ACCOUNT personagens por conta (a regra fica aqui, com a conta travada na contagem). */

@@ -9,6 +9,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 const until = async (fn, ms) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
+// Orla (zona 6): ponto a 2 tiles do esqueleto mais próximo do spawn (120, 235), do lado do spawn; a caminhada é em pernas (sem desvio de obstáculo)
+const alvoOrla = (r) => {
+  const sp = { x: 120, y: 235 };
+  const e = [...r.state.enemies.values()].filter((q) => q.kind === "skeleton").sort((a, b) => Math.hypot(a.x - sp.x, a.y - sp.y) - Math.hypot(b.x - sp.x, b.y - sp.y))[0];
+  const d = Math.hypot(e.x - sp.x, e.y - sp.y);
+  return [e.x + ((sp.x - e.x) * 2) / d, e.y + ((sp.y - e.y) * 2) / d];
+};
+const andarOrla = async (P, pontos) => { for (const [x, y] of pontos) { P.r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 1.2, 12000); } };
 
 async function account(tag, cls = "warrior") {
   const { token } = await (await fetch(`${HTTP}/auth/guest`, { method: "POST" })).json();
@@ -32,13 +40,13 @@ const acc = await account("Mt");
 let Z = await enter(acc, "zone4");
 Z.r.send("move_to", { x: 24, y: 0 });
 await until(() => Math.hypot(Z.me().x - 24, Z.me().y - 0) < 0.5, 20000);
-Z.r.send("travel", { to: 1 });
+// o portal norte leva à Orla ao ser pisado
 await until(() => Z.ev.travel.length > 0, 5000);
 await Z.r.leave(true);
 await sleep(400);
-Z = await enter(acc, "zone");
-const spawn = { x: 12, y: 31 }; // ponto de nascimento da zona 1 (clareira a sudoeste)
-Z.r.send("move_to", { x: 30, y: 16 }); // direto para os esqueletos
+Z = await enter(acc, "zone6");
+const spawn = { x: 120, y: 235 }; // ponto de nascimento da Orla (zona 6)
+const [ax, ay] = alvoOrla(Z.r); await andarOrla(Z, [[120, 215], [ax, ay]]); // junto do grupo de esqueletos da Orla
 check("morre numa zona de combate", await until(() => Z.me()?.dead, 90_000), `hp ${Z.me()?.hp}`);
 const body = { x: Z.me().x, y: Z.me().y };
 const t0 = Date.now(); let viuBarra = false;
@@ -51,21 +59,21 @@ await Z.r.leave(true);
 // ---- 2) o chefe reseta a vida quando ninguém sobra vivo lutando (depois de uma carência de poucos segundos)
 console.log("\n== Chefe: reset sem ninguém lutando ==");
 {
-  const toZone1 = async (a) => {
+  const toOrla = async (a) => {
     const H = await enter(a, "zone4");
     H.r.send("move_to", { x: 24, y: 0 });
     await until(() => Math.hypot(H.me().x - 24, H.me().y - 0) < 0.5, 20000);
-    H.r.send("travel", { to: 1 });
+    // o portal norte leva à Orla ao ser pisado
     await until(() => H.ev.travel.length > 0, 5000);
     await H.r.leave(true);
     await sleep(400);
-    return enter(a, "zone");
+    return enter(a, "zone6");
   };
   const go = async (P, via) => { for (const [x, y] of via) { P.r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.8 || P.me().dead, 12_000); } };
-  const obs = await toZone1(await account("Ob")); // observador: fica longe do chefe e dos esqueletos
-  await go(obs, [[10, 19], [16, 18.5]]);
-  const fighter = await toZone1(await account("Ft", "archer")); // de longe: o chefe mata um guerreiro nível 1 de uma pancada antes de ser ferido
-  await go(fighter, [[10, 19], [18, 18], [24.5, 8.5]]); // contorna esqueletos e o portal de volta; para a ~8,5 tiles do chefe (33, 7), dentro do alcance da flecha (9)
+  const obs = await toOrla(await account("Ob")); // observador: fica longe do chefe e dos esqueletos
+  await go(obs, [[120, 215]]);
+  const fighter = await toOrla(await account("Ft", "archer")); // de longe: o chefe mata um guerreiro nível 1 de uma pancada antes de ser ferido
+  await go(fighter, [[120, 215], [170, 170], [185, 64]]); // para a ~8,5 tiles do chefe da Orla (188, 56), dentro do alcance da flecha (9) // contorna esqueletos e o portal de volta; para a ~8,5 tiles do chefe (33, 7), dentro do alcance da flecha (9)
   let wounded = false;
   for (let t = 0; t < 25_000 && !wounded; t += 300) {
     const bs = fighter.boss();
@@ -74,7 +82,7 @@ console.log("\n== Chefe: reset sem ninguém lutando ==");
     const ob = obs.boss();
     wounded = !!ob && ob.hp < ob.maxHp;
   }
-  check("o chefe da zona 1 foi ferido", wounded, `${obs.boss()?.hp}/${obs.boss()?.maxHp}`);
+  check("o chefe da Orla foi ferido", wounded, `${obs.boss()?.hp}/${obs.boss()?.maxHp}`);
   const tLeft = Date.now();
   await fighter.r.leave(true); // o único que lutava sai do jogo: ninguém sobra
   const reset = await until(() => obs.boss().hp === obs.boss().maxHp, 7000);

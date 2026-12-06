@@ -20,7 +20,7 @@ const api = (token, path, body) =>
   });
 const joinOk = async (token) => {
   try {
-    const room = await new Client(WS).joinOrCreate("zone", { token });
+    const room = await new Client(WS).joinOrCreate("zone6", { token });
     await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
     return room;
   } catch { return null; }
@@ -153,14 +153,14 @@ console.log("\n== 5. Escolher o personagem ao entrar ==");
   const tkE = await guest();
   await api(tkE, "/character", { name: `Esc${rnd()}`, class: "warrior" });
   const b = await (await api(tkE, "/character", { name: `Esd${rnd()}`, class: "archer" })).json();
-  const rb = await new Client(WS).joinOrCreate("zone", { token: tkE, charId: b.character.id });
+  const rb = await new Client(WS).joinOrCreate("zone6", { token: tkE, charId: b.character.id });
   await new Promise((r) => (rb.state?.players ? r() : rb.onStateChange.once(r)));
   const pb = rb.state.players.get(rb.sessionId);
   const nb = await nomeDe(rb);
   check("entra com o personagem escolhido (charId)", pb?.cls === "archer" && nb === b.character.name, `nome ${nb} classe ${pb?.cls}`);
   rb.leave();
   await sleep(800);
-  const alheio = await new Client(WS).joinOrCreate("zone", { token: tkE, charId: "00000000-0000-0000-0000-000000000000" }).then(() => true, () => false);
+  const alheio = await new Client(WS).joinOrCreate("zone6", { token: tkE, charId: "00000000-0000-0000-0000-000000000000" }).then(() => true, () => false);
   check("personagem que não é da conta → recusado", alheio === false);
   const semEscolha = await joinOk(tkE);
   check("sem escolha entra no mais antigo (guerreiro)", semEscolha?.state.players.get(semEscolha.sessionId)?.cls === "warrior");
