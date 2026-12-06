@@ -83,7 +83,7 @@ check("os demais nós (não coletados) não se mexeram", a.slice(1).join() === o
 const unicos = (l: [number, number, number][]) => new Set(l.map((n) => `${n[1]},${n[2]}`)).size === l.length;
 const quantos = (g: number, prof: string, mao: boolean) => mapa.nosColeta.filter((n) => R[n.recursoId].tier === g && R[n.recursoId].profissao === prof && R[n.recursoId].maoLivre === mao).length;
 check("zona azul: cada profissão tem 24 nós Profanos, 12 de mãos vazias e nada de outro grau", PROFISSOES_LISTA.every((p) => quantos(1, p.id, false) === 24 && quantos(1, p.id, true) === 12 && quantos(2, p.id, false) === 0 && quantos(3, p.id, false) === 0));
-for (const [arq, grau, total] of [["bosque_retorcido.tmj", 2, 48], ["fenda_do_eclipse.tmj", 3, 16]] as const) {
+for (const [arq, grau, total] of [["bosque_retorcido.tmj", 2, 48], ["fenda_do_eclipse.tmj", 3, 48]] as const) {
   const m = await carregarMapaServidor(arq), pos = posicoesDosNos(m, entrada, 7, t0);
   check(`${arq}: ${total} nós, só de grau ${grau}, os 8 materiais do grau, em lugares livres e distintos`, m.largura === 240 && m.altura === 240 && pos.length === total && m.nosColeta.every((n) => R[n.recursoId].tier === grau && !R[n.recursoId].maoLivre) && new Set(m.nosColeta.map((n) => n.recursoId)).size === 8 && unicos(pos) && pos.every((n) => !isTileBloqueado(m, n[1], n[2])));
 }

@@ -98,9 +98,10 @@ function terrenoDaZona(zona: number): Promise<Terreno | null> {
         const tom = TOM[z.risco ?? "azul"] ?? TOM.azul;
         for (let i = 0; i < m.width * m.height; i++) {
           let [r, gg, b] = cores[chao[i] ?? 0] && chao[i] ? cores[chao[i]] : [40, 44, 40];
+          const vazio = r + gg + b < 90; // abismo (Fenda do Eclipse): escuro e sem parede
           const agua = b > r + 18 && b > gg;
           const d = DECO_COR[deco[i] ?? 0];
-          if (col[i] && !agua && !d) { r = r * 0.2 + 0x6a * 0.8; gg = gg * 0.2 + 0x48 * 0.8; b = b * 0.2 + 0x30 * 0.8; } // paredes, casas e rochas
+          if (col[i] && !agua && !d && !vazio) { r = r * 0.2 + 0x6a * 0.8; gg = gg * 0.2 + 0x48 * 0.8; b = b * 0.2 + 0x30 * 0.8; } // paredes, casas e rochas
           else if (col[i] && agua) { r *= 0.7; gg *= 0.75; b = Math.min(255, b * 1.05); }
           if (d) { const n = parseInt(d.slice(1), 16); r = n >> 16; gg = (n >> 8) & 255; b = n & 255; }
           const t = d ? tom.map((k) => (1 + k) / 2) : tom; // árvores só levam metade do tom da zona: continuam distintas do chão
