@@ -31,7 +31,7 @@ async function spawn(cls) {
   await sleep(250);
   return {
     room, ev, id: room.sessionId, me: () => room.state.players.get(room.sessionId),
-    act: (a, ax = 25, ay = 20) => room.send("act", { a, ax, ay }), go: (x, y) => room.send("move_to", { x, y }),
+    act: (a, ax = 120, ay = 235) => room.send("act", { a, ax, ay }), go: (x, y) => room.send("move_to", { x, y }),
     mine: (a) => ev.swing.filter((s) => s.id === room.sessionId && s.a === a).length,
   };
 }
@@ -42,7 +42,7 @@ console.log("\n== Q Investida: avanço que machuca e ATORDOA; W Correntes: ENRA�
   const W = await spawn("warrior");
   const e = W.room.state.enemies.get("e1"); // (30,16) nível 1, 60 de vida
   check("o Guerreiro tem 120 de vida e 100 de Fúria (continua o tanque do grupo)", W.me().maxHp === 120 && W.me().maxMana === 100, `${W.me().maxHp}/${W.me().maxMana}`);
-  check("chegou perto do esqueleto", await arrive(W, 25.6, 16.2));
+  check("chegou perto do esqueleto", await arrive(W, e.x - 4.4, e.y + 0.2));
   const hp0 = e.hp;
   W.act("skill1", e.x, e.y);
   check("a Investida atordoa o inimigo (stunned) e o fere", await until(() => e.stunned && e.hp < hp0, 1200), `stunned=${e.stunned} hp ${hp0}->${e.hp}`);
@@ -74,7 +74,7 @@ console.log("\n== E Escudo de Aço: provoca e reduz o dano (SEM reflexo) ==");
 {
   const W = await spawn("warrior");
   const e = W.room.state.enemies.get("e2"); // (31,24) nível 1
-  check("chegou perto do esqueleto", await arrive(W, 29.6, 23.8));
+  check("chegou perto do esqueleto", await arrive(W, e.x - 1.4, e.y - 0.2));
   W.act("skill3");
   check("o escudo liga (buff sincronizado)", await until(() => W.me().buff, 800), `buff=${W.me().buff}`);
   check("o Escudo de Aço custa 35 de Fúria", W.me().mana >= 60 && W.me().mana <= 66, `mana ${W.me().mana}`);
@@ -90,7 +90,7 @@ console.log("\n== R Queda do Colosso: telegrafada, dano enorme em área e atordo
 {
   const W = await spawn("warrior");
   const e = W.room.state.enemies.get("e3"); // (26,30) nível 1, 60 de vida
-  check("chegou perto do esqueleto", await arrive(W, 24.5, 26.8));
+  check("chegou perto do esqueleto", await arrive(W, e.x - 1.5, e.y - 3.2));
   W.act("ultimate", e.x, e.y);
   check("telégrafo da ultimate com o visual 'colossus' e raio grande", await until(() => W.ev.tele.some((t) => t.fx === "colossus" && t.r >= 4 && t.ms >= 1400), 800), JSON.stringify(W.ev.tele.at(-1)));
   check("ela custa 80 de Fúria", await until(() => W.me().mana >= 18 && W.me().mana <= 26, 1500, 50), `mana ${W.me().mana}`); // o estado chega por sincronização: espera em vez de ler na hora

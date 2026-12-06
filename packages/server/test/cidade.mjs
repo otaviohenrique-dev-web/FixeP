@@ -10,13 +10,13 @@ const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(60); } return false; };
 // Orla (zona 6): ponto a 2 tiles do esqueleto mais próximo do spawn (120, 235), do lado do spawn; a caminhada é em pernas (sem desvio de obstáculo)
-const alvoOrla = (r) => {
+const alvoOrla = (w) => { const r = w.r ?? w;
   const sp = { x: 120, y: 235 };
   const e = [...r.state.enemies.values()].filter((q) => q.kind === "skeleton").sort((a, b) => Math.hypot(a.x - sp.x, a.y - sp.y) - Math.hypot(b.x - sp.x, b.y - sp.y))[0];
   const d = Math.hypot(e.x - sp.x, e.y - sp.y);
   return [e.x + ((sp.x - e.x) * 2) / d, e.y + ((sp.y - e.y) * 2) / d];
 };
-const andarOrla = async (P, pontos) => { for (const [x, y] of pontos) { P.r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 1.2, 12000); } };
+const andarOrla = async (P, pontos) => { const r = P.r ?? P; const me = () => (P.me ? P.me() : r.state.players.get(r.sessionId)); for (const [x, y] of pontos) { r.send("move_to", { x, y }); await until(() => Math.hypot(me().x - x, me().y - y) < 1.2, 12000); } };
 
 async function account(cls = "warrior") {
   const { token } = await (await fetch(`${HTTP}/auth/guest`, { method: "POST" })).json();
