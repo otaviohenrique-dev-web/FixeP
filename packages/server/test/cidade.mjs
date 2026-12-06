@@ -160,7 +160,7 @@ D.send("move_to", { x: 24, y: 0 });
 await until(() => Math.hypot(D.me().x - 24, D.me().y - 0) < 0.5, 20000);
 // o portal norte leva à Orla ao ser pisado
 check("sai pelo portão norte para a Orla de Cinzas", await until(() => D.ev.travel.length > 0, 14000) && D.ev.travel[0].zone === 6);
-await D.r.leave(true);
+await Promise.race([D.r.leave(true), sleep(2000)]); // o servidor fecha o socket ao atravessar: leave() pode nunca resolver
 await sleep(400);
 const Z = await enter(D.acc, "zone6");
 const [ax, ay] = alvoOrla(Z); await andarOrla(Z, [[120, 215], [ax, ay]]);
