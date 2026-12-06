@@ -3,6 +3,7 @@ import { GRAUS, type Grau, PROFISSOES_LISTA } from "./profissoes";
 import type { ActionDef, ActionId, CharClass } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
+import { duValido } from "./durabilidade"; // módulo folha
 import { bonusGemas } from "./engaste"; // só funções puras; engaste.ts usa apenas tipos de items.ts
 
 /**
@@ -217,7 +218,7 @@ export function clampAutoPot(v: unknown): number {
 export const autoPotDispara = (hp: number, maxHp: number, at: number): boolean => at > 0 && maxHp > 0 && hp * 100 <= maxHp * at;
 
 /** Uma pilha da mochila. `af` = afixos do item (só equipamento de drop; itens antigos não têm). */
-export interface InvStack { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; gmv?: boolean } // gm: gemas engastadas (ver engaste.ts; ausente = sem gema) // rf: nível de refino (+N, ver refino.ts; ausente = +0)
+export interface InvStack { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; gmv?: boolean; du?: number } // du: durabilidade % (durabilidade.ts; ausente = 100) // gm: gemas engastadas (ver engaste.ts; ausente = sem gema) // rf: nível de refino (+N, ver refino.ts; ausente = +0)
 export interface InventorySnapshot {
   inv: (InvStack | null)[];
   equip: Record<EquipSlot, string | null>;
@@ -225,6 +226,7 @@ export interface InventorySnapshot {
   equipRf?: Partial<Record<EquipSlot, number>>; // nível de refino do que está equipado (ausente = +0)
   equipGm?: Partial<Record<EquipSlot, string[]>>; // gemas engastadas no que está equipado (ver engaste.ts)
   equipGmv?: Partial<Record<EquipSlot, boolean>>; // equipamento vestido vinculado ao GM
+  equipDu?: Partial<Record<EquipSlot, number>>; // durabilidade % do que está vestido (ausente = 100; ver durabilidade.ts)
   iron: number; // saldo de Tostões de Ferro
   obols: number; // saldo de Óbolos de Sangue
 }
@@ -243,11 +245,12 @@ export const MAX_DR = 60; // redução de dano de equipamento: teto (%)
  * Soma os bônus do que está equipado e escolhe o kit da arma. Item de outra classe NÃO conta (equipar já recusa; isto protege dados antigos).
  * `equipAf` (opcional): afixos de cada slot. Itens sem afixo (dados antigos) funcionam como antes.
  */
-export function gearBonuses(equip: Record<EquipSlot, string | null>, cls: CharClass, equipAf: Partial<Record<EquipSlot, string[]>> = {}, equipRf: Partial<Record<EquipSlot, number>> = {}, equipGm: Partial<Record<EquipSlot, string[]>> = {}): GearBonuses {
+export function gearBonuses(equip: Record<EquipSlot, string | null>, cls: CharClass, equipAf: Partial<Record<EquipSlot, string[]>> = {}, equipRf: Partial<Record<EquipSlot, number>> = {}, equipGm: Partial<Record<EquipSlot, string[]>> = {}, equipDu: Partial<Record<EquipSlot, number>> = {}): GearBonuses {
   const b = emptyBonuses();
   for (const s of EQUIP_SLOTS) {
     const d = equip[s] ? ITEMS[equip[s]!] : undefined;
     if (!d || (d.cls && d.cls !== cls)) continue;
+    if (equipDu[s] !== undefined && duValido(equipDu[s]) <= 0) continue; // peça quebrada: nenhum bônus até consertar
     b.dmgPct += d.dmgPct ?? 0; b.hp += d.hp ?? 0; b.crit += d.crit ?? 0; b.dr += d.dr ?? 0; b.cdr += d.cdr ?? 0; b.mana += d.mana ?? 0; b.regen += d.regen ?? 0;
     const rf = bonusRefino(equipRf[s] ?? 0, d.kind, d.rarity); // refino (+N): soma no ataque (arma) ou na vida (defesa)
     b.dmgPct += rf.dmgPct; b.hp += rf.hp;

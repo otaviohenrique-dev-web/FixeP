@@ -1,5 +1,5 @@
 import { fmtDelta } from "./poder";
-import { RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOT_NAME, WEAPON_TYPES, afixoLinha, setDaPeca, setAtivo, setBonusLinhas, GEMA_BY_ID, espacosDe, type ItemDef, type EquipSlot, type CharClass } from "@frixep/shared";
+import { RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOT_NAME, WEAPON_TYPES, afixoLinha, setDaPeca, temDurabilidade, duValido, estadoDu, COR_DU, setAtivo, setBonusLinhas, GEMA_BY_ID, espacosDe, type ItemDef, type EquipSlot, type CharClass } from "@frixep/shared";
 /**
  * Dica de item: a MESMA ficha em todo lugar (mochila, trocas, mercado, baú).
  * - PC: aparece ao passar o mouse e segue o ponteiro.
@@ -8,7 +8,7 @@ import { RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOT_NAME, WEAPON_TYPES, a
  * ▲ é melhor, ▼ é pior e = é igual. Para recarga e custo, valor menor é melhor.
  */
 
-export interface ItemTipData { def: ItemDef; cmp?: ItemDef | null; extra?: string; af?: string[]; rf?: number; gm?: string[] } // rf: nível de refino (+N) // af: afixos do item (cor da raridade)
+export interface ItemTipData { def: ItemDef; cmp?: ItemDef | null; extra?: string; af?: string[]; rf?: number; gm?: string[]; du?: number } // du: durabilidade % (ausente = 100) // rf: nível de refino (+N) // af: afixos do item (cor da raridade)
 export interface ItemTipCtx {
   getClass(): CharClass;
   getLevel(): number;
@@ -118,6 +118,13 @@ function build(data: ItemTipData): void {
   const tipo = d.tool ? "Ferramenta" : d.kind === "material" ? "Material de craft" : EQUIP_SLOT_NAME[d.kind as EquipSlot];
   sm.textContent = `${RARITY_NAME[d.rarity]}${d.kind !== "potion" ? ` · ${tipo}` : ""}${d.hands ? ` · ${d.hands === 2 ? "duas mãos" : "uma mão"}` : ""}`;
   t.append(h, sm);
+  if (temDurabilidade(d.kind)) {
+    const du = duValido(data.du), e = estadoDu(du);
+    const r = document.createElement("div"); r.className = "row";
+    r.textContent = e === "quebrado" ? "QUEBRADO: sem bônus até consertar na Ferreira" : `Durabilidade: ${du}%`;
+    if (e !== "ok") r.style.color = COR_DU[e];
+    t.append(r);
+  }
   const cmp = data.cmp && data.cmp.id !== d.id ? data.cmp : null;
   const rb = cmp ? rowsOf(cmp) : null;
   rowsOf(d).forEach((r, i) => {
