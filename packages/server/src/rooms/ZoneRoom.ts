@@ -2250,7 +2250,7 @@ export class ZoneRoom extends Room<ZoneState> {
     p.invDirty = true;
     this.refreshStats(p);
     this.sendInv(id, p);
-    if (r.quebradas.length) this.notify(id, `Equipamento quebrou: ${r.quebradas.map((s) => ITEMS[p.inv.equip[s]!]?.name ?? s).join(", ")}. Conserte na Ferreira de Brasalume.`);
+    if (r.quebradas.length) this.notify(id, `Equipamento destruído: ${r.perdidas.map((i) => ITEMS[i]?.name ?? i).join(", ")}. Conserte as peças danificadas antes que quebrem (Ferreira de Brasalume).`);
     else if (r.alerta.length) this.notify(id, "Seu equipamento está muito danificado. Conserte na Ferreira de Brasalume.");
   }
 

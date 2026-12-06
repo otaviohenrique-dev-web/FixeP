@@ -1,5 +1,5 @@
 import { ITEMS, EQUIP_SLOTS, custoReparo, duValido, duAposQueda, estadoDu, temDurabilidade, type EquipSlot } from "@frixep/shared";
-import { validSlot, setEquipDu, type Inventory } from "./inventory.js";
+import { validSlot, setEquipDu, setEquipAf, setEquipRf, setEquipGm, setEquipGmv, type Inventory } from "./inventory.js";
 
 export type ReparoResult = { ok: true; msg: string } | { ok: false; error: string };
 
@@ -8,10 +8,11 @@ const gasta = (inv: Inventory, s: EquipSlot): boolean => { const id = inv.equip[
 
 /**
  * Queda no PvE: cada peça vestida perde PERDA_QUEDA pontos (para em 0). Devolve as peças que gastaram, as que
- * acabaram de quebrar e as que estão em alerta (amarelo/vermelho/quebrada) depois da queda.
+ * acabaram de quebrar e as que estão em alerta (amarelo/vermelho) depois da queda.
+ * Peça que chega a 0 SOME do slot (é destruída, com afixos, refino e gemas); `perdidas` traz os ids para o aviso.
  */
-export function perderDurabilidadeQueda(inv: Inventory): { gastas: EquipSlot[]; quebradas: EquipSlot[]; alerta: EquipSlot[] } {
-  const gastas: EquipSlot[] = [], quebradas: EquipSlot[] = [], alerta: EquipSlot[] = [];
+export function perderDurabilidadeQueda(inv: Inventory): { gastas: EquipSlot[]; quebradas: EquipSlot[]; alerta: EquipSlot[]; perdidas: string[] } {
+  const gastas: EquipSlot[] = [], quebradas: EquipSlot[] = [], alerta: EquipSlot[] = [], perdidas: string[] = [];
   for (const s of EQUIP_SLOTS) {
     if (!gasta(inv, s)) continue;
     const antes = duValido(inv.equipDu?.[s]);
@@ -19,10 +20,13 @@ export function perderDurabilidadeQueda(inv: Inventory): { gastas: EquipSlot[]; 
     const depois = duAposQueda(antes);
     setEquipDu(inv, s, depois);
     gastas.push(s);
-    if (depois <= 0) quebradas.push(s);
-    if (estadoDu(depois) !== "ok") alerta.push(s);
+    if (depois <= 0) {
+      quebradas.push(s); perdidas.push(inv.equip[s]!);
+      inv.equip[s] = null;
+      setEquipAf(inv, s, undefined); setEquipRf(inv, s, undefined); setEquipGm(inv, s, undefined); setEquipGmv(inv, s, false); setEquipDu(inv, s, undefined);
+    } else if (estadoDu(depois) !== "ok") alerta.push(s);
   }
-  return { gastas, quebradas, alerta };
+  return { gastas, quebradas, alerta, perdidas };
 }
 
 
