@@ -63,15 +63,17 @@ config_suite() {
     test/luta-saida.mjs)
       echo "TEST_START_ZONE=7 SEM_INIMIGOS_TEST=1 ECON_TEST=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=5 API_RATE_MULT=100|ZONA=7"
       echo "TEST_START_ZONE=8 SEM_INIMIGOS_TEST=1 ECON_TEST=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=5 API_RATE_MULT=100|ZONA=8" ;;
-    test/autopocao.mjs|test/autopocao-disparo.mjs|test/cura-numeros.mjs) echo "ECON_TEST=1 TEST_START_ZONE=6 API_RATE_MULT=100|" ;;
+    test/autopocao.mjs|test/autopocao-disparo.mjs|test/cura-numeros.mjs) echo "ECON_TEST=1 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
+    test/anticheat.mjs) echo "TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
     # Classes e inventário com loot garantido. DANO_FIXO_TEST=1: sem crítico nem variação (PD-01/PD-02).
-    test/inventory.mjs|test/classes.mjs|test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs|test/poder.mjs)
+    test/classes.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
+    test/inventory.mjs|test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs|test/poder.mjs)
       echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1|" ;;
     test/rebalance.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=0.01|" ;;  # idem combate: seções esperam sala nova
     # Itens no chão e chefe de 1 de vida.
     test/loot.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 BOSS_TEST=1 TEST_START_ZONE=6|" ;;
     # Regras de combate e grupo (coleira curta).
-    test/combate.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 ENEMY_LEASH_TEST=9 TEST_START_ZONE=6 SAIDA_COMBATE_TEST_S=0.01|" ;;  # cada seção conta com sala nova: sem corpo de quem sai (a regra é de luta-saida.mjs)
+    test/combate.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 ENEMY_LEASH_TEST=9 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 SAIDA_COMBATE_TEST_S=0.01|" ;;  # cada seção conta com sala nova: sem corpo de quem sai (a regra é de luta-saida.mjs)
     # Grupo (convites e ausência encurtados) e chegada nas Cinzas.
     test/party.mjs) echo "PARTY_TEST=1 TEST_START_ZONE=6 API_RATE_MULT=100|PARTY_TEST=1" ;;
     test/chegada.mjs) echo "TEST_START_ZONE=6|" ;;
@@ -97,7 +99,7 @@ config_suite() {
       echo "VARIACAO_TEST_LEVEL=10 API_RATE_MULT=100|VARIACAO_MODO=cidade"
       echo "VARIACAO_TEST_LEVEL=10 API_RATE_MULT=100 TEST_START_ZONE=6|VARIACAO_MODO=zona" ;;
     # Afixos de item: o drop de teste traz "afiado" e "vigor".
-    test/afixos.mjs) echo "LOOT_TEST=1 AFIXO_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6|" ;;
+    test/afixos.mjs) echo "LOOT_TEST=1 AFIXO_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1|" ;;
     # Craft, refino e desmontar na Ferreira.
     test/craft.mjs) echo "ECON_TEST=1 CRAFT_TEST=1 VARIACAO_TEST_LEVEL=40 API_RATE_MULT=100|" ;;
     test/refino.mjs|test/desmontar.mjs) echo "ECON_TEST=1 CRAFT_TEST=1 API_RATE_MULT=100|" ;;
@@ -186,8 +188,8 @@ attempt_case() {
   # pula portas já em uso (servidor esquecido de outra rodada responderia no lugar do novo e falsearia o resultado)
   while curl -s -o /dev/null --max-time 1 "http://localhost:$port/health"; do port=$((PORT_NEXT++)); done
   # TRAVEL_LIVRE_TEST: o menu do portão saiu do jogo; as suítes que viajam às zonas 1 a 3 mantêm o antigo (só em teste). Orla e portais testam a regra REAL.
-  local livre="TRAVEL_LIVRE_TEST=1 QUEDA_RAPIDA_TEST=1"  # QUEDA_RAPIDA_TEST: levantar da queda em 1 s (suítes antigas esperam o renascer rápido)
-  case "$file" in test/orla.mjs|test/portais.mjs) livre="" ;; test/morte.mjs) livre="TRAVEL_LIVRE_TEST=1" ;; esac
+  local livre="QUEDA_RAPIDA_TEST=1"  # QUEDA_RAPIDA_TEST: levantar da queda em 1 s (suítes antigas esperam o renascer rápido)
+  case "$file" in test/orla.mjs|test/portais.mjs) livre="" ;; esac
   if start_server "$port" "$srv $livre"; then
     # shellcheck disable=SC2086
     # limite de 5 min por tentativa: uma suíte travada falha e repete, em vez de gastar o limite do job inteiro

@@ -31,7 +31,7 @@ const h = heals[0];
 check("valor efetivo positivo e no máximo o da poção (40 + Bênção)", !!h && h.amount > 0 && h.amount <= 40, `amount ${h?.amount}`);
 check("o evento traz a posição do personagem", !!h && Number.isFinite(h.x) && Number.isFinite(h.y));
 console.log(`\n${results.filter(Boolean).length}/${results.length} verificações passaram`);
-room.send("move_to", { x: 14, y: 20 });
+room.send("move_to", { x: 110, y: 225 });
 room.leave();
 await sleep(200);
 process.exit(results.every(Boolean) ? 0 : 1);

@@ -153,8 +153,8 @@ console.log("\n== 5b. Chuva de flechas (esqueleto vivo) ==");
 
 console.log("\n== 6. XP e loot em grupo ==");
 // Reagrupa: quem estiver caído renasce no ponto inicial com a vida cheia; ninguém começa esta parte morto.
-A.room.send("move_to", { x: 20, y: 20 });
-C.room.send("move_to", { x: 20, y: 20 });
+A.room.send("move_to", { x: 120, y: 235 });
+C.room.send("move_to", { x: 120, y: 235 });
 await until(() => !A.me().dead && !C.me().dead, 20000, 200);
 await until(() => Math.hypot(A.me().x - 20, A.me().y - 20) < 1 && Math.hypot(C.me().x - 20, C.me().y - 20) < 1, 10000, 200);
 C.act("skill1", 0, 0); // se algum ainda estiver ferido

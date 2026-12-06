@@ -51,7 +51,7 @@ console.log("\n== 1. Regeneração de vida (fora de combate) ==");
   await sleep(1500);
   const t00 = Date.now();
   while (sk.st !== "dead" && Date.now() - t00 < 40000 && !W.me().dead) { W.act("attack", sk.x, sk.y); await sleep(550); }
-  W.go(14, 20); // sai do alcance (o esqueleto renasce em 8 s)
+  W.go(110, 225); // sai do alcance (o esqueleto renasce em 8 s)
   const apanhou = W.me().hp < W.me().maxHp;
   check("o Guerreiro luta e termina ferido (vida abaixo do máximo)", apanhou && !W.me().dead, `hp ${W.me().hp}/${W.me().maxHp}`);
   lastCombat = Math.max(lastCombat, Date.now() - 100);
@@ -86,7 +86,7 @@ console.log("\n== 2. Inimigo que perde o alvo: volta para casa SEM oscilar e SEM
   const t0 = Date.now();
   const iv = setInterval(() => samples.push({ t: Date.now() - t0, st: e.st, hp: e.hp, d: dist(e, home), x: e.x, y: e.y, home: dist(e, { x: 11, y: 12 }) }), 40);
   // 1) puxa: acerta uma flecha de 6,8 tiles; o inimigo persegue o jogador, que recua mantendo distância (coleira do teste: 9 tiles)
-  A.go(17.5, 13);
+  A.go(111, 224);
   await until(() => dist(A.me(), e) < 8.5, 8000, 50);
   for (let i = 0; i < 6 && e.st === "idle"; i++) { A.act("attack", e.x, e.y); await sleep(550); }
   check("o inimigo ataca o jogador (perseguição)", ["chase", "windup", "recover"].includes(e.st), `st=${e.st}`);
