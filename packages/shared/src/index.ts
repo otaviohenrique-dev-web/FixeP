@@ -51,6 +51,7 @@ export const Msg = {
   Craft: "craft", // { npc, tipo: "arma"|"peca", familia?, peca?, raridade }: craft de arma ou peça (Ferreira, aba Craftar); consome ingredientes/moedas e gera o item (ver crafting.ts)
   Socket: "socket", // { npc, origem: "mochila" | "equip", slot, gema }: engasta uma gema num espaço livre do equipamento (Ferreira, aba Engastar); custa Óbolos (ver engaste.ts)
   Unsocket: "unsocket", // { npc, origem, slot, idx }: remove a gema do espaço (o espaço volta; a gema é perdida)
+  Repair: "repair", // { npc, origem: "mochila" | "equip", slot } ou { npc, todos: true }: conserta na Ferreira por Tostões (ver durabilidade.ts)
   Refine: "refine", // { npc, origem: "mochila" | "equip", slot }: sobe +1 o refino de um equipamento (Ferreira, aba Refinar); custa Tostões e material; nunca quebra o item (ver refino.ts)
   Dismantle: "dismantle", // { npc, slot, confirm }: desmonta um equipamento da mochila em materiais (Ferreira, aba Desmontar); troca atômica (ver desmontar.ts)
   TradeInvite: "trade_invite", // { name }: convida um jogador da zona, por perto, para uma troca
@@ -194,6 +195,7 @@ export interface InspectEvent {
   equip: Partial<Record<EquipSlot, string | null>>;
   equipAf?: Partial<Record<string, unknown[]>>;
   equipRf?: Partial<Record<string, number>>;
+  equipDu?: Partial<Record<string, number>>;
   equipGm?: Partial<Record<string, string[]>>;
   stats: {
     hp: number;
@@ -659,6 +661,7 @@ export * from "./refino";
 export * from "./desmontar";
 export * from "./engaste";
 export * from "./refino_stats";
+export * from "./durabilidade";
 export * from "./modo_deus";
 export * from "./simulacao";
 export * from "./ajustes";

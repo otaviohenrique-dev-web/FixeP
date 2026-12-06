@@ -4,7 +4,7 @@ import { animatePoder, previewPoderDelta } from "./poder";
 import { bindItemTip, bindDoubleTap, COARSE, hideItemTip, setItemTipContext, compareStats, type ItemTipData } from "./itemtip";
 import {
   ITEMS, INV_SLOTS, Msg, setAtivo, setBonusLinhas, COIN_IRON, COIN_OBOL, breakValue, RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOTS, EQUIP_SLOT_NAME, WEAPON_TYPES, gearBonuses, kitLines, statsDoPersonagem, poderTotal, maxHpFor, maxManaFor, dmgMult, CRIT, PLAYER_REGEN_PCT_S, type GearBonuses, type CharClass,
-  type InventorySnapshot, type ItemDef, type EquipSlot,
+  temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot,
 } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
@@ -148,6 +148,12 @@ const CSS = `
 .iv-eqs svg{width:34px;height:34px;flex:none}
 .iv-ic{image-rendering:auto;object-fit:contain;flex:none;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}
 .iv-qty{position:absolute;right:3px;bottom:2px;font:700 10px/1 "Cinzel",Georgia,serif;text-shadow:0 1px 3px #000}
+.iv-es.du-amarelo,.iv-slot.du-amarelo{border-color:#f2c230!important;box-shadow:0 0 9px #f2c230,inset 0 0 10px rgba(0,0,0,.7)!important}
+.iv-es.du-vermelho,.iv-slot.du-vermelho,.iv-es.du-quebrado,.iv-slot.du-quebrado{border-color:#e5302a!important;box-shadow:0 0 9px #e5302a,inset 0 0 10px rgba(0,0,0,.7)!important}
+.iv-es.du-quebrado img,.iv-slot.du-quebrado img{filter:grayscale(1) brightness(.6)}
+.iv-du{position:absolute;left:3px;right:3px;bottom:2px;height:4px;background:rgba(0,0,0,.7);border-radius:2px;overflow:hidden;pointer-events:none}
+.iv-du b{display:block;height:100%;background:#7bd06a}
+.du-amarelo .iv-du b{background:#f2c230}.du-vermelho .iv-du b,.du-quebrado .iv-du b{background:#e5302a}
 .iv-rf{position:absolute;right:3px;top:2px;font:800 10px/1 "Cinzel",Georgia,serif;color:#ffd08a;text-shadow:0 1px 3px #000,0 0 4px rgba(0,0,0,.9);pointer-events:none}
 .iv-det{margin-top:10px;min-height:92px;padding:10px;border-radius:5px;background:rgba(6,12,20,.7);border:1px solid rgba(160,200,240,.2)}
 .iv-det h3{margin:0 0 2px;font:700 13px/1.2 "Cinzel",Georgia,serif}
@@ -452,6 +458,15 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     return b;
   }
 
+  /** cor de alerta (amarelo/vermelho) e barra de durabilidade no espaço; item intacto não muda nada */
+  function marcaDu(b: HTMLElement, du: number | undefined, def: ItemDef) {
+    if (!temDurabilidade(def.kind)) return;
+    const v = duValido(du), e = estadoDu(v);
+    if (v >= 100) return;
+    if (e !== "ok") b.classList.add("du-" + e);
+    b.insertAdjacentHTML("beforeend", `<span class="iv-du"><b style="width:${v}%"></b></span>`);
+  }
+
   function equipSlot(s: EquipSlot): HTMLElement {
     const def = equippedDef(s);
     const b = slotButton(s, EQUIP_SLOT_NAME[s] === "Mão secundária" ? "Secundária" : EQUIP_SLOT_NAME[s]);
@@ -464,11 +479,12 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.classList.add("full", ...pulse(def));
       b.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
       if (s === "weapon") b.classList.add("wglow", `w${RARITY_ORDER.indexOf(def.rarity)}`); // a arma brilha pela raridade: mais forte a cada nível
+      marcaDu(b, snap.equipDu?.[s], def);
       b.draggable = !COARSE;
       b.ondragstart = (e) => startDrag(e, { from: "equip", s });
       b.ondragend = endDrag;
       bindDoubleTap(b, `e${s}`, () => opts.send(Msg.InvUnequip, { slot: s }));
-      attachTip(b, () => ({ def, af: snap.equipAf?.[s], rf: snap.equipRf?.[s], gm: snap.equipGm?.[s], extra: "Duplo clique: desequipar" }));
+      attachTip(b, () => ({ def, af: snap.equipAf?.[s], rf: snap.equipRf?.[s], gm: snap.equipGm?.[s], du: snap.equipDu?.[s], extra: "Duplo clique: desequipar" }));
     } else b.insertAdjacentHTML("afterbegin", ICONS[s]);
     b.onclick = (e) => {
       if (e.shiftKey && def) { opts.send(Msg.InvUnequip, { slot: s }); return; } // Shift+clique (PC): tira o equipamento para a mochila
@@ -642,11 +658,12 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
         if (q) q.textContent = String(st.qty);
         b.classList.add("full", ...pulse(def));
         b.style.setProperty("--rc", RARITY_COLOR[def.rarity] + "aa");
+        marcaDu(b, st.du, def);
         b.draggable = !COARSE;
         b.ondragstart = (e) => startDrag(e, { from: "slot", i });
         b.ondragend = endDrag;
         bindDoubleTap(b, `s${i}`, () => { if (def.kind === "potion") opts.send(Msg.InvUse, { slot: i }); else opts.send(Msg.InvEquip, { slot: i }); });
-        attachTip(b, () => ({ def, af: st.af, rf: st.rf, gm: st.gm, cmp: def.kind !== "potion" ? equippedDef(def.kind as EquipSlot) : null }));
+        attachTip(b, () => ({ def, af: st.af, rf: st.rf, gm: st.gm, du: st.du, cmp: def.kind !== "potion" ? equippedDef(def.kind as EquipSlot) : null }));
       }
       b.onclick = (e) => {
         if (e.shiftKey && def) { // Shift+clique (PC): equipa o item, ou usa a poção (mesma ação do duplo clique)

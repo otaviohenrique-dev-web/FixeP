@@ -173,6 +173,7 @@ export class GroundItem extends Schema {
   @type("number") lockS = 0; // segundos de reserva restantes NO MOMENTO em que o item apareceu (o cliente conta daí)
   // --- só no servidor ---
   rf = 0; // refino do item no chão
+  du: number | undefined = undefined; // durabilidade do item no chão (ausente = 100)
   gm: string[] = []; // gemas engastadas
   bolsa = false; // caiu de uma mochila: não sai pelo limite de itens no chão
   unlockAt = 0;

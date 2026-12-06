@@ -28,12 +28,12 @@ export function aplicarEquipBuild(inv: Inventory, alvo: EquipBuild, cls: CharCla
   const pool: Peca[] = [];
   inv.slots.forEach((s, idx) => {
     if (s && s.qty === 1 && (EQUIP_SLOTS as readonly string[]).includes(ITEMS[s.id]?.kind ?? "")) {
-      pool.push({ snap: { id: s.id, af: s.af, rf: s.rf, gm: s.gm }, origem: { tipo: "slot", idx } });
+      pool.push({ snap: { id: s.id, af: s.af, rf: s.rf, gm: s.gm, du: s.du }, origem: { tipo: "slot", idx } });
     }
   });
   for (const slot of EQUIP_SLOTS) {
     const id = inv.equip[slot];
-    if (id) pool.push({ snap: { id, af: inv.equipAf?.[slot], rf: inv.equipRf?.[slot], gm: inv.equipGm?.[slot] }, origem: { tipo: "equip", slot } });
+    if (id) pool.push({ snap: { id, af: inv.equipAf?.[slot], rf: inv.equipRf?.[slot], gm: inv.equipGm?.[slot], du: inv.equipDu?.[slot] }, origem: { tipo: "equip", slot } });
   }
 
   // 1) casa cada slot do build com uma peça real idêntica
@@ -72,8 +72,8 @@ export function aplicarEquipBuild(inv: Inventory, alvo: EquipBuild, cls: CharCla
   slots.forEach((s, i) => { if (!s) livres.push(i); });
   if (sobra.length > livres.length) return { ok: false, error: "Mochila cheia: não há espaço para guardar as peças trocadas." };
   sobra.forEach((p, i) => {
-    const { id, af, rf, gm } = p.snap;
-    slots[livres[i]] = { id, qty: 1, ...(af?.length ? { af: [...af] } : {}), ...(rf ? { rf } : {}), ...(gm?.length ? { gm: [...gm] } : {}) };
+    const { id, af, rf, gm, du } = p.snap;
+    slots[livres[i]] = { id, qty: 1, ...(af?.length ? { af: [...af] } : {}), ...(rf ? { rf } : {}), ...(gm?.length ? { gm: [...gm] } : {}), ...(du !== undefined ? { du } : {}) };
   });
 
   // 4) grava: a mochila e o equipamento vestido mudam juntos
@@ -81,6 +81,7 @@ export function aplicarEquipBuild(inv: Inventory, alvo: EquipBuild, cls: CharCla
   const equipAf: Partial<Record<EquipSlot, string[]>> = {};
   const equipRf: Partial<Record<EquipSlot, number>> = {};
   const equipGm: Partial<Record<EquipSlot, string[]>> = {};
+  const equipDu: Partial<Record<EquipSlot, number>> = {};
   let vestidas = 0;
   for (const slot of EQUIP_SLOTS) {
     const p = novo[slot];
@@ -90,11 +91,13 @@ export function aplicarEquipBuild(inv: Inventory, alvo: EquipBuild, cls: CharCla
     if (p.snap.af?.length) equipAf[slot] = [...p.snap.af];
     if (p.snap.rf) equipRf[slot] = p.snap.rf;
     if (p.snap.gm?.length) equipGm[slot] = [...p.snap.gm];
+    if (p.snap.du !== undefined) equipDu[slot] = p.snap.du;
   }
   inv.slots = slots;
   inv.equip = equip;
   inv.equipAf = equipAf;
   inv.equipRf = equipRf;
   inv.equipGm = equipGm;
+  inv.equipDu = equipDu;
   return { ok: true, vestidas, faltando };
 }

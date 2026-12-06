@@ -29,6 +29,7 @@ export interface EquipSnap {
   af?: string[];
   rf?: number;
   gm?: string[];
+  du?: number; // só trafega ao aplicar o conjunto (a durabilidade da peça real); não faz parte da identidade
 }
 /** Conjunto vestido por slot. Ausente = a peça não estava vestida ao salvar. */
 export type EquipBuild = Partial<Record<EquipSlot, EquipSnap>>;
