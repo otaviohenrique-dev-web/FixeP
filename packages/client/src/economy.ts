@@ -3,7 +3,7 @@ import { mountMarket } from "./market";
 import { mountQuests } from "./quests";
 import { bindItemTip } from "./itemtip";
 import {
-  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, MERGE_COUNT, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS,
+  ITEMS, INV_SLOTS, Msg, custoReparo, duValido, estadoDu, COR_DU, EQUIP_SLOT_NAME, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, MERGE_COUNT, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS,
   rarityIndex, itemValue, buyPrice, sellPrice, breakValue, shopStock, checkMerge, zoneRarityCap, coinName, CLASS_DEFS, type CharClass,
   TRADE_CHAT_MAX_LEN, RARITIES, RARIDADES_CRAFT, PECA_NOME, PECAS_CRAFT, familiasArma, familiasSecundaria, nomeFamilia, receitaArma, receitaPeca, receitaFerramenta, receitaOficio, ferramentaId, PECAS_SET, PROFISSOES, PROFISSOES_LISTA, GRAUS, GRAUS_LISTA, type PecaSet, type Grau, type ProfissaoId, faltasReceita, materiaisDesmonte, precisaConfirmarDesmonte, progressoSet, nomeIngrediente, custoRefino, faltasRefino, bonusRefino, isRefinavel, rotuloRefino, MAX_REFINO, GEMAS, GEMA_BY_ID, espacosDe, EQUIP_SLOTS, type EquipSlot, type PecaCraft, type Rarity, type Receita, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
 } from "@frixep/shared";
@@ -202,7 +202,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
   let tab: "buy" | "sell" = "buy";
   const picked = new Set<number>(); // ferreira: espaços escolhidos
   const confirmSell = new Set<number>(); // venda de item raro: pede um segundo clique
-  let smithTab: "merge" | "craft" | "refine" | "socket" | "dismantle" = "merge"; // ferreira: fundir, craftar, refinar, engastar ou desmontar
+  let smithTab: "merge" | "craft" | "refine" | "repair" | "socket" | "dismantle" = "merge"; // ferreira: fundir, craftar, refinar, engastar ou desmontar
   // craft (aba Craftar): escolha atual; as famílias guardam a última escolha de cada tipo
   const craftSel: { tipo: "arma" | "peca" | "ferramenta" | "oficio"; peca: PecaCraft; raridade: Rarity; arma: string; sec: string; prof: ProfissaoId; grau: Grau; oficio: PecaSet } = { tipo: "arma", peca: "armor", raridade: "common", arma: "", sec: "", prof: "mineracao", grau: 1, oficio: "armor" };
 
@@ -331,11 +331,11 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
 
   function renderSmith(n: NpcDef) {
     const craft = smithTab === "craft";
-    const textoAba = smithTab === "dismantle" ? "Desmonta um equipamento da mochila em materiais de craft. Raro para cima pede confirmação." : smithTab === "socket" ? "Engasta uma gema num espaço livre do equipamento, pagando Óbolos de Sangue. Remover libera o espaço (a gema se perde)." : smithTab === "refine" ? "Sobe o refino (+1 por vez) de um equipamento com Tostões e material. Nunca quebra o item." : craft ? "Cria arma ou peça de set com ingredientes e moedas. Épico para cima pede Óbolos de Sangue." : `Funde ${MERGE_COUNT} equipamentos iguais num de raridade superior. Pode falhar.`;
+    const textoAba = smithTab === "dismantle" ? "Desmonta um equipamento da mochila em materiais de craft. Raro para cima pede confirmação." : smithTab === "socket" ? "Engasta uma gema num espaço livre do equipamento, pagando Óbolos de Sangue. Remover libera o espaço (a gema se perde)." : smithTab === "repair" ? "Conserta equipamento gasto pelas quedas em combate. Quanto mais danificado e mais raro, mais caro. Peça quebrada não dá bônus até ser consertada." : smithTab === "refine" ? "Sobe o refino (+1 por vez) de um equipamento com Tostões e material. Nunca quebra o item." : craft ? "Cria arma ou peça de set com ingredientes e moedas. Épico para cima pede Óbolos de Sangue." : `Funde ${MERGE_COUNT} equipamentos iguais num de raridade superior. Pode falhar.`;
     card.append(head(`${n.name} · ${n.title}`, textoAba, closeNpc), balance());
     const tabs = el("div", "ec-tabs");
     tabs.setAttribute("role", "tablist");
-    for (const [k, label] of [["merge", "Fundir"], ["craft", "Craftar"], ["refine", "Refinar"], ["socket", "Engastar"], ["dismantle", "Desmontar"]] as const) {
+    for (const [k, label] of [["merge", "Fundir"], ["craft", "Craftar"], ["refine", "Refinar"], ["repair", "Consertar"], ["socket", "Engastar"], ["dismantle", "Desmontar"]] as const) {
       const b = el("button", "ec-tab", label);
       b.type = "button";
       b.setAttribute("role", "tab");
@@ -346,6 +346,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     card.append(tabs);
     if (craft) { renderCraft(n); return; }
     if (smithTab === "refine") { renderRefine(n); return; }
+    if (smithTab === "repair") { renderRepair(n); return; }
     if (smithTab === "dismantle") { renderDismantle(n); return; }
     if (smithTab === "socket") { renderSocket(n); return; }
     const cap = zoneRarityCap(opts.getZone());
@@ -562,6 +563,39 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
         go.onclick = () => opts.send(Msg.Refine, { npc: n.id, origem, slot });
       }
     }
+    foot.append(note, go);
+    card.append(list, foot);
+  }
+
+  /** aba Consertar: lista o equipamento danificado (vestido e da mochila) com o custo em Tostões; conserta uma peça ou tudo */
+  function renderRepair(n: NpcDef) {
+    const list = el("div", "ec-list");
+    list.style.paddingTop = "6px";
+    const foot = el("div", "ec-foot");
+    const note = el("p", "ec-note");
+    type Alvo = { origem: "mochila" | "equip"; slot: number | EquipSlot; id: string; du: number; custo: number };
+    const alvos: Alvo[] = [];
+    for (const s of EQUIP_SLOTS) { const id = snap.equip[s]; if (id) { const c = custoReparo(snap.equipDu?.[s], ITEMS[id].kind, ITEMS[id].rarity); if (c) alvos.push({ origem: "equip", slot: s, id, du: duValido(snap.equipDu?.[s]), custo: c }); } }
+    snap.inv.forEach((st, i) => { if (st && !st.gmv) { const c = custoReparo(st.du, ITEMS[st.id].kind, ITEMS[st.id].rarity); if (c) alvos.push({ origem: "mochila", slot: i, id: st.id, du: duValido(st.du), custo: c }); } });
+    const total = alvos.reduce((t, a) => t + a.custo, 0);
+    if (!alvos.length) list.append(el("div", "ec-empty", "Nenhum equipamento danificado."));
+    for (const a of alvos) {
+      const e = estadoDu(a.du);
+      const row = el("div", "ec-req " + (snap.iron >= a.custo ? "ok" : "no"));
+      const nome = el("span", "", (a.origem === "equip" ? "Vestido: " : "") + ITEMS[a.id].name + " · " + (e === "quebrado" ? "QUEBRADO" : a.du + "%"));
+      if (e !== "ok") nome.style.color = COR_DU[e];
+      const b = el("button", "ec-btn go", "Consertar · " + num(a.custo));
+      b.type = "button";
+      b.disabled = snap.iron < a.custo;
+      b.onclick = () => opts.send(Msg.Repair, { npc: n.id, origem: a.origem, slot: a.slot });
+      row.append(coinImg("iron") ?? el("span"), nome, b);
+      list.append(row);
+    }
+    const go = el("button", "ec-btn go", "Consertar tudo · " + num(total));
+    go.type = "button";
+    go.disabled = !alvos.length || snap.iron < total;
+    go.onclick = () => opts.send(Msg.Repair, { npc: n.id, todos: true });
+    note.textContent = alvos.length ? (snap.iron < total ? "Tostões insuficientes para consertar tudo." : "Pagamento em Tostões de Ferro.") : "Cair em combate contra inimigos gasta a durabilidade do equipamento.";
     foot.append(note, go);
     card.append(list, foot);
   }

@@ -1,6 +1,6 @@
 import { extrasDoBanco, extrasParaBanco, type ExtrasBanco } from "./extras.js";
 import { randomUUID } from "node:crypto";
-import { START_ZONE, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, type CharClass, type EquipSlot } from "@frixep/shared";
+import { START_ZONE, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, duValido, duParaGravar, type CharClass, type EquipSlot } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
 import { emptyVault, type Vault } from "../game/vault.js";
 import type { QuestMap, QuestRt } from "../game/quests.js";
@@ -11,7 +11,7 @@ import type { Db, Tx } from "./index.js";
 export const startZone = () => { const z = Number(process.env.TEST_START_ZONE); return process.env.NODE_ENV !== "production" && Number.isInteger(z) && z > 0 ? z : START_ZONE; };
 export interface VaultRows { items: ({ slot: number; id: string; qty: number } & ExtrasBanco)[]; iron: number; obols: number }
 
-export interface InvRows { items: { slot: number; id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean }[]; eq: { slot: string; id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean }[]; iron: number; obols: number }
+export interface InvRows { items: { slot: number; id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }[]; eq: { slot: string; id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }[]; iron: number; obols: number }
 
 export type { CharClass };
 export interface CharacterRow {
@@ -226,8 +226,8 @@ export class Repo {
 
   async loadInventory(charId: string, cls: CharClass = "warrior"): Promise<Inventory> {
     const inv = emptyInventory();
-    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean }>(
-      "select slot, item_id, qty, af, rf, gm, gmv from inventory_items where character_id = $1",
+    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }>(
+      "select slot, item_id, qty, af, rf, gm, gmv, du from inventory_items where character_id = $1",
       [charId],
     );
     for (const r of items.rows) {
@@ -242,12 +242,12 @@ export class Repo {
       }
       const rf = KINDS_EQUIPAVEIS.includes(def.kind) ? refinoValido(r.rf) : 0; // refino só existe em equipamento
       const gm = gemasValidas(r.gm ? r.gm.split(",") : [], def.kind, def.rarity); // gemas engastadas (C3.3), gravadas como "forca,vida"
-      inv.slots[r.slot] = { id, qty: Math.max(1, Math.min(def.stack, r.qty)), ...(af.length ? { af } : {}), ...(rf ? { rf } : {}), ...(gm.length ? { gm } : {}), ...(r.gmv ? { gmv: true } : {}) };
+      inv.slots[r.slot] = { id, qty: Math.max(1, Math.min(def.stack, r.qty)), ...(af.length ? { af } : {}), ...(rf ? { rf } : {}), ...(gm.length ? { gm } : {}), ...(r.gmv ? { gmv: true } : {}), ...(KINDS_EQUIPAVEIS.includes(def.kind) && !r.gmv && duParaGravar(r.du) !== undefined ? { du: duValido(r.du) } : {}) };
     }
     const w = await this.db.query<{ iron: number; obols: number }>("select iron, obols from characters where id = $1", [charId]);
     inv.iron = Math.max(0, Number(w.rows[0]?.iron) || 0);
     inv.obols = Math.max(0, Number(w.rows[0]?.obols) || 0);
-    const eq = await this.db.query<{ slot: string; item_id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean }>("select slot, item_id, af, rf, gm, gmv from equipment where character_id = $1", [charId]);
+    const eq = await this.db.query<{ slot: string; item_id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }>("select slot, item_id, af, rf, gm, gmv, du from equipment where character_id = $1", [charId]);
     for (const r of eq.rows) {
       const id = migrateItemId(r.item_id, cls);
       const def = ITEMS[id];
@@ -264,6 +264,7 @@ export class Repo {
         const gm = gemasValidas(r.gm ? r.gm.split(",") : [], def.kind, def.rarity);
         if (gm.length) inv.equipGm = { ...(inv.equipGm ?? {}), [r.slot]: gm };
         if (r.gmv) inv.equipGmv = { ...(inv.equipGmv ?? {}), [r.slot]: true };
+        if (!r.gmv && duParaGravar(r.du) !== undefined) inv.equipDu = { ...(inv.equipDu ?? {}), [r.slot]: duValido(r.du) };
         if (id !== r.item_id) inv.migrated = true;
       }
     }
@@ -275,8 +276,8 @@ export class Repo {
     return {
       // equipamento grava SEMPRE a lista (vazia = "sem afixos", já passou pelo sistema); null fica só para itens antigos,
       // que o carregamento completa com o backfill. Assim um item sem afixo não ganha afixos a cada carregamento.
-      items: inv.slots.flatMap((s, i) => (s ? [{ slot: i, id: s.id, qty: s.qty, af: afixosGravados(s.id, s.af), rf: refinoValido(s.rf) || null, gm: gemasGravadas(s.gm), gmv: !!s.gmv }] : [])),
-      eq: EQUIP_SLOTS.flatMap((sl) => (inv.equip[sl] ? [{ slot: sl, id: inv.equip[sl]!, af: afixosGravados(inv.equip[sl]!, inv.equipAf?.[sl]), rf: refinoValido(inv.equipRf?.[sl]) || null, gm: gemasGravadas(inv.equipGm?.[sl]), gmv: !!inv.equipGmv?.[sl] }] : [])),
+      items: inv.slots.flatMap((s, i) => (s ? [{ slot: i, id: s.id, qty: s.qty, af: afixosGravados(s.id, s.af), rf: refinoValido(s.rf) || null, gm: gemasGravadas(s.gm), gmv: !!s.gmv, du: s.gmv ? null : duParaGravar(s.du) ?? null }] : [])),
+      eq: EQUIP_SLOTS.flatMap((sl) => (inv.equip[sl] ? [{ slot: sl, id: inv.equip[sl]!, af: afixosGravados(inv.equip[sl]!, inv.equipAf?.[sl]), rf: refinoValido(inv.equipRf?.[sl]) || null, gm: gemasGravadas(inv.equipGm?.[sl]), gmv: !!inv.equipGmv?.[sl], du: inv.equipGmv?.[sl] ? null : duParaGravar(inv.equipDu?.[sl]) ?? null }] : [])),
       iron: inv.iron, obols: inv.obols,
     };
   }
@@ -287,19 +288,19 @@ export class Repo {
     await q("delete from equipment where character_id = $1", [charId]);
     await q("update characters set iron = $2, obols = $3 where id = $1", [charId, r.iron, r.obols]);
     if (r.items.length) {
-      const ph = r.items.map((_, i) => `($1, $${i * 7 + 2}, $${i * 7 + 3}, $${i * 7 + 4}, $${i * 7 + 5}, $${i * 7 + 6}, $${i * 7 + 7}, $${i * 7 + 8})`).join(",");
-      await q(`insert into inventory_items (character_id, slot, item_id, qty, af, rf, gm, gmv) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv])]);
+      const ph = r.items.map((_, i) => `($1, $${i * 8 + 2}, $${i * 8 + 3}, $${i * 8 + 4}, $${i * 8 + 5}, $${i * 8 + 6}, $${i * 8 + 7}, $${i * 8 + 8}, $${i * 8 + 9})`).join(",");
+      await q(`insert into inventory_items (character_id, slot, item_id, qty, af, rf, gm, gmv, du) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv, x.du])]);
     }
     if (r.eq.length) {
-      const ph = r.eq.map((_, i) => `($1, $${i * 6 + 2}, $${i * 6 + 3}, $${i * 6 + 4}, $${i * 6 + 5}, $${i * 6 + 6}, $${i * 6 + 7})`).join(",");
-      await q(`insert into equipment (character_id, slot, item_id, af, rf, gm, gmv) values ${ph}`, [charId, ...r.eq.flatMap((x) => [x.slot, x.id, x.af, x.rf, x.gm, x.gmv])]);
+      const ph = r.eq.map((_, i) => `($1, $${i * 7 + 2}, $${i * 7 + 3}, $${i * 7 + 4}, $${i * 7 + 5}, $${i * 7 + 6}, $${i * 7 + 7}, $${i * 7 + 8})`).join(",");
+      await q(`insert into equipment (character_id, slot, item_id, af, rf, gm, gmv, du) values ${ph}`, [charId, ...r.eq.flatMap((x) => [x.slot, x.id, x.af, x.rf, x.gm, x.gmv, x.du])]);
     }
   }
 
   async loadVault(charId: string): Promise<Vault> {
     const v = emptyVault();
-    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean }>(
-      "select slot, item_id, qty, af, rf, gm, gmv from vault_items where character_id = $1", [charId]);
+    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }>(
+      "select slot, item_id, qty, af, rf, gm, gmv, du from vault_items where character_id = $1", [charId]);
     for (const r of items.rows) {
       const def = ITEMS[r.item_id];
       if (!def || r.slot < 0 || r.slot >= VAULT_SLOTS || v.slots[r.slot]) continue; // item removido do jogo é ignorado
@@ -320,8 +321,8 @@ export class Repo {
     await q("delete from vault_items where character_id = $1", [charId]);
     await q("update characters set vault_iron = $2, vault_obols = $3 where id = $1", [charId, r.iron, r.obols]);
     if (r.items.length) {
-      const ph = r.items.map((_, i) => `($1, ${[2, 3, 4, 5, 6, 7, 8].map((k) => `$${i * 7 + k}`).join(", ")})`).join(",");
-      await q(`insert into vault_items (character_id, slot, item_id, qty, af, rf, gm, gmv) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv])]);
+      const ph = r.items.map((_, i) => `($1, ${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `$${i * 8 + k}`).join(", ")})`).join(",");
+      await q(`insert into vault_items (character_id, slot, item_id, qty, af, rf, gm, gmv, du) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv, x.du])]);
     }
   }
 

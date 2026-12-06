@@ -1,6 +1,6 @@
 import { ITEMS, RARITIES, GEAR_CLASSES, COIN_IRON, COIN_OBOL, coinZone, mobIron, bossIron, sortearAfixos, rarityLiberada, mulDrop, mulTostoes, tabelaDrops, type CharClass, type Rarity, type ZoneDef, type ItemKind, type MaterialId } from "@frixep/shared";
 
-export interface Drop { id: string; qty: number; af?: string[]; rf?: number; gm?: string[] } // af: afixos; rf e gm: refino e gemas de item que já existia (solto ou caído da mochila)
+export interface Drop { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; du?: number } // af: afixos; rf e gm: refino e gemas de item que já existia (solto ou caído da mochila)
 export type Rng = () => number;
 
 // LOOT_TEST=1 (só fora de produção) faz todo abate soltar sempre os mesmos itens: usado nos testes automatizados.

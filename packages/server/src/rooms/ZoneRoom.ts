@@ -74,10 +74,11 @@ import { isAdmin, parseComandoAdmin, type ComandoAdmin, sancaoEmCache, guardarSa
 import { travasAtivas, velocidadeValida, validarItemGm, bloqueioGm } from "../gm/modoDeus.js";
 import { GM_VEL_MIN, GM_VEL_MAX, MAX_COINS } from "@frixep/shared";
 import { Market } from "../game/market.js";
-import { snapshot, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, validSlot, sortInventory, type Inventory } from "../game/inventory.js";
+import { snapshot, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, equipAtivo, validSlot, sortInventory, type Inventory } from "../game/inventory.js";
 import { rollMobLoot, rollChestLoot, econTest, type Drop } from "../game/loot.js";
 import { craftItem } from "../game/craft.js";
 import { refinarItem } from "../game/refino.js";
+import { repararItens, perderDurabilidadeQueda } from "../game/durabilidade.js";
 import { desmontarItem } from "../game/desmontar.js";
 import { engastarGema, removerGema } from "../game/engaste.js";
 import { addCoins, buyItem, sellSlot, breakSlot, mergeItems, parseOffer, executeTrade, emptyOffer, sameOffer, describeCoins, type TradeOffer } from "../game/economy.js";
@@ -373,6 +374,8 @@ export class ZoneRoom extends Room<ZoneState> {
     // craft na Ferreira (aba Craftar): o servidor confere NPC, nível, ingredientes, moedas e espaço; tudo ou nada
     this.onMessage(Msg.Craft, (client, p: { npc?: unknown; tipo?: unknown; familia?: unknown; peca?: unknown; raridade?: unknown }) => this.econOp(client, p?.npc, "smith", (pl) => craftItem(pl.inv, pl.cls as CharClass, pl.level, p)));
     // refino na Ferreira (aba Refinar): +1 por vez, custa Tostões e material; nunca quebra o item (ver game/refino.ts)
+    // conserto na Ferreira (durabilidade.ts): só Tostões, custo cresce com o dano e com a raridade
+    this.onMessage(Msg.Repair, (client, p: { npc?: unknown; origem?: unknown; slot?: unknown; todos?: unknown }) => this.econOp(client, p?.npc, "smith", (pl) => repararItens(pl.inv, p)));
     this.onMessage(Msg.Refine, (client, p: { npc?: unknown; origem?: unknown; slot?: unknown }) => this.econOp(client, p?.npc, "smith", (pl) => refinarItem(pl.inv, p)));
     // desmontar na Ferreira (aba Desmontar, C3.5): equipamento da mochila vira materiais de craft; troca atômica (ver game/desmontar.ts)
     this.onMessage(Msg.Dismantle, (client, p: { npc?: unknown; slot?: unknown; confirm?: unknown }) => this.econOp(client, p?.npc, "smith", (pl) => desmontarItem(pl.inv, p)));
@@ -731,12 +734,12 @@ export class ZoneRoom extends Room<ZoneState> {
       try { // mochila vazia também grava: quem morreu já consta em Brasalume mesmo que desconecte agora
         await this.repo.saveQueda(charId, this.repo.inventoryRows(p.inv), HUB_ZONE);
       } catch (e) {
-        for (const [i, s] of levados) if (!p.inv.slots[i]) p.inv.slots[i] = s; else addItem(p.inv, s.id, s.qty, s.af, s.rf, s.gm, s.gmv);
+        for (const [i, s] of levados) if (!p.inv.slots[i]) p.inv.slots[i] = s; else addItem(p.inv, s.id, s.qty, s.af, s.rf, s.gm, s.gmv, s.du);
         p.invDirty = true;
         console.error("[queda] falha ao gravar, a mochila fica com o dono:", (e as Error).message);
         return;
       }
-      for (const g of this.spawnGround(levados.map(([, s]) => ({ id: s.id, qty: s.qty, af: s.af, rf: s.rf, gm: s.gm })), x, y, "", 0)) g.bolsa = true;
+      for (const g of this.spawnGround(levados.map(([, s]) => ({ id: s.id, qty: s.qty, af: s.af, rf: s.rf, gm: s.gm, du: s.du })), x, y, "", 0)) g.bolsa = true;
       if (!levados.length) return;
       this.sendInv(id, p);
       this.notify(id, "Você foi abatido: os itens da mochila ficaram caídos no chão.");
@@ -1047,8 +1050,8 @@ export class ZoneRoom extends Room<ZoneState> {
   private refreshStats(p: Player, fill = false) {
     // talentos (C2.3) somam aos bônus do equipamento: vida, dano, recurso, recarga, cura, redução e crítico
     // conjuntos (C3.4) somam por último: 2 ou 4 peças do mesmo conjunto equipadas agora (tirar uma desliga)
-    p.gear = aplicarSets(aplicarTalentos(bonuses(p.inv, this.classOf(p).id), limparTalentos(p.talentos, this.classOf(p).id, p.level), this.classOf(p).id), p.inv.equip, this.classOf(p).id);
-    const wId = p.inv.equip.weapon;
+    p.gear = aplicarSets(aplicarTalentos(bonuses(p.inv, this.classOf(p).id), limparTalentos(p.talentos, this.classOf(p).id, p.level), this.classOf(p).id), equipAtivo(p.inv), this.classOf(p).id);
+    const wId = equipAtivo(p.inv).weapon;
     p.weaponRarity = (wId ? ITEMS[wId]?.rarity : undefined) ?? "";
     p.maxHp = maxHpFor(this.classOf(p).id, p.level, p.gear.hp);
     p.hp = fill ? p.maxHp : Math.min(p.hp, p.maxHp);
@@ -1140,7 +1143,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const travado = bloqueioGm(st);
     if (travado) return { ok: false, error: travado };
     if (this.t < p.dropAt + 0.3) return { ok: false, error: "Calma! Solte um item por vez." };
-    const item = { id: st.id, qty: st.qty, af: st.af, rf: st.rf, gm: st.gm }; // afixos, refino e gemas vão junto
+    const item = { id: st.id, qty: st.qty, af: st.af, rf: st.rf, gm: st.gm, du: st.du }; // afixos, refino, gemas e durabilidade vão junto
     dropSlot(p.inv, slot);
     p.dropAt = this.t;
     const x = clamp(p.x + Math.cos(p.face) * 1.3, 0, this.zone.w - 1), y = clamp(p.y + Math.sin(p.face) * 1.3, 0, this.zone.h - 1);
@@ -1348,7 +1351,7 @@ export class ZoneRoom extends Room<ZoneState> {
       const ang = (i / Math.max(1, drops.length)) * Math.PI * 2 + Math.random() * 0.6;
       const rad = drops.length > 1 ? (process.env.AFIXO_TEST === "1" ? 2.8 + Math.random() * 0.4 : 1.2 + Math.random() * 0.4) : 0;
       g.itemId = d.id; g.qty = d.qty; g.af = (d.af ?? []).join(",");
-      g.rf = d.rf ?? 0; g.gm = d.gm ? [...d.gm] : [];
+      g.rf = d.rf ?? 0; g.du = d.du; g.gm = d.gm ? [...d.gm] : [];
       g.x = clamp(x + Math.cos(ang) * rad, 0, this.zone.w - 1);
       g.y = clamp(y + Math.sin(ang) * rad, 0, this.zone.h - 1);
       if (!this.canStandInTown(g.x, g.y)) { g.x = x; g.y = y; } // nunca dentro de parede ou árvore
@@ -1384,7 +1387,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (add < g.qty) g.qty -= add; else this.state.items.delete(gid);
       return;
     }
-    const left = addItem(p.inv, g.itemId, g.qty, g.af ? g.af.split(",") : undefined, g.rf, g.gm);
+    const left = addItem(p.inv, g.itemId, g.qty, g.af ? g.af.split(",") : undefined, g.rf, g.gm, false, g.du);
     const got = g.qty - left;
     if (got <= 0) {
       if (!quiet || this.t >= p.fullNoticeAt) { this.notify(id, "Mochila cheia."); p.fullNoticeAt = this.t + 4; }
@@ -2240,8 +2243,16 @@ export class ZoneRoom extends Room<ZoneState> {
     }
   }
 
-  /** Gancho da queda no PvE (durabilidade do equipamento entra aqui). */
-  protected aoCair(_id: string, _p: Player) {}
+  /** Queda no PvE: cada peça vestida perde durabilidade (ver durabilidade.ts); peça quebrada perde os bônus até consertar. */
+  protected aoCair(id: string, p: Player) {
+    const r = perderDurabilidadeQueda(p.inv);
+    if (!r.gastas.length) return;
+    p.invDirty = true;
+    this.refreshStats(p);
+    this.sendInv(id, p);
+    if (r.quebradas.length) this.notify(id, `Equipamento quebrou: ${r.quebradas.map((s) => ITEMS[p.inv.equip[s]!]?.name ?? s).join(", ")}. Conserte na Ferreira de Brasalume.`);
+    else if (r.alerta.length) this.notify(id, "Seu equipamento está muito danificado. Conserte na Ferreira de Brasalume.");
+  }
 
   /** Queda no PvE: o jogador não volta à cidade; uma barra enche até ele se levantar no lugar.
    *  Sozinho: ~8 s. Em grupo com aliado em pé e o grupo ainda lutando: bem devagar; luta resolvida (inimigo morto ou reiniciado): rápido. */

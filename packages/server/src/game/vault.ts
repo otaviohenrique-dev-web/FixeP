@@ -69,7 +69,7 @@ export function withdraw(inv: Inventory, v: Vault, slot: unknown, qtyRaw: unknow
     if (dst === null) { const t = Math.min(def.stack, left); inv.slots[to as number] = { ...st, qty: t, ...(st.af ? { af: [...st.af] } : {}), ...(st.gm ? { gm: [...st.gm] } : {}) }; left -= t; }
     else if (dst.id === st.id && dst.qty < def.stack && !temExtras(st) && !temExtras(dst)) { const t = Math.min(def.stack - dst.qty, left); dst.qty += t; left -= t; }
   }
-  if (left > 0) left = addItem(inv, st.id, left, st.af, st.rf, st.gm, !!st.gmv); // os extras voltam com o item (PD-16)
+  if (left > 0) left = addItem(inv, st.id, left, st.af, st.rf, st.gm, !!st.gmv, st.du); // os extras voltam com o item (PD-16)
   if (left > 0) { inv.slots = before; return { ok: false, error: "Mochila cheia." }; }
   st.qty -= qty;
   if (st.qty <= 0) v.slots[slot] = null;
