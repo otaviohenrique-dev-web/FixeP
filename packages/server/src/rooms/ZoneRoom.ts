@@ -13,7 +13,7 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, pontoAndavel, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
 import { tileLivrePerto } from "../game/spawnLivre.js";
@@ -119,6 +119,11 @@ const ultimaBolha = new Map<string, number>(); // personagem -> quando (ms) ganh
 
 /** segundos sem dano (causado ou recebido) para o personagem de quem saiu poder deixar o mapa */
 const saidaCombateS = () => { const o = Number(process.env.SAIDA_COMBATE_TEST_S); return process.env.NODE_ENV !== "production" && o > 0 ? o : COMBAT_LOGOUT_S; };
+const QUEDA_SOLO_S = 8; // sozinho: tempo para se levantar
+const QUEDA_GRUPO_LUTANDO_S = 30; // em grupo, com o grupo ainda lutando: barra lenta
+const QUEDA_GRUPO_LIVRE_S = 3; // luta acabou (inimigo morto ou reiniciado): levanta rápido
+const QUEDA_VIDA_PCT = 0.4;
+const QUEDA_RAPIDA = !!process.env.QUEDA_RAPIDA_TEST && process.env.NODE_ENV !== "production"; // suítes antigas: levanta em 1 s com a vida cheia
 const CORPO_MORTO_S = 3; // o corpo abatido de quem saiu fica este tempo caído antes de sumir
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 /** DANO_FIXO_TEST=1 (só fora de produção): sem crítico e sem variação de dano, para os testes de números exatos não sortearem. */
@@ -2207,10 +2212,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private canStandInTown(x: number, y: number): boolean {
     if (!this.mapaCidade) return true;
-    for (const dx of [-PLAYER_RADIUS, PLAYER_RADIUS]) for (const dy of [-PLAYER_RADIUS, PLAYER_RADIUS]) {
-      if (isTileBloqueado(this.mapaCidade, Math.floor(x + dx + 0.5), Math.floor(y + dy + 0.5))) return false;
-    }
-    return true;
+    return pontoAndavel(this.mapaCidade, x, y, PLAYER_RADIUS); // paredes e água: o tile inteiro; árvores: só o tronco (círculo pequeno)
   }
 
   private moveInTown(p: Player, x: number, y: number): void {
@@ -2224,7 +2226,30 @@ export class ZoneRoom extends Room<ZoneState> {
     }
   }
 
+  /** Gancho da queda no PvE (durabilidade do equipamento entra aqui). */
+  protected aoCair(_id: string, _p: Player) {}
+
+  /** Queda no PvE: o jogador não volta à cidade; uma barra enche até ele se levantar no lugar.
+   *  Sozinho: ~8 s. Em grupo com aliado em pé e o grupo ainda lutando: bem devagar; luta resolvida (inimigo morto ou reiniciado): rápido. */
+  private atualizarQueda(id: string, p: Player, dt: number) {
+    const aliados = new Set<string>();
+    this.state.players.forEach((q: Player, qid: string) => { if (qid !== id && !q.dead && q.party && q.party === p.party) aliados.add(qid); });
+    let lutando = false;
+    if (aliados.size > 0) this.state.enemies.forEach((e: Enemy) => { if (aliados.has(e.targetId) && (e.st === "chase" || e.st === "windup" || e.st === "recover")) lutando = true; });
+    const seg = QUEDA_RAPIDA ? 1 : aliados.size === 0 ? QUEDA_SOLO_S : lutando ? QUEDA_GRUPO_LUTANDO_S : QUEDA_GRUPO_LIVRE_S;
+    p.queda = Math.min(1, p.queda + dt / seg);
+    const v = Math.round(p.queda * 100) / 100;
+    if (p.rise !== v) p.rise = v;
+    if (p.queda < 1) return;
+    p.dead = false; p.rise = -1; p.queda = 0; p.quedaPve = false;
+    p.hp = Math.max(1, Math.round(p.maxHp * (QUEDA_RAPIDA ? 1 : QUEDA_VIDA_PCT)));
+    p.combatAt = this.t;
+    p.invulnUntil = this.t + 3; // um respiro ao levantar
+    p.tx = p.x; p.ty = p.y;
+  }
+
   private updatePlayer(id: string, p: Player, dt: number) {
+    if (p.dead && p.quedaPve && !p.traveling && !this.corpos.has(id)) { this.atualizarQueda(id, p, dt); return; }
     if (p.dead) {
       if (p.traveling || this.corpos.has(id) || this.t < p.deadUntil) return;
       // arena (PvP): renasce lá dentro, no ponto da arena, sem perda; nunca volta à cidade
@@ -3305,6 +3330,10 @@ export class ZoneRoom extends Room<ZoneState> {
       p.dead = true;
       p.stunUntil = p.rootUntil = p.pullUntil = 0; // morto: os controles acabam
       p.deadUntil = this.t + (this.corpos.has(id) ? CORPO_MORTO_S : RESPAWN_S);
+      p.queda = 0;
+      p.quedaPve = !this.zone.safe && !this.zone.pvp && !this.corpos.has(id) && !(by && by !== id && this.state.players.has(by)) && !(refletidoDe && this.state.players.has(refletidoDe));
+      p.rise = p.quedaPve ? 0 : -1;
+      if (p.quedaPve) this.aoCair(id, p);
       p.tx = p.x;
       p.ty = p.y;
       this.broadcast(Evt.Died, { k: "p", id });

@@ -45,7 +45,7 @@ export interface Hud {
   setProgress(level: number, xp: number, need: number): void;
   /** desenha o retrato; `null` mantém o retrato provisório (inicial do nome) */
   setPortrait(source: CanvasImageSource | null, crop?: { x: number; y: number; w: number; h: number }): void;
-  setDead(secondsLeft: number | null, place?: string): void;
+  setDead(secondsLeft: number | null, place?: string, rise?: number): void;
   setBuff(on: boolean, label?: string): void;
   /** buffs próprios vindos do servidor (Evt.Buffs): fileira de ícones com tempo restante e acúmulos */
   setBuffs(list: ActiveBuff[]): void;
@@ -708,9 +708,15 @@ export function mountHud(opts: HudOptions): Hud {
       else ctx.drawImage(source, 0, 0, pCanvas.width, pCanvas.height);
       portrait.classList.add("has");
     },
-    setDead(secondsLeft, place) {
+    setDead(secondsLeft, place, rise = -1) {
       dead.classList.toggle("on", secondsLeft !== null);
       if (secondsLeft === null) return;
+      if (rise >= 0) { // queda no PvE: barra de recuperação, sem voltar à cidade
+        const pct = Math.round(rise * 100);
+        const t = `Caído... levantando ${pct}%`;
+        if (deadSub.textContent !== t) deadSub.textContent = t;
+        return;
+      }
       const n = Math.max(0, Math.ceil(secondsLeft));
       const txt = place ? `Renascendo em ${place} em ${n}s...` : `Renascendo em ${n}s...`;
       if (deadSub.textContent !== txt) deadSub.textContent = txt; // só mexe no DOM quando o segundo muda

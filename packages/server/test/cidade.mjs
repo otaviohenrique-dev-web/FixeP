@@ -157,11 +157,11 @@ await sleep(400);
 const Z = await enter(D.acc, "zone");
 Z.send("move_to", { x: 30, y: 16 }); // direto para os esqueletos
 check("morre numa zona de combate", await until(() => Z.ev.died > 0 || Z.me()?.dead, 90_000), `hp ${Z.me()?.hp}`);
-check("e o servidor manda renascer na cidade (zona 4)", await until(() => Z.ev.travel.some((t) => t.zone === 4), 20_000));
+check("cair para inimigo: levanta no lugar, sem viagem à cidade", await until(() => !Z.me().dead, 60_000) && !Z.ev.travel.length);
 await Z.r.leave(true);
 await sleep(500);
-const R = await enter(D.acc, "zone4");
-check("a cidade o recebe no ponto de nascimento, vivo e com a zona gravada", Math.hypot(R.me().x - 24, R.me().y - 30) < 0.8 && R.me().hp > 0 && (await zoneApi(D.acc)) === 4, `(${R.me().x}, ${R.me().y})`);
+const R = await enter(D.acc, "zone");
+check("a cidade (reentrada) recebe o personagem vivo", R.me().hp > 0, `(${R.me().x}, ${R.me().y})`);
 await R.r.leave(true);
 
 const failed = results.filter((r) => !r).length;

@@ -14,6 +14,7 @@ export class Player extends Schema {
   @type("number") hp = CLASS_DEFS.warrior.maxHp;
   @type("number") maxHp = CLASS_DEFS.warrior.maxHp;
   @type("boolean") dead = false;
+  @type("number") rise = -1; // caído: -1 = morte por jogador (contagem fixa); 0..1 = progresso para se levantar (queda no PvE)
   @type("string") cls = "warrior";
   @type("boolean") shield = false; // bolha de proteção da chegada (imune a dano): os outros jogadores veem a bolha
   @type("boolean") buff = false; // Escudo Refletor ativo (mitigação)
@@ -85,6 +86,8 @@ export class Player extends Schema {
   buffSig = ""; // assinatura da lista de buffs já enviada ao dono (muda = manda já)
   buffSentAt = -1e9; // último envio da lista de buffs (com buffs ativos, manda de 1 em 1 s para o tempo ficar certo)
   deadUntil = 0;
+  queda = 0; // progresso (0..1) de quem caiu para um inimigo
+  quedaPve = false; // a queda atual veio de inimigo: levanta no lugar em vez de voltar à cidade
   marketBusy = false; // uma operação do mercado está gravando: a mochila não muda por outros caminhos até acabar
   trading = false; // numa troca: a mochila fica travada (nada se move) até fechar a janela
   dropAt = 0; // último item solto no chão (limite de frequência)
