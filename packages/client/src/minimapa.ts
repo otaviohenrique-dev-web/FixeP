@@ -201,18 +201,18 @@ const REGIOES: { nome: string; zona?: number; x: number; y: number; w: number; h
 ];
 
 const CSS = `
-.mm{position:fixed;z-index:15;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 128px);width:156px;font-family:"Cinzel",Georgia,serif}
+.mm-i{opacity:.55}.mm{position:fixed;z-index:15;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 128px);width:156px;font-family:"Cinzel",Georgia,serif}
 .mm-w{position:relative}
 .mm-c{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
-.mm-c canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.mm-c canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%}
 .mm-c:focus-visible canvas{outline:2px solid #ffd08a}
 .mm-zb{position:absolute;left:-26px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #8a6a45;background:rgba(30,22,16,.85);color:#f1e6c4;font:700 16px/20px Georgia,serif;cursor:pointer}
 .mm-zb.mais{top:calc(50% - 27px)}.mm-zb.menos{top:calc(50% + 3px)}
 .mm-zb:disabled{opacity:.35;cursor:default}
 .mm-i{margin-top:2px;text-align:center;font-size:11px;line-height:1.3;color:#f1e6c4;text-shadow:0 1px 2px #000,0 0 5px #000;pointer-events:none}
 .mm-g{font-weight:700;white-space:nowrap}
-@media (orientation:portrait) and (max-width:700px){.mm{width:96px;right:34px;top:calc(max(8px,env(safe-area-inset-top)) + 132px)}.mm-i{font-size:10px}}
-@media (orientation:landscape) and (max-height:520px){.mm{width:92px;right:auto;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top))}.mm-i{font-size:10px}}
+@media (orientation:portrait) and (max-width:700px){.mm{width:96px;right:34px;top:calc(max(8px,env(safe-area-inset-top)) + 132px)}.mm-i{font-size:8px}}
+@media (orientation:landscape) and (max-height:520px){.mm{width:92px;right:calc(max(14px,env(safe-area-inset-right)) + 66px);top:max(6px,env(safe-area-inset-top))}.mm-i{font-size:8px;line-height:1.1;margin-top:0}}
 .mw,.mz{position:fixed;inset:0;z-index:62;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;background:rgba(6,4,10,.86);font-family:"Cinzel",Georgia,serif;color:#f1e6c4}
 .mw.open,.mz.open{display:flex}
 .mw-top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:min(1100px,100%);font-size:13px}

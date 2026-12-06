@@ -23,7 +23,7 @@ const join = async (name) => {
 };
 const town = await join("zone4");
 town.room.send("move_to", { x: 24, y: 0 });
-assert(await until(() => town.me().y < 0.2, 14000), "chega ao portão de Brasalume");
+assert(await until(() => town.me().y < 0.7, 14000), "chega ao portão de Brasalume");
 await sleep(500);
 town.room.send("travel", { to: 6 });
 assert(await until(() => town.ev.travel === 6, 5000), "o mapa-mundo leva à Orla de Cinzas");

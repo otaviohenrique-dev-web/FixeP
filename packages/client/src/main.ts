@@ -830,15 +830,9 @@ class WorldScene extends Phaser.Scene {
   /** nome da zona ao entrar (some sozinho) */
   private zoneBanner(zone: (typeof ZONES)[number]) {
     const d = document.createElement("div");
-    d.textContent = zone.name;
-    d.style.cssText = "position:fixed;top:18%;left:0;right:0;text-align:center;z-index:50;pointer-events:none;color:#f1e6c4;font:600 34px Cinzel,Georgia,serif;letter-spacing:.14em;text-shadow:0 2px 10px #000,0 0 24px #000";
     const r = zone.risco ? RISCOS[zone.risco] : null;
-    if (r) {
-      const faixa = document.createElement("div");
-      faixa.textContent = `${r.simbolo} ${r.nome} · ${r.resumo}`;
-      faixa.style.cssText = `margin-top:6px;padding:0 12px;font-size:15px;letter-spacing:.08em;color:${r.cor}`;
-      d.append(faixa);
-    }
+    d.textContent = (r ? `${r.simbolo} ` : "") + zone.name;
+    d.style.cssText = "position:fixed;top:18%;left:0;right:0;text-align:center;z-index:50;pointer-events:none;color:#f1e6c4;opacity:.7;font:600 22px Cinzel,Georgia,serif;letter-spacing:.14em;text-shadow:0 2px 10px #000,0 0 24px #000";
     document.body.appendChild(d);
     d.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 3200 }).finished.then(() => d.remove(), () => d.remove());
   }
@@ -960,7 +954,7 @@ class WorldScene extends Phaser.Scene {
   private atualizarMinimapa(time: number) {
     const me = this.me();
     if (!me || time < this.minimapaEm) return;
-    this.minimapaEm = time + 200;
+    this.minimapaEm = time + (COARSE ? 400 : 200);
     const pontos: PontoMapa[] = [];
     this.state.players.forEach((p: any, id: string) => {
       if (id === this.room.sessionId || p.dead || !gmVisivel(p, false)) return;

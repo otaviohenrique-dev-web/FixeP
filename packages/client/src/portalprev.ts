@@ -19,10 +19,8 @@ export class PortalPreview {
       if (!dest) return;
       const { sx, sy } = toScreen(p.x, p.y);
       const gr = grauDaZona(dest);
-      const txt = scene.add.text(sx, sy - 74, `${gr.simbolo} ${nomeMapa(dest)}`, { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "15px", color: "#f4ecd2", padding: { x: 10, y: 4 }, stroke: "#000", strokeThickness: 2 }).setOrigin(0.5).setDepth(1e5).setVisible(false);
+      const txt = scene.add.text(sx, sy - 74, `${gr.simbolo} ${nomeMapa(dest)}`, { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "11px", color: "#f4ecd2", padding: { x: 6, y: 2 }, stroke: "#000", strokeThickness: 1 }).setOrigin(0.5).setDepth(1e5).setAlpha(0.6).setVisible(false);
       const bg = scene.add.graphics().setDepth(1e5 - 1).setVisible(false);
-      bg.fillStyle(0x16110d, 0.92).fillRoundedRect(txt.x - txt.width / 2, txt.y - txt.height / 2, txt.width, txt.height, 5);
-      bg.lineStyle(2, parseInt(gr.cor.slice(1), 16), 1).strokeRoundedRect(txt.x - txt.width / 2, txt.y - txt.height / 2, txt.width, txt.height, 5);
       // PROVISÓRIO (portal da Arena): disco rúnico no chão, já que a cidade só tem arco para o portão norte. Remover junto com o portal.
       const disco = zona.safe && i > 0 ? scene.add.graphics().setDepth(sy - 1) : undefined;
       this.itens.push({ x: p.x, y: p.y, r: p.r, txt, bg, disco });

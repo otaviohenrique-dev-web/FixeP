@@ -340,13 +340,13 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     update(time, cam, me) {
       if(me) {
         const [px,py]=S(me.x,me.y);
-        for(const {image} of houses) {
-          const bounds=image.getBounds();
+        for(const h of houses) {
+          const image=h.image, bounds=(h as {bb?:Phaser.Geom.Rectangle}).bb??((h as {bb?:Phaser.Geom.Rectangle}).bb=image.getBounds()); // casas não se mexem: limites calculados uma vez
           const covered=px>bounds.left&&px<bounds.right&&py-24>bounds.top&&py-24<bounds.bottom;
           image.setAlpha(Phaser.Math.Linear(image.alpha,covered?0.3:1,0.16));
         }
         for(const image of barriers) {
-          const b=image.getBounds();image.setAlpha(px>b.left&&px<b.right&&py-24>b.top&&py-24<b.bottom?0.35:1);
+          const b=((image as unknown as {bb?:Phaser.Geom.Rectangle}).bb??=image.getBounds());image.setAlpha(px>b.left&&px<b.right&&py-24>b.top&&py-24<b.bottom?0.35:1);
         }
       }
       const heat = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 410);
