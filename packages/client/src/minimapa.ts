@@ -1,21 +1,191 @@
-import { ZONES, type ZoneDef } from "@frixep/shared";
+import { RISCOS, WORLD_GATE, ZONES, type ZoneDef } from "@frixep/shared";
 import { ISO_K } from "./iso";
 
 /**
- * Minimapa e mapa-múndi. O minimapa usa a MESMA projeção da câmera (iso.ts), então o que está acima na tela está acima nele.
- * Convenção da grade (a mesma dos textos do jogo, "portal norte" = y pequeno): N = -y, S = +y, L/E = +x, O = -x.
- * Na tela isso põe o N para cima e à direita, e o NO exatamente para cima. Tudo só DOM e canvas; nada vem do servidor além do estado da sala.
+ * Minimapa, mapa da zona e mapa-múndi. Tudo usa a MESMA projeção da câmera (iso.ts): o que está acima na tela está acima no mapa.
+ * Orientação (padrão dos RPGs): N = topo da TELA, S = embaixo, E = direita, O = esquerda. Na grade do jogo isso dá
+ * N = (-x,-y), S = (+x,+y), E = (+x,-y), O = (-x,+y), NE = -y, SE = +x, SO = +y, NO = -x. Ou seja: uma saída em y pequeno ("portal norte" dos textos antigos) cai no NE.
+ * O chão vem dos mesmos .tmj do jogo (chão, colisão, árvores), pintado uma vez por zona num canvas de 1 pixel por tile.
  */
 export interface PontoMapa { x: number; y: number; tipo: "grupo" | "hostil" | "outro" | "chefe" }
-export interface Minimapa { atualizar(zona: number, eu: { x: number; y: number }, pontos: PontoMapa[]): void; abrirMundo(): void; fecharMundo(): void; mundoAberto(): boolean }
+export interface EuMapa { x: number; y: number; face: number }
+export interface Minimapa {
+  atualizar(zona: number, eu: EuMapa, pontos: PontoMapa[], jogadores: number): void;
+  abrirMundo(): void; fecharMundo(): void; mundoAberto(): boolean;
+  abrirZona(): void; fecharZona(): void; zonaAberta(): boolean;
+}
 
-const RAIO = 34; // tiles visíveis do centro à borda
-export const ROSA: readonly [string, number, number][] = [
-  ["N", 0, -1], ["NE", 1, -1], ["E", 1, 0], ["SE", 1, 1], ["S", 0, 1], ["SO", -1, 1], ["O", -1, 0], ["NO", -1, -1],
+/** zoom do minimapa pequeno: tiles visíveis do centro à borda (lembrado entre sessões) */
+export const NIVEIS_ZOOM = [20, 34, 52, 80] as const;
+const ZOOM_PADRAO = 1;
+const ZOOM_CHAVE = "frixep.minimapa.zoom";
+const lerZoom = () => { try { const bruto = localStorage.getItem(ZOOM_CHAVE), n = bruto === null ? NaN : Number(bruto); return Number.isInteger(n) && n >= 0 && n < NIVEIS_ZOOM.length ? n : ZOOM_PADRAO; } catch { return ZOOM_PADRAO; } };
+const gravarZoom = (n: number) => { try { localStorage.setItem(ZOOM_CHAVE, String(n)); } catch { /* sem armazenamento: vale só nesta sessão */ } };
+
+/** Rosa dos ventos: nome, direção na GRADE do jogo e ângulo na TELA (graus, 0 = direita, sentido horário). */
+export const ROSA: readonly { nome: string; dx: number; dy: number; tela: number }[] = [
+  { nome: "N", dx: -1, dy: -1, tela: -90 }, { nome: "NE", dx: 0, dy: -1, tela: -45 }, { nome: "E", dx: 1, dy: -1, tela: 0 }, { nome: "SE", dx: 1, dy: 0, tela: 45 },
+  { nome: "S", dx: 1, dy: 1, tela: 90 }, { nome: "SO", dx: 0, dy: 1, tela: 135 }, { nome: "O", dx: -1, dy: 1, tela: 180 }, { nome: "NO", dx: -1, dy: 0, tela: -135 },
 ];
 /** direção da grade -> direção unitária na tela (mesma projeção do chão) */
 export const naTela = (dx: number, dy: number) => { const x = dx - dy, y = (dx + dy) * ISO_K, n = Math.hypot(x, y) || 1; return { x: x / n, y: y / n }; };
 
+/** Grau da zona: cor e nome mostrados abaixo do minimapa. */
+export function grauDaZona(z: ZoneDef): { nome: string; cor: string; simbolo: string } {
+  if (z.safe) return { nome: "Cidade segura", cor: "#6fe08a", simbolo: "🏰" };
+  if (z.pvp) return { nome: "Arena PvP", cor: "#ff7a5a", simbolo: "⚔" };
+  if (z.risco) { const r = RISCOS[z.risco]; return { nome: r.nome, cor: r.cor, simbolo: r.simbolo }; }
+  return { nome: "Zona de caça", cor: "#d8c79a", simbolo: "🗺" };
+}
+/** nome do mapa mostrado ao lado do círculo do grau */
+export const nomeMapa = (z: ZoneDef) => z.name.replace(/^Cidade de /, "");
+/** Faixa de jogadores na sala (nunca o número exato). */
+export function faixaJogadores(n: number): string {
+  if (n <= 5) return "1~5";
+  if (n <= 15) return "6~15";
+  if (n <= 32) return "16~32";
+  return "32+";
+}
+
+// ---------------------------------------------------------------- terreno (canvas de 1 px por tile, pintado uma vez por zona)
+interface Terreno { img: HTMLCanvasElement; w: number; h: number }
+const TERRENOS = new Map<number, Promise<Terreno | null>>();
+let CORES_ATLAS: Promise<[number, number, number][]> | null = null;
+const TENTA_ATLAS = "/assets/tiles/brasalume_ground_tiles.png";
+/** cor média (só dos pixels opacos) de cada ladrilho do atlas: o minimapa mostra o chão real sem desenhar de novo */
+function coresAtlas() {
+  CORES_ATLAS ??= new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(im, 0, 0);
+        const cols = Math.floor(im.width / 64), lin = Math.floor(im.height / 46), out: [number, number, number][] = [[0, 0, 0]];
+        for (let i = 0; i < cols * lin; i++) {
+          const d = g.getImageData((i % cols) * 64, Math.floor(i / cols) * 46, 64, 46).data;
+          let r = 0, gg = 0, b = 0, n = 0;
+          for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 128) { r += d[k]; gg += d[k + 1]; b += d[k + 2]; n++; }
+          out.push(n ? [r / n, gg / n, b / n] : [60, 70, 60]);
+        }
+        resolve(out);
+      } catch { resolve([[0, 0, 0]]); }
+    };
+    im.onerror = () => resolve([[0, 0, 0]]);
+    im.src = TENTA_ATLAS;
+  });
+  return CORES_ATLAS;
+}
+const DECO_COR: Record<number, string> = { 1: "#2f6d36", 2: "#27583a", 3: "#4c8a46", 4: "#4f9340" };
+const TOM: Record<string, [number, number, number]> = { azul: [1, 1, 1], amarela: [0.82, 0.76, 0.5], preta: [0.5, 0.4, 0.72] };
+const COR_BASE: Record<string, string> = { ash: "#4a463f", frost: "#4b5a64", crypt: "#3a3550", town: "#4a5a3a" };
+
+function terrenoDaZona(zona: number): Promise<Terreno | null> {
+  let p = TERRENOS.get(zona);
+  if (!p) {
+    p = (async () => {
+      const z = ZONES[zona];
+      const arq = z?.map ?? (z?.theme === "town" ? "brasalume.tmj" : undefined);
+      if (!z || !arq) return null;
+      try {
+        const m = await fetch(`/mapas/${arq}`).then((r) => (r.ok ? r.json() : null)) as { width: number; height: number; layers: { name: string; data?: number[] }[] } | null;
+        if (!m?.width) return null;
+        const cores = await coresAtlas();
+        const cam = (n: string) => m.layers.find((l) => l.name === n)?.data ?? [];
+        const chao = cam("chao"), col = cam("colisao"), deco = cam("decoracao");
+        const c = document.createElement("canvas"); c.width = m.width; c.height = m.height;
+        const g = c.getContext("2d")!;
+        const im = g.createImageData(m.width, m.height);
+        const tom = TOM[z.risco ?? "azul"] ?? TOM.azul;
+        for (let i = 0; i < m.width * m.height; i++) {
+          let [r, gg, b] = cores[chao[i] ?? 0] && chao[i] ? cores[chao[i]] : [40, 44, 40];
+          const agua = b > r + 18 && b > gg;
+          const d = DECO_COR[deco[i] ?? 0];
+          if (col[i] && !agua && !d) { r = r * 0.2 + 0x6a * 0.8; gg = gg * 0.2 + 0x48 * 0.8; b = b * 0.2 + 0x30 * 0.8; } // paredes, casas e rochas
+          else if (col[i] && agua) { r *= 0.7; gg *= 0.75; b = Math.min(255, b * 1.05); }
+          if (d) { const n = parseInt(d.slice(1), 16); r = n >> 16; gg = (n >> 8) & 255; b = n & 255; }
+          const t = d ? tom.map((k) => (1 + k) / 2) : tom; // árvores só levam metade do tom da zona: continuam distintas do chão
+          im.data[i * 4] = Math.min(255, r * t[0]); im.data[i * 4 + 1] = Math.min(255, gg * t[1]); im.data[i * 4 + 2] = Math.min(255, b * t[2]); im.data[i * 4 + 3] = 255;
+        }
+        g.putImageData(im, 0, 0);
+        return { img: c, w: m.width, h: m.height };
+      } catch { return null; }
+    })();
+    TERRENOS.set(zona, p);
+  }
+  return p;
+}
+
+// ---------------------------------------------------------------- desenho (usado pelo minimapa e pelo mapa da zona)
+interface Vista { g: CanvasRenderingContext2D; W: number; H: number; cx: number; cy: number; s: number; px: number }
+const proj = (v: Vista, tx: number, ty: number) => ({ x: v.W / 2 + (tx - v.cx - (ty - v.cy)) * v.s, y: v.H / 2 + (tx - v.cx + (ty - v.cy)) * v.s * ISO_K });
+
+function pintarChao(v: Vista, z: ZoneDef, t: Terreno | null) {
+  const { g } = v;
+  const o = proj(v, 0, 0);
+  if (t) {
+    g.imageSmoothingEnabled = false;
+    g.setTransform(v.s, v.s * ISO_K, -v.s, v.s * ISO_K, o.x, o.y);
+    g.drawImage(t.img, -0.5, -0.5);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  g.beginPath();
+  [[-0.5, -0.5], [z.w - 0.5, -0.5], [z.w - 0.5, z.h - 0.5], [-0.5, z.h - 0.5]].forEach(([tx, ty], i) => { const q = proj(v, tx, ty); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+  g.closePath();
+  if (!t) { g.fillStyle = z.safe ? "#4a3f2c" : z.risco === "preta" ? "#241b36" : z.risco === "amarela" ? "#3d3a1f" : COR_BASE[z.theme] ?? "#2c3a33"; g.fill(); }
+  g.strokeStyle = "#c9a45c"; g.lineWidth = v.px * 1.5; g.stroke();
+}
+
+const bola = (g: CanvasRenderingContext2D, q: { x: number; y: number }, r: number, cor: string, px: number) => { g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fillStyle = cor; g.fill(); g.lineWidth = px; g.strokeStyle = "#000"; g.stroke(); };
+
+function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt: { prender?: number; rotulos?: boolean; escala: number }) {
+  const { g, px } = v, k = opt.escala;
+  const cx = v.W / 2, cy = v.H / 2;
+  const prende = (q: { x: number; y: number }) => {
+    if (!opt.prender) return q;
+    const dx = q.x - cx, dy = q.y - cy, d = Math.hypot(dx, dy);
+    return d <= opt.prender ? q : { x: cx + (dx / d) * opt.prender, y: cy + (dy / d) * opt.prender };
+  };
+  const texto = (t: string, q: { x: number; y: number }, cor = "#f1e6c4") => {
+    g.font = `700 ${12 * px}px Georgia,serif`; g.textAlign = "center"; g.textBaseline = "bottom"; g.lineJoin = "round"; g.lineWidth = 4 * px; g.strokeStyle = "#000"; g.fillStyle = cor;
+    g.strokeText(t, q.x, q.y); g.fillText(t, q.x, q.y);
+  };
+  for (const o of z.portals) { // na janela pequena, portais fora do alcance ficam presos na borda: dão a direção
+    const q = prende(proj(v, o.x, o.y));
+    g.save(); g.translate(q.x, q.y); g.rotate(Math.PI / 4); g.fillStyle = "#6fe0ff"; const r = 6 * k; g.fillRect(-r, -r, r * 2, r * 2); g.lineWidth = 2 * px; g.strokeStyle = "#000"; g.strokeRect(-r, -r, r * 2, r * 2); g.restore();
+    if (opt.rotulos) texto(o.to === WORLD_GATE ? "Portão · mapa-múndi" : ZONES[o.to]?.name ?? "Portal", { x: q.x, y: q.y - 9 * k }, "#bff1ff");
+  }
+  if (z.vault) {
+    const q = proj(v, z.vault.x, z.vault.y);
+    if (!opt.prender || Math.hypot(q.x - cx, q.y - cy) < opt.prender) {
+      g.fillStyle = "#ffd45e"; g.fillRect(q.x - 5 * k, q.y - 4 * k, 10 * k, 8 * k); g.lineWidth = 2 * px; g.strokeStyle = "#000"; g.strokeRect(q.x - 5 * k, q.y - 4 * k, 10 * k, 8 * k);
+      if (opt.rotulos) texto("Baú", { x: q.x, y: q.y - 7 * k }, "#ffe29a");
+    }
+  }
+  for (const o of pontos) {
+    const q = o.tipo === "grupo" ? prende(proj(v, o.x, o.y)) : proj(v, o.x, o.y);
+    bola(g, q, (o.tipo === "chefe" ? 8 : 5) * k, o.tipo === "grupo" ? "#4aa8ff" : o.tipo === "hostil" ? "#ff5a4a" : o.tipo === "chefe" ? "#c86bff" : "#e6eef9", 2 * px);
+  }
+  // o jogador: seta apontando para onde ele olha
+  const q = proj(v, eu.x, eu.y), d = naTela(Math.cos(eu.face), Math.sin(eu.face));
+  const L = 11 * k, ang = Math.atan2(d.y, d.x);
+  g.save(); g.translate(q.x, q.y); g.rotate(ang);
+  g.beginPath(); g.moveTo(L, 0); g.lineTo(-L * 0.7, L * 0.7); g.lineTo(-L * 0.3, 0); g.lineTo(-L * 0.7, -L * 0.7); g.closePath();
+  g.fillStyle = "#6fe08a"; g.fill(); g.lineWidth = 2 * px; g.strokeStyle = "#000"; g.lineJoin = "round"; g.stroke(); g.restore();
+  if (opt.rotulos) texto("Você", { x: q.x, y: q.y - 13 * k }, "#b8ffc9");
+}
+
+function pintarRosa(g: CanvasRenderingContext2D, C: number, raio: number, tam: number, px: number) {
+  g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  for (const r of ROSA) {
+    const a = (r.tela * Math.PI) / 180, cardeal = r.nome.length === 1;
+    g.font = `800 ${(cardeal ? 1 : 0.68) * tam}px Georgia,serif`;
+    g.lineWidth = 6 * px; g.strokeStyle = "#000"; g.fillStyle = r.nome === "N" ? "#ff8a6a" : cardeal ? "#ffe29a" : "#cdbd94";
+    const x = C + Math.cos(a) * raio, y = C + Math.sin(a) * raio;
+    g.strokeText(r.nome, x, y); g.fillText(r.nome, x, y);
+  }
+}
+
+// ---------------------------------------------------------------- interface
 /** Regiões do mapa-múndi na imagem (assets/ui/mapa_mundi.webp, 1536 x 1024). `zona` = id no jogo; sem `zona` = futura. */
 const REGIOES: { nome: string; zona?: number; x: number; y: number; w: number; h: number }[] = [
   { nome: "Brasalume — cidade segura", zona: 4, x: 30, y: 130, w: 340, h: 185 },
@@ -31,15 +201,26 @@ const REGIOES: { nome: string; zona?: number; x: number; y: number; w: number; h
 ];
 
 const CSS = `
-.mm{position:fixed;z-index:15;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 128px);width:156px;padding:0;border:0;background:none;cursor:pointer;font-family:"Cinzel",Georgia,serif}
-.mm canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
-.mm:focus-visible canvas{outline:2px solid #ffd08a}
-@media (orientation:portrait) and (max-width:700px){.mm{width:96px;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 132px)}}
-@media (orientation:landscape) and (max-height:520px){.mm{width:92px;right:auto;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top))}}
-.mw{position:fixed;inset:0;z-index:62;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;background:rgba(6,4,10,.86);font-family:"Cinzel",Georgia,serif;color:#f1e6c4}
-.mw.open{display:flex}
-.mw-top{display:flex;gap:12px;align-items:center;justify-content:space-between;width:min(1100px,100%);font-size:13px}
-.mw-x{flex:none;padding:7px 14px;background:#3a2b20;color:inherit;border:1px solid #8a6a45;border-radius:6px;cursor:pointer;font:inherit}
+.mm{position:fixed;z-index:15;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 128px);width:156px;font-family:"Cinzel",Georgia,serif}
+.mm-w{position:relative}
+.mm-c{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
+.mm-c canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.mm-c:focus-visible canvas{outline:2px solid #ffd08a}
+.mm-zb{position:absolute;left:-26px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #8a6a45;background:rgba(30,22,16,.85);color:#f1e6c4;font:700 16px/20px Georgia,serif;cursor:pointer}
+.mm-zb.mais{top:calc(50% - 27px)}.mm-zb.menos{top:calc(50% + 3px)}
+.mm-zb:disabled{opacity:.35;cursor:default}
+.mm-i{margin-top:2px;text-align:center;font-size:11px;line-height:1.3;color:#f1e6c4;text-shadow:0 1px 2px #000,0 0 5px #000;pointer-events:none}
+.mm-g{font-weight:700;white-space:nowrap}
+@media (orientation:portrait) and (max-width:700px){.mm{width:96px;right:34px;top:calc(max(8px,env(safe-area-inset-top)) + 132px)}.mm-i{font-size:10px}}
+@media (orientation:landscape) and (max-height:520px){.mm{width:92px;right:auto;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top))}.mm-i{font-size:10px}}
+.mw,.mz{position:fixed;inset:0;z-index:62;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;background:rgba(6,4,10,.86);font-family:"Cinzel",Georgia,serif;color:#f1e6c4}
+.mw.open,.mz.open{display:flex}
+.mw-top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:min(1100px,100%);font-size:13px}
+.mw-top>span{flex:1 1 180px}
+.mw-x{flex:none;padding:7px 12px;background:#3a2b20;color:inherit;border:1px solid #8a6a45;border-radius:6px;cursor:pointer;font:inherit}
+.mz-q{flex:1;min-height:0;width:min(1100px,100%);border:2px solid #8a6a45;border-radius:8px;overflow:hidden;background:#0a0d12}
+.mz-q canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.mz-leg{width:min(1100px,100%);font-size:11px;color:#cdbd94}
 .mw-rol{max-width:100%;max-height:calc(100dvh - 76px);overflow:auto;border:2px solid #8a6a45;border-radius:8px}
 .mw-img{position:relative;width:min(1100px,calc(100vw - 24px),calc((100dvh - 80px) * 1.5));aspect-ratio:3/2}
 @media (max-width:700px){.mw-img{width:max(760px,calc((100dvh - 90px) * .9))}}
@@ -51,43 +232,63 @@ const CSS = `
 .mw-reg.aqui span{position:absolute;left:50%;top:4px;transform:translateX(-50%);white-space:nowrap;padding:3px 9px;border-radius:12px;background:#4a2a08;border:1px solid #ffd45e;font-size:clamp(9px,1.1vw,12px)}
 `;
 
+const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, txt?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const botaoTxt = (txt: string, cls = "mw-x", titulo?: string) => { const b = mk("button", cls, txt); b.type = "button"; if (titulo) { b.title = titulo; b.setAttribute("aria-label", titulo); } return b; };
+
 export function mountMinimapa(digitando: () => boolean): Minimapa {
-  const style = document.createElement("style");
+  const style = mk("style");
   style.textContent = CSS;
   document.head.append(style);
 
-  const botao = document.createElement("button");
+  // ---- minimapa pequeno
+  const raiz = mk("div", "mm");
+  const env = mk("div", "mm-w");
+  const botao = mk("button", "mm-c");
   botao.type = "button";
-  botao.className = "mm";
-  botao.setAttribute("aria-label", "Minimapa: abrir o mapa-múndi (N)");
-  botao.title = "Mapa-múndi (N)";
-  const canvas = document.createElement("canvas");
+  botao.setAttribute("aria-label", "Minimapa: abrir o mapa da zona (L)");
+  botao.title = "Mapa da zona (L)";
+  const canvas = mk("canvas");
   canvas.width = canvas.height = 312;
   botao.append(canvas);
+  const mais = botaoTxt("+", "mm-zb mais", "Aproximar o minimapa"), menos = botaoTxt("−", "mm-zb menos", "Afastar o minimapa");
+  env.append(botao, mais, menos);
+  const info = mk("div", "mm-i");
+  const infoGrau = mk("div", "mm-g"), infoJog = mk("div");
+  info.append(infoGrau, infoJog);
+  raiz.append(env, info);
 
-  const mundo = document.createElement("div");
-  mundo.className = "mw";
+  // ---- mapa da zona (grande)
+  const zonaEl = mk("div", "mz");
+  zonaEl.setAttribute("role", "dialog");
+  const zTopo = mk("div", "mw-top");
+  const zTit = mk("span");
+  const zMais = botaoTxt("+", "mw-x", "Aproximar"), zMenos = botaoTxt("−", "mw-x", "Afastar"), zEu = botaoTxt("⌖ Eu", "mw-x", "Centralizar em você");
+  const zMundo = botaoTxt("🌍 Mapa-múndi"), zFechar = botaoTxt("Fechar");
+  zTopo.append(zTit, zMais, zMenos, zEu, zMundo, zFechar);
+  const zQuadro = mk("div", "mz-q");
+  const zCanvas = mk("canvas");
+  zQuadro.append(zCanvas);
+  const zLeg = mk("div", "mz-leg", "◆ portal · ▮ baú · seta verde = você · azul = grupo · vermelho = PvP ligado · roxo = chefe · arraste para mover, role para aproximar");
+  zonaEl.append(zTopo, zQuadro, zLeg);
+
+  // ---- mapa-múndi
+  const mundo = mk("div", "mw");
   mundo.setAttribute("role", "dialog");
   mundo.setAttribute("aria-label", "Mapa-múndi");
-  const topo = document.createElement("div");
-  topo.className = "mw-top";
-  const onde = document.createElement("span");
-  const x = document.createElement("button");
-  x.type = "button"; x.className = "mw-x"; x.textContent = "Fechar";
-  topo.append(onde, x);
-  const rolagem = document.createElement("div");
-  rolagem.className = "mw-rol";
-  const quadro = document.createElement("div");
-  quadro.className = "mw-img";
-  const img = document.createElement("img");
+  const topo = mk("div", "mw-top");
+  const onde = mk("span");
+  const mVoltar = botaoTxt("Mapa da zona"), x = botaoTxt("Fechar");
+  topo.append(onde, mVoltar, x);
+  const rolagem = mk("div", "mw-rol");
+  const quadro = mk("div", "mw-img");
+  const img = mk("img");
   img.alt = "Mundo de FrixeP: Brasalume e as regiões 1 a 9";
   quadro.append(img);
   const caixas = REGIOES.map((r) => {
-    const d = document.createElement("div");
-    d.className = "mw-reg" + (r.zona === undefined ? " trancada" : "");
+    const d = mk("div", "mw-reg" + (r.zona === undefined ? " trancada" : ""));
     d.style.cssText = `left:${(r.x / 1536) * 100}%;top:${(r.y / 1024) * 100}%;width:${(r.w / 1536) * 100}%;height:${(r.h / 1024) * 100}%`;
     d.title = r.zona === undefined ? `${r.nome}: região futura, ainda bloqueada` : r.nome;
-    const s = document.createElement("span");
+    const s = mk("span");
     if (r.zona === undefined) s.textContent = "🔒 Em breve"; else s.hidden = true;
     d.append(s);
     quadro.append(d);
@@ -95,11 +296,20 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   });
   rolagem.append(quadro);
   mundo.append(topo, rolagem);
-  document.body.append(botao, mundo);
+  document.body.append(raiz, zonaEl, mundo);
 
-  let zonaAtual = 0;
+  // ---- estado
+  let zonaAtual = 0, euAtual: EuMapa = { x: 0, y: 0, face: 0 }, pontosAtuais: PontoMapa[] = [], terr: Terreno | null = null, terrZona = -1, grauTxt = "", jogTxt = "";
+  let nivel = lerZoom();
+  const g = canvas.getContext("2d")!;
+  const gz = zCanvas.getContext("2d")!;
+  // mapa da zona: zoom relativo ao "encaixe" e centro em tiles
+  let zm = 1, zcx = 0, zcy = 0;
+
   const fecharMundo = () => mundo.classList.remove("open");
+  const fecharZona = () => zonaEl.classList.remove("open");
   const abrirMundo = () => {
+    fecharZona();
     img.src ||= "/assets/ui/mapa_mundi.webp"; // só baixa quando alguém abre
     const z: ZoneDef | undefined = ZONES[zonaAtual];
     const aqui = caixas.find((c) => c.r.zona === zonaAtual);
@@ -113,54 +323,107 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
     mundo.classList.add("open");
     aqui?.d.scrollIntoView({ block: "nearest", inline: "center" });
   };
-  botao.addEventListener("click", () => { botao.blur(); abrirMundo(); });
+
+  const encaixe = (W: number, H: number, z: ZoneDef) => Math.min(W / (z.w + z.h), H / ((z.w + z.h) * ISO_K)) * 0.94;
+  const redesenharZona = () => {
+    const z = ZONES[zonaAtual];
+    if (!z || !zonaEl.classList.contains("open")) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), r = zQuadro.getBoundingClientRect();
+    const W = Math.max(50, Math.round(r.width * dpr)), H = Math.max(50, Math.round(r.height * dpr));
+    if (zCanvas.width !== W || zCanvas.height !== H) { zCanvas.width = W; zCanvas.height = H; }
+    const v: Vista = { g: gz, W, H, cx: zcx, cy: zcy, s: encaixe(W, H, z) * zm, px: dpr };
+    gz.fillStyle = "#0a0d12"; gz.fillRect(0, 0, W, H);
+    pintarChao(v, z, terr);
+    pintarMarcas(v, z, euAtual, pontosAtuais, { rotulos: true, escala: dpr * 1.1 });
+    // rosa fixa no canto: N sempre em cima
+    const raio = 34 * dpr;
+    gz.fillStyle = "rgba(10,13,18,.7)"; gz.beginPath(); gz.arc(raio + 14 * dpr, raio + 14 * dpr, raio + 4 * dpr, 0, Math.PI * 2); gz.fill();
+    pintarRosa(gz, raio + 14 * dpr, raio - 8 * dpr, 13 * dpr, dpr * 0.6);
+  };
+  const centrarEmMim = () => { zcx = euAtual.x; zcy = euAtual.y; };
+  const abrirZona = () => {
+    fecharMundo();
+    const z = ZONES[zonaAtual];
+    if (!z) return;
+    const gr = grauDaZona(z);
+    zTit.textContent = `${gr.simbolo} ${nomeMapa(z)}`;
+    zTit.style.color = gr.cor;
+    zm = 1; zcx = z.w / 2; zcy = z.h / 2;
+    zonaEl.classList.add("open");
+    redesenharZona();
+  };
+  const zoomZona = (f: number) => { zm = Math.min(12, Math.max(0.6, zm * f)); redesenharZona(); };
+  zMais.addEventListener("click", () => zoomZona(1.5));
+  zMenos.addEventListener("click", () => zoomZona(1 / 1.5));
+  zEu.addEventListener("click", () => { centrarEmMim(); if (zm < 3) zm = 3; redesenharZona(); });
+  zMundo.addEventListener("click", abrirMundo);
+  zFechar.addEventListener("click", fecharZona);
+  zonaEl.addEventListener("pointerdown", (e) => { if (e.target === zonaEl) fecharZona(); });
+  zCanvas.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); zoomZona(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
+  let arrasto: { x: number; y: number } | null = null;
+  zCanvas.addEventListener("pointerdown", (e) => { arrasto = { x: e.clientX, y: e.clientY }; zCanvas.setPointerCapture(e.pointerId); zCanvas.style.cursor = "grabbing"; });
+  zCanvas.addEventListener("pointerup", () => { arrasto = null; zCanvas.style.cursor = "grab"; });
+  zCanvas.addEventListener("pointermove", (e) => {
+    const z = ZONES[zonaAtual];
+    if (!arrasto || !z) return;
+    const dpr = zCanvas.width / Math.max(1, zCanvas.getBoundingClientRect().width), s = encaixe(zCanvas.width, zCanvas.height, z) * zm;
+    const dX = (e.clientX - arrasto.x) * dpr, dY = (e.clientY - arrasto.y) * dpr;
+    arrasto = { x: e.clientX, y: e.clientY };
+    // desfaz a projeção: arrastar o mapa para a direita move o centro para trás
+    zcx -= (dX / s + dY / (s * ISO_K)) / 2; zcy -= (dY / (s * ISO_K) - dX / s) / 2;
+    redesenharZona();
+  });
+  window.addEventListener("resize", redesenharZona);
+
+  botao.addEventListener("click", () => { botao.blur(); abrirZona(); });
+  const ajustarZoom = (n: number) => { nivel = Math.min(NIVEIS_ZOOM.length - 1, Math.max(0, n)); gravarZoom(nivel); mais.disabled = nivel === 0; menos.disabled = nivel === NIVEIS_ZOOM.length - 1; desenharPequeno(); };
+  mais.addEventListener("click", () => ajustarZoom(nivel - 1));
+  menos.addEventListener("click", () => ajustarZoom(nivel + 1));
+  env.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); ajustarZoom(nivel + (e.deltaY < 0 ? -1 : 1)); }, { passive: false });
   x.addEventListener("click", fecharMundo);
+  mVoltar.addEventListener("click", abrirZona);
   mundo.addEventListener("pointerdown", (e) => { if (e.target === mundo) fecharMundo(); });
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Escape") { if (mundo.classList.contains("open")) { e.preventDefault(); fecharMundo(); } return; } // preventDefault: o menu ☰ não abre junto
-    if (e.code !== "KeyN" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || digitando()) return;
-    if (mundo.classList.contains("open")) fecharMundo(); else abrirMundo();
+    if (e.code === "Escape") { if (mundo.classList.contains("open") || zonaEl.classList.contains("open")) { e.preventDefault(); fecharMundo(); fecharZona(); } return; } // preventDefault: o menu ☰ não abre junto
+    if ((e.code !== "KeyN" && e.code !== "KeyL") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || digitando()) return;
+    if (e.code === "KeyN") { if (mundo.classList.contains("open")) fecharMundo(); else abrirMundo(); }
+    else if (zonaEl.classList.contains("open")) fecharZona(); else abrirZona();
   });
 
-  const g = canvas.getContext("2d")!;
-  const S = canvas.width, C = S / 2, R = C - 34, escala = R / (RAIO * Math.SQRT2);
+  function desenharPequeno() {
+    const z = ZONES[zonaAtual];
+    if (!z) return;
+    const S = canvas.width, C = S / 2, R = C - 34, raio = NIVEIS_ZOOM[nivel];
+    const v: Vista = { g, W: S, H: S, cx: euAtual.x, cy: euAtual.y, s: R / (raio * Math.SQRT2), px: 1 };
+    g.clearRect(0, 0, S, S);
+    g.save();
+    g.beginPath(); g.arc(C, C, C - 3, 0, Math.PI * 2); g.fillStyle = "#0a0d12"; g.fill(); g.clip();
+    pintarChao(v, z, terr);
+    pintarMarcas(v, z, euAtual, pontosAtuais, { prender: R - 4, escala: 1 });
+    g.restore();
+    g.beginPath(); g.arc(C, C, C - 3, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = "#c9a45c"; g.stroke();
+    pintarRosa(g, C, C - 22, 28, 1);
+  }
+  ajustarZoom(nivel);
+
   return {
-    atualizar(zona, eu, pontos) {
-      zonaAtual = zona;
+    atualizar(zona, eu, pontos, jogadores) {
       const z = ZONES[zona];
       if (!z) return;
-      const p = (tx: number, ty: number) => ({ x: C + (tx - eu.x - (ty - eu.y)) * escala, y: C + (tx - eu.x + (ty - eu.y)) * escala * ISO_K });
-      g.clearRect(0, 0, S, S);
-      g.save();
-      g.beginPath(); g.arc(C, C, C - 3, 0, Math.PI * 2); g.fillStyle = "#0a0d12"; g.fill(); g.clip();
-      // chão da zona (o losango do mapa)
-      g.beginPath();
-      [[0, 0], [z.w, 0], [z.w, z.h], [0, z.h]].forEach(([tx, ty], i) => { const q = p(tx, ty); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
-      g.closePath();
-      g.fillStyle = z.safe ? "#4a3f2c" : z.risco === "preta" ? "#241b36" : z.risco === "amarela" ? "#3d3a1f" : "#2c3a33";
-      g.fill(); g.strokeStyle = "#c9a45c"; g.lineWidth = 3; g.stroke();
-      const dentro = (q: { x: number; y: number }, r: number) => { const dx = q.x - C, dy = q.y - C, d = Math.hypot(dx, dy); return d <= r ? q : { x: C + (dx / d) * r, y: C + (dy / d) * r }; };
-      const bola = (q: { x: number; y: number }, r: number, cor: string) => { g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fillStyle = cor; g.fill(); g.lineWidth = 2; g.strokeStyle = "#000"; g.stroke(); };
-      for (const o of z.portals) { // portais fora do alcance ficam presos na borda: dão a direção
-        const q = dentro(p(o.x, o.y), R - 4);
-        g.save(); g.translate(q.x, q.y); g.rotate(Math.PI / 4); g.fillStyle = "#6fe0ff"; g.fillRect(-6, -6, 12, 12); g.lineWidth = 2; g.strokeStyle = "#000"; g.strokeRect(-6, -6, 12, 12); g.restore();
+      if (zona !== zonaAtual) { zonaAtual = zona; if (zonaEl.classList.contains("open")) abrirZona(); }
+      euAtual = eu; pontosAtuais = pontos;
+      if (terrZona !== zona) { // o chão chega depois: redesenha quando carregar
+        terrZona = zona; terr = null;
+        void terrenoDaZona(zona).then((t) => { if (terrZona === zona) { terr = t; desenharPequeno(); redesenharZona(); } });
       }
-      for (const o of pontos) {
-        const q = o.tipo === "grupo" ? dentro(p(o.x, o.y), R - 4) : p(o.x, o.y);
-        bola(q, o.tipo === "chefe" ? 8 : 5, o.tipo === "grupo" ? "#4aa8ff" : o.tipo === "hostil" ? "#ff5a4a" : o.tipo === "chefe" ? "#c86bff" : "#e6eef9");
-      }
-      bola({ x: C, y: C }, 6, "#6fe08a");
-      g.restore();
-      g.beginPath(); g.arc(C, C, C - 3, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = "#c9a45c"; g.stroke();
-      g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-      for (const [nome, dx, dy] of ROSA) {
-        const d = naTela(dx, dy), cardeal = nome.length === 1;
-        g.font = `800 ${cardeal ? 28 : 19}px Georgia,serif`;
-        g.lineWidth = 6; g.strokeStyle = "#000"; g.fillStyle = nome === "N" ? "#ff8a6a" : cardeal ? "#ffe29a" : "#cdbd94";
-        g.strokeText(nome, C + d.x * (C - 22), C + d.y * (C - 22)); g.fillText(nome, C + d.x * (C - 22), C + d.y * (C - 22));
-      }
+      const gr = grauDaZona(z), gt = `${gr.simbolo} ${nomeMapa(z)}`, jt = `👥 ${faixaJogadores(jogadores)}`;
+      if (gt !== grauTxt) { grauTxt = gt; infoGrau.textContent = gt; infoGrau.style.color = gr.cor; }
+      if (jt !== jogTxt) { jogTxt = jt; infoJog.textContent = jt; infoJog.title = "Jogadores nesta zona (faixa)"; }
+      desenharPequeno();
+      redesenharZona();
     },
-    abrirMundo, fecharMundo,
+    abrirMundo, fecharMundo, abrirZona, fecharZona,
     mundoAberto: () => mundo.classList.contains("open"),
+    zonaAberta: () => zonaEl.classList.contains("open"),
   };
 }
