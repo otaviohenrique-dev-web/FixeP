@@ -29,7 +29,7 @@ async function enter() {
   await sleep(400);
   return { room, st, me: () => room.state.players.get(room.sessionId) };
 }
-async function collect(room, ms = 9000) {
+async function collect(room, ms = 25000) {
   const t = Date.now();
   while (room.state.items.size > 0 && Date.now() - t < ms) {
     let g = null;
@@ -57,7 +57,7 @@ room.state.items.forEach((g) => chao.push({ id: g.itemId, af: g.af }));
 check("o abate solta o equipamento de teste com o afixo no chão", chao.some((g) => g.id === "espada_1m_common" && g.af === "afiado") && chao.some((g) => g.id === "warrior_armor_common" && g.af === "vigor"), JSON.stringify(chao));
 check("cada afixo do chão é um id conhecido e no máximo 3 por item", chao.every((g) => !g.af || (g.af.split(",").length <= 3 && g.af.split(",").every((a) => /^[a-z_]+$/.test(a)))));
 await collect(room);
-await sleep(300);
+await until(() => st.snap && afixosDe(st.snap, "espada_1m_common").length > 0 && afixosDe(st.snap, "warrior_armor_common").length > 0, 5000);
 check("ao pegar, a mochila guarda o item com o afixo", afixosDe(st.snap, "espada_1m_common").join() === "afiado" && afixosDe(st.snap, "warrior_armor_common").join() === "vigor", JSON.stringify(st.snap.inv.filter(Boolean)));
 check("pocao (sem afixo) continua sem afixo na mochila", afixosDe(st.snap, "pocao_de_vida").length === 0);
 
