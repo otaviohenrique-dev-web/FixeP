@@ -48,9 +48,9 @@ export const mobIron = (level: number, rng: () => number = Math.random) => Math.
 export const bossIron = (level: number, rng: () => number = Math.random) => Math.round((40 + 25 * level) * (0.9 + 0.2 * rng()));
 /** Chances de moeda no chão por zona: sacola de tostões (por abate) e Óbolo de Sangue (inimigo comum / chefe). */
 export const ZONE_COINS: Record<number, { bag: number; obol: number; bossObol: number }> = {
-  6: { bag: 0.1, obol: 0.0004, bossObol: 0.08 }, // Orla (antes zona 1)
-  7: { bag: 0.12, obol: 0.0006, bossObol: 0.12 }, // Bosque (antes zona 2)
-  8: { bag: 0.15, obol: 0.001, bossObol: 0.18 }, // Fenda (antes zona 3)
+  6: { bag: 0.1, obol: 0.0004, bossObol: 0.08 }, // Orla de Cinzas
+  7: { bag: 0.12, obol: 0.0006, bossObol: 0.12 }, // Bosque Retorcido
+  8: { bag: 0.15, obol: 0.001, bossObol: 0.18 }, // Fenda do Eclipse
 };
 export const coinZone = (zoneId: number) => ZONE_COINS[zoneId] ?? ZONE_COINS[6];
 

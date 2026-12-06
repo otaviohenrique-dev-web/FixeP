@@ -65,7 +65,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
 const SLOT_HABILIDADE: Record<string, string> = { skill1: "1 (Q)", skill2: "2 (W)", skill3: "3 (E)", ultimate: "final (R)" };
 const SLOT_NOME: Record<string, string> = { weapon: "uma arma", armor: "uma armadura", helmet: "um elmo", boots: "botas", cape: "uma capa" };
 
-/** texto de um objetivo com o progresso atual, ex.: "Esqueleto (zona 1): 1/3" */
+/** texto de um objetivo com o progresso atual, ex.: "Esqueleto (Orla de Cinzas): 1/3" */
 export function linhaObjetivo(o: Objetivo, valor: number): string {
   if (o.tipo === "abater") {
     const nome = ENEMY_KINDS[o.kind as keyof typeof ENEMY_KINDS]?.name ?? o.kind;

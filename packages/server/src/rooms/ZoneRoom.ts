@@ -241,8 +241,8 @@ export class ZoneRoom extends Room<ZoneState> {
     this.setPatchRate(1000 / TICK_RATE);
 
     const semInimigos = process.env.SEM_INIMIGOS_TEST === "1" && process.env.NODE_ENV !== "production"; // só nos testes: zona sem inimigos nem chefe (suítes de coleta, portais e PvP)
-    // ESQUELETOS_PERTO_TEST=1 (só fora de produção): os cinco esqueletos fixos da antiga zona 1 (ids e1..e5), com a mesma geometria em relação ao ponto de
-    // nascimento (antigo (12,31)), para as suítes de combate não dependerem do mapa. Os testes somam OFFSET_TESTE às coordenadas antigas. Sem a variável, vale a lista da zona.
+    // ESQUELETOS_PERTO_TEST=1 (só fora de produção): os cinco esqueletos fixos (ids e1..e5), numa geometria conhecida em relação ao ponto de
+    // nascimento da zona (offset (+108,+204) das coordenadas de teste), para as suítes de combate não dependerem do mapa. Os testes somam OFFSET_TESTE às coordenadas antigas. Sem a variável, vale a lista da zona.
     const esqPerto = process.env.ESQUELETOS_PERTO_TEST === "1" && process.env.NODE_ENV !== "production";
     const pontosTeste = esqPerto ? [[18, -15, 1], [19, -7, 1], [14, -1, 1], [25, -26, 2], [-1, -19, 3]] : undefined;
     const listaInimigos = pontosTeste
