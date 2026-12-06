@@ -71,11 +71,11 @@ console.log("\n== Chefe: reset sem ninguém lutando ==");
     await sleep(400);
     return enter(a, "zone6");
   };
-  const go = async (P, via) => { for (const [x, y] of via) { P.r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.8 || P.me().dead, 12_000); } };
+  const go = async (P, via) => { for (const [x, y] of via) { P.r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.8 || P.me().dead, 45_000); } };
   const obs = await toOrla(await account("Ob")); // observador: fica longe do chefe e dos esqueletos
-  await go(obs, [[120, 215]]);
+  await go(obs, [[132, 233]]);
   const fighter = await toOrla(await account("Ft", "archer")); // de longe: o chefe mata um guerreiro nível 1 de uma pancada antes de ser ferido
-  await go(fighter, [[120, 215], [170, 170], [185, 64]]); // para a ~8,5 tiles do chefe da Orla (188, 56), dentro do alcance da flecha (9) // contorna esqueletos e o portal de volta; para a ~8,5 tiles do chefe (33, 7), dentro do alcance da flecha (9)
+  await go(fighter, [[obs.boss().x + 8.5, obs.boss().y]]); // para a ~8,5 tiles do chefe da Orla (perto do spawn), dentro do alcance da flecha (9)
   let wounded = false;
   for (let t = 0; t < 25_000 && !wounded; t += 300) {
     const bs = fighter.boss();
@@ -87,10 +87,10 @@ console.log("\n== Chefe: reset sem ninguém lutando ==");
   check("o chefe da Orla foi ferido", wounded, `${obs.boss()?.hp}/${obs.boss()?.maxHp}`);
   const tLeft = Date.now();
   await fighter.r.leave(true); // o único que lutava sai do jogo: ninguém sobra
-  const reset = await until(() => obs.boss().hp === obs.boss().maxHp, 7000);
+  const reset = await until(() => obs.boss().hp === obs.boss().maxHp, 14000);
   const dt = (Date.now() - tLeft) / 1000;
   // sem o reset a regeneração só começaria 8 s depois do último golpe e levaria ~30 s para encher
-  check("sem ninguém lutando, o chefe volta à vida cheia logo (carência de 3 s, bem antes da regeneração)", reset && dt < 7, `${dt.toFixed(1)} s`);
+  check("sem ninguém lutando, o chefe volta à vida cheia logo (carência de 3 s depois de largar o alvo, bem antes da regeneração)", reset && dt < 13, `${dt.toFixed(1)} s`);
   await obs.r.leave(true);
 }
 

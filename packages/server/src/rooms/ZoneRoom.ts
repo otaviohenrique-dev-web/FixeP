@@ -269,6 +269,8 @@ export class ZoneRoom extends Room<ZoneState> {
       if (process.env.BOSS_TEST === "1" && process.env.NODE_ENV !== "production") { // só nos testes: chefe de 1 de vida, perto do nascimento
         const [tx, ty] = tileLivrePerto(this.mapaCidade, this.zone.spawn.x - 22, this.zone.spawn.y - 12); boss.x = boss.sx = tx; boss.y = boss.sy = ty; // perto do nascimento (o canto da zona antiga ficava a centenas de tiles)
         boss.maxHp = boss.hp = 1;
+      } else if (process.env.CHEFE_PERTO_TEST === "1" && process.env.NODE_ENV !== "production") { // só nos testes: chefe com vida cheia, perto do nascimento (evita caminhar centenas de tiles)
+        const [tx, ty] = tileLivrePerto(this.mapaCidade, this.zone.spawn.x - 22, this.zone.spawn.y - 12); boss.x = boss.sx = tx; boss.y = boss.sy = ty;
       }
       this.state.enemies.set("boss", boss);
     }
