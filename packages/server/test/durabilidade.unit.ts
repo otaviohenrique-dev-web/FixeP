@@ -44,8 +44,8 @@ console.log("\n== Perda por queda");
   const inv3 = veste();
   let quebrou: EquipSlot[] = [];
   for (let i = 0; i < 20 && !quebrou.length; i++) quebrou = perderDurabilidadeQueda(inv3).quebradas;
-  check("chega a 0 e avisa a quebra, sem passar de 0", quebrou.length === 2 && inv3.equipDu?.armor === 0 && perderDurabilidadeQueda(inv3).gastas.length === 0);
-  check("a peça quebrada continua no slot (nunca some)", !!inv3.equip.weapon && !!inv3.equip.armor);
+  check("chega a 0 e avisa a quebra, sem passar de 0", quebrou.length === 2 && perderDurabilidadeQueda(inv3).gastas.length === 0);
+  check("a peça que chega a 0 some do slot, sem sobrar extras", !inv3.equip.weapon && !inv3.equip.armor && inv3.equipDu?.armor === undefined);
 }
 
 console.log("\n== Quebra remove todos os bônus");

@@ -2,7 +2,7 @@
 // Regras do dono do jogo:
 //  - cair para um INIMIGO (PvE) gasta durabilidade de cada peça vestida (PERDA_QUEDA pontos por queda);
 //  - AMARELO com durabilidade <= 20%, VERMELHO com <= 15% (vermelho é o mais grave), QUEBRADO em 0;
-//  - peça quebrada continua no slot (nunca some), mas NÃO dá nenhum bônus (stats, afixos, refino, gemas, kit, set) até ser consertada;
+//  - peça que chega a 0 SOME do slot (destruída na queda). Peça com 0 vinda de dados antigos fica sem bônus até ser consertada;
 //  - só a Ferreira de Brasalume conserta; o custo cresce com o dano e com a raridade.
 // Guardado como inteiro de 0 a 100 (%); ausente = 100 (itens antigos). Item do GM (gmv) e consumível não têm.
 import type { ItemKind, Rarity } from "./items";
