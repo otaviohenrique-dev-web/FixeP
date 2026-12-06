@@ -16,7 +16,7 @@ const name = "Pod" + Math.random().toString(10).slice(2, 8);
 const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: "warrior" }) });
 if (!cr.ok) throw new Error("criar personagem de teste falhou " + cr.status);
 
-const room = await new Client(WS).joinOrCreate("zone", { token });
+const room = await new Client(WS).joinOrCreate("zone6", { token });
 await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
 let snap = null;
 room.onMessage("inv", (s) => (snap = s));

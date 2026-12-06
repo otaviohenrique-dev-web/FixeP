@@ -11,7 +11,7 @@ const { token } = await (await fetch(`${HTTP}/auth/guest`, { method: "POST" })).
 const name = "Cn" + Math.random().toString(10).slice(2, 8);
 const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: "warrior" }) });
 if (!cr.ok) throw new Error("criar personagem falhou " + cr.status);
-const room = await new Client(WS).joinOrCreate("zone", { token });
+const room = await new Client(WS).joinOrCreate("zone6", { token });
 await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
 const heals = [];
 room.onMessage("heal", (m) => { if (m.id === room.sessionId) heals.push(m); });

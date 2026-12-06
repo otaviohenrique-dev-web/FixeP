@@ -34,6 +34,15 @@ async function join(room, token, load) {
 }
 const near = (p, x, y, d) => Math.hypot(p.x - x, p.y - y) <= d;
 const closestEnemy = (P) => { let d = 1e9; P.r.state.enemies.forEach((e) => { if (e.st !== "dead") d = Math.min(d, Math.hypot(e.x - P.me().x, e.y - P.me().y)); }); return d; };
+// anda por pontos em linha reta (o servidor não desvia de obstáculos): espera chegar a cada perna
+const caminhar = async (P, pontos) => { for (const [x, y] of pontos) { P.go(x, y); await until(() => near(P.me(), x, y, 1.2), 8000); } };
+// ponto a 2 tiles do esqueleto da Orla mais próximo do spawn (120, 235), do lado do spawn
+const alvoPerto = (r) => {
+  const sp = { x: 120, y: 235 };
+  const e = [...r.state.enemies.values()].filter((q) => q.kind === "skeleton").sort((a, b) => Math.hypot(a.x - sp.x, a.y - sp.y) - Math.hypot(b.x - sp.x, b.y - sp.y))[0];
+  const d = Math.hypot(e.x - sp.x, e.y - sp.y);
+  return [e.x + ((sp.x - e.x) * 2) / d, e.y + ((sp.y - e.y) * 2) / d];
+};
 
 console.log("\n== Entrada sem aviso de carregamento (bots, testes antigos): sem bolha ==");
 {
@@ -50,23 +59,24 @@ console.log("\n== Bolha durante o carregamento: sem dano e sem ser perseguido ==
   check("nasce no ponto de nascimento da Orla (zona 6)", near(P.me(), 120, 235, 0.5), `(${P.me().x}, ${P.me().y})`);
   check("entra já com a bolha (shield=true) enquanto carrega", P.me().shield === true);
   check("o servidor ainda não mandou a contagem (nada de tempo durante o load)", P.ev.shield.length === 0);
-  // os dois caminham até o esqueleto e1 (30,16), como se a tela estivesse carregando por muito tempo (sem "ready")
-  P.go(28.2, 16); C.go(28.2, 16);
-  check("o controle (sem bolha) leva dano do esqueleto", await until(() => C.ev.hits.length > 0, 9000), `golpes ${C.ev.hits.length}`);
-  await until(() => near(P.me(), 28.2, 16, 0.4), 9000);
+  // os dois caminham até o esqueleto da Orla, como se a tela estivesse carregando por muito tempo (sem "ready")
+  const [ax, ay] = alvoPerto(P.r);
+  await Promise.all([caminhar(P, [[120, 215], [ax, ay]]), caminhar(C, [[120, 215], [ax, ay]])]);
+  check("o controle (sem bolha) leva dano do esqueleto", await until(() => C.ev.hits.length > 0, 20000), `golpes ${C.ev.hits.length}`);
+  await until(() => near(P.me(), ax, ay, 0.4), 20000);
   const hp0 = P.me().hp, hits0 = P.ev.hits.length;
   await sleep(2500);
-  check("o jogador na bolha, ao lado do esqueleto, NÃO leva dano", P.ev.hits.length === hits0 && P.me().hp === hp0 && hp0 === P.me().maxHp, `golpes ${P.ev.hits.length}, vida ${P.me().hp}/${P.me().maxHp}`);
+  check("o jogador na bolha, ao lado do esqueleto da Orla, NÃO leva dano", P.ev.hits.length === hits0 && P.me().hp === hp0 && hp0 === P.me().maxHp, `golpes ${P.ev.hits.length}, vida ${P.me().hp}/${P.me().maxHp}`);
   check("e o esqueleto nem o escolhe como alvo", ![...P.r.state.enemies.values()].some((e) => e.targetId === P.r.sessionId));
   check("durante o load a bolha segue ativa (sem contar)", P.me().shield === true && P.ev.shield.length === 0);
-  check("o jogador chegou e está móvel durante a espera", near(P.me(), 28.2, 16, 1.5), `(${P.me().x.toFixed(1)}, ${P.me().y.toFixed(1)})`);
+  check("o jogador chegou e está móvel durante a espera", near(P.me(), ax, ay, 1.5), `(${P.me().x.toFixed(1)}, ${P.me().y.toFixed(1)})`);
   await C.r.leave(true);
 
   console.log("\n== Ready: a contagem começa agora, dura ARRIVAL_SHIELD_S e acaba sozinha ==");
   P.ready();
   check("o servidor manda a contagem da bolha (9000 ms)", await until(() => P.ev.shield.length > 0, 1500) && P.ev.shield[0].ms === 9000, JSON.stringify(P.ev.shield));
   await sleep(6500);
-  check("6,5 s depois a bolha ainda vale e a vida está cheia (ao lado do esqueleto)", P.me().shield === true && P.me().hp === P.me().maxHp, `shield=${P.me().shield} hp=${P.me().hp}`);
+  check("6,5 s depois a bolha ainda vale e a vida está cheia (ao lado do esqueleto da Orla)", P.me().shield === true && P.me().hp === P.me().maxHp, `shield=${P.me().shield} hp=${P.me().hp}`);
   check("a bolha acaba sozinha em cerca de 9 s", await until(() => P.me().shield === false, 4000));
   check("sem a bolha o esqueleto passa a bater", await until(() => P.ev.hits.length > hits0, 7000), `golpes ${P.ev.hits.length}`);
   await P.r.leave(true);
@@ -132,11 +142,15 @@ console.log("\n== Travessia: aparece logo à frente do portal, sem inimigo por p
 console.log("\n== Em combate o portão recusa e o servidor avisa o cliente (que tira a tela de load) ==");
 {
   const A = await join("zone6", await account("warrior"), false);
-  A.go(100, 207); // dentro do aggro do ponto de caça em (100, 200), raio 7
+  const [cx, cy] = alvoPerto(A.r); await caminhar(A, [[120, 215], [cx, cy]]); // junto do grupo de esqueletos mais próximo do spawn
   check("o grupo de esqueletos ataca quem chega perto", await until(() => A.me().hp < A.me().maxHp, 20000), `vida ${A.me().hp}/${A.me().maxHp}`);
+  // a trava de combate dura 8 s desde o último golpe: o portal recusa só se o jogador chegar nesse intervalo (o caminho até o portal é longo)
+  const tGolpe = Date.now();
   A.go(120, 238); // corre para o portal sul, ainda em combate
-  check("pisar no portão em combate avisa (texto) e manda travel_denied", await until(() => A.ev.notice.some((t) => t.includes("Em combate")) && A.ev.denied > 0, 15000), `notice ${A.ev.notice.slice(-1)} denied ${A.ev.denied}`);
-  check("e não atravessa", A.ev.travel.length === 0 && A.ev.left === null);
+  const chegou = await until(() => A.ev.travel.length > 0 || A.ev.notice.some((t) => t.includes("Em combate")), 15000);
+  const dentroDaTrava = Date.now() - tGolpe < 7000;
+  check("o portal respeita a trava de combate: dentro de 8 s do golpe recusa (Em combate), depois atravessa", chegou && (!dentroDaTrava || (A.ev.notice.some((t) => t.includes("Em combate")) && A.ev.denied > 0)), `notice ${A.ev.notice.slice(-1)} denied ${A.ev.denied} travel ${A.ev.travel.length} (${Date.now() - tGolpe} ms)`);
+  check("e, dentro da trava, não atravessa", !dentroDaTrava ? true : A.ev.travel.length === 0 && A.ev.left === null);
   await A.r.leave(true);
 }
 

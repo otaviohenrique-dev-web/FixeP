@@ -91,8 +91,8 @@ async function monstros(ADM, B, painel) {
 
 // MODO_FASE=1: zona 4 (cidade, com o leiloeiro). MODO_FASE=2: zona 1 (com monstros), para a parte dos monstros.
 const FASE2 = process.env.MODO_FASE === "2";
-const ADM = await jogador("Adm", FASE2 ? "zone" : "zone4"); // o 1º convidado do servidor de teste é o admin
-const B = await jogador("Bea", FASE2 ? "zone" : "zone4"); // jogador comum, na mesma zona
+const ADM = await jogador("Adm", FASE2 ? "zone6" : "zone4"); // o 1º convidado do servidor de teste é o admin
+const B = await jogador("Bea", FASE2 ? "zone6" : "zone4"); // jogador comum, na mesma zona
 await rm(ARQ, { force: true });
 await sleep(150);
 

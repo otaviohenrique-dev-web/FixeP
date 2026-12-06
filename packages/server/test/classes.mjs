@@ -21,7 +21,7 @@ async function spawn(cls) {
   const name = (cls === "archer" ? "Arq" : "Cle") + Math.random().toString(10).slice(2, 7);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status} ${await cr.text()}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { proj: [], projend: [], hit: [], trap: [], heal: [], notice: [], tele: [], loot: [], died: [], swing: [], left: null };
   for (const k of ["proj", "projend", "hit", "trap", "heal", "notice", "loot", "died", "swing"]) room.onMessage(k, (m) => ev[k].push(m));

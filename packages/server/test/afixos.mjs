@@ -20,7 +20,7 @@ const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Aut
 if (!cr.ok) throw new Error("criar personagem de teste falhou " + cr.status);
 
 async function enter() {
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const st = { snap: null };
   room.onMessage("inv", (s) => (st.snap = s));

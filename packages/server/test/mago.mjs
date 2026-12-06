@@ -23,7 +23,7 @@ check("classe inexistente é recusada", bad.status === 400);
 const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: "mage" }) });
 check("criar um Mago é aceito pela API", cr.ok, String(cr.status));
 
-const room = await new Client(WS).joinOrCreate("zone", { token });
+const room = await new Client(WS).joinOrCreate("zone6", { token });
 await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
 const ev = { proj: [], projend: [], hit: [], tele: [], notice: [], loot: [], died: [], left: null };
 for (const k of ["proj", "projend", "hit", "notice", "loot", "died"]) room.onMessage(k, (m) => ev[k].push(m));

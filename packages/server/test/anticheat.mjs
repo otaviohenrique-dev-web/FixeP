@@ -24,7 +24,7 @@ async function guest() {
   return token;
 }
 async function join(token) {
-  const room = await new Client(WS).joinOrCreate("zone", { token: token ?? (await guest()) });
+  const room = await new Client(WS).joinOrCreate("zone6", { token: token ?? (await guest()) });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const log = { swing: [], hit: [], left: null };
   room.onMessage("swing", (m) => log.swing.push(m));
@@ -34,7 +34,7 @@ async function join(token) {
 }
 const rejected = async (opts) => {
   try {
-    const r = await new Client(WS).joinOrCreate("zone", opts);
+    const r = await new Client(WS).joinOrCreate("zone6", opts);
     r.leave();
     return false;
   } catch {

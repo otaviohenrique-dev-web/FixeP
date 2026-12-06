@@ -72,7 +72,7 @@ const ajuste = (lista, chave) => lista.find((a) => a.chave === chave);
 const VIDA_PADRAO = 178, VIDA_NOVA = 333;
 // lobos vivos na zona 2 (Floresta Gélida), pela sala: a vida máxima mostra o valor efetivo
 async function lobosDaZona(token) {
-  const room = await new Client(WS).joinOrCreate("zone2", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   const ev = { balance: null };
   room.onMessage("balance", (m) => (ev.balance = m));
   await new Promise((r) => (room.state?.enemies ? r() : room.onStateChange.once(r)));

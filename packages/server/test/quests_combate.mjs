@@ -15,7 +15,7 @@ const GATE = { x: 24, y: 1 }; // dentro do raio do portão da cidade (24, 0)
 const PORTAL_ZONE1_TO_CITY = { x: 4, y: 28 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 4000, step = 50) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(step); } return !!fn(); };
-const roomDe = (zona) => (zona === 1 ? "zone" : `zone${zona}`); // mesmo nome que zoneRoomName (shared/src/zones.ts)
+const roomDe = (zona) => `zone${zona}`; // mesmo nome que zoneRoomName (shared/src/zones.ts)
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 

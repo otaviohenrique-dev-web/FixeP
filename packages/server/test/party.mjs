@@ -27,7 +27,7 @@ async function account(cls) {
   return { token, name };
 }
 
-async function enter(acc, roomName = "zone") {
+async function enter(acc, roomName = "zone6") {
   const room = await new Client(WS).joinOrCreate(roomName, { token: acc.token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { party: null, parties: 0, invites: [], inviteEnd: 0, notices: [], chat: [], xp: [], hits: [], travel: [], left: null };
@@ -213,7 +213,7 @@ console.log("\n== PvP: só na Arena Sangrenta (zona 5); fora dela é recusado ==
 console.log("\n== PvP: membros do grupo não se ferem (dentro da arena) ==");
 // personagens levados à Arena Sangrenta: portal da zona 1 até a cidade, portão até o mapa-mundo, zona 5
 async function toArena(acc) {
-  const z1 = await new Client(WS).joinOrCreate("zone", { token: acc.token });
+  const z1 = await new Client(WS).joinOrCreate("zone6", { token: acc.token });
   await new Promise((r) => (z1.state?.players ? r() : z1.onStateChange.once(r)));
   let travel = null;
   z1.onMessage("travel", (m) => (travel = m));
@@ -261,7 +261,7 @@ check("N pisa no portal e a travessia é aprovada", await until(() => N.ev.trave
 check("durante a travessia o grupo continua (M ainda vê N)", M.members().includes(N.name));
 await N.room.leave(true);
 check("N ausente: M vê o membro com zona 0 e o grupo NÃO é desfeito", await until(() => M.ev.party?.members.find((m) => m.name === N.name)?.zone === 0) && M.members().length === 2);
-const N2 = await enter(N.acc, "zone2");
+const N2 = await enter(N.acc, "zone6");
 check("N entra na sala da zona 2 e recebe o grupo na hora", await until(() => N2.members().length === 2 && N2.leader() === M.name), JSON.stringify(N2.members()));
 check("M vê N na zona 2 (a lista mostra a zona de cada membro)", await until(() => M.ev.party?.members.find((m) => m.name === N.name)?.zone === 2));
 check("a marca de grupo (schema) volta na sala nova", N2.me().party === M.me().party && N2.me().party !== "");
@@ -278,7 +278,7 @@ const [R, S] = await Promise.all([spawn("warrior"), spawn("archer")]);
 await group(R, S, 2);
 await S.room.leave(true);
 await sleep(800);
-const S2 = await enter(S.acc, "zone");
+const S2 = await enter(S.acc, "zone6");
 check("recarregar a página (voltar antes do fim da tolerância) mantém o grupo", await until(() => S2.members().length === 2) && R.members().length === 2);
 await sleep(GRACE_WAIT);
 check("e o tempo de ausência não vale mais depois de voltar", R.members().length === 2 && S2.members().length === 2);
@@ -288,7 +288,7 @@ const [T, U] = await Promise.all([spawn("warrior"), spawn("warrior")]);
 T.invite(U.name);
 check("o convite chegou ao alvo antes de ele recarregar", await until(() => U.ev.invites.length === 1));
 await U.room.leave(true);
-const U2 = await enter(U.acc, "zone");
+const U2 = await enter(U.acc, "zone6");
 check("quem recarrega ainda vê o convite pendente (com a validade restante)", await until(() => U2.ev.invites.length === 1) && U2.ev.invites[0].from === T.name && U2.ev.invites[0].ms <= 30_000);
 U2.accept();
 check("e consegue aceitar", await until(() => T.members().length === 2 && U2.members().length === 2));
