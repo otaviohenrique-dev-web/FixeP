@@ -63,7 +63,8 @@ await sleep(400);
 // 5) Orla -> Bosque (amarela): continua pedindo confirmação de perigo
 const orla = await join("zone6");
 await sleep(5200);
-for (let y = 215; y >= 13 && orla.ev.risco === null; y -= 20) await andar(orla, 121, Math.max(14, y), 20000); // coluna x=121 sem árvores (o x=120 tem uma em y=130); trechos curtos
+const estrada = (y) => Math.round(120 + 9 * Math.sin((y - 120) / 38) * Math.min(1, Math.max(0, Math.min(y - 14, 232 - y) / 28))); // eixo da estrada da Orla (tools/gerar_mapa_orla.py)
+for (let y = 215; y >= 13 && orla.ev.risco === null; y -= 10) await andar(orla, estrada(Math.max(14, y)), Math.max(14, y), 20000); // segue a estrada em trechos curtos (o chão fora dela tem árvores)
 if (orla.ev.risco === null) await andar(orla, 120, 13, 8000);
 check(await until(() => orla.ev.risco === 7, 8000) && orla.ev.travel === null, "descer para a zona amarela pede confirmação (aviso de perigo)");
 orla.room.send("travel", { to: 7, risco: true });

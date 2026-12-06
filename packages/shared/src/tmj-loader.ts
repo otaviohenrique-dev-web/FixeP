@@ -59,6 +59,8 @@ export interface NoColetaSpawn {
   pixelY: number;
   recursoId: string;
   poi: boolean;
+  /** retângulo [x0, y0, x1, y1] em tiles onde o nó pode nascer (propriedade `area`); sem ela vale o mapa todo */
+  area?: [number, number, number, number];
 }
 
 export interface PortalMapa {
@@ -99,6 +101,11 @@ export interface MapaParseadoFrixeP {
     decoracao?: number[];
     objetos?: number[];
   };
+}
+
+function lerArea(txt: string): [number, number, number, number] | undefined {
+  const v = txt.split(',').map(Number);
+  return v.length === 4 && v.every(Number.isFinite) ? [v[0], v[1], v[2], v[3]] : undefined;
 }
 
 function lerPropriedade<T extends string | number | boolean>(
@@ -176,6 +183,7 @@ export function parsearMapaTmj(tmj: TiledMapJSON): MapaParseadoFrixeP {
             pixelY: obj.y,
             recursoId,
             poi: lerPropriedade<boolean>(obj.properties, 'poi', false),
+            area: lerArea(lerPropriedade<string>(obj.properties, 'area', '')),
           });
         } else if (tipoObj === 'portal') {
           portais.push({
