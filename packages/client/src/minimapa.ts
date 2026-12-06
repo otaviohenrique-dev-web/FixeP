@@ -37,12 +37,14 @@ export function grauDaZona(z: ZoneDef): { nome: string; cor: string; simbolo: st
   if (z.risco) { const r = RISCOS[z.risco]; return { nome: r.nome, cor: r.cor, simbolo: r.simbolo }; }
   return { nome: "Zona de caça", cor: "#d8c79a", simbolo: "🗺" };
 }
+/** nome do mapa mostrado ao lado do círculo do grau */
+export const nomeMapa = (z: ZoneDef) => z.name.replace(/^Cidade de /, "");
 /** Faixa de jogadores na sala (nunca o número exato). */
 export function faixaJogadores(n: number): string {
-  if (n <= 5) return "N1~N5";
-  if (n <= 15) return "N6~N15";
-  if (n <= 32) return "N16~N32";
-  return "N32+";
+  if (n <= 5) return "1~5";
+  if (n <= 15) return "6~15";
+  if (n <= 32) return "16~32";
+  return "32+";
 }
 
 // ---------------------------------------------------------------- terreno (canvas de 1 px por tile, pintado uma vez por zona)
@@ -344,7 +346,7 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
     const z = ZONES[zonaAtual];
     if (!z) return;
     const gr = grauDaZona(z);
-    zTit.textContent = `${z.name} · ${gr.simbolo} ${gr.nome}`;
+    zTit.textContent = `${gr.simbolo} ${nomeMapa(z)}`;
     zTit.style.color = gr.cor;
     zm = 1; zcx = z.w / 2; zcy = z.h / 2;
     zonaEl.classList.add("open");
@@ -414,7 +416,7 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
         terrZona = zona; terr = null;
         void terrenoDaZona(zona).then((t) => { if (terrZona === zona) { terr = t; desenharPequeno(); redesenharZona(); } });
       }
-      const gr = grauDaZona(z), gt = `${gr.simbolo} ${gr.nome}`, jt = `👥 ${faixaJogadores(jogadores)}`;
+      const gr = grauDaZona(z), gt = `${gr.simbolo} ${nomeMapa(z)}`, jt = `👥 ${faixaJogadores(jogadores)}`;
       if (gt !== grauTxt) { grauTxt = gt; infoGrau.textContent = gt; infoGrau.style.color = gr.cor; }
       if (jt !== jogTxt) { jogTxt = jt; infoJog.textContent = jt; infoJog.title = "Jogadores nesta zona (faixa)"; }
       desenharPequeno();
