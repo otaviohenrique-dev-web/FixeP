@@ -1,4 +1,4 @@
-import { type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz } from "@frixep/shared";
+import { type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
@@ -95,7 +95,7 @@ import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } 
 interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
 interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number }
 interface Trade { a: string; b: string; offer: Record<string, TradeOffer>; ready: Record<string, boolean>; rev: number; seq: Record<string, number> }
-interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes }
+interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes; assumir?: boolean }
 
 // uma sessão por conta em TODAS as zonas: conta -> (sala, sessão) atual; a chegada de uma travessia guarda de onde veio
 const active = new Map<string, { room: ZoneRoom; sid: string }>();
@@ -116,6 +116,9 @@ function anotarGravacao(charId: string, pr: Promise<void>) {
 }
 const ultimaBolha = new Map<string, number>(); // personagem -> quando (ms) ganhou a última bolha de chegada por portal (ARRIVAL_SHIELD_CD_S)
 
+/** segundos sem dano (causado ou recebido) para o personagem de quem saiu poder deixar o mapa */
+const saidaCombateS = () => { const o = Number(process.env.SAIDA_COMBATE_TEST_S); return process.env.NODE_ENV !== "production" && o > 0 ? o : COMBAT_LOGOUT_S; };
+const CORPO_MORTO_S = 3; // o corpo abatido de quem saiu fica este tempo caído antes de sumir
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 /** DANO_FIXO_TEST=1 (só fora de produção): sem crítico e sem variação de dano, para os testes de números exatos não sortearem. */
 const danoFixo = () => process.env.DANO_FIXO_TEST === "1" && process.env.NODE_ENV !== "production";
@@ -162,7 +165,38 @@ export class ZoneRoom extends Room<ZoneState> {
   private coletaEnviado = new Map<string, string>(); // último estado de coleta enviado a cada sessão (só reenvia quando muda)
   private nosAt = 0;
   private quedas = 0; // mochilas sendo gravadas antes de caírem no chão (a sala não pode fechar no meio)
+  private corpos = new Set<string>(); // sessões que saíram no meio da luta: o personagem segue no mapa, vulnerável
+  private encerrando = false; // servidor desligando: ninguém fica para trás (onDispose grava todos)
+  private nomesEnviados = new Map<string, Map<string, string>>(); // sessão -> (alvo -> nome já enviado)
   private coletando = new Map<string, { no: number; x: number; y: number; inicio: number; fim: number }>(); // canalizações de coleta por sessão
+
+  /** o nome de `alvo` está oculto para a sessão `olha`? (conta admin em Modo Deus vê tudo) */
+  private oculto(olha: string, alvo: string): boolean {
+    if (olha === alvo) return false;
+    const v = this.state.players.get(olha), a = this.state.players.get(alvo);
+    return !!v && !!a && !v.gm && nomeOculto(this.zone.risco, v, a);
+  }
+
+  private nomeVisto(olha: string, alvo: string): string {
+    return this.oculto(olha, alvo) ? NOME_OCULTO : this.state.players.get(alvo)?.name ?? "";
+  }
+
+  private syncNomes() {
+    for (const c of this.clients) {
+      if (!this.state.players.has(c.sessionId)) continue;
+      let ja = this.nomesEnviados.get(c.sessionId);
+      if (!ja) this.nomesEnviados.set(c.sessionId, (ja = new Map()));
+      const novos: NomesEvent["nomes"] = [];
+      this.state.players.forEach((_p, id) => {
+        const oculto = this.oculto(c.sessionId, id), nome = this.nomeVisto(c.sessionId, id), chave = `${oculto ? 1 : 0}${nome}`;
+        if (ja.get(id) === chave) return;
+        ja.set(id, chave);
+        novos.push({ id, nome, oculto });
+      });
+      for (const id of ja.keys()) if (!this.state.players.has(id)) ja.delete(id);
+      if (novos.length) c.send(Evt.Nomes, { nomes: novos } satisfies NomesEvent);
+    }
+  }
 
   private dispararAnuncio(customText?: string) {
     const text = customText || ANUNCIOS_ONLINE[ZoneRoom.anuncioIndex % ANUNCIOS_ONLINE.length];
@@ -348,7 +382,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!tr || !pl) return this.notify(client.sessionId, "Você não está numa troca.");
       const text = this.chatText(client, p?.text, TRADE_CHAT_MAX_LEN);
       if (!text) return;
-      for (const id of [tr.a, tr.b]) this.clients.getById(id)?.send(Evt.TradeChat, { name: pl.name, text });
+      for (const id of [tr.a, tr.b]) this.clients.getById(id)?.send(Evt.TradeChat, { name: this.nomeVisto(id, client.sessionId), text });
     });
     // mercado dos jogadores (leiloeiro)
     this.onMessage(Msg.MarketBrowse, (client, p: { npc?: unknown; filter?: unknown }) => this.marketRead(client, p?.npc, async (pl) => client.send(Evt.MarketPage, await this.market.browse(p?.filter, pl.charId))));
@@ -364,15 +398,18 @@ export class ZoneRoom extends Room<ZoneState> {
       if (typeof p?.t === "number" && Number.isFinite(p.t)) client.send(Evt.Pong, { t: p.t, online: onlineCount() });
     });
     // chat da zona: o servidor limpa o texto, limita a taxa e usa o NOME DO PERSONAGEM (o cliente não manda nome)
-    this.onMessage(Msg.Inspect, (client, p: { name?: unknown }) => {
+    this.onMessage(Msg.Inspect, (client, p: { name?: unknown; id?: unknown }) => {
       if (!this.allow(client)) return;
+      let target = typeof p?.id === "string" ? this.state.players.get(p.id) : undefined;
       const targetName = typeof p?.name === "string" ? p.name.trim() : "";
-      if (!targetName) return;
-      let target: Player | undefined;
-      for (const pl of this.state.players.values()) {
-        if (pl.name === targetName) { target = pl; break; }
+      if (!target) {
+        if (!targetName) return;
+        // por nome só acha quem o pedinte já pode ver: não serve para descobrir quem é o suspeito
+        for (const [sid, pl] of this.state.players.entries()) {
+          if (pl.name === targetName && !this.oculto(client.sessionId, sid)) { target = pl; break; }
+        }
       }
-      if (!target) return this.notify(client.sessionId, `Jogador "${targetName}" não está nesta zona.`);
+      if (!target) return this.notify(client.sessionId, targetName ? `Jogador "${targetName}" não está nesta zona.` : "Jogador não está nesta zona.");
       client.send(Evt.Inspect, this.inspectSnapshot(target));
     });
 
@@ -382,10 +419,11 @@ export class ZoneRoom extends Room<ZoneState> {
       if (typeof p?.text === "string" && parseComandoAdmin(p.text)) { void this.comandoAdmin(client, p.text); return; }
       const pl = this.state.players.get(client.sessionId);
       const text = pl && this.chatText(client, p?.text);
-      if (pl && text) this.broadcast(Evt.Chat, { id: client.sessionId, name: pl.name, text });
+      if (pl && text) for (const c of this.clients) c.send(Evt.Chat, { id: client.sessionId, name: this.nomeVisto(c.sessionId, client.sessionId), text });
     });
+    this.onMessage(Msg.NomesSync, (client) => { if (this.allow(client)) this.nomesEnviados.delete(client.sessionId); });
     // denúncia de jogador (menu do jogador): grava na tabela `denuncias`
-    this.onMessage(Msg.Report, (client, p: { name?: unknown; motivo?: unknown }) => void this.denunciar(client, p));
+    this.onMessage(Msg.Report, (client, p: { name?: unknown; id?: unknown; motivo?: unknown }) => void this.denunciar(client, p));
     // chat do grupo (/g): mesmas regras de limite, taxa e sanitização; vai só aos membros, em qualquer zona
     this.onMessage(Msg.PartyChat, (client, p: { text?: unknown }) => {
       if (!this.allow(client)) return;
@@ -721,9 +759,11 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** inimigo de quem agiu no PvP (os dois em PvP e de grupos diferentes): curas, bônus e área de apoio só valem para aliados */
   private hostile(byId: string, by: Player, oid: string, o: Player): boolean {
-    if(this.dueling(byId,oid))return true;
-    if (oid === byId || !by.pvp || !o.pvp) return false;
-    return !(by.party && by.party === o.party);
+    if (this.dueling(byId, oid)) return true;
+    if (oid === byId || (by.party && by.party === o.party)) return false;
+    if (this.zone.pvp || this.zone.risco === "preta") return true; // todos contra todos: fora do grupo é hostil
+    if (this.zone.risco === "amarela") return o.pvp; // quem ligou o PvP só recebe apoio do próprio grupo
+    return by.pvp && o.pvp;
   }
 
   /** controle de jogador (PvP), com as mesmas regras dos inimigos: atordoa (não age nem anda), enraíza e puxa. Cancela a canalização de quem é afetado. */
@@ -835,12 +875,13 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** denúncia: valida; 1 por minuto por conta (checagem e marca síncronas, sem corrida); grava na tabela */
-  private async denunciar(client: Client, p: { name?: unknown; motivo?: unknown }) {
+  private async denunciar(client: Client, p: { name?: unknown; id?: unknown; motivo?: unknown }) {
     if (!this.allow(client)) return;
     const pl = this.state.players.get(client.sessionId);
     const uid = this.userIds.get(client.sessionId);
     if (!pl || !uid) return;
-    const nome = typeof p?.name === "string" ? p.name.trim().slice(0, 40) : "";
+    const porId = typeof p?.id === "string" ? this.state.players.get(p.id)?.name : undefined; // suspeito: denuncia sem saber o nome
+    const nome = porId ?? (typeof p?.name === "string" ? p.name.trim().slice(0, 40) : "");
     const motivo = typeof p?.motivo === "string" ? cleanChat(p.motivo).slice(0, MOTIVO_MAX).trim() : "";
     if (!nome || !motivo) return this.notify(client.sessionId, "Escreva o motivo da denúncia (até 200 caracteres).");
     try {
@@ -1107,7 +1148,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private sendTrade(tr: Trade) {
     for (const [me, other] of [[tr.a, tr.b], [tr.b, tr.a]] as const) {
-      const ev: TradeEvent = { open: true, with: this.state.players.get(other)?.name ?? "", mine: this.side(tr, me, true), theirs: this.side(tr, other, false), rev: tr.rev };
+      const ev: TradeEvent = { open: true, with: this.nomeVisto(me, other), mine: this.side(tr, me, true), theirs: this.side(tr, other, false), rev: tr.rev };
       this.clients.getById(me)?.send(Evt.Trade, ev);
     }
   }
@@ -1136,10 +1177,10 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.players.forEach((o, oid) => { if (o.name.toLowerCase() === want) { tid = oid; target = o; } });
     if (!target || tid === client.sessionId) return this.notify(client.sessionId, "Jogador não encontrado nesta zona.");
     if ((target.gm || target.gmUsado) && travasAtivas()) return this.notify(client.sessionId, `${target.name} usou o Modo Deus e não negocia.`);
-    if (target.dead || target.traveling || this.tradeBusy(tid)) return this.notify(client.sessionId, `${target.name} está ocupado.`);
+    if (target.dead || target.traveling || this.corpos.has(tid) || this.tradeBusy(tid)) return this.notify(client.sessionId, `${target.name} está ocupado.`);
     if (dist(me.x, me.y, target.x, target.y) > TRADE_RANGE) return this.notify(client.sessionId, "Chegue mais perto para trocar.");
     this.tradeInvites.set(tid, { from: client.sessionId, until: this.t + TRADE_INVITE_S });
-    this.clients.getById(tid)?.send(Evt.TradeInvite, { from: me.name });
+    this.clients.getById(tid)?.send(Evt.TradeInvite, { from: this.nomeVisto(tid, client.sessionId) });
     this.notifyOk(client.sessionId, `Convite de troca enviado a ${target.name}.`);
   }
 
@@ -1167,7 +1208,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (!inv) return;
     this.tradeInvites.delete(client.sessionId);
     client.send(Evt.TradeInviteEnd, {});
-    this.notify(inv.from, `${this.state.players.get(client.sessionId)?.name ?? "O jogador"} recusou a troca.`);
+    this.notify(inv.from, `${this.nomeVisto(inv.from, client.sessionId) || "O jogador"} recusou a troca.`);
   }
 
   private tradeOffer(client: Client, raw: unknown) {
@@ -1347,13 +1388,13 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** a cada tick: pega o que está ao alcance (e liberado para o jogador) e remove o que expirou */
   private updateGround() {
-    if (!this.autoDispose && !this.quedas && ![...this.state.items.values()].some((g) => g.bolsa)) this.autoDispose = true;
+    if (!this.autoDispose && !this.quedas && !this.corpos.size && ![...this.state.items.values()].some((g) => g.bolsa)) this.autoDispose = true;
     if (this.state.items.size === 0) return;
     const gone: string[] = [];
     this.state.items.forEach((g, gid) => {
       if (this.t >= g.expireAt) { gone.push(gid); return; }
       this.state.players.forEach((p, pid) => {
-        if (p.dead || p.traveling || !this.state.items.has(gid) || dist(p.x, p.y, g.x, g.y) > PICKUP_AUTO || !this.canPickup(pid, p, g)) return;
+        if (p.dead || p.traveling || this.corpos.has(pid) || !this.state.items.has(gid) || dist(p.x, p.y, g.x, g.y) > PICKUP_AUTO || !this.canPickup(pid, p, g)) return;
         if (g.noAutoSid === pid && this.t < g.noAutoUntil) return; // acabou de soltar: não pega de volta sozinho
         this.tryPickup(pid, p, gid, g, true);
       });
@@ -1386,13 +1427,19 @@ export class ZoneRoom extends Room<ZoneState> {
     // uma sessão por conta (em qualquer zona): derruba a anterior, exceto quem já está saindo por um portal.
     // A antiga é congelada e GRAVADA antes de lermos a mochila: senão a nova sessão entraria com itens que a antiga ainda perde (ou já passou adiante).
     const old = active.get(user.id);
+    let assumir = false;
     if (old) {
       const op = old.room.state.players.get(old.sid);
-      if (op) {
+      if (op && !op.traveling && old.room.emLuta(op)) {
+        // em combate não se troca de sessão para escapar: só o MESMO personagem, nesta sala, reassume o corpo como ele está
+        if (op.charId !== character.id || old.room !== this) throw new ServerError(403, `${op.name} ainda está em combate: espere a luta acabar.`);
+        assumir = true;
+      } else if (op) {
         const saindo = op.traveling;
         op.traveling = true; op.invulnUntil = Infinity;
         await old.room.save(op);
-        if (!saindo) old.room.clients.getById(old.sid)?.leave(4001);
+        if (old.room.corpos.has(old.sid)) await old.room.removerCorpo(old.sid);
+        else if (!saindo) old.room.clients.getById(old.sid)?.leave(4001);
       }
     }
     await gravando.get(character.id);
@@ -1401,10 +1448,17 @@ export class ZoneRoom extends Room<ZoneState> {
     const inventory = await this.repo.loadInventory(atual.id, atual.class);
     const quests = await this.repo.loadQuests(character.id);
     const profissoes = await this.repo.loadProfissoes(character.id);
-    return { user, character: atual, inventory, quests, profissoes };
+    return { user, character: atual, inventory, quests, profissoes, assumir };
   }
 
   onJoin(client: Client, options: { load?: boolean } | undefined, auth: JoinAuth) {
+    let corpo: [string, Player] | null = null;
+    if (auth.assumir) { // reassume quem ficou lutando: vale o que está VIVO na memória, nunca a foto lida do banco
+      const old = active.get(auth.user.id);
+      const op = old?.room === this ? this.state.players.get(old.sid) : undefined;
+      if (!old || !op || op.charId !== auth.character.id || op.dead || op.traveling || op.marketBusy || op.vaultBusy) throw new ServerError(409, "o personagem ainda não pode ser reassumido: tente de novo");
+      corpo = [old.sid, op];
+    }
     this.userIds.set(client.sessionId, auth.user.id);
     client.send(Evt.Balance, { valores: valoresEfetivos() } satisfies BalanceEvent); // valores efetivos do balanceamento (dicas e fichas mostram os números certos)
     active.set(auth.user.id, { room: this, sid: client.sessionId });
@@ -1424,7 +1478,7 @@ export class ZoneRoom extends Room<ZoneState> {
     // a bolha de chegada por portal tem intervalo: atravessar de novo logo em seguida não renova a proteção (login e morte sempre dão)
     const agora = Date.now();
     const bolhaLivre = !porPortal || agora - (ultimaBolha.get(auth.character.id) ?? -Infinity) >= ARRIVAL_SHIELD_CD_S * 1000;
-    if (options?.load === true && bolhaLivre) {
+    if (options?.load === true && bolhaLivre && !corpo) {
       pl.shield = true; pl.shieldPending = true; pl.shieldUntil = this.t + ARRIVAL_SHIELD_WAIT_S;
       if (porPortal) ultimaBolha.set(auth.character.id, agora);
     }
@@ -1462,7 +1516,8 @@ export class ZoneRoom extends Room<ZoneState> {
       pl.invDirty = true;
     }
     if (auth.inventory.migrated) { pl.invDirty = true; auth.inventory.migrated = false; } // itens antigos traduzidos: grava no próximo salvamento
-    this.refreshStats(pl, true);
+    this.refreshStats(pl, !corpo);
+    if (corpo) this.assumirCorpo(corpo[0], corpo[1], client.sessionId, pl);
     this.state.players.set(client.sessionId, pl);
     this.sendInv(client.sessionId, pl);
     this.sendQuests(client.sessionId, pl);
@@ -1504,28 +1559,90 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   async onLeave(client: Client) {
-    const duel=this.duelFor(client.sessionId);
-    if(duel) this.endDuel(duel[0],"O adversário desconectou: duelo encerrado.",duel[1].active?(duel[1].a===client.sessionId?duel[1].b:duel[1].a):undefined);
-    const tr = this.trades.get(client.sessionId);
+    const sid = client.sessionId;
+    const duel=this.duelFor(sid);
+    if(duel) this.endDuel(duel[0],"O adversário desconectou: duelo encerrado.",duel[1].active?(duel[1].a===sid?duel[1].b:duel[1].a):undefined);
+    const tr = this.trades.get(sid);
     if (tr) this.closeTrade(tr, "O outro jogador saiu.");
-    this.tradeInvites.delete(client.sessionId);
-    this.buckets.delete(client.sessionId);
-    this.chatAt.delete(client.sessionId);
-    this.coletando.delete(client.sessionId);
-    this.coletaEnviado.delete(client.sessionId);
-    const uid = this.userIds.get(client.sessionId);
-    if (uid && active.get(uid)?.sid === client.sessionId) active.delete(uid);
-    this.userIds.delete(client.sessionId);
-    for (const tr of this.traps.filter((x) => x.owner === client.sessionId)) this.removeTrap(tr, "gone"); // armadilhas somem com o dono
-    const pl = this.state.players.get(client.sessionId);
-    if (pl) parties.detach(pl.charId, client.sessionId); // continua no grupo (ausente) por um tempo: recarregar ou atravessar não o desfaz
-    this.state.players.delete(client.sessionId);
-    if (pl) {
-      void registrarEvento(this.repo.db, "saida", { contaId: uid, personagemId: pl.charId, dados: { nivel: pl.level, zona: this.zone.id } });
+    this.tradeInvites.delete(sid);
+    this.buckets.delete(sid);
+    this.chatAt.delete(sid);
+    this.coletando.delete(sid);
+    this.coletaEnviado.delete(sid);
+    this.nomesEnviados.delete(sid);
+    const pl = this.state.players.get(sid);
+    if (pl && !this.encerrando && !pl.traveling && !pl.gmInvuln && !(pl.gm && pl.gmInvis) && this.emLuta(pl)) {
+      // não se escapa da morte desconectando: o personagem fica no mapa, parado e vulnerável, até a luta acabar (ou ele cair)
+      pl.tx = pl.x; pl.ty = pl.y; pl.dashLeft = 0; pl.queued = null; pl.pvpChan = 0;
+      this.corpos.add(sid);
+      this.autoDispose = false;
       const pr = this.save(pl);
       anotarGravacao(pl.charId, pr);
-      await pr;
+      return pr;
     }
+    await this.sair(sid);
+  }
+
+  /** o personagem deixa o mapa de vez: grava e libera a conta */
+  private async sair(sid: string, depois?: (p: Player) => Promise<void>) {
+    const uid = this.userIds.get(sid);
+    if (uid && active.get(uid)?.sid === sid) active.delete(uid);
+    this.userIds.delete(sid);
+    for (const tr of this.traps.filter((x) => x.owner === sid)) this.removeTrap(tr, "gone"); // armadilhas somem com o dono
+    const pl = this.state.players.get(sid);
+    if (pl) parties.detach(pl.charId, sid); // continua no grupo (ausente) por um tempo: recarregar ou atravessar não o desfaz
+    this.state.players.delete(sid);
+    if (!pl) return;
+    void registrarEvento(this.repo.db, "saida", { contaId: uid, personagemId: pl.charId, dados: { nivel: pl.level, zona: this.zone.id } });
+    let pr = this.save(pl);
+    if (depois) pr = pl.saveChain = pr.then(() => depois(pl)).catch((e) => console.error("[saida] falha ao gravar:", (e as Error).message));
+    anotarGravacao(pl.charId, pr);
+    await pr;
+  }
+
+  private emLuta(p: Player): boolean {
+    return !this.zone.safe && !p.dead && this.t - p.combatAt < saidaCombateS();
+  }
+
+  private async removerCorpo(sid: string) {
+    if (!this.corpos.delete(sid)) return;
+    const caiu = this.state.players.get(sid)?.dead === true && !this.zone.pvp; // abatido: volta em Brasalume, como quem morreu conectado
+    await this.sair(sid, caiu ? (p) => this.repo.setZone(p.charId, HUB_ZONE) : undefined);
+  }
+
+  /** a nova sessão continua o personagem que ficou na luta: mesmo lugar, vida, recargas, efeitos, mochila e fila de gravação */
+  private assumirCorpo(antigo: string, o: Player, novo: string, p: Player) {
+    const tr = this.trades.get(antigo);
+    if (tr) this.closeTrade(tr, "O outro jogador saiu.");
+    const campos = [
+      "x", "y", "face", "hp", "mana", "manaF", "pvp", "qMode", "level", "xp", "inv", "quests", "questDirty", "profXp", "vault", "dirty", "invDirty", "vaultDirty", "profDirty", "saveChain",
+      "autoPotAt", "variacoes", "talentos", "talentosResets", "loadouts", "gm", "gmInvis", "gmInvuln", "gmVel", "gmUsado", "party", "cdUntil", "potionCdUntil", "combatAt", "hurtAt", "regenAcc",
+      "stunUntil", "rootUntil", "pullUntil", "pullX", "pullY", "invulnUntil", "buffUntil", "buffRed", "reflectUntil", "reflectPct", "emberUntil", "emberPct", "ember", "reflect",
+      "healStackUntil", "healStackPct", "healStacks", "guardUntil", "provokeUntil", "hasteUntil", "hastePct", "travelOkAt", "dropAt",
+    ] as const;
+    for (const k of campos) (p as unknown as Record<string, unknown>)[k] = o[k];
+    p.tx = p.x; p.ty = p.y;
+    this.refreshStats(p);
+    for (const t of this.traps) if (t.owner === antigo) t.owner = novo;
+    for (const j of this.projs) { if (j.owner === antigo) j.owner = novo; if (j.hit.has(antigo)) j.hit.add(novo); }
+    this.state.enemies.forEach((e) => {
+      if (e.targetId === antigo) e.targetId = novo;
+      if (e.tauntId === antigo) e.tauntId = novo;
+      if (e.burnBy === antigo) e.burnBy = novo;
+      const c = e.contrib.get(antigo);
+      if (c !== undefined) { e.contrib.delete(antigo); e.contrib.set(novo, c); }
+    });
+    this.state.items.forEach((g) => { if (g.owner === antigo) g.owner = novo; });
+    this.corpos.delete(antigo);
+    this.userIds.delete(antigo);
+    parties.detach(o.charId, antigo);
+    this.state.players.delete(antigo);
+    this.clients.getById(antigo)?.leave(4001); // a sessão antiga ainda aberta (outra aba) é derrubada
+  }
+
+  onBeforeShutdown() {
+    this.encerrando = true;
+    return super.onBeforeShutdown();
   }
 
   /** ajuste de balanceamento ao vivo: avisa os clientes e ajusta o que já está em jogo (vida dos inimigos e dos jogadores vivos) */
@@ -1978,6 +2095,7 @@ export class ZoneRoom extends Room<ZoneState> {
       this.updatePlayer(id, p, dt);
       this.updateColeta(id, p);
       this.updatePvp(id, p);
+      if (this.corpos.has(id)) return; // sem ninguém no controle: não bebe poção nem atravessa
       this.autoPotTick(id, p);
       if (!p.dead && !p.traveling) { // pisou num portal: atravessa (sem apertar nada)
         const portal = this.zone.portals.find((q) => dist(p.x, p.y, q.x, q.y) <= PORTAL_TRIGGER_RADIUS); // só quem encosta na passagem
@@ -1989,6 +2107,11 @@ export class ZoneRoom extends Room<ZoneState> {
         else p.atGate = false;
       }
     });
+    for (const id of [...this.corpos]) {
+      const p = this.state.players.get(id);
+      if (!p || (p.dead ? this.t >= p.deadUntil : !this.emLuta(p))) void this.removerCorpo(id);
+    }
+    this.syncNomes();
     this.updateProjectiles(dt);
     this.updateTraps();
     this.updateGround();
@@ -2111,7 +2234,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private updatePlayer(id: string, p: Player, dt: number) {
     if (p.dead) {
-      if (p.traveling || this.t < p.deadUntil) return;
+      if (p.traveling || this.corpos.has(id) || this.t < p.deadUntil) return;
       // arena (PvP): renasce lá dentro, no ponto da arena, sem perda; nunca volta à cidade
       if (!this.zone.safe && !this.zone.pvp && (this.zone.risco || !(process.env.TEST_START_ZONE && process.env.NODE_ENV !== "production"))) {
         // morreu numa zona de combate: vai direto à cidade (o checkpoint). O corpo fica onde caiu (não volta ao ponto de nascimento da zona);
@@ -2213,11 +2336,11 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** aliado caído mais próximo dentro do raio (para Ressurgir) */
-  private nearestDead(p: Player, radius: number): [string, Player] | null {
+  private nearestDead(id: string, p: Player, radius: number): [string, Player] | null {
     let best: [string, Player] | null = null;
     let bestD = radius;
     this.state.players.forEach((o, oid) => {
-      if (!o.dead) return;
+      if (!o.dead || this.corpos.has(oid) || this.hostile(id, p, oid, o)) return;
       const d = dist(o.x, o.y, p.x, p.y);
       if (d <= bestD) { bestD = d; best = [oid, o]; }
     });
@@ -2415,7 +2538,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (a !== "dodge") this.breakShield(p); // atacar ou usar habilidade estoura a bolha de chegada
 
     // Ressurgir sem ninguém caído por perto: avisa e NÃO gasta a recarga
-    const fallen = def.kind === "revive" ? this.nearestDead(p, def.radius ?? 0) : null;
+    const fallen = def.kind === "revive" ? this.nearestDead(id, p, def.radius ?? 0) : null;
     if (def.kind === "revive" && !fallen) { this.sendTo(id, Evt.ActDenied, { a }); return this.notify(id, "Ninguém caído por perto."); }
 
     // custo do recurso: sem o suficiente a ação NÃO acontece e a recarga NÃO é gasta
@@ -2628,6 +2751,8 @@ export class ZoneRoom extends Room<ZoneState> {
   /** `habilidade`: cura de habilidade (área/focada) avisa mesmo com a vida cheia: amount 0 e `excesso` = o que curaria (o número aparece para todos) */
   private healPlayer(id: string, p: Player, amount: number, from?: string, habilidade = false, by?: string) {
     if(this.duelFor(id)?.[1].active&&(by??from??id)!==id)return;
+    const healer = by && by !== id ? this.state.players.get(by) : undefined;
+    if (healer && this.zonaDePvp() && this.emLuta(p)) healer.combatAt = this.t; // sustentar quem luta também é lutar (não dá para sair no meio)
     const before = p.hp;
     const bruto = Math.round(amount * (1 + p.gear.af.healPct / 100)); // Bênção (afixo): cura mais
     p.hp = Math.min(p.maxHp, p.hp + bruto);
@@ -3180,7 +3305,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (p.hp <= 0) {
       p.dead = true;
       p.stunUntil = p.rootUntil = p.pullUntil = 0; // morto: os controles acabam
-      p.deadUntil = this.t + RESPAWN_S;
+      p.deadUntil = this.t + (this.corpos.has(id) ? CORPO_MORTO_S : RESPAWN_S);
       p.tx = p.x;
       p.ty = p.y;
       this.broadcast(Evt.Died, { k: "p", id });

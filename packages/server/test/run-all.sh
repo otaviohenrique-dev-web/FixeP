@@ -53,14 +53,19 @@ config_suite() {
     test/zonas-pvp.mjs)
       echo "TEST_START_ZONE=7 ECON_TEST=1 COLETA_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|ZONA=7"
       echo "TEST_START_ZONE=8 ECON_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|ZONA=8" ;;
+    # Nome oculto, cura entre hostis e saída no meio da luta (corpo que fica).
+    test/luta-saida.mjs)
+      echo "TEST_START_ZONE=7 ECON_TEST=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=5 API_RATE_MULT=100|ZONA=7"
+      echo "TEST_START_ZONE=8 ECON_TEST=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=5 API_RATE_MULT=100|ZONA=8" ;;
     test/autopocao.mjs|test/autopocao-disparo.mjs|test/cura-numeros.mjs) echo "ECON_TEST=1 TEST_START_ZONE=1 API_RATE_MULT=100|" ;;
     # Classes e inventário com loot garantido. DANO_FIXO_TEST=1: sem crítico nem variação (PD-01/PD-02).
-    test/inventory.mjs|test/classes.mjs|test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs|test/rebalance.mjs|test/poder.mjs)
+    test/inventory.mjs|test/classes.mjs|test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs|test/poder.mjs)
       echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=1 DANO_FIXO_TEST=1|" ;;
+    test/rebalance.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=0.01|" ;;  # idem combate: seções esperam sala nova
     # Itens no chão e chefe de 1 de vida.
     test/loot.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 BOSS_TEST=1 TEST_START_ZONE=1|" ;;
     # Regras de combate e grupo (coleira curta).
-    test/combate.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 ENEMY_LEASH_TEST=9 TEST_START_ZONE=1|" ;;
+    test/combate.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 ENEMY_LEASH_TEST=9 TEST_START_ZONE=1 SAIDA_COMBATE_TEST_S=0.01|" ;;  # cada seção conta com sala nova: sem corpo de quem sai (a regra é de luta-saida.mjs)
     # Grupo (convites e ausência encurtados) e chegada nas Cinzas.
     test/party.mjs) echo "PARTY_TEST=1 TEST_START_ZONE=1 API_RATE_MULT=100|PARTY_TEST=1" ;;
     test/chegada.mjs) echo "TEST_START_ZONE=1|" ;;

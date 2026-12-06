@@ -14,8 +14,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent,
-} from "@frixep/shared";
+  type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -26,6 +25,7 @@ import { mountConfiguracoes } from "./configuracoes";
 import { aoMudarConfig, config, fatorEfeitos, iniciarConfig } from "./config";
 import { modoQualidade } from "./quality";
 import { mountHud, type Hud } from "./hud";
+import { mountMinimapa, type Minimapa, type PontoMapa } from "./minimapa";
 import { ehAdmin, gmVisivel, rotuloGm, indicadorGm } from "./gm/modo-deus";
 import { mountInventory, type InventoryUi } from "./inventory";
 import { mountInspect, type InspectUi } from "./inspect";
@@ -199,6 +199,10 @@ class WorldScene extends Phaser.Scene {
   private selGrupo = false; // a seleção veio da lista do grupo (não se desfaz pela distância)
   private selG!: Phaser.GameObjects.Graphics; // círculo de seleção (verde) e alvo travado (vermelho)
   private selId = ""; // jogador selecionado com o clique (só mostra o círculo e as opções ao lado do retrato)
+  private nomes = new Map<string, { nome: string; oculto: boolean }>(); // nomes como o SERVIDOR deixa este jogador ver (Evt.Nomes)
+  private meuNome = "";
+  private minimapa!: Minimapa;
+  private minimapaEm = 0;
   private lockKey = ""; // alvo travado ("e:id" ou "p:id"; toque ou clique): as ações mirram nele
   private aimG!: Phaser.GameObjects.Graphics; // prévia da área da habilidade de área (arrastada com o dedo)
   private aimA: ActionId | null = null; // habilidade de área sendo mirada (botão segurado)
@@ -257,6 +261,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   async create() {
+    this.meuNome = (this.sys.settings.data as { nome?: string }).nome ?? "";
     // textos do Phaser são rasterizados na densidade da tela (senão ficam borrados em retina)
     this.sys.events.on("addedtoscene", (o: Phaser.GameObjects.GameObject) => {
       if (o instanceof Phaser.GameObjects.Text && DPR > 1) o.setResolution(rdpr());
@@ -378,7 +383,7 @@ class WorldScene extends Phaser.Scene {
   /** interface do DOM (HUD, mochila, loja, baú, chat, grupo, FPS) e entradas: montada UMA vez; as salas só trocam os receptores */
   private mountUi() {
     this.lowHp = mountLowHp();
-    this.hud = mountHud({ cls: this.cls, name: this.me()?.name, onAction: (a) => this.act(a), aim: { start: (a, x, y) => this.aimStart(a, x, y), move: (x, y) => this.aimMove(x, y), end: () => this.aimEnd() }, onNextTarget: () => this.cycleTarget(), targetMode: this.targetMode, onTargetMode: (m) => this.setTargetMode(m), onPotion: () => this.drinkPotion(), onPvp: (on) => this.room.send(Msg.Pvp, { on }), onQMode: (m) => this.setQMode(m), onAutoPotion: (at) => this.setAutoPot(at) });
+    this.hud = mountHud({ cls: this.cls, name: this.meuNome, onAction: (a) => this.act(a), aim: { start: (a, x, y) => this.aimStart(a, x, y), move: (x, y) => this.aimMove(x, y), end: () => this.aimEnd() }, onNextTarget: () => this.cycleTarget(), targetMode: this.targetMode, onTargetMode: (m) => this.setTargetMode(m), onPotion: () => this.drinkPotion(), onPvp: (on) => this.room.send(Msg.Pvp, { on }), onQMode: (m) => this.setQMode(m), onAutoPotion: (at) => this.setAutoPot(at) });
     this.joy = mountJoystick();
     this.applyTouch();
     this.paintPortrait();
@@ -426,14 +431,14 @@ class WorldScene extends Phaser.Scene {
       },
     });
     this.chatUi = chat;
-    this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: String(this.me()?.name ?? ""), onFocus: (nome) => this.focarMembro(nome) });
+    this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: this.meuNome, onFocus: (nome) => this.focarMembro(nome) });
     this.party.setTouch(this.touchMode);
     this.inspect = mountInspect();
     window.addEventListener("keydown", (e) => {
       if (e.code !== "KeyY" || e.repeat || isTypingTarget() || this.chatUi.isTyping()) return;
       if (this.inspect.isOpen()) { this.inspect.close(); return; }
-      const targetName = this.party.targetName();
-      if (targetName) this.room?.send(Msg.Inspect, { name: targetName });
+      const alvo = this.party.target();
+      if (alvo) this.room?.send(Msg.Inspect, alvo.id ? { id: alvo.id } : { name: alvo.name });
     });
     // painel de FPS e ping (canto superior direito; F3 liga/desliga)
     this.stats = mountStats({ sendPing: (t) => this.room?.send(Msg.Ping, { t }), game: this.game });
@@ -469,7 +474,7 @@ class WorldScene extends Phaser.Scene {
         const p = other.p;
         this.selId = other.id;
         this.selGrupo = !!p.party && String(p.party) === String(this.me()?.party ?? ""); // aliado do grupo: o foco não cai pela distância
-        this.party.selectPlayer({ name: String(p.name), level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party });
+        this.party.selectPlayer(this.cartao(other.id, p));
         if (ptr.wasTouch || this.touchMode) this.lockKey = `p:${other.id}`;
         return;
       }
@@ -560,7 +565,7 @@ class WorldScene extends Phaser.Scene {
       view.obj.setPosition(at.sx, at.sy); // nasce na posição certa (sem deslizar desde a origem)
       this.sprites.set(`p:${id}`, view);
       this.levelTags.set(`p:${id}`, this.add.text(0, 0, String(Number(p.level) || 1), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: "#fff6dc", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
-      this.labels.set(`p:${id}`, this.add.text(0, 0, rotuloGm(p.name, p), { fontSize: "11px", color: "#ddd", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
+      this.labels.set(`p:${id}`, this.add.text(0, 0, rotuloGm(this.nomeDe(id), p), { fontSize: "11px", color: "#ddd", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
       if (me) {
         this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
         stopPanelSync.forEach((stop) => stop());
@@ -693,7 +698,14 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.Party, (m: PartyEvent) => this.party.setParty(m));
     room.onMessage(Evt.PartyInvite, (m: PartyInviteEvent) => this.party.showInvite(m));
     room.onMessage(Evt.PartyInviteEnd, () => this.party.endInvite());
-    room.onMessage(Evt.PartyChat, (m: PartyChatEvent) => this.chatUi.addGroup(String(m.name), String(m.text), String(m.name) === String(this.me()?.name)));
+    room.onMessage(Evt.PartyChat, (m: PartyChatEvent) => this.chatUi.addGroup(String(m.name), String(m.text), String(m.name) === this.meuNome));
+    this.nomes.clear();
+    room.onMessage(Evt.Nomes, (m: NomesEvent) => {
+      for (const n of m.nomes) this.nomes.set(n.id, { nome: n.nome, oculto: n.oculto });
+      const sel = this.selId && m.nomes.some((n) => n.id === this.selId) ? this.state.players.get(this.selId) : undefined;
+      if (sel) this.party.selectPlayer(this.cartao(this.selId, sel)); // o alvo ligou/desligou o PvP: o cartão acompanha
+    });
+    room.send(Msg.NomesSync, {});
     room.onMessage(Evt.Inspect, (m: InspectEvent) => this.inspect.open(m));
     room.send(Msg.PartySync, {});
     room.onMessage(Evt.Pong, (m: { t: number; online?: number }) => this.stats.onPong(m.t, m.online));
@@ -920,12 +932,32 @@ class WorldScene extends Phaser.Scene {
   /** clicar no nome de um membro do grupo: seleciona ele (círculo verde, linha até ele e cartão do alvo); serve à Cura Focada */
   private focarMembro(nome: string) {
     let achou = "";
-    this.state?.players?.forEach((p: any, id: string) => { if (!achou && String(p.name) === nome) achou = id; });
+    this.state?.players?.forEach((p: any, id: string) => { if (!achou && this.nomeDe(id) === nome && !this.nomes.get(id)?.oculto) achou = id; });
     if (!achou) { this.inv.toast(`${nome} não está nesta zona.`, "#ffb3a6"); return; }
     const p = this.state.players.get(achou);
     this.selId = achou;
     this.selGrupo = true;
-    this.party.selectPlayer({ name: String(p.name), level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party });
+    this.party.selectPlayer(this.cartao(achou, p));
+  }
+
+  private nomeDe(id: string): string { return this.nomes.get(id)?.nome ?? ""; }
+  private cartao(id: string, p: any) {
+    return { id, name: this.nomeDe(id), oculto: !!this.nomes.get(id)?.oculto, level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party };
+  }
+
+  /** minimapa: 5 vezes por segundo basta; só lê o estado da sala */
+  private atualizarMinimapa(time: number) {
+    const me = this.me();
+    if (!me || time < this.minimapaEm) return;
+    this.minimapaEm = time + 200;
+    const pontos: PontoMapa[] = [];
+    this.state.players.forEach((p: any, id: string) => {
+      if (id === this.room.sessionId || p.dead || !gmVisivel(p, false)) return;
+      const grupo = !!me.party && p.party === me.party;
+      pontos.push({ x: p.x, y: p.y, tipo: grupo ? "grupo" : p.pvp ? "hostil" : "outro" });
+    });
+    this.state.enemies.forEach((e: any) => { if (e.st !== "dead" && enemyKind(String(e.kind)).boss) pontos.push({ x: e.x, y: e.y, tipo: "chefe" }); });
+    this.minimapa.atualizar(this.zoneId, me, pontos);
   }
 
   private deselect() {
@@ -1640,7 +1672,7 @@ class WorldScene extends Phaser.Scene {
       const nx = al[(al.findIndex((x) => x.id === this.selId) + 1) % al.length];
       this.selId = nx.id;
       this.selGrupo = false;
-      this.party.selectPlayer({ name: String(nx.p.name), level: Number(nx.p.level) || 1, cls: String(nx.p.cls), inParty: !!nx.p.party });
+      this.party.selectPlayer(this.cartao(nx.id, nx.p));
       navigator.vibrate?.(8);
       return;
     }
@@ -1805,7 +1837,7 @@ class WorldScene extends Phaser.Scene {
    * "visto" fica salvo neste navegador por personagem.
    */
   private montarJogo() {
-    const chave = (k: string) => `frixep.ut.${k}.${this.me()?.name ?? ""}`;
+    const chave = (k: string) => `frixep.ut.${k}.${this.meuNome}`;
     const lido = (k: string): number => { try { return Number(localStorage.getItem(chave(k)) || 0); } catch { return 0; } };
     const grava = (k: string, v: number) => { try { localStorage.setItem(chave(k), String(v)); } catch { /* sem armazenamento */ } };
     const nivel = () => Number(this.me()?.level) || 1;
@@ -1816,7 +1848,7 @@ class WorldScene extends Phaser.Scene {
         const eu = this.me();
         const out: { id: string; name: string; cls: string }[] = [];
         this.state?.players?.forEach((p: any, id: string) => {
-          if (id === this.room.sessionId || (eu?.party && p.party === eu.party)) out.push({ id, name: String(p.name ?? ""), cls: String(p.cls ?? "") });
+          if (id === this.room.sessionId || (eu?.party && p.party === eu.party)) out.push({ id, name: this.nomeDe(id), cls: String(p.cls ?? "") });
         });
         return out;
       },
@@ -1849,7 +1881,7 @@ class WorldScene extends Phaser.Scene {
     mountBarraJogo(itens); // computador: barra no topo
     const configUi = mountConfiguracoes(); // janela ⚙ Configurações (abas Gráficos, Interface, Som, Controles)
     const menuJogo = mountGameMenu({
-      playerName: this.me()?.name ?? "Portador",
+      playerName: this.meuNome || "Portador",
       onLogout: async () => {
         this.leaving = true;
         try { await this.room.leave(true); } catch { /* já desconectado */ }
@@ -1858,6 +1890,7 @@ class WorldScene extends Phaser.Scene {
       jogo: itens, // celular: seção "Jogo" do menu ☰
       onConfig: () => configUi.abrir(),
     });
+    this.minimapa = mountMinimapa(() => isTypingTarget() || this.chatUi.isTyping());
     mountHudCamadas(); // HUD flutuante some enquanto um painel grande está aberto
     void montarEntradaPainel((this.sys.settings.data as { token: string }).token, menuJogo.addAcao); // botão "Painel": só aparece para admin (o módulo do painel carrega sob demanda)
   }
@@ -2019,10 +2052,11 @@ class WorldScene extends Phaser.Scene {
     const mateOf = (p: any, id: string) => !!myParty && id !== this.room.sessionId && p.party === myParty; // colega de grupo
     st.players.forEach((p: any, id: string) => { // nome vermelho com espadas = em PvP; azul = colega de grupo; "..." enquanto canaliza a entrada
       const mate = mateOf(p, id);
-      const tag = (p.pvp ? "pvp" : p.pvpChan === 1 ? "chan" : "") + (mate ? "|mate" : "") + (p.gm && ehAdmin() ? "|gm" : "");
+      const tag = (p.pvp ? "pvp" : p.pvpChan === 1 ? "chan" : "") + (mate ? "|mate" : "") + (p.gm && ehAdmin() ? "|gm" : "") + "|" + this.nomeDe(id);
       if (this.pvpTag.get(id) !== tag) {
         this.pvpTag.set(id, tag);
-        const base = rotuloGm(p.pvp ? `⚔ ${p.name}` : p.pvpChan === 1 ? `${p.name} …` : p.name, p); // [GM] só aparece para admin
+        const nm = this.nomeDe(id);
+        const base = rotuloGm(p.pvp ? `⚔ ${nm}` : p.pvpChan === 1 ? `${nm} …` : nm, p); // [GM] só aparece para admin
         this.labels.get(`p:${id}`)?.setText(base).setColor(mate ? "#8fd0ff" : p.pvp ? "#ff6a5a" : "#ccc");
       }
       // Modo Deus: invisível some para quem não é admin (o dono e os admins continuam vendo)
@@ -2079,6 +2113,7 @@ class WorldScene extends Phaser.Scene {
       if (H.prog !== pg) { H.prog = pg; this.hud.setProgress(me.level, me.xp, xpToNext(me.level)); }
       if (H.poder !== me.poder) { H.poder = me.poder; this.hud.setPoder(me.poder); this.inv.setPoder(me.poder); } // poder total: oficial do servidor; anima ao equipar
       this.updateBubbles(time);
+      this.atualizarMinimapa(time);
       if (me.dead) {
         if (!this.deadUntil) this.deadUntil = time + RESPAWN_S * 1000;
         this.hud.setDead((this.deadUntil - time) / 1000, ZONES[this.zoneId]?.safe ? undefined : "Brasalume");
@@ -2132,7 +2167,7 @@ new Phaser.Game({
       window.addEventListener("resize", fit);
       window.addEventListener("orientationchange", () => setTimeout(fit, 200));
       window.visualViewport?.addEventListener("resize", fit);
-      game.scene.add("world", WorldScene, true, { token, charId: character.id, zone: character.zone ?? START_ZONE, loader });
+      game.scene.add("world", WorldScene, true, { token, charId: character.id, nome: character.name, zone: character.zone ?? START_ZONE, loader });
     },
   },
 });

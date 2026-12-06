@@ -10,7 +10,7 @@ export class Player extends Schema {
   @type("number") x = SPAWN.x;
   @type("number") y = SPAWN.y;
   @type("number") face = 0; // ângulo (rad) no espaço da grade
-  @type("string") name = "";
+  name = ""; // NÃO sincronizado: cada cliente recebe por Evt.Nomes só o que pode ver (nome oculto no PvP)
   @type("number") hp = CLASS_DEFS.warrior.maxHp;
   @type("number") maxHp = CLASS_DEFS.warrior.maxHp;
   @type("boolean") dead = false;

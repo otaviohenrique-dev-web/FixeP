@@ -23,7 +23,7 @@ export interface PartyOptions {
   /** clicou no nome de um membro do grupo: foca nele (seleção, como clicar no personagem no mapa) */
   onFocus?(name: string): void;
 }
-export interface MenuTarget { name: string; level: number; cls: string; inParty: boolean }
+export interface MenuTarget { id?: string; name: string; oculto?: boolean; level: number; cls: string; inParty: boolean }
 export interface PartyUi {
   setParty(ev: PartyEvent): void;
   showInvite(ev: PartyInviteEvent): void;
@@ -34,7 +34,7 @@ export interface PartyUi {
   selectPlayer(t: MenuTarget): void;
   /** o jogador selecionado foi desfeito: some o cartão e o menu */
   clearTarget(): void;
-  targetName(): string | null;
+  target(): MenuTarget | null;
   closeMenu(): void;
   setTouch(on: boolean): void;
   /** o jogador está em grupo, e é o líder? (o cliente só usa para habilitar botões; o servidor valida de verdade) */
@@ -394,9 +394,9 @@ export function mountParty(opts: PartyOptions): PartyUi {
     return b;
   }
   /** denúncia: pede o motivo (até 200 caracteres) e envia; o servidor grava e limita a 1 por minuto */
-  function denunciar(nome: string) {
+  function denunciar(nome: string, id?: string) {
     const motivo = window.prompt(`Denunciar ${nome}. Motivo (até 200 caracteres):`);
-    if (motivo?.trim()) opts.send("report", { name: nome, motivo: motivo.trim().slice(0, 200) });
+    if (motivo?.trim()) opts.send("report", { ...(id ? { id } : { name: nome }), motivo: motivo.trim().slice(0, 200) });
   }
   function openMenu(t: MenuTarget, x: number, y: number, mode: "player" | "member" | "dock") {
     menu.classList.remove("dock");
@@ -430,7 +430,9 @@ export function mountParty(opts: PartyOptions): PartyUi {
       menu.append(xb);
     }
     const send = (type: string) => () => opts.send(type, { name: t.name });
-    if (mode === "member") {
+    if (t.oculto) { // suspeito: sem o nome, só dá para inspecionar (que o revela) e denunciar
+      menu.append(item("Inspecionar (Y)", () => opts.send("inspect", { id: t.id })), item("Denunciar", () => denunciar(t.name, t.id), undefined, true));
+    } else if (mode === "member") {
       menu.append(item("Passar liderança", send("party_lead")), item("Expulsar do grupo", send("party_kick")));
     } else {
       const s = state();
@@ -446,7 +448,7 @@ export function mountParty(opts: PartyOptions): PartyUi {
         item("Duelo",()=>openDuelOffer(t.name,opts.send)),
       );
       // o que ainda não existe fica por último: no celular deitado o menu rola e as ações úteis têm de aparecer primeiro
-      menu.append(item("Inspecionar (Y)", send("inspect")), item("Pedido de amizade", null, soon), item("Sussurrar", null, soon), item("Bloquear", null, soon));
+      menu.append(item("Inspecionar (Y)", () => opts.send("inspect", t.id ? { id: t.id } : { name: t.name })), item("Pedido de amizade", null, soon), item("Sussurrar", null, soon), item("Bloquear", null, soon));
       menu.append(item("Denunciar", () => denunciar(t.name), undefined, true)); // sempre por último no menu do jogador
     }
     menu.classList.add("on");
@@ -510,7 +512,7 @@ export function mountParty(opts: PartyOptions): PartyUi {
       if (docked && menu.classList.contains("on")) openMenu(t, 0, 0, "dock"); // trocou de alvo com o menu aberto
     },
     clearTarget() { target = null; chip.classList.remove("on"); closeMenu(); },
-    targetName: () => target?.name ?? null,
+    target: () => target,
     closeMenu,
     setTouch(on) { root.classList.toggle("touch", on); },
     state,
