@@ -90,9 +90,9 @@ console.log("\n== 2. Guerreiro: provocar (E) ==");
 console.log("\n== 3. Mago: lentidão da Bola de Fogo ==");
 {
   const M = await spawn("mage");
-  await arrive(M, 132, 220); // e1 (30,16) a 6 tiles: dentro do alcance da Bola (10)
+  await arrive(M, 132, 220); // e1 (138,220) a 6 tiles: dentro do alcance da Bola (10)
   const e = M.room.state.enemies.get("e1");
-  M.act("skill1", 30, 16);
+  M.act("skill1", 138, 220);
   check("a Bola de Fogo deixa o inimigo lento (flag slowed na tela)", await until(() => e.slowed === true, 3000, 50));
   check("a Bola de Fogo não acende queimadura (a classe não tem mais queimadura)", e.burning !== true);
   check("o lento acaba depois de 3 s", await until(() => e.slowed === false, 8000, 100));

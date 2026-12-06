@@ -78,7 +78,7 @@ async function monstros(ADM, B, painel) {
   check("há um monstro parado na zona", !!alvo);
   if (!alvo) return;
   await acao(painel, ADM.token, { acao: "modo", ligado: true, invis: true, invuln: false, vel: 1 });
-  await acao(painel, ADM.token, { acao: "teleporte", zona: 1, x: alvo.e.x + 1, y: alvo.e.y });
+  await acao(painel, ADM.token, { acao: "teleporte", zona: 6, x: alvo.e.x + 1, y: alvo.e.y });
   await sleep(300);
   // o alvo (targetId) é só do servidor: o cliente vê o estado do monstro (chase/windup/recover) e o HP do GM
   const persegue = () => ["chase", "windup", "recover"].includes(B.room.state.enemies.get(alvo.id)?.st);
