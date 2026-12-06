@@ -69,6 +69,7 @@ export function esgotados(zona: number, mapa: MapaParseadoFrixeP, agora = Date.n
 
 // ---------------------------------------------------------------- rodízio de lugares
 const sorte = (a: number, b: number) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x165667b1, 0xc2b2ae35); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return (h ^ (h >>> 13)) >>> 0; };
+const gruposDe = new WeakMap<MapaParseadoFrixeP, Map<string, { pontos: [number, number][]; membros: number[] }>>();
 const candidatos = new WeakMap<MapaParseadoFrixeP, [number, number][]>();
 
 /** Pontos onde um nó pode nascer: alcançáveis a pé desde a entrada, numa grade de 4 tiles (dois nós nunca ficam colados). */
@@ -97,14 +98,28 @@ function pontosLivres(mapa: MapaParseadoFrixeP, entrada: { x: number; y: number 
  * o lugar só depende de quantas vezes ele já mudou, e cada mudança cai num ponto diferente do anterior.
  */
 export function posicoesDosNos(mapa: MapaParseadoFrixeP, entrada: { x: number; y: number }, zona: number, agora = Date.now()): [number, number, number][] {
-  const livres = pontosLivres(mapa, entrada), n = mapa.nosColeta.length;
-  const fatia = Math.floor(livres.length / n);
+  const todos = pontosLivres(mapa, entrada);
+  // nós com `area` (retângulo no .tmj) dividem só os pontos daquela área; os demais, o mapa todo
+  let grupos = gruposDe.get(mapa);
+  if (!grupos) {
+    grupos = new Map<string, { pontos: [number, number][]; membros: number[] }>();
+    const gs = grupos;
+    mapa.nosColeta.forEach((no, i) => {
+      const chave = no.area ? no.area.join(",") : "";
+      let g = gs.get(chave);
+      if (!g) gs.set(chave, (g = { pontos: no.area ? todos.filter(([x, y]) => x >= no.area![0] && y >= no.area![1] && x <= no.area![2] && y <= no.area![3]) : todos, membros: [] }));
+      g.membros.push(i);
+    });
+    gruposDe.set(mapa, grupos);
+  }
   return mapa.nosColeta.map((no, i) => {
+    const g = grupos.get(no.area ? no.area.join(",") : "")!, n = g.membros.length, k = g.membros.indexOf(i);
+    const fatia = Math.floor(g.pontos.length / n);
     if (!fatia) return [no.id, no.tileX, no.tileY];
     const e = estados.get(`${zona}:${no.id}`), r = RECURSOS_COLETA[no.recursoId];
     const geracao = e && r ? atualizar(e, r, agora).geracao : 0;
     const passo = fatia > 1 ? 1 + (sorte(i, 1) % (fatia - 1)) : 0;
-    const [x, y] = livres[i + n * ((sorte(i, 0) + geracao * passo) % fatia)];
+    const [x, y] = g.pontos[k + n * ((sorte(i, 0) + geracao * passo) % fatia)];
     return [no.id, x, y];
   });
 }

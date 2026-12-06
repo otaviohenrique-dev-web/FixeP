@@ -153,13 +153,6 @@ export class GateLayer {
     // tochas (chama no topo de cada pilar) e runas (na face do pilar voltada para o vão)
     const flameA: Pt = [back[0], back[1] - GATE_H - 8], flameB: Pt = [front[0], front[1] - GATE_H - 8];
     const runeOf = (p: Pt, sign: number) => ({ p: [p[0] + sign * u[0] * 0.0, p[1] - GATE_H * 0.55] as Pt, dir: [u[0] * sign, u[1] * sign] as Pt });
-    // placa do destino, pendurada na viga
-    const label = scene.add.text(cx, cy - GATE_H - 30, `➜ ${s.label}`, { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "13px", color: "#f4ecd2", backgroundColor: "#16110d", padding: { x: 8, y: 3 }, stroke: "#000", strokeThickness: 2 }).setOrigin(0.5).setDepth(1e5);
-    this.objs.push(label);
-    const plaque = scene.add.graphics().setDepth(1e5 - 1);
-    plaque.lineStyle(2, shade(col.cap, 1.1), 1).strokeRoundedRect(label.x - label.width / 2, label.y - label.height / 2, label.width, label.height, 3);
-    plaque.lineStyle(1, 0xffd98a, 0.55).lineBetween(cx - 18, cy - GATE_H - 30 + 10, cx - 18, cy - GATE_H - 8).lineBetween(cx + 18, cy - GATE_H - 30 + 10, cx + 18, cy - GATE_H - 8); // correntes
-    this.objs.push(plaque);
     this.built.push({ spec: s, cx, cy, u, v, hw, flameA, flameB, runeA: runeOf(back, 1), runeB: runeOf(front, -1), veilG, fxG });
   }
 
