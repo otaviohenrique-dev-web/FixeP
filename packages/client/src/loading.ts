@@ -49,6 +49,7 @@ const THEME_ACCENT: Record<string, string> = { ash: "#c9a86a", frost: "#7fd0ff",
 const LOADING_ART: Partial<Record<number, string>> = {
   [HUB_ZONE]: "/assets/ui/loading_brasalume.webp",
   6: "/assets/ui/loading_orla_de_cinzas.webp", // Orla de Cinzas
+  7: "/assets/ui/loading_bosque_retorcido.webp", // Bosque Retorcido
 };
 
 const CSS = `
