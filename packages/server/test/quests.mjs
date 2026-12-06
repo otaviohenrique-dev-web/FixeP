@@ -38,7 +38,7 @@ async function entrar(acc) {
     said: (frag) => ev.notice.some((t) => t.includes(frag)),
     quest: () => ev.quests?.quests?.find((q) => q.id === QID),
     potions: () => (ev.inv?.inv ?? []).reduce((a, s) => a + (s && s.id === "pocao_de_vida" ? s.qty : 0), 0),
-    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); },
+    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
     async sair() { ev.left = false; r.leave(); await until(() => ev.left, 3000); await sleep(400); }, // dá tempo do servidor gravar ao sair
   };
   r.send("inv_sync", {});
