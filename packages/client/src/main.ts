@@ -957,7 +957,7 @@ class WorldScene extends Phaser.Scene {
       pontos.push({ x: p.x, y: p.y, tipo: grupo ? "grupo" : p.pvp ? "hostil" : "outro" });
     });
     this.state.enemies.forEach((e: any) => { if (e.st !== "dead" && enemyKind(String(e.kind)).boss) pontos.push({ x: e.x, y: e.y, tipo: "chefe" }); });
-    this.minimapa.atualizar(this.zoneId, me, pontos);
+    this.minimapa.atualizar(this.zoneId, { x: me.x, y: me.y, face: Number(me.face) || 0 }, pontos, this.state.players.size);
   }
 
   private deselect() {
