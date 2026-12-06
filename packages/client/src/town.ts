@@ -119,11 +119,9 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   }
   const lamps = LAMPS.filter(([x, y]) => !nearHouse(x, y, 0.2) && !(Math.abs(x - CX) < 2.2 && Math.abs(y - CY) < 2.2));
   const BRAZIERS: [number, number][] = [[19.8, 1.7], [28.2, 1.7], [20.6, 31.5], [27.4, 34]];
-  // Estoque junto às fachadas; o centro da praça e as aproximações dos serviços ficam livres.
-  const BARRELS: [number, number][] = [[17.2, 17.0], [17.8, 17.4]];
-  const CRATES: [number, number][] = [[18.4, 17.2]];
+  // O entorno de Garrick (18, 18) fica livre: nada de barris, caixotes ou banco na frente do comerciante.
   const BENCHES: { x: number; y: number; a: "x" | "y" }[] = [
-    { x: 19.3, y: 19.3, a: "x" }, { x: 28.7, y: 19.3, a: "x" },
+    { x: 21.1, y: 21.1, a: "x" }, { x: 28.7, y: 19.3, a: "x" },
     { x: 19.3, y: 28.7, a: "x" }, { x: 28.7, y: 28.7, a: "x" },
     { x: 58, y: 35, a: "y" }, { x: 95, y: 58, a: "y" }, { x: 60, y: 84, a: "y" },
   ];
@@ -260,8 +258,6 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
     else if (k < 0.44) putArt("shrub", x, y, 0.5 + hash(gx, gy * 3) * 0.2);
   }
   for (const [dx, dy] of [[-2.1, 0], [2.1, 0], [0, -2.1], [0, 2.1]] as const) putArt("flower_planter", CX + dx, CY + dy, 0.6);
-  BARRELS.forEach(([x, y]) => putArt("barrels", x, y, 0.72));
-  CRATES.forEach(([x, y]) => putArt("crates", x, y, 0.78));
   BENCHES.forEach((b) => putArt(b.a === "x" ? "bench_x" : "bench_y", b.x, b.y, 0.85));
   for (const [x, y] of [[14, 25], [37, 29], [58, 59], [83, 74], [98, 34]] as const) putArt("flower_planter", x, y, 0.8);
   putArt("handcart", 16.5, 28.5, 0.95);
@@ -282,7 +278,7 @@ export function drawTown(scene: Phaser.Scene, zone: ZoneDef, toScreen: ToScreen,
   }
   BANNERS.forEach(([x, y, v]) => put(bannerTex(scene, v), x, y));
   // A banca fica junto ao mercado existente; por enquanto é cenário decorativo.
-  putArt("stall", 19.5, 18.4, 0.8);
+  putArt("stall", 16, 20.7, 0.8);
   const cats = [[12, 32], [39, 30], [55, 47], [86, 77]] as const;
   const catSprites = cats.map(([x, y], i) => ({ image: putArt("cat_se", x, y, 0.28), x, y, phase: i * 2.1 }));
   const dogs = [[18, 37], [62, 64], [97, 92]] as const;
