@@ -46,7 +46,10 @@ const TIPS = TOQUE ? TIPS_TOQUE : TIPS_PC;
 
 const THEME_ACCENT: Record<string, string> = { ash: "#c9a86a", frost: "#7fd0ff", crypt: "#b07aff", town: "#ffc873" };
 /** Uma arte por zona; novos mapas podem entrar aqui sem alterar o layout do loading. */
-const LOADING_ART: Partial<Record<number, string>> = { [HUB_ZONE]: "/assets/ui/loading_brasalume.webp" };
+const LOADING_ART: Partial<Record<number, string>> = {
+  [HUB_ZONE]: "/assets/ui/loading_brasalume.webp",
+  6: "/assets/ui/loading_orla_de_cinzas.webp", // Orla de Cinzas
+};
 
 const CSS = `
 .ld{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
@@ -125,6 +128,9 @@ export function mountLoading(): LoadingScreen {
       else root.style.removeProperty("--ld-art");
       if (!on) {
         tipIdx = (tipIdx + 1) % TIPS.length;
+        if (zoneId !== HUB_ZONE && TIPS[tipIdx].includes("A Cidade de Brasalume é segura")) {
+          tipIdx = (tipIdx + 1) % TIPS.length;
+        }
         tip.textContent = TIPS[tipIdx];
         fill.style.transition = "none";
         fill.style.transform = "scaleX(.04)";
