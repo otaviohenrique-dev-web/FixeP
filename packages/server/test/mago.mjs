@@ -41,7 +41,7 @@ check("o Mago nasce com classe mage, 75 de vida e 140 de Mana", me().cls === "ma
 
 console.log("\n== 2. Ataque e Bola de Fogo ==");
 room.send("move_to", { x: e1.x - 7.5, y: e1.y });
-await sleep(2800);
+await until(() => Math.hypot(me().x - (e1.x - 7.5), me().y - e1.y) < 0.8, 30000); // andar leva mais tempo no CI
 act("attack", e1.x, e1.y);
 check("o dardo arcano cria um projétil com aparência própria (arcane)", await until(() => ev.proj.some((p) => p.look === "arcane"), 3000), `look=${ev.proj[0]?.look}`);
 check("o ataque custa pouca Mana", await until(() => me().mana < 140, 2000) && me().mana >= 130, `mana ${me().mana}`);

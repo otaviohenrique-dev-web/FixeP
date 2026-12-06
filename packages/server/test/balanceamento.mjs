@@ -1,7 +1,7 @@
 // Teste de ponta a ponta do balanceamento ao vivo: chaves, permissão, limites, efeito imediato, desfazer e persistência.
 // Fase "1" (servidor novo, a 1ª conta criada vira admin pelo seam de teste):
 //   - não-admin recebe 403 em todas as rotas /balanceamento;
-//   - o admin lê o mapa, muda a vida do lobo (vale na hora, inclusive para o lobo vivo na zona 2),
+//   - o admin lê o mapa, muda a vida do lobo (vale na hora, inclusive para o lobo vivo no Bosque),
 //     recusa valor fora do limite, desfaz a mudança (volta o valor anterior) e salva de novo para a próxima fase.
 // Fase "2" (MESMO banco em arquivo, servidor reiniciado): o ajuste salvo continua valendo; voltar ao padrão funciona.
 // Uso (a partir de packages/server, com o servidor da fase certa de pé na porta SERVER):
@@ -68,16 +68,16 @@ const listar = async (token) => {
 };
 const ajuste = (lista, chave) => lista.find((a) => a.chave === chave);
 
-// vida do lobo de nível 10 (zona 2): padrão = round(60 x 0,8 x 3,7) = 178; com o ajuste 90 = round(60 x 1,5 x 3,7) = 333
+// vida do lobo de nível 10 (Bosque Retorcido): padrão = round(60 x 0,8 x 3,7) = 178; com o ajuste 90 = round(60 x 1,5 x 3,7) = 333
 const VIDA_PADRAO = 178, VIDA_NOVA = 333;
-// lobos vivos na zona 2 (Floresta Gélida), pela sala: a vida máxima mostra o valor efetivo
+// lobos vivos no Bosque Retorcido, pela sala: a vida máxima mostra o valor efetivo
 async function lobosDaZona(token) {
-  const room = await new Client(WS).joinOrCreate("zone6", { token });
+  const room = await new Client(WS).joinOrCreate("zone7", { token });
   const ev = { balance: null };
   room.onMessage("balance", (m) => (ev.balance = m));
   await new Promise((r) => (room.state?.enemies ? r() : room.onStateChange.once(r)));
   await until(() => ev.balance !== null);
-  // o lobo de nível 10 (único lobo desse nível na zona 2): o teste não depende da ordem dos lobos nem da posição
+  // o lobo de nível 10 (único lobo desse nível no Bosque): o teste não depende da ordem dos lobos nem da posição
   const lobos = () => { const out = []; room.state.enemies.forEach((e) => { if (e.kind === "wolf" && e.level === 10) out.push(e); }); return out; };
   return { room, ev, lobos };
 }

@@ -89,7 +89,7 @@ console.log("\n== 3. Movimento ==");
   c.room.send("move_to", { x: 1e308, y: -1e308 });
   await sleep(300);
   const m = c.me();
-  check("coordenadas absurdas não saem do mapa nem viram NaN", Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.x <= 39 && m.y >= 0 && m.y <= 39, `pos ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
+  check("coordenadas absurdas não saem do mapa nem viram NaN", Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.x <= 240 && m.y >= 0 && m.y <= 240, `pos ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
   c.room.leave();
 }
 
@@ -114,7 +114,7 @@ console.log("\n== 4. Combate ==");
   // dano injetado no payload é ignorado: vai até um esqueleto e bate com dmg falso
   const e = c.room.state.enemies.get("e1");
   c.room.send("move_to", { x: e.x - 1.2, y: e.y });
-  await sleep(4200);
+  for (let t = 0; t < 300 && Math.hypot(c.me().x - e.x, c.me().y - e.y) > 2.6; t++) await sleep(100); // andar leva mais tempo no CI; atacar antes de chegar interrompe a caminhada
   let before = e.hp;
   const hitsBefore = c.log.hit.length;
   await sleep(600);

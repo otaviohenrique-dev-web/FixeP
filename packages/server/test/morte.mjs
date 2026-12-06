@@ -6,6 +6,8 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// sair da sala logo depois da travessia: o servidor pode já ter fechado a conexão e o leave() nunca resolveria
+const sairDaSala = (r, ...a) => Promise.race([r.leave(...a), new Promise((ok) => setTimeout(ok, 2000))]);
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 const until = async (fn, ms) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
@@ -42,7 +44,7 @@ Z.r.send("move_to", { x: 24, y: 0 });
 await until(() => Math.hypot(Z.me().x - 24, Z.me().y - 0) < 0.5, 20000);
 // o portal norte leva à Orla ao ser pisado
 await until(() => Z.ev.travel.length > 0, 5000);
-await Z.r.leave(true);
+await sairDaSala(Z.r, true);
 await sleep(400);
 Z = await enter(acc, "zone6");
 const spawn = { x: 120, y: 235 }; // ponto de nascimento da Orla (zona 6)
@@ -54,7 +56,7 @@ while (Date.now() - t0 < 20_000 && Z.me()?.dead) { if (Z.me().rise >= 0) viuBarr
 check("queda no PvE: não há viagem à cidade, o personagem se levanta no lugar", !Z.ev.travel.length && !Z.me().dead && Math.hypot(Z.me().x - body.x, Z.me().y - body.y) < 1.5, `travel ${Z.ev.travel.length}`);
 check("a barra de recuperação (rise) foi sincronizada enquanto caído", viuBarra);
 check("levanta com parte da vida", Z.me().hp > 0 && Z.me().hp < Z.me().maxHp, `hp ${Z.me().hp}/${Z.me().maxHp}`);
-await Z.r.leave(true);
+await sairDaSala(Z.r, true);
 
 // ---- 2) o chefe reseta a vida quando ninguém sobra vivo lutando (depois de uma carência de poucos segundos)
 console.log("\n== Chefe: reset sem ninguém lutando ==");
@@ -65,7 +67,7 @@ console.log("\n== Chefe: reset sem ninguém lutando ==");
     await until(() => Math.hypot(H.me().x - 24, H.me().y - 0) < 0.5, 20000);
     // o portal norte leva à Orla ao ser pisado
     await until(() => H.ev.travel.length > 0, 5000);
-    await H.r.leave(true);
+    await sairDaSala(H.r, true);
     await sleep(400);
     return enter(a, "zone6");
   };

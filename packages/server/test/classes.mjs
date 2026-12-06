@@ -44,8 +44,8 @@ check("o Clérigo nasce com classe cleric e 100 de vida", C.me().cls === "cleric
 check("cada um vê a classe do outro (sincronizada para todos)", A.room.state.players.get(C.id)?.cls === "cleric" && C.room.state.players.get(A.id)?.cls === "archer");
 
 console.log("\n== 2. Arqueiro: flecha, perfurar, armadilha e chuva ==");
-A.room.send("move_to", { x: 25.2, y: 18.2 });
-await sleep(1800);
+A.room.send("move_to", { x: 133.2, y: 222.2 });
+await until(() => Math.hypot(A.me().x - 133.2, A.me().y - 222.2) < 0.8, 30000); // andar leva mais tempo no CI
 const dE = () => Math.hypot(e1.x - A.me().x, e1.y - A.me().y);
 A.act("attack", e1.x, e1.y);
 check("a flecha cria um projétil visível para todos", await until(() => A.ev.proj.some((p) => p.look === "arrow") && C.ev.proj.length > 0, 3000), `look=${A.ev.proj[0]?.look}`);
@@ -92,7 +92,7 @@ check("o Arqueiro recebe XP e loot (o item do chão é dele; qualquer classe pod
 
 console.log("\n== 3. Clérigo: Compressor de Ar, Julgamento e ataque ==");
 // ambos vão para perto do esqueleto e2 (31,24): A fica no alcance de aggro, C um pouco atrás (dentro do raio de cura 4)
-A.room.send("move_to", { x: 28.2, y: 24 });
+A.room.send("move_to", { x: 136.2, y: 228 });
 const dAC = () => Math.hypot(A.me().x - C.me().x, A.me().y - C.me().y);
 // o Clérigo segue a posição REAL do aliado (o ponto fixo dependia do desenho do mapa e do tempo de caminhada)
 {
@@ -139,7 +139,7 @@ console.log("\n== 5b. Chuva de flechas (esqueleto vivo) ==");
 {
   // o inimigo que perdeu o alvo volta para casa (evade): o Arqueiro renasce longe e precisa chegar ao alcance da chuva (8 tiles)
   A.room.send("move_to", { x: e2.x - 4.5, y: e2.y });
-  await sleep(1800);
+  await until(() => Math.hypot(A.me().x - (e2.x - 4.5), A.me().y - e2.y) < 0.8, 30000);
   A.room.send("move_to", { x: A.me().x, y: A.me().y });
   await sleep(300);
   const teleAntes = A.ev.tele.filter((t) => t.friendly).length;
@@ -171,9 +171,9 @@ const nearestAlive = (P) => {
 };
 const tk = Date.now();
 let alvo = null;
-A.room.send("move_to", { x: 27.5, y: 26 });
-C.room.send("move_to", { x: 26.6, y: 25.4 });
-await sleep(3500);
+A.room.send("move_to", { x: 135.5, y: 230 });
+C.room.send("move_to", { x: 134.6, y: 229.4 });
+await until(() => Math.hypot(A.me().x - 135.5, A.me().y - 230) < 1 && Math.hypot(C.me().x - 134.6, C.me().y - 229.4) < 1, 30000);
 while (Date.now() - tk < 60000 && !C.me().dead) {
   const diedA = A.ev.died.filter((d) => d.k === "e").length - died0.A;
   if (diedA >= 1) break; // um esqueleto caiu

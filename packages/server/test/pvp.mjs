@@ -6,6 +6,8 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// sair da sala logo depois da travessia: o servidor pode já ter fechado a conexão e o leave() nunca resolveria
+const sairDaSala = (r, ...a) => Promise.race([r.leave(...a), new Promise((ok) => setTimeout(ok, 2000))]);
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push(ok);
@@ -30,11 +32,10 @@ async function travelFromCity(token, to) {
   let gate = false, travel = null;
   r.onMessage("world_map", () => (gate = true));
   r.onMessage("travel", (m) => (travel = m));
-  r.send("move_to", { x: 24, y: 0 });
-  await until(() => gate, 14000);
-  r.send("travel", { to });
-  await until(() => travel, 5000);
-  await r.leave(true);
+  const portal = to === 5 ? { x: 6, y: 58 } : { x: 24, y: 0 }; // portais de Brasalume: arena (zona 5) e Orla (zona 6)
+  // recém-chegado à cidade: a viagem é recusada até passar a espera (TRAVEL_COOLDOWN_S); insiste a cada segundo pisando de novo no portal
+  for (let i = 0; i < 20 && !travel; i++) { r.send("move_to", portal); await until(() => travel, 1000); }
+  await sairDaSala(r, true);
   await sleep(300);
 }
 

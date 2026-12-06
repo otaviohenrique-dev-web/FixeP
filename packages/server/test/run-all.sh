@@ -43,7 +43,7 @@ config_suite() {
   case "$1" in
     test/morte.mjs|test/zones.mjs) echo "|" ;;
     # Economia, mercado e cidade (kit inicial; mercado com TTL curto).
-    test/economy.mjs|test/market.mjs) echo "ECON_TEST=1 LOOT_TEST=1 MARKET_TTL_S=4|" ;;
+    test/economy.mjs|test/market.mjs) echo "ECON_TEST=1 LOOT_TEST=1 MARKET_TTL_S=4 ESQUELETOS_PERTO_TEST=1|" ;;
     test/cidade.mjs) echo "ECON_TEST=1|" ;;
     test/brasalume120.mjs|test/duelos.mjs) echo "TEST_START_ZONE=4 API_RATE_MULT=100|" ;;
     test/portais.mjs) echo "TEST_START_ZONE=4 SEM_INIMIGOS_TEST=1 API_RATE_MULT=100|" ;;
@@ -64,12 +64,13 @@ config_suite() {
       echo "TEST_START_ZONE=7 SEM_INIMIGOS_TEST=1 ECON_TEST=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=5 API_RATE_MULT=100|ZONA=7"
       echo "TEST_START_ZONE=8 SEM_INIMIGOS_TEST=1 ECON_TEST=1 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=5 API_RATE_MULT=100|ZONA=8" ;;
     test/autopocao.mjs|test/autopocao-disparo.mjs|test/cura-numeros.mjs) echo "ECON_TEST=1 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
+    test/persistence.mjs) echo "TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
     test/anticheat.mjs) echo "TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
     # Classes e inventário com loot garantido. DANO_FIXO_TEST=1: sem crítico nem variação (PD-01/PD-02).
     test/classes.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/inventory.mjs|test/poder.mjs)
-      echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1|" ;;
+      echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/rebalance.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=0.01 ESQUELETOS_PERTO_TEST=1|" ;;  # idem combate: seções esperam sala nova
     # Itens no chão e chefe de 1 de vida.
     test/loot.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 BOSS_TEST=1 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1|" ;;
@@ -110,8 +111,8 @@ config_suite() {
       echo "VARIACAO_TEST_LEVEL=10 ECON_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6|TALENTO_MODO=zona" ;;
     # Balanceamento ao vivo: fase 1 (permissão, limites, efeito na hora, desfazer) e fase 2 (reinício, mesmo banco em arquivo).
     test/balanceamento.mjs)
-      echo "ADMIN_TEST_FIRST_GUEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 PGLITE_DIR=$BAL_DB PAINEL_CODIGO_ARQUIVO=$BAL_PAINEL|BALANCE_FASE=1 PAINEL_CODIGO_FILE=$BAL_PAINEL"
-      echo "ADMIN_TEST_FIRST_GUEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 PGLITE_DIR=$BAL_DB PAINEL_CODIGO_ARQUIVO=$BAL_PAINEL|BALANCE_FASE=2 PAINEL_CODIGO_FILE=$BAL_PAINEL" ;;
+      echo "ADMIN_TEST_FIRST_GUEST=1 API_RATE_MULT=100 TEST_START_ZONE=7 PGLITE_DIR=$BAL_DB PAINEL_CODIGO_ARQUIVO=$BAL_PAINEL|BALANCE_FASE=1 PAINEL_CODIGO_FILE=$BAL_PAINEL"
+      echo "ADMIN_TEST_FIRST_GUEST=1 API_RATE_MULT=100 TEST_START_ZONE=7 PGLITE_DIR=$BAL_DB PAINEL_CODIGO_ARQUIVO=$BAL_PAINEL|BALANCE_FASE=2 PAINEL_CODIGO_FILE=$BAL_PAINEL" ;;
     # Loadouts (C2.4): fase 1 (nível 10) e fase 2 (nível 6) no MESMO banco em arquivo; zona recusa (ver run_loadouts).
     test/loadouts.mjs)
       echo "VARIACAO_TEST_LEVEL=10 ECON_TEST=1 API_RATE_MULT=100 PGLITE_DIR=$LOADOUT_DB|LOADOUT_FASE=1 LOADOUT_TOKEN_FILE=$LOADOUT_TOKEN"
