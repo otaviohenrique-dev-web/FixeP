@@ -137,9 +137,9 @@ check("depois de alguns segundos ele renasce com a vida cheia", await until(() =
 
 console.log("\n== 5b. Chuva de flechas (esqueleto vivo) ==");
 {
-  // o inimigo que perdeu o alvo volta para casa (evade): o Arqueiro renasce longe e precisa chegar ao alcance da chuva (8 tiles)
-  A.room.send("move_to", { x: e2.x - 4.5, y: e2.y });
-  await until(() => Math.hypot(A.me().x - (e2.x - 4.5), A.me().y - e2.y) < 0.8, 30000);
+  // o inimigo que perdeu o alvo volta para casa (evade): o Arqueiro renasce longe e precisa chegar ao alcance da chuva (8 tiles; fica a 7,6, fora do aggro de 7)
+  A.room.send("move_to", { x: e2.x - 7.6, y: e2.y });
+  await until(() => Math.hypot(A.me().x - (e2.x - 7.6), A.me().y - e2.y) < 0.8, 30000);
   A.room.send("move_to", { x: A.me().x, y: A.me().y });
   await sleep(300);
   const teleAntes = A.ev.tele.filter((t) => t.friendly).length;
