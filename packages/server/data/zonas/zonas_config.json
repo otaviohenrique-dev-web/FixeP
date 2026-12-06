@@ -12,24 +12,44 @@
     {
       "id": "zona_1",
       "nome": "Orla de Cinzas",
-      "arquivo_tmj": "zona_1_orla_cinzas.tmj",
+      "arquivo_tmj": "orla_de_cinzas.tmj",
       "pvp": "segura",
       "drop_morte_pvp": "nenhum",
       "nos_coleta": {
-        "total_aproximado": 90,
+        "total_aproximado": 96,
         "instanciado_por_jogador": true,
         "distribuicao": [
           {
-            "recurso_id": "cobre_bruto",
-            "quantidade": 35
+            "recurso_id": "ferro_bruto",
+            "quantidade": 12
           },
           {
-            "recurso_id": "madeira_comum",
-            "quantidade": 35
+            "recurso_id": "pedra_negra",
+            "quantidade": 12
           },
           {
-            "recurso_id": "erva_simples",
-            "quantidade": 20
+            "recurso_id": "musgo_cinzento",
+            "quantidade": 12
+          },
+          {
+            "recurso_id": "erva_cicuta",
+            "quantidade": 12
+          },
+          {
+            "recurso_id": "couro_rasgado",
+            "quantidade": 12
+          },
+          {
+            "recurso_id": "osso_fendido",
+            "quantidade": 12
+          },
+          {
+            "recurso_id": "madeira_podre",
+            "quantidade": 12
+          },
+          {
+            "recurso_id": "tronco_cinzento",
+            "quantidade": 12
           }
         ]
       },
@@ -50,28 +70,44 @@
     {
       "id": "zona_2",
       "nome": "Bosque Retorcido",
-      "arquivo_tmj": "zona_2_bosque_retorcido.tmj",
+      "arquivo_tmj": "bosque_retorcido.tmj",
       "pvp": "pvp_drop_mochila",
       "drop_morte_pvp": "apenas_mochila",
       "nos_coleta": {
-        "total_aproximado": 100,
-        "instanciado_por_jogador": false,
+        "total_aproximado": 48,
+        "instanciado_por_jogador": true,
         "distribuicao": [
           {
-            "recurso_id": "ferro_bruto",
-            "quantidade": 35
+            "recurso_id": "prata_palida",
+            "quantidade": 6
           },
           {
-            "recurso_id": "madeira_nobre",
-            "quantidade": 35
+            "recurso_id": "obsidiana_sangrenta",
+            "quantidade": 6
           },
           {
-            "recurso_id": "gema_bruta",
-            "quantidade": 15
+            "recurso_id": "flor_cadaver",
+            "quantidade": 6
           },
           {
-            "recurso_id": "cobre_bruto",
-            "quantidade": 15
+            "recurso_id": "esporo_nevoa",
+            "quantidade": 6
+          },
+          {
+            "recurso_id": "escama_quimera",
+            "quantidade": 6
+          },
+          {
+            "recurso_id": "glandula_acida",
+            "quantidade": 6
+          },
+          {
+            "recurso_id": "madeira_sangue",
+            "quantidade": 6
+          },
+          {
+            "recurso_id": "ebano_retorcido",
+            "quantidade": 6
           }
         ]
       },
@@ -99,28 +135,44 @@
     {
       "id": "zona_3",
       "nome": "Fenda do Eclipse",
-      "arquivo_tmj": "zona_3_fenda_eclipse.tmj",
+      "arquivo_tmj": "fenda_do_eclipse.tmj",
       "pvp": "pvp_drop_mochila",
       "drop_morte_pvp": "apenas_mochila",
       "nos_coleta": {
-        "total_aproximado": 110,
-        "instanciado_por_jogador": false,
+        "total_aproximado": 16,
+        "instanciado_por_jogador": true,
         "distribuicao": [
           {
-            "recurso_id": "metal_ancestral",
-            "quantidade": 40
+            "recurso_id": "estilhaco_eclipse",
+            "quantidade": 2
           },
           {
-            "recurso_id": "erva_sombria",
-            "quantidade": 35
+            "recurso_id": "minerio_alma",
+            "quantidade": 2
           },
           {
-            "recurso_id": "gema_bruta",
-            "quantidade": 20
+            "recurso_id": "lagrima_mandragora",
+            "quantidade": 2
           },
           {
-            "recurso_id": "ferro_bruto",
-            "quantidade": 15
+            "recurso_id": "lotus_vazio",
+            "quantidade": 2
+          },
+          {
+            "recurso_id": "coracao_petrificado",
+            "quantidade": 2
+          },
+          {
+            "recurso_id": "pele_demonio",
+            "quantidade": 2
+          },
+          {
+            "recurso_id": "raiz_arvore_forca",
+            "quantidade": 2
+          },
+          {
+            "recurso_id": "cerne_petrificado",
+            "quantidade": 2
           }
         ]
       },
@@ -142,4 +194,3 @@
     }
   ]
 }
-

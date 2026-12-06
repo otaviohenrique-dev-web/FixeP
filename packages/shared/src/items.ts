@@ -1,3 +1,5 @@
+import type { TipoFerramenta } from "./coleta";
+import { GRAUS, type Grau, PROFISSOES_LISTA } from "./profissoes";
 import type { ActionDef, ActionId, CharClass } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
@@ -81,6 +83,7 @@ export interface ItemDef {
   mana?: number; // máximo do recurso da classe
   regen?: number; // regeneração do recurso (por segundo)
   heal?: number; // poção: cura
+  tool?: { tipo: TipoFerramenta; tier: number }; // ferramenta de coleta: basta estar na mochila
   stack: number; // quantidade máxima por espaço
   desc: string;
 }
@@ -157,6 +160,30 @@ export const isMaterial = (id: string) => ITEMS[id]?.kind === "material";
 add({ id: "mat_ferro_bruto", name: "Ferro Bruto", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Ferro sem forja. Ingrediente de craft." });
 add({ id: "mat_couro_curtido", name: "Couro Curtido", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Couro tratado de lobo e bicho. Ingrediente de craft." });
 add({ id: "mat_essencia_arcana", name: "Essência Arcana", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Resíduo mágico de espectros e mortos-vivos. Ingrediente de craft." });
+// ---------------- coleta: materiais antigos (saíram dos nós, mas ficam definidos para não sumir de mochilas salvas) e as ferramentas
+add({ id: "minerio_cobre", name: "Minério de Cobre", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Tirado dos veios de cobre da Orla de Cinzas." });
+add({ id: "tora_pinheiro", name: "Tora de Pinheiro", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Madeira comum, cortada de pinheiros jovens." });
+add({ id: "folha_sangue", name: "Folha de Sangue-folha", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Folha rubra usada por boticários." });
+// Ferramentas em 3 graus (ids ferr_<tipo>_t<grau>; as já salvas em mochilas são as de grau 1). São feitas na Ferreira.
+const FERRAMENTAS: Record<TipoFerramenta, { desc: string; nomes: readonly [string, string, string] }> = {
+  picareta: { desc: "Extrai pedras e minérios.", nomes: ["Picareta de Ferro", "Picareta de Prata Pálida", "Picareta do Eclipse"] },
+  machado: { desc: "Derruba árvores.", nomes: ["Machado de Lenhador", "Machado de Sangue", "Machado da Árvore-Forca"] },
+  foice: { desc: "Colhe ervas e fibras.", nomes: ["Foice Curta", "Foice de Prata Pálida", "Foice do Vazio"] },
+  faca_esfola: { desc: "Esfola carcaças.", nomes: ["Faca de Esfola", "Faca de Obsidiana", "Faca de Demônio"] },
+};
+export const ferramentaId = (tipo: TipoFerramenta, grau: Grau): string => `ferr_${tipo}_t${grau}`;
+export const TOOL_IDS: readonly string[] = (Object.keys(FERRAMENTAS) as TipoFerramenta[]).flatMap((tipo) => FERRAMENTAS[tipo].nomes.map((name, i) => {
+  const grau = (i + 1) as Grau, id = ferramentaId(tipo, grau);
+  add({ id, name, kind: "material", rarity: GRAUS[grau].raridade, minLevel: 1, stack: 1, tool: { tipo, tier: grau }, desc: `${FERRAMENTAS[tipo].desc} Ferramenta de grau ${GRAUS[grau].nome}. Basta levar na mochila.` });
+  return id;
+}));
+// materiais das profissões (profissoes.ts); o Ferro Bruto já existe acima e é reaproveitado
+const USO_MATERIAL = { mineracao: "construções", herborismo: "roupas", esfolamento: "roupas", lenhador: "armas" } as const;
+for (const p of PROFISSOES_LISTA) for (const mat of [p.aMao, ...p.materiais]) {
+  const origem = mat === p.aMao ? "recolhido à mão" : GRAUS[mat.grau].nome;
+  const uso = mat === p.aMao ? "ferramentas" : USO_MATERIAL[p.id];
+  if (!ITEMS[mat.itemId]) add({ id: mat.itemId, name: mat.nome, kind: "material", rarity: GRAUS[mat.grau].raridade, minLevel: 1, stack: 99, desc: `Material ${origem} de ${p.area}. Ingrediente de ${uso}.` });
+}
 
 // ------------------------------------------------------------ itens antigos (migração)
 // Os itens da primeira versão viram o equivalente nas novas tabelas (mesma raridade e classe) quando o inventário é carregado.

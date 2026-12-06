@@ -7,6 +7,7 @@ export * from "./poder";
 export * from "./sets";
 export * from "./mercado_precos";
 export * from "./coleta";
+export * from "./profissoes";
 export * from "./tmj-loader";
 export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
@@ -88,11 +89,16 @@ export const Msg = {
   QuestSync: "quest_sync", // {}: pede o estado das quests (o cliente pede depois de registrar os receptores)
   DicaVista: "dica_vista", // { id }: o personagem viu esta dica (C1.6); o servidor valida o id e grava (uma vez por personagem)
   DicasSync: "dicas_sync", // {}: pede a lista de dicas já vistas (o cliente pede depois de registrar os receptores)
+  Coletar: "coletar", // { id }: começa a coletar o nó do mapa (o servidor confere distância, ferramenta e carga; mover ou levar dano interrompe)
+  ProfSync: "prof_sync", // {}: pede o XP das profissões de coleta deste personagem
+  ColetaSync: "coleta_sync", // {}: pede os nós que este personagem esgotou
   Inspect: "inspect", // { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
 } as const;
 
 /** Eventos enviados pelo servidor. */
 export const Evt = {
+  Profissoes: "profissoes", // ProfissoesEvent: XP das profissões e aviso de nível novo (só para o dono)
+  Coleta: "coleta", // ColetaEvent: início/fim da canalização e nós esgotados (só para o dono)
   Swing: "swing", // alguém executou uma ação (visual)
   Telegraph: "telegraph", // área que vai ser atingida (inimigo ou chuva de flechas)
   Hit: "hit", // dano aplicado
@@ -108,6 +114,7 @@ export const Evt = {
   Buffs: "buffs", // BuffsEvent { list }: buffs positivos ativos do próprio jogador (só para o dono; ver buffs.ts)
   WorldMap: "world_map", // {}: o jogador pisou no portão da cidade: o cliente abre o mapa-mundo (escolher a zona); a escolha volta em Msg.Travel { to }
   Travel: "travel", // { zone }: travessia aprovada; o cliente sai da sala e entra na da nova zona
+  Risco: "risco", // { zone }: o portal leva a uma zona mais perigosa; o cliente mostra o aviso e confirma com Msg.Travel { to, risco: true }
   Pong: "pong", // resposta ao ping, só para quem perguntou
   Inv: "inv", // fotografia completa do inventário (só para o dono)
   Loot: "loot", // item recebido
@@ -626,6 +633,7 @@ export const NAME_MAX = 16;
 export const MAX_CHARACTERS_PER_ACCOUNT = 4;
 export interface CharacterInfo { id: string; name: string; class: CharClass; level: number; xp: number; zone?: number }
 export interface TravelEvent { zone: number }
+export interface RiscoEvent { zone: number }
 
 /** A ação como a classe a tem agora: o Clérigo troca o Q conforme a escolha (0 = cura em área, 1 = cura focada). */
 export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {

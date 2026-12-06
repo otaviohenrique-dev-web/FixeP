@@ -118,6 +118,41 @@ export function receitaPeca(peca: PecaCraft, raridade: Rarity, cls: CharClass, f
   return montar(item, raridade, PECA_BASE, PECA_OBOLOS);
 }
 
+// ------------------------------------------------------------ coleta: ferramentas e conjuntos feitos com materiais coletados
+const mats = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([id, n]) => [`mat_${id}`, n]));
+/** Ferramentas: grau 1 com materiais de mãos vazias, grau 2 com materiais Profanos, grau 3 com Amaldiçoados. */
+const FERRAMENTA_RECEITAS: Record<string, { tostoes: number; mats: Record<string, number> }> = {
+  ferr_picareta_t1: { tostoes: 15, mats: mats({ pedra_solta: 6, galho_caido: 4, fibra_silvestre: 2 }) },
+  ferr_machado_t1: { tostoes: 15, mats: mats({ galho_caido: 4, pedra_solta: 4, resto_carcaca: 2 }) },
+  ferr_foice_t1: { tostoes: 15, mats: mats({ galho_caido: 4, pedra_solta: 3, fibra_silvestre: 4 }) },
+  ferr_faca_esfola_t1: { tostoes: 15, mats: mats({ pedra_solta: 4, resto_carcaca: 4, galho_caido: 2 }) },
+  ferr_picareta_t2: { tostoes: 120, mats: mats({ ferro_bruto: 20, tronco_cinzento: 10, couro_rasgado: 6 }) },
+  ferr_machado_t2: { tostoes: 120, mats: mats({ ferro_bruto: 14, madeira_podre: 16, pedra_negra: 6 }) },
+  ferr_foice_t2: { tostoes: 120, mats: mats({ ferro_bruto: 12, tronco_cinzento: 8, musgo_cinzento: 12 }) },
+  ferr_faca_esfola_t2: { tostoes: 120, mats: mats({ ferro_bruto: 12, osso_fendido: 12, couro_rasgado: 8 }) },
+  ferr_picareta_t3: { tostoes: 600, mats: mats({ prata_palida: 16, ebano_retorcido: 8, escama_quimera: 6 }) },
+  ferr_machado_t3: { tostoes: 600, mats: mats({ prata_palida: 12, madeira_sangue: 14, obsidiana_sangrenta: 6 }) },
+  ferr_foice_t3: { tostoes: 600, mats: mats({ prata_palida: 10, ebano_retorcido: 8, flor_cadaver: 12 }) },
+  ferr_faca_esfola_t3: { tostoes: 600, mats: mats({ obsidiana_sangrenta: 12, glandula_acida: 8, escama_quimera: 8 }) },
+};
+export function receitaFerramenta(item: string): Receita | null {
+  const f = Object.prototype.hasOwnProperty.call(FERRAMENTA_RECEITAS, item) ? FERRAMENTA_RECEITAS[item] : undefined;
+  return f ? { item, raridade: ITEMS[item].rarity, minLevel: ITEMS[item].minLevel, mats: { ...f.mats }, tostoes: f.tostoes, obolos: 0 } : null;
+}
+
+/** Conjunto de coleta: as 4 peças COMUNS da classe feitas só com materiais coletados (as receitas de forja acima continuam valendo). */
+const OFICIO_RECEITAS: Record<PecaSet, { tostoes: number; mats: Record<string, number> }> = {
+  armor: { tostoes: 15, mats: mats({ couro_rasgado: 8, ferro_bruto: 6, musgo_cinzento: 4 }) },
+  helmet: { tostoes: 10, mats: mats({ ferro_bruto: 4, couro_rasgado: 3, osso_fendido: 3 }) },
+  boots: { tostoes: 10, mats: mats({ couro_rasgado: 5, tronco_cinzento: 3, pedra_negra: 2 }) },
+  cape: { tostoes: 10, mats: mats({ musgo_cinzento: 6, erva_cicuta: 5, madeira_podre: 2 }) },
+};
+export function receitaOficio(peca: PecaSet, cls: CharClass): Receita | null {
+  if (!(PECAS_SET as readonly string[]).includes(peca)) return null;
+  const item = `${cls}_${peca}_common`, o = OFICIO_RECEITAS[peca];
+  return ITEMS[item] ? { item, raridade: "common", minLevel: ITEMS[item].minLevel, mats: { ...o.mats }, tostoes: o.tostoes, obolos: 0 } : null;
+}
+
 /** Um set completo (as 4 peças de set da classe, na mesma raridade). A soma das peças. */
 export function receitaSet(cls: CharClass, raridade: Rarity): Receita[] {
   return PECAS_SET.map((p) => receitaPeca(p, raridade, cls)).filter((r): r is Receita => !!r);

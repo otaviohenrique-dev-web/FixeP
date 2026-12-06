@@ -13,9 +13,10 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, isTileBloqueado, type MapaParseadoFrixeP,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
+import { cargasDe, esgotados, faltaNivel, gastarCarga, posicoesDosNos, tempoDeColeta } from "../game/coleta.js";
 import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
 import { verifySession, type AuthUser } from "../auth.js";
 
@@ -94,7 +95,7 @@ import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } 
 interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
 interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number }
 interface Trade { a: string; b: string; offer: Record<string, TradeOffer>; ready: Record<string, boolean>; rev: number; seq: Record<string, number> }
-interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap }
+interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes }
 
 // uma sessão por conta em TODAS as zonas: conta -> (sala, sessão) atual; a chegada de uma travessia guarda de onde veio
 const active = new Map<string, { room: ZoneRoom; sid: string }>();
@@ -107,6 +108,12 @@ export type GmResultado =
   | { ok: true; resumo: string; antes?: unknown; depois?: unknown; detalhes?: Record<string, unknown> }
   | { ok: false; status: 400 | 403 | 404 | 409; erro: string };
 const arrivals = new Map<string, number>(); // personagem -> zona de origem da travessia (consumido ao entrar)
+const gravando = new Map<string, Promise<void>>(); // personagem -> gravação em curso (saída ou queda da mochila): quem entra de novo espera ela terminar
+/** Anota a gravação em curso do personagem; sai da lista quando termina. */
+function anotarGravacao(charId: string, pr: Promise<void>) {
+  gravando.set(charId, pr);
+  void pr.finally(() => { if (gravando.get(charId) === pr) gravando.delete(charId); });
+}
 const ultimaBolha = new Map<string, number>(); // personagem -> quando (ms) ganhou a última bolha de chegada por portal (ARRIVAL_SHIELD_CD_S)
 
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
@@ -152,6 +159,10 @@ export class ZoneRoom extends Room<ZoneState> {
   private duels = new Map<string, {a:string;b:string;stake:number;until:number;active:boolean;cx:number;cy:number;gearA:string;gearB:string}>();
   private duelSeq=0;
   private mapaCidade: MapaParseadoFrixeP | null = null;
+  private coletaEnviado = new Map<string, string>(); // último estado de coleta enviado a cada sessão (só reenvia quando muda)
+  private nosAt = 0;
+  private quedas = 0; // mochilas sendo gravadas antes de caírem no chão (a sala não pode fechar no meio)
+  private coletando = new Map<string, { no: number; x: number; y: number; inicio: number; fim: number }>(); // canalizações de coleta por sessão
 
   private dispararAnuncio(customText?: string) {
     const text = customText || ANUNCIOS_ONLINE[ZoneRoom.anuncioIndex % ANUNCIOS_ONLINE.length];
@@ -169,9 +180,10 @@ export class ZoneRoom extends Room<ZoneState> {
     // a zona vem do NOME da sala (definido no servidor), nunca de opções que o cliente mande
     const zid = ZONE_IDS.find((id) => zoneRoomName(id) === this.roomName) ?? 1;
     this.zone = ZONES[zid];
-    if (zid === HUB_ZONE) {
-      this.mapaCidade = await carregarMapaServidor("brasalume.tmj");
-      if (this.mapaCidade.largura !== this.zone.w || this.mapaCidade.altura !== this.zone.h) throw new Error("Dimensões de Brasalume divergem do TMJ");
+    const arquivo = zid === HUB_ZONE ? "brasalume.tmj" : this.zone.map;
+    if (arquivo) {
+      this.mapaCidade = await carregarMapaServidor(arquivo);
+      if (this.mapaCidade.largura !== this.zone.w || this.mapaCidade.altura !== this.zone.h) throw new Error(`Dimensões de ${this.zone.name} divergem do TMJ`);
     }
     this.setState(new ZoneState());
     if(zid===HUB_ZONE) for(const d of BRASALUME_DUMMIES) {
@@ -212,6 +224,20 @@ export class ZoneRoom extends Room<ZoneState> {
 
     this.onMessage("duel_invite",(c,q)=>this.duelInvite(c,q));
     this.onMessage("duel_reply",(c,q)=>this.duelReply(c,q));
+    this.onMessage(Msg.Coletar, (client, p: { id?: unknown }) => {
+      if (!this.allow(client)) return;
+      const pl = this.state.players.get(client.sessionId);
+      if (!pl || pl.dead || pl.traveling || pl.stunned || typeof p?.id !== "number") return;
+      this.comecarColeta(client.sessionId, pl, p.id);
+    });
+    this.onMessage(Msg.ProfSync, (client) => {
+      const pl = this.state.players.get(client.sessionId);
+      if (pl && this.allow(client)) this.sendProfissoes(client.sessionId, pl);
+    });
+    this.onMessage(Msg.ColetaSync, (client) => {
+      const pl = this.state.players.get(client.sessionId);
+      if (pl && this.allow(client)) this.sendEstadoColeta(client.sessionId);
+    });
     // Cliente envia INTENÇÃO (alvo / ação), nunca posição nem dano. Servidor valida e simula.
     this.onMessage(Msg.MoveTo, (client, p: MoveToPayload) => {
       if (!this.allow(client)) return;
@@ -236,7 +262,7 @@ export class ZoneRoom extends Room<ZoneState> {
     });
 
     // Travessia: basta pisar no portal (checado a cada tick); este pedido explícito passa pela MESMA validação de distância
-    this.onMessage(Msg.Travel, (client, p: { to?: unknown }) => {
+    this.onMessage(Msg.Travel, (client, p: { to?: unknown; risco?: unknown }) => {
       if (!this.allow(client)) return void client.send(Evt.TravelDenied, {});
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || typeof p?.to !== "number") return void client.send(Evt.TravelDenied, {});
@@ -244,13 +270,14 @@ export class ZoneRoom extends Room<ZoneState> {
       if (this.zone.safe) { // cidade: o pedido vem do mapa-mundo do portão; vale qualquer zona de combate, mas só junto do portão
         const gate = this.zone.portals.find((q) => q.to === WORLD_GATE);
         const dest = ZONES[p.to as number];
-        if (!gate || !dest || dest.safe) return void client.send(Evt.TravelDenied, {});
+        if (!gate || !dest || dest.safe || dest.pelaZona) return void client.send(Evt.TravelDenied, {}); // zonas fundas: só andando, pelos portais
         // com o mapa-mundo aberto há pouco (30 s), uns passos a mais não fazem a escolha falhar
         if (dist(pl.x, pl.y, gate.x, gate.y) > gate.r + 0.5 && !(this.t - pl.mapaAt < 30 && dist(pl.x, pl.y, gate.x, gate.y) <= 3)) { client.send(Evt.TravelDenied, {}); return this.notify(client.sessionId, "Você está longe demais do portão."); }
         return void this.travel(client.sessionId, pl, { to: dest.id });
       }
       const portal = this.zone.portals.find((q) => q.to === p.to);
       if (!portal || dist(pl.x, pl.y, portal.x, portal.y) > portal.r + 0.5) { client.send(Evt.TravelDenied, {}); return this.notify(client.sessionId, "Você está longe demais do portal."); }
+      if (p.risco !== true && entradaPerigosa(this.zone.id, portal.to)) return this.avisarRisco(client.sessionId, pl, portal.to);
       void this.travel(client.sessionId, pl, portal);
     });
 
@@ -260,7 +287,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!pl || pl.dead || pl.traveling) return;
       if (!ACTION_IDS.includes(p?.a) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
       // a mira é só uma direção: limita a valores sensatos (evita overflow em contas)
-      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, 140), clamp(p.ay, -100, 140));
+      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, this.zone.w + 100), clamp(p.ay, -100, this.zone.h + 100));
     });
 
     // Inventário: o cliente pede, o servidor valida e devolve a fotografia completa.
@@ -604,8 +631,68 @@ export class ZoneRoom extends Room<ZoneState> {
   private requestPvp(id: string, p: Player, on: boolean) {
     // o PvP agora vale SÓ na Arena Sangrenta (zona com `pvp`), e lá ele já está ligado o tempo todo: o pedido manual não existe mais
     if (this.zone.safe) return this.notify(id, "A cidade é um lugar de paz: o PvP não existe aqui.");
-    if (!p.pvp || !this.zone.pvp) return this.notify(id, "O PvP só existe na Arena Sangrenta.");
-    if (!on) this.notify(id, "Na arena o PvP vale o tempo todo: não há como sair dele.");
+    if (this.zone.pacifica) return this.notify(id, `${this.zone.name} é uma zona pacífica: o PvP não existe aqui.`);
+    if (this.zone.pvp) { if (!on) this.notify(id, "Na arena o PvP vale o tempo todo: não há como sair dele."); return; }
+    if (this.zone.risco === "preta") { if (!on) this.notify(id, `Na ${this.zone.name} o PvP vale o tempo todo: não há como sair dele.`); return; }
+    if (this.zone.risco !== "amarela") return this.notify(id, "O PvP só existe na Arena Sangrenta e nas zonas de risco.");
+    // zona amarela: o jogador liga e desliga de propósito, canalizando parado
+    if (p.pvpChan !== 0) { // pedir o contrário no meio da canalização a cancela
+      if ((p.pvpChan === 1) !== on) { p.pvpChan = 0; this.pvpEvt(id, "stop"); }
+      return;
+    }
+    if (p.pvp === on || p.dead || p.traveling) return;
+    const desde = this.t - (on ? p.hurtAt : p.combatAt); // para sair vale também o dano causado: não se foge do PvP no meio da luta
+    if (desde < PVP_NO_DAMAGE_S) return this.notify(id, `Em combate: espere ${Math.ceil(PVP_NO_DAMAGE_S - desde)}s para ${on ? "entrar no" : "sair do"} PvP.`);
+    if (p.dashLeft > 0) return;
+    p.tx = p.x; p.ty = p.y;
+    p.pvpChan = on ? 1 : 2;
+    p.pvpChanUntil = this.t + PVP_CHANNEL_S;
+    this.pvpEvt(id, "start");
+  }
+
+  private avisarRisco(id: string, p: Player, zona: number) {
+    p.tx = p.x; p.ty = p.y;
+    this.clients.getById(id)?.send(Evt.Risco, { zone: zona } satisfies RiscoEvent);
+  }
+
+  /** a zona tem dano entre jogadores? (arena, amarela e preta; a cidade só pelo duelo) */
+  private zonaDePvp(): boolean {
+    return this.zone.pvp === true || this.zone.risco === "amarela" || this.zone.risco === "preta";
+  }
+
+  /** morreu para outro jogador: a mochila cai? Preta: sempre. Amarela: só com os dois no PvP. Fora delas (arena, duelo): nunca. */
+  private perdeMochila(id: string, p: Player, autor?: string): boolean {
+    if (!autor || autor === id) return false;
+    if (this.zone.risco === "preta") return true;
+    return this.zone.risco === "amarela" && p.pvp && this.state.players.get(autor)?.pvp === true;
+  }
+
+  /**
+   * A mochila cai no chão. Roda na fila de gravação do jogador (depois de troca, mercado ou entrega em andamento): tira os itens da memória,
+   * grava a mochila vazia e a volta a Brasalume numa transação e SÓ ENTÃO os põe no chão. Nada fica em dois lugares; se a gravação falhar, voltam.
+   * Item vinculado do Modo Deus, equipamento vestido e moedas ficam com o dono.
+   */
+  private derrubarMochila(id: string, p: Player) {
+    const x = p.x, y = p.y, charId = p.charId;
+    this.quedas++;
+    this.autoDispose = false; // a sala fica de pé enquanto houver mochila caída
+    p.saveChain = p.saveChain.then(async () => {
+      const levados: [number, InvStack][] = [];
+      p.inv.slots.forEach((s, i) => { if (s && !bloqueioGm(s)) { levados.push([i, s]); p.inv.slots[i] = null; } });
+      try { // mochila vazia também grava: quem morreu já consta em Brasalume mesmo que desconecte agora
+        await this.repo.saveQueda(charId, this.repo.inventoryRows(p.inv), HUB_ZONE);
+      } catch (e) {
+        for (const [i, s] of levados) if (!p.inv.slots[i]) p.inv.slots[i] = s; else addItem(p.inv, s.id, s.qty, s.af, s.rf, s.gm, s.gmv);
+        p.invDirty = true;
+        console.error("[queda] falha ao gravar, a mochila fica com o dono:", (e as Error).message);
+        return;
+      }
+      for (const g of this.spawnGround(levados.map(([, s]) => ({ id: s.id, qty: s.qty, af: s.af, rf: s.rf, gm: s.gm })), x, y, "", 0)) g.bolsa = true;
+      if (!levados.length) return;
+      this.sendInv(id, p);
+      this.notify(id, "Você foi abatido: os itens da mochila ficaram caídos no chão.");
+    }).catch((e) => console.error("[queda] falhou:", (e as Error).message)).finally(() => { this.quedas--; });
+    anotarGravacao(charId, p.saveChain);
   }
 
   /** dano, movimento ou ação interrompem a canalização na hora (`why` diz o motivo ao jogador) */
@@ -626,7 +713,7 @@ export class ZoneRoom extends Room<ZoneState> {
   /** dano de jogador em jogador: só se AMBOS estão em PvP (quem não está nunca é alvo) */
   private canPvpHit(by: string, o: Player, oid: string): boolean {
     if(this.zone.safe)return this.dueling(by,oid)&&!o.dead&&!o.shield&&this.t>=o.invulnUntil;
-    if (!this.zone.pvp || oid === by || o.dead || !o.pvp || o.shield || this.t < o.invulnUntil || o.gmInvuln || (o.gm && o.gmInvis)) return false; // PvP só na arena (Modo Deus: invisível ou invulnerável não é alvo)
+    if (!this.zonaDePvp() || oid === by || o.dead || !o.pvp || o.shield || this.t < o.invulnUntil || o.gmInvuln || (o.gm && o.gmInvis)) return false; // PvP: arena e zonas de risco (Modo Deus: invisível ou invulnerável não é alvo)
     const a = this.state.players.get(by);
     if (!a || a.dead || !a.pvp) return false;
     return !(a.party && a.party === o.party); // membros do mesmo grupo nunca se ferem
@@ -773,6 +860,127 @@ export class ZoneRoom extends Room<ZoneState> {
     }
   }
 
+  // ------------------------------------------------------------------ coleta
+  private sendColeta(sid: string, ev: ColetaEvent) {
+    this.clients.getById(sid)?.send(Evt.Coleta, ev);
+  }
+
+  private sendEstadoColeta(sid: string) {
+    const ev = this.estadoColeta();
+    this.coletaEnviado.set(sid, JSON.stringify(ev));
+    this.sendColeta(sid, ev);
+  }
+
+  /** Os nós da zona como estão agora (lugar e quais estão sem carga): iguais para todos. Nunca leva tempos. */
+  private estadoColeta(): ColetaEvent {
+    const mapa = this.mapaCidade;
+    if (!mapa?.nosColeta.length) return { s: "estado", nos: [], esgotados: [] };
+    return { s: "estado", nos: posicoesDosNos(mapa, this.zone.spawn, this.zone.id), esgotados: esgotados(this.zone.id, mapa) };
+  }
+
+  /** Manda o estado a quem já o pediu (coleta_sync) e ainda não tem este. */
+  private difundirNos() {
+    if (!this.coletaEnviado.size) return;
+    const ev = this.estadoColeta(), agora = JSON.stringify(ev);
+    this.coletaEnviado.forEach((antes, sid) => {
+      if (antes === agora) return;
+      this.coletaEnviado.set(sid, agora);
+      this.sendColeta(sid, ev);
+    });
+  }
+
+  /** O ponto esgotou: quem ainda o coletava para na hora e todos recebem o novo estado. */
+  private noEsgotou(id: number, nome: string) {
+    this.coletando.forEach((c, sid) => {
+      if (c.no !== id) return;
+      this.pararColeta(sid);
+      this.notify(sid, `${nome}: esgotado.`);
+    });
+    this.difundirNos();
+  }
+
+  /** Uma vez por segundo: carga que voltou ou nó que mudou de lugar vira um novo estado para todos (o cliente não conta tempo). */
+  private atualizarNos() {
+    if (!this.mapaCidade?.nosColeta.length || this.t < this.nosAt) return;
+    this.nosAt = this.t + 1;
+    this.difundirNos();
+  }
+
+  private posicaoDoNo(id: number): { x: number; y: number } | null {
+    if (!this.mapaCidade) return null;
+    const n = posicoesDosNos(this.mapaCidade, this.zone.spawn, this.zone.id).find((q) => q[0] === id);
+    return n ? { x: n[1], y: n[2] } : null;
+  }
+
+  private sendProfissoes(sid: string, p: Player, subiu?: ProfissoesEvent["subiu"]) {
+    this.clients.getById(sid)?.send(Evt.Profissoes, { xp: p.profXp, ...(subiu ? { subiu } : {}) } satisfies ProfissoesEvent);
+  }
+
+  /** XP de uma carga coletada; subir de nível avisa e salva na hora. */
+  private darXpProfissao(sid: string, p: Player, id: ProfissaoId, ganho: number) {
+    const antes = p.profXp[id] ?? 0;
+    const g = ganharXpProfissao(antes, ganho);
+    if (g.xp === antes) return;
+    p.profXp[id] = g.xp;
+    p.profDirty = true;
+    this.sendProfissoes(sid, p, g.subiu ? { id, nivel: g.subiu } : undefined);
+    if (g.subiu) {
+      this.notifyOk(sid, `${PROFISSOES[id].nome}: nível ${g.subiu}, ${tituloProfissao(id, g.subiu)}! Grau ${GRAUS[g.subiu].nome} liberado.`);
+      void this.save(p);
+    }
+  }
+
+  /** Nível, distância, ferramenta e carga: confere e abre a canalização. */
+  private comecarColeta(sid: string, p: Player, noId: number) {
+    const no = this.mapaCidade?.nosColeta.find((n) => n.id === noId);
+    const r = no ? RECURSOS_COLETA[no.recursoId] : undefined;
+    const pos = this.posicaoDoNo(noId);
+    if (!no || !r || !pos) return;
+    if (p.trading || p.marketBusy) return this.notify(sid, "Termine a negociação antes de coletar.");
+    const travado = faltaNivel(p.profXp, r);
+    if (travado) return this.notify(sid, travado);
+    if (dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.notify(sid, "Chegue mais perto do recurso.");
+    const ms = tempoDeColeta(p.inv, r);
+    if (ms === null) {
+      const minimo = Math.max(1, r.tier - 1) as Grau;
+      return this.notify(sid, `Você precisa de uma ferramenta de grau ${GRAUS[minimo].nome} ou melhor: ${ITEMS[ferramentaId(r.ferramentaNecessaria, minimo)].name} (a Ferreira de Brasalume fabrica).`);
+    }
+    if (cargasDe(`${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado.`);
+    if (this.coletando.get(sid)?.no === noId) return;
+    p.tx = p.x; p.ty = p.y;
+    this.coletando.set(sid, { no: noId, x: p.x, y: p.y, inicio: this.t, fim: this.t + ms / 1000 });
+    this.sendColeta(sid, { s: "inicio", id: noId, ms });
+  }
+
+  private pararColeta(sid: string) {
+    if (this.coletando.delete(sid)) this.sendColeta(sid, { s: "fim" });
+  }
+
+  /** Mover, levar dano, atordoar ou negociar interrompe; ao completar, entrega o material, gasta uma carga e recomeça enquanto houver. */
+  private updateColeta(sid: string, p: Player) {
+    const c = this.coletando.get(sid);
+    if (!c) return;
+    if (p.dead || p.traveling || p.stunned || p.trading || p.marketBusy || p.hurtAt > c.inicio || Math.hypot(p.x - c.x, p.y - c.y) > 0.15 || Math.hypot(p.tx - c.x, p.ty - c.y) > 0.15) return this.pararColeta(sid);
+    if (this.t < c.fim) return;
+    const no = this.mapaCidade!.nosColeta.find((n) => n.id === c.no)!;
+    const r = RECURSOS_COLETA[no.recursoId];
+    const chave = `${this.zone.id}:${no.id}`;
+    const pos = this.posicaoDoNo(no.id);
+    if (!pos || dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.pararColeta(sid); // o nó mudou de lugar
+    if (tempoDeColeta(p.inv, r) === null || cargasDe(chave, r) <= 0) return this.pararColeta(sid);
+    const qtd = r.quantidadeMin + Math.floor(Math.random() * (r.quantidadeMax - r.quantidadeMin + 1));
+    const ganhou = qtd - addItem(p.inv, r.itemDropId, qtd);
+    if (ganhou <= 0) { this.notify(sid, "Mochila cheia."); return this.pararColeta(sid); }
+    const sobra = gastarCarga(chave, r, this.mapaCidade!.nosColeta.indexOf(no));
+    this.clients.getById(sid)?.send(Evt.Loot, { id: r.itemDropId, qty: ganhou });
+    p.invDirty = true;
+    this.sendInv(sid, p);
+    this.darXpProfissao(sid, p, r.profissao, r.xpProfissao);
+    this.pararColeta(sid);
+    if (sobra > 0) this.comecarColeta(sid, p, no.id);
+    else for (const sala of liveRooms) if (sala.zone.id === this.zone.id) sala.noEsgotou(no.id, r.nome);
+  }
+
   // ------------------------------------------------------------------ inventário
   private notify(id: string, text: string) {
     this.clients.getById(id)?.send(Evt.Notice, { text });
@@ -880,7 +1088,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const travado = bloqueioGm(st);
     if (travado) return { ok: false, error: travado };
     if (this.t < p.dropAt + 0.3) return { ok: false, error: "Calma! Solte um item por vez." };
-    const item = { id: st.id, qty: st.qty };
+    const item = { id: st.id, qty: st.qty, af: st.af, rf: st.rf, gm: st.gm }; // afixos, refino e gemas vão junto
     dropSlot(p.inv, slot);
     p.dropAt = this.t;
     const x = clamp(p.x + Math.cos(p.face) * 1.3, 0, this.zone.w - 1), y = clamp(p.y + Math.sin(p.face) * 1.3, 0, this.zone.h - 1);
@@ -1088,22 +1296,32 @@ export class ZoneRoom extends Room<ZoneState> {
       const ang = (i / Math.max(1, drops.length)) * Math.PI * 2 + Math.random() * 0.6;
       const rad = drops.length > 1 ? (process.env.AFIXO_TEST === "1" ? 2.8 + Math.random() * 0.4 : 1.2 + Math.random() * 0.4) : 0;
       g.itemId = d.id; g.qty = d.qty; g.af = (d.af ?? []).join(",");
+      g.rf = d.rf ?? 0; g.gm = d.gm ? [...d.gm] : [];
       g.x = clamp(x + Math.cos(ang) * rad, 0, this.zone.w - 1);
       g.y = clamp(y + Math.sin(ang) * rad, 0, this.zone.h - 1);
+      if (!this.canStandInTown(g.x, g.y)) { g.x = x; g.y = y; } // nunca dentro de parede ou árvore
       g.owner = owner; g.party = party; g.lockS = lockS;
       g.unlockAt = this.t + lockS; g.expireAt = this.t + lockS + GROUND_TTL_S;
       this.state.items.set(`g${++this.seq}`, g);
       made.push(g);
     });
-    while (this.state.items.size > GROUND_MAX) { // passou do limite: sai o mais antigo (menor tempo para expirar)
-      let oldest: string | null = null, at = Infinity;
-      this.state.items.forEach((g, gid) => { if (g.expireAt < at) { at = g.expireAt; oldest = gid; } });
-      if (oldest) this.state.items.delete(oldest); else break;
-    }
+    this.apararChao();
     return made;
   }
 
+  /** Passou do limite: sai o mais antigo (menor tempo para expirar). Itens de mochila caída não contam nem saem: só pegos ou pelo tempo. */
+  private apararChao() {
+    for (;;) {
+      let oldest: string | null = null, at = Infinity, n = 0;
+      this.state.items.forEach((g, gid) => { if (g.bolsa) return; n++; if (g.expireAt < at) { at = g.expireAt; oldest = gid; } });
+      if (n <= GROUND_MAX) return;
+      if (!oldest) return;
+      this.state.items.delete(oldest);
+    }
+  }
+
   private tryPickup(id: string, p: Player, gid: string, g: GroundItem, quiet = false) {
+    if (p.marketBusy) return; // mercado ou entrega gravando: a operação reescreve a mochila e o item pego sumiria
     if (isCoinItem(g.itemId)) { // moeda no chão: vai direto para o saldo (não ocupa espaço na mochila)
       const kind = g.itemId === COIN_OBOL.id ? "obols" : "iron";
       const add = addCoins(p.inv, kind, g.qty);
@@ -1114,7 +1332,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (add < g.qty) g.qty -= add; else this.state.items.delete(gid);
       return;
     }
-    const left = addItem(p.inv, g.itemId, g.qty, g.af ? g.af.split(",") : undefined);
+    const left = addItem(p.inv, g.itemId, g.qty, g.af ? g.af.split(",") : undefined, g.rf, g.gm);
     const got = g.qty - left;
     if (got <= 0) {
       if (!quiet || this.t >= p.fullNoticeAt) { this.notify(id, "Mochila cheia."); p.fullNoticeAt = this.t + 4; }
@@ -1124,10 +1342,12 @@ export class ZoneRoom extends Room<ZoneState> {
     p.invDirty = true;
     this.sendInv(id, p);
     if (left > 0) g.qty = left; else this.state.items.delete(gid);
+    if (g.bolsa) void this.save(p); // saque de mochila caída grava na hora
   }
 
   /** a cada tick: pega o que está ao alcance (e liberado para o jogador) e remove o que expirou */
   private updateGround() {
+    if (!this.autoDispose && !this.quedas && ![...this.state.items.values()].some((g) => g.bolsa)) this.autoDispose = true;
     if (this.state.items.size === 0) return;
     const gone: string[] = [];
     this.state.items.forEach((g, gid) => {
@@ -1161,17 +1381,27 @@ export class ZoneRoom extends Room<ZoneState> {
     const charId = typeof options?.charId === "string" ? options.charId : undefined; // o personagem escolhido na tela de seleção
     const character = await this.repo.getCharacter(user.id, charId);
     if (!character) throw new ServerError(403, charId ? "personagem não encontrado nesta conta" : "crie um personagem antes de entrar");
-    const inventory = await this.repo.loadInventory(character.id, character.class);
-    // o personagem só entra na sala da zona em que está (a zona é gravada pelo servidor): ninguém "teletransporta" pedindo outra sala
+        // o personagem só entra na sala da zona em que está (a zona é gravada pelo servidor): ninguém "teletransporta" pedindo outra sala
     if ((character.zone ?? START_ZONE) !== this.zone.id) throw new ServerError(403, "zona errada");
-    // uma sessão por conta (em qualquer zona): derruba a anterior, exceto quem já está saindo por um portal
+    // uma sessão por conta (em qualquer zona): derruba a anterior, exceto quem já está saindo por um portal.
+    // A antiga é congelada e GRAVADA antes de lermos a mochila: senão a nova sessão entraria com itens que a antiga ainda perde (ou já passou adiante).
     const old = active.get(user.id);
     if (old) {
       const op = old.room.state.players.get(old.sid);
-      if (!op?.traveling) old.room.clients.getById(old.sid)?.leave(4001);
+      if (op) {
+        const saindo = op.traveling;
+        op.traveling = true; op.invulnUntil = Infinity;
+        await old.room.save(op);
+        if (!saindo) old.room.clients.getById(old.sid)?.leave(4001);
+      }
     }
+    await gravando.get(character.id);
+    const atual = await this.repo.getCharacter(user.id, character.id);
+    if (!atual || (atual.zone ?? START_ZONE) !== this.zone.id) throw new ServerError(403, "zona errada");
+    const inventory = await this.repo.loadInventory(atual.id, atual.class);
     const quests = await this.repo.loadQuests(character.id);
-    return { user, character, inventory, quests };
+    const profissoes = await this.repo.loadProfissoes(character.id);
+    return { user, character: atual, inventory, quests, profissoes };
   }
 
   onJoin(client: Client, options: { load?: boolean } | undefined, auth: JoinAuth) {
@@ -1203,10 +1433,13 @@ export class ZoneRoom extends Room<ZoneState> {
     pl.cls = auth.character.class;
     pl.level = auth.character.level;
     if (process.env.VARIACAO_TEST_LEVEL && process.env.NODE_ENV !== "production") pl.level = Number(process.env.VARIACAO_TEST_LEVEL); // só nos testes (test/variacoes.mjs): nível para testar o desbloqueio
-    pl.pvp = this.zone.pvp === true; // arena: PvP ligado desde a entrada (o servidor decide; o cliente não liga nem desliga)
+    pl.pvp = this.zone.pvp === true || this.zone.risco === "preta"; // arena e zona preta: PvP ligado desde a entrada (o servidor decide)
     pl.xp = auth.character.xp;
     pl.inv = auth.inventory;
     pl.quests = auth.quests;
+    pl.profXp = auth.profissoes;
+    const xpTeste = Number(process.env.PROF_TEST_XP); // PROF_TEST_XP (só testes): XP inicial de toda profissão ainda sem registro
+    if (xpTeste > 0 && process.env.NODE_ENV !== "production") for (const pr of PROFISSOES_LISTA) pl.profXp[pr.id] ??= xpValido(xpTeste);
     pl.autoPotAt = clampAutoPot(auth.character.auto_pot_at); // a escolha da auto-poção volta com o personagem
     pl.variacoes = JSON.stringify(limparEscolhas(auth.character.variacoes, pl.cls as CharClass, pl.level)); // as variações voltam com o personagem (C2.2)
     pl.talentos = JSON.stringify(limparTalentos(auth.character.talentos, pl.cls as CharClass, pl.level)); // os talentos também (C2.3)
@@ -1224,6 +1457,7 @@ export class ZoneRoom extends Room<ZoneState> {
       i.iron = 50000; i.obols = 2;
       for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
       addItem(i, "pocao_de_vida", 5);
+      if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS.filter((t) => ITEMS[t].tool!.tier === 1)) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta de grau 1
       if (process.env.CRAFT_TEST === "1") for (const m of ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"]) for (let k = 0; k < 2; k++) addItem(i, m, 50); // CRAFT_TEST=1 (só testes): ingredientes para o craft
       pl.invDirty = true;
     }
@@ -1277,6 +1511,8 @@ export class ZoneRoom extends Room<ZoneState> {
     this.tradeInvites.delete(client.sessionId);
     this.buckets.delete(client.sessionId);
     this.chatAt.delete(client.sessionId);
+    this.coletando.delete(client.sessionId);
+    this.coletaEnviado.delete(client.sessionId);
     const uid = this.userIds.get(client.sessionId);
     if (uid && active.get(uid)?.sid === client.sessionId) active.delete(uid);
     this.userIds.delete(client.sessionId);
@@ -1286,7 +1522,9 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.players.delete(client.sessionId);
     if (pl) {
       void registrarEvento(this.repo.db, "saida", { contaId: uid, personagemId: pl.charId, dados: { nivel: pl.level, zona: this.zone.id } });
-      await this.save(pl);
+      const pr = this.save(pl);
+      anotarGravacao(pl.charId, pr);
+      await pr;
     }
   }
 
@@ -1532,13 +1770,15 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private async doSave(p: Player) {
-    if (!p.charId || (!p.dirty && !p.invDirty && !p.vaultDirty && !p.questDirty.size)) return;
+    if (!p.charId || (!p.dirty && !p.invDirty && !p.vaultDirty && !p.questDirty.size && !p.profDirty)) return;
     const progress = p.dirty, inv = p.invDirty, vault = p.vaultDirty && !!p.vault;
     const qIds = [...p.questDirty];
     const qRows = qIds.map((id) => p.quests.get(id)).filter((q): q is QuestRt => !!q); // fotografia copiada agora (antes de qualquer espera)
-    p.dirty = p.invDirty = p.vaultDirty = false;
+    const prof = p.profDirty ? { ...p.profXp } : null;
+    p.dirty = p.invDirty = p.vaultDirty = p.profDirty = false;
     p.questDirty.clear();
     try {
+      if (prof) await this.repo.saveProfissoes(p.charId, prof);
       if (qRows.length) await this.repo.saveQuests(p.charId, qRows);
       if (progress) await this.repo.saveProgress(p.charId, p.level, p.xp);
       if (vault) await this.repo.saveInventoryAndVault(p.charId, p.inv, p.vault!); // bolsa e baú na MESMA transação
@@ -1547,6 +1787,7 @@ export class ZoneRoom extends Room<ZoneState> {
       p.dirty ||= progress; // tenta de novo no próximo ciclo
       p.invDirty ||= inv;
       p.vaultDirty ||= vault;
+      p.profDirty ||= !!prof;
       qIds.forEach((id) => p.questDirty.add(id));
       console.error("[db] falha ao salvar personagem:", (e as Error).message);
     }
@@ -1731,15 +1972,19 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private tick(dt: number) {
     this.t += dt;
+    this.atualizarNos();
     if (this.t >= this.questChegadaAt) { this.questChegadaAt = this.t + QUEST_CHEGADA_CHECK_S; this.checarChegadas(); } // quests "chegar": conferido 2 vezes por segundo, não a cada tick
     this.state.players.forEach((p, id) => {
       this.updatePlayer(id, p, dt);
+      this.updateColeta(id, p);
       this.updatePvp(id, p);
       this.autoPotTick(id, p);
       if (!p.dead && !p.traveling) { // pisou num portal: atravessa (sem apertar nada)
         const portal = this.zone.portals.find((q) => dist(p.x, p.y, q.x, q.y) <= PORTAL_TRIGGER_RADIUS); // só quem encosta na passagem
         if (portal && portal.to === WORLD_GATE) { // portão da cidade: abre o mapa-mundo uma vez por entrada no raio
           if (!p.atGate) { p.atGate = true; p.mapaAt = this.t; p.tx = p.x; p.ty = p.y; this.clients.getById(id)?.send(Evt.WorldMap, {}); } // para o personagem enquanto escolhe
+        } else if (portal && entradaPerigosa(this.zone.id, portal.to)) { // risco maior: para e pede confirmação (uma vez por pisada)
+          if (!p.atGate) { p.atGate = true; this.avisarRisco(id, p, portal.to); }
         } else if (portal) void this.travel(id, p, portal);
         else p.atGate = false;
       }
@@ -1868,7 +2113,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (p.dead) {
       if (p.traveling || this.t < p.deadUntil) return;
       // arena (PvP): renasce lá dentro, no ponto da arena, sem perda; nunca volta à cidade
-      if (!this.zone.safe && !this.zone.pvp && !(process.env.TEST_START_ZONE && process.env.NODE_ENV !== "production")) {
+      if (!this.zone.safe && !this.zone.pvp && (this.zone.risco || !(process.env.TEST_START_ZONE && process.env.NODE_ENV !== "production"))) {
         // morreu numa zona de combate: vai direto à cidade (o checkpoint). O corpo fica onde caiu (não volta ao ponto de nascimento da zona);
         // a tela de load cobre a viagem e quem chega na cidade já nasce inteiro no ponto de nascimento dela.
         void this.travel(id, p, { to: HUB_ZONE }, true);
@@ -1947,7 +2192,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
     if (Math.hypot(p.tx - p.x, p.ty - p.y) < 0.01) return;
     // Na cidade, o próximo ponto pode ser um canto do chafariz (contorno até o destino pedido).
-    const alvo = this.mapaCidade ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
+    const alvo = this.zone.id === HUB_ZONE ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
     const dx = alvo.x - p.x, dy = alvo.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
     const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1)); // Modo Deus: velocidade ajustável (1 = normal)
@@ -2907,8 +3152,9 @@ export class ZoneRoom extends Room<ZoneState> {
     e.face = Math.atan2(dy, dx);
   }
 
-  private damagePlayer(id: string, p: Player, baseDmg: number, by?: string, crit = false, src?: { id: string; e: Enemy }) {
+  private damagePlayer(id: string, p: Player, baseDmg: number, by?: string, crit = false, src?: { id: string; e: Enemy }, refletidoDe?: string) {
     if (this.zone.safe && (!by||!this.dueling(by,id))) return; // cidade segura: NINGUÉM leva dano, venha de onde vier (área, armadilha, projétil)
+    if (p.dead) return; // morto não apanha de novo (a morte, e a queda da mochila, acontecem uma vez só)
     if (p.shield) return; // bolha de chegada: imune a inimigos, chefes e PvP (também durante o load)
     if (p.gmInvuln || (p.gm && p.gmInvis)) return; // Modo Deus: invulnerável, e invisível não é alvo de nada
     if (p.gear.af.dodge > 0 && Math.random() * 100 < p.gear.af.dodge) return; // Passo Fantasma (afixo): esquivou o golpe
@@ -2922,8 +3168,8 @@ export class ZoneRoom extends Room<ZoneState> {
     if (src && p.gear.af.reflect > 0) this.damageEnemy(id, src.id, src.e, Math.max(1, baseDmg * p.gear.af.reflect / 100), true); // afixo Espinhos: devolve parte do golpe
     // Escudo Refletor no PvP: parte do golpe volta ao jogador que atacou (sem "by" na chamada: o reflexo não reflete de novo)
     const attacker = by ? this.state.players.get(by) : undefined;
-    if (by && attacker && by !== id && this.t < p.reflectUntil && p.reflectPct > 0 && !attacker.dead) this.damagePlayer(by, attacker, Math.max(1, baseDmg * p.reflectPct));
-    if (by && attacker && by !== id && p.gear.af.reflect > 0 && !attacker.dead) this.damagePlayer(by, attacker, Math.max(1, baseDmg * p.gear.af.reflect / 100)); // Espinhos no PvP
+    if (by && attacker && by !== id && this.t < p.reflectUntil && p.reflectPct > 0 && !attacker.dead) this.damagePlayer(by, attacker, Math.max(1, baseDmg * p.reflectPct), undefined, false, undefined, id);
+    if (by && attacker && by !== id && p.gear.af.reflect > 0 && !attacker.dead) this.damagePlayer(by, attacker, Math.max(1, baseDmg * p.gear.af.reflect / 100), undefined, false, undefined, id); // Espinhos no PvP
     const dmg = Math.max(1, Math.round((baseDmg * (1 - reduction)) / defenseMult(p.level))); // defesa por nível: quem está mais alto leva menos de cada golpe
     p.hp = Math.max(0, p.hp - dmg);
     this.broadcast(Evt.Hit, { k: "p", id, dmg, crit, x: p.x, y: p.y, by });
@@ -2938,6 +3184,7 @@ export class ZoneRoom extends Room<ZoneState> {
       p.tx = p.x;
       p.ty = p.y;
       this.broadcast(Evt.Died, { k: "p", id });
+      if (this.perdeMochila(id, p, by ?? refletidoDe)) this.derrubarMochila(id, p);
     }
   }
 }

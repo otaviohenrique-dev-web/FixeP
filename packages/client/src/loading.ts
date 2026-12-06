@@ -3,6 +3,8 @@
  * quando a zona nova está pronta. Bloqueia o ponteiro (o cena também ignora o teclado enquanto `visible`).
  * Tudo em CSS (opacity/transform), sem trabalho de JavaScript por quadro.
  */
+import { RISCOS, type Risco } from "@frixep/shared";
+
 /** dicas para o computador (teclado e mouse) */
 const TIPS_PC = [
   "Poções recuperam vida: aperte F para beber a primeira da mochila.",
@@ -63,7 +65,7 @@ const CSS = `
 
 export interface LoadingScreen {
   /** mostra a tela (idempotente): `zone` = nome do destino, `theme` = cor de destaque, `verb` = linha pequena de cima */
-  show(opts: { zone: string; theme?: string; verb?: string }): void;
+  show(opts: { zone: string; theme?: string; risco?: Risco; verb?: string }): void;
   /** 0..1 */
   progress(p: number): void;
   /** some com fade suave; `minMs` evita um piscar quando tudo já estava pronto */
@@ -109,10 +111,11 @@ export function mountLoading(): LoadingScreen {
 
   return {
     get visible() { return on; },
-    show({ zone, theme, verb }) {
-      sub.textContent = verb ?? "Viajando para";
+    show({ zone, theme, risco, verb }) {
+      const r = risco ? RISCOS[risco] : null;
+      sub.textContent = r ? `${verb ?? "Viajando para"} · ${r.simbolo} ${r.nome}` : verb ?? "Viajando para";
       name.textContent = zone;
-      root.style.setProperty("--ac", THEME_ACCENT[theme ?? ""] ?? "#c9a86a");
+      root.style.setProperty("--ac", r?.cor ?? THEME_ACCENT[theme ?? ""] ?? "#c9a86a");
       if (!on) {
         tipIdx = (tipIdx + 1) % TIPS.length;
         tip.textContent = TIPS[tipIdx];

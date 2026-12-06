@@ -19,12 +19,14 @@ export const coinName = (id: string, qty: number) => (id === COIN_OBOL.id ? `${q
 const VALUE_BASE = [4, 12, 45, 170, 650, 2800, 13000, 60000]; // por raridade, na ordem de RARITIES (Lixo ... Ancestral), em tostões
 const VALUE_KIND: Partial<Record<ItemKind, number>> = { weapon: 1.4, offhand: 0.8, helmet: 0.8, armor: 1.2, boots: 0.7, cape: 0.7 };
 export const POTION_VALUE = 10;
+export const TOOL_VALUE: readonly [number, number, number] = [20, 80, 300]; // por grau da ferramenta
 export const MATERIAL_VALUE = 6; // material de craft: vende-se barato (vale mais para o craft do que para o comerciante)
 /** Preço médio de mercado de um item: raridade x tipo x nível exigido. */
 export function itemValue(def: ItemDef | string | undefined): number {
   const d = typeof def === "string" ? ITEMS[def] : def;
   if (!d) return 0;
   if (d.kind === "potion") return POTION_VALUE;
+  if (d.tool) return TOOL_VALUE[d.tool.tier - 1];
   if (d.kind === "material") return MATERIAL_VALUE;
   return Math.max(1, Math.round(VALUE_BASE[rarityIndex(d.rarity)] * (VALUE_KIND[d.kind] ?? 1) * (1 + d.minLevel * 0.015)));
 }

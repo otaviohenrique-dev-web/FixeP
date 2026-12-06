@@ -1,6 +1,6 @@
 import { extrasDoBanco, extrasParaBanco, type ExtrasBanco } from "./extras.js";
 import { randomUUID } from "node:crypto";
-import { START_ZONE, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, type CharClass, type EquipSlot } from "@frixep/shared";
+import { START_ZONE, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, type CharClass, type EquipSlot } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
 import { emptyVault, type Vault } from "../game/vault.js";
 import type { QuestMap, QuestRt } from "../game/quests.js";
@@ -331,6 +331,14 @@ export class Repo {
     await this.db.tx(async ({ query: q }) => { await this.writeInventoryTx(q, charId, ir); await this.writeVault(q, charId, vr); });
   }
 
+  /** Queda da mochila (morte no PvP): mochila sem os itens E volta à cidade na mesma transação. */
+  async saveQueda(charId: string, rows: InvRows, zona: number): Promise<void> {
+    await this.db.tx(async ({ query: q }) => {
+      await this.writeInventoryTx(q, charId, rows);
+      await q("update characters set zone = $2, updated_at = now() where id = $1", [charId, zona]);
+    });
+  }
+
   /** Troca o inventário (e o saldo) salvo pelo estado atual, numa transação. A fotografia é copiada ANTES de qualquer espera. */
   async saveInventory(charId: string, inv: Inventory): Promise<void> {
     const rows = this.inventoryRows(inv);
@@ -347,6 +355,27 @@ export class Repo {
   /** Marca a dica como vista (repetir não faz nada). */
   async marcarDica(charId: string, dicaId: string): Promise<void> {
     await this.db.query("insert into dicas_vistas (personagem_id, dica_id) values ($1, $2) on conflict (personagem_id, dica_id) do nothing", [charId, dicaId]);
+  }
+
+  // ---- profissões de coleta
+  /** XP de cada profissão do personagem (profissão que saiu do jogo é ignorada). */
+  async loadProfissoes(charId: string): Promise<XpProfissoes> {
+    const { rows } = await this.db.query<{ profissao: string; xp: number }>("select profissao, xp from profissao_xp where personagem_id = $1", [charId]);
+    const out: XpProfissoes = {};
+    for (const r of rows) if (ehProfissao(r.profissao)) out[r.profissao] = xpValido(r.xp);
+    return out;
+  }
+
+  /** Grava o XP das profissões. XP só cresce: um salvamento atrasado nunca desfaz um mais novo. */
+  async saveProfissoes(charId: string, xp: XpProfissoes): Promise<void> {
+    const list = Object.entries(xp);
+    if (!list.length) return;
+    const ph = list.map((_, i) => `($1, $${i * 2 + 2}, $${i * 2 + 3}, now())`).join(",");
+    await this.db.query(
+      `insert into profissao_xp (personagem_id, profissao, xp, atualizado_em) values ${ph}
+       on conflict (personagem_id, profissao) do update set xp = greatest(profissao_xp.xp, excluded.xp), atualizado_em = now()`,
+      [charId, ...list.flat()],
+    );
   }
 
   // ---- quests (C1.1)

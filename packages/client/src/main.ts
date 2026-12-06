@@ -10,8 +10,9 @@ import { isTypingTarget } from "./keys";
 import Phaser from "phaser";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
+  RISCOS, type RiscoEvent,
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
-  type CharClass, type SkillFx, type ChestEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
+  type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
   type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent,
 } from "@frixep/shared";
@@ -34,6 +35,9 @@ import { mountJoystick } from "./touch";
 import { setMobileUi } from "./mobile";
 import { drawPlate, type PlateKind } from "./plate";
 import { GateLayer, gateAxis } from "./gate";
+import { createWildMap, loadWildMap } from "./wildmap";
+import { mountAvisoRisco } from "./risco";
+import { createGathering } from "./gathering";
 import { drawShieldBubble } from "./shield";
 import { mountLowHp, LOW_HP_RATIO, type LowHp } from "./lowhp";
 import { mountChat, type ChatUi } from "./chat";
@@ -42,6 +46,7 @@ import { GroundLayer } from "./ground";
 import { NpcLayer } from "./npcs";
 import { mountEconomy, type EconomyUi } from "./economy";
 import { mountDiario, type DiarioUi } from "./diario";
+import { mountProfissoes, type ProfissoesUi } from "./profissoes";
 import { montarEntradaPainel } from "./painel/entrada";
 import { mountVariacoes, type VariacoesUi } from "./variacoes";
 import { mountTalentos, type TalentosUi } from "./talentos";
@@ -94,6 +99,8 @@ const THEMES: Record<ZoneTheme, { bg: string; a: number; b: number; line: number
   crypt: { bg: "#07050b", a: 0x221b2c, b: 0x2a2236, line: 0x3a2f4a, fleck: 0x54446e, border: 0x6a4a9a, portal: 0xb07aff },
   town: { bg: "#1d1620", a: 0x8a7f6a, b: 0x93886f, line: 0x6f6453, fleck: 0xb4a98f, border: 0x8a6a45, portal: 0xffc873 },
 };
+/** véu do portão na cor do destino: zonas de risco usam a cor do risco */
+const corDoPortal = (z: (typeof ZONES)[number]) => (z.risco ? parseInt(RISCOS[z.risco].cor.slice(1), 16) : THEMES[z.theme].portal);
 const tileHash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
 /** densidade de pixels do canvas: nítido em telas retina, mas limitado (3) para não pesar em celular fraco */
 const COARSE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
@@ -163,6 +170,9 @@ class WorldScene extends Phaser.Scene {
   private tutorial!: TutorialUi; // bandeira do tutorial (C1.4)
   private rastreador!: RastreadorUi; // missões à esquerda: passo do tutorial e missões aceitas
   private dicas!: Dicas; // balão de dicas contextuais, uma vez por personagem (C1.6)
+  private avisoRisco!: ReturnType<typeof mountAvisoRisco>;
+  private wild: ReturnType<typeof createWildMap> | null = null; // chão em blocos das zonas .tmj
+  private gathering: ReturnType<typeof createGathering> | null = null; // nós de coleta da zona
   private gates: GateLayer | null = null; // portões da zona (estruturas de pedra no lugar dos antigos anéis)
   private lowHp!: LowHp; // moldura vermelha de vida baixa
   private shieldEnd = 0; // fim da bolha de chegada (relógio do navegador); 0 = sem contagem (carregando ou sem bolha)
@@ -177,6 +187,7 @@ class WorldScene extends Phaser.Scene {
   private pendingVault = false; // clicou no baú longe: abre quando chegar perto
   private econ!: EconomyUi;
   private diario!: DiarioUi;
+  private profissoes!: ProfissoesUi;
   private variacoes!: VariacoesUi;
   private talentos!: TalentosUi;
   private builds!: BuildsUi;
@@ -225,7 +236,7 @@ class WorldScene extends Phaser.Scene {
     this.busy = true;
     this.travelT0 = performance.now();
     this.loader.progress(0.05);
-    this.loader.show({ zone: z.name, theme: z.theme, verb });
+    this.loader.show({ zone: z.name, theme: z.theme, risco: z.risco, verb });
   }
 
   /** travessia aprovada pelo servidor: sai da sala antiga e entra na da nova zona em paralelo ao fade (mesmo token, sem recarregar) */
@@ -265,7 +276,7 @@ class WorldScene extends Phaser.Scene {
     this.busy = true;
     const zone = ZONES[zoneId] ?? ZONES[START_ZONE];
     this.zoneId = zone.id;
-    this.loader.show({ zone: zone.name, theme: zone.theme, verb: why === "boot" ? "Entrando em" : why === "reconnect" ? "Reconectando em" : "Viajando para" });
+    this.loader.show({ zone: zone.name, theme: zone.theme, risco: zone.risco, verb: why === "boot" ? "Entrando em" : why === "reconnect" ? "Reconectando em" : "Viajando para" });
     const T = timeline(`${why} → ${zone.name}`);
     if (why === "travel" && this.travelT0) T.t0 = this.travelT0; // na viagem o cronômetro já começou no portal
     const token = (this.sys.settings.data as { token: string }).token;
@@ -323,7 +334,7 @@ class WorldScene extends Phaser.Scene {
     this.hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1, poder: -1 };
     await new Promise<void>((r) => { requestAnimationFrame(() => r()); setTimeout(r, 120); }); // 1 quadro já desenhado com a câmera no lugar (o timeout cobre aba em segundo plano)
     this.cameras.main.setLerp(0.1, 0.1); // a partir daqui o seguimento volta a ser suave
-    this.zoneBanner(zone.name);
+    this.zoneBanner(zone);
     this.busy = false;
     this.leaving = false;
     await this.loader.hide(why === "boot" ? 250 : 450);
@@ -352,6 +363,9 @@ class WorldScene extends Phaser.Scene {
     this.sprites.clear(); this.labels.clear(); this.levelTags.clear(); this.bubbles.clear(); this.prevSt.clear(); this.pvpTag.clear();
     this.projs.clear(); this.traps.clear(); this.floatFree.clear(); this.floatUsed = 0;
     this.town = null;
+    this.wild = null;
+    this.avisoRisco?.close();
+    this.gathering = null;
     this.gates = null;
     this.shieldEnd = 0;
     this.worldMap?.close();
@@ -371,6 +385,7 @@ class WorldScene extends Phaser.Scene {
     this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, onBreak: (slot) => this.econ.confirmBreak(slot) });
     this.econ = mountEconomy({ send: (t, p) => this.room?.send(t, p), getClass: () => this.cls, getZone: () => this.zoneId, getLevel: () => this.me()?.level ?? 1, toast: (t, c) => this.inv.toast(t, c), onNpc: (n) => this.npcs.talk(n.id) });
     this.diario = mountDiario(); // rastreador e diário de quests (C1.3); depois do econ, que injeta o CSS de quests
+    this.profissoes = mountProfissoes(() => sfx.levelUp());
     this.variacoes = mountVariacoes({ // variações de habilidade (C2.2): a escolha é do servidor; o painel só mostra e pede
       cls: this.cls,
       estado: () => { const me = this.me(); return me ? { variacoes: String(me.variacoes ?? "{}"), level: Number(me.level) || 1 } : null; },
@@ -395,6 +410,7 @@ class WorldScene extends Phaser.Scene {
       renomear: (slot, nome) => this.room?.send(Msg.LoadoutNome, { slot, nome }),
     });
     this.montarJogo();
+    this.avisoRisco = mountAvisoRisco((to) => { this.room?.send(Msg.Travel, { to, risco: true }); });
     this.worldMap = mountWorldMap((to) => { this.room.send(Msg.Travel, { to }); }); // o load só aparece quando o servidor aprova (Evt.Travel)
     this.vault = mountVault({ send: (t, p) => this.room?.send(t, p) });
     const chat = mountChat({
@@ -443,6 +459,11 @@ class WorldScene extends Phaser.Scene {
       }
       this.pendingNpc = null;
       this.pendingVault = false;
+      const no = this.gathering?.click(ptr.worldX, ptr.worldY, this.me()); // clicar num recurso: coleta, ou anda até ele
+      if (no) {
+        if (no !== "perto") { this.room.send(Msg.MoveTo, no); this.moveMarker(no.x, no.y); }
+        return;
+      }
       const other = this.playerAt(ptr.worldX, ptr.worldY); // clicar em outro jogador só o seleciona (círculo verde + opções ao lado do seu retrato)
       if (other) {
         const p = other.p;
@@ -581,6 +602,7 @@ class WorldScene extends Phaser.Scene {
     room.onMessage("duel",(m)=>duelEvent(m,(type,payload)=>room.send(type,payload)));
     room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) this.worldMap.open(); });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
+    room.onMessage(Evt.Risco, (m: RiscoEvent) => { if (!this.busy && !this.entering) this.avisoRisco.open(m.zone); });
     room.onMessage(Evt.ActDenied, (m: { a: ActionId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
     room.onMessage(Evt.TravelDenied, () => { // recusado (em combate): não houve load; só o aviso discreto do servidor
       if (this.entering) return;
@@ -642,6 +664,10 @@ class WorldScene extends Phaser.Scene {
       sfx.pickup();
       if (rarityIndex(d.rarity) >= rarityIndex("rare")) revealItem(d); // raro ou melhor: animação no centro da tela, proporcional à raridade
     });
+    room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
+    room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => this.profissoes.onEvent(m));
+    room.send(Msg.ProfSync, {});
+    this.gathering?.sync();
     room.onMessage(Evt.Chest, (m: ChestEvent) => this.onChest(m));
     room.onMessage(Evt.Pvp, (m: PvpEvent) => {
       const say: Record<string, [string, string]> = {
@@ -683,11 +709,17 @@ class WorldScene extends Phaser.Scene {
       const tmj = await this.drawTmjGround();
       this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj, this.tmjFloorTiles ?? undefined);
     }
-    else this.drawGround(zone, th);
+    else if (zone.map) {
+      await loadTownAssets(this);
+      const wildMap = await loadWildMap(zone.map);
+      this.wild = createWildMap(this, wildMap, toScreen, zone.risco);
+      this.gathering = createGathering(this, wildMap.nos, toScreen, (t, m) => this.room?.send(t, m), (id) => this.profissoes.nivel(id));
+      this.wild.update(this.cameras.main);
+    } else this.drawGround(zone, th);
     this.gates = null;
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
     // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
-    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: ZONES[p.to].name, axis: gateAxis(zone, p), stone: zone.theme, glow: THEMES[ZONES[p.to].theme].portal })));
+    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: ZONES[p.to].name, axis: gateAxis(zone, p), stone: zone.theme, glow: corDoPortal(ZONES[p.to]) })));
   }
 
   /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
@@ -780,10 +812,17 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** nome da zona ao entrar (some sozinho) */
-  private zoneBanner(name: string) {
+  private zoneBanner(zone: (typeof ZONES)[number]) {
     const d = document.createElement("div");
-    d.textContent = name;
+    d.textContent = zone.name;
     d.style.cssText = "position:fixed;top:18%;left:0;right:0;text-align:center;z-index:50;pointer-events:none;color:#f1e6c4;font:600 34px Cinzel,Georgia,serif;letter-spacing:.14em;text-shadow:0 2px 10px #000,0 0 24px #000";
+    const r = zone.risco ? RISCOS[zone.risco] : null;
+    if (r) {
+      const faixa = document.createElement("div");
+      faixa.textContent = `${r.simbolo} ${r.nome} · ${r.resumo}`;
+      faixa.style.cssText = `margin-top:6px;padding:0 12px;font-size:15px;letter-spacing:.08em;color:${r.cor}`;
+      d.append(faixa);
+    }
     document.body.appendChild(d);
     d.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 3200 }).finished.then(() => d.remove(), () => d.remove());
   }
@@ -946,6 +985,7 @@ class WorldScene extends Phaser.Scene {
     if (time - this.joyAt < 100) return;
     this.joyAt = time;
     this.joyMoving = true;
+    this.gathering?.cancelPending();
     const g = toGrid(v.x, v.y);
     const n = Math.hypot(g.x, g.y) || 1;
     this.room.send(Msg.MoveTo, { x: me.x + (g.x / n) * 4, y: me.y + (g.y / n) * 4 });
@@ -1784,6 +1824,7 @@ class WorldScene extends Phaser.Scene {
     const itens: AtalhoJogo[] = [
       { label: "Medidor", tecla: "M", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
       { label: "Diário", tecla: "J", icone: ICONES_JOGO.diario, run: () => this.diario.toggle(), aberto: () => this.diario.isOpen() },
+      { label: "Profissões", tecla: "P", icone: ICONES_JOGO.oficio, run: () => this.profissoes.toggle(), aberto: () => this.profissoes.isOpen() },
       { label: "Mochila", tecla: "I", icone: ICONES_JOGO.mochila, run: () => this.inv.toggle(), aberto: () => this.inv.isOpen() },
       {
         label: "Talentos", tecla: "T", icone: ICONES_JOGO.talento, run: () => this.talentos.toggle(), aberto: () => this.talentos.isOpen(),
@@ -1878,6 +1919,8 @@ class WorldScene extends Phaser.Scene {
     this.checkLock();
     this.updateChase(time);
     timed("marcas", () => this.drawMarks(time));
+    this.wild?.update(this.cameras.main);
+    this.gathering?.update(this.time.now, this.me());
     timed("portais", () => this.gates?.update(time));
     const frozen = time < this.hitstopUntil; // hitstop: congela a interpolação por instantes
     this.bars.clear();
@@ -2053,7 +2096,7 @@ checkGpu(); // avisa se o navegador está desenhando por software (sem a placa d
 const token = await ensureLogin();
 const character = await ensureCharacter(token); // sem personagem, mostra a criação antes de entrar no jogo
 const loader = mountLoading();
-loader.show({ zone: ZONES[character.zone ?? START_ZONE]?.name ?? "Brasalume", theme: ZONES[character.zone ?? START_ZONE]?.theme, verb: "Entrando em" });
+loader.show({ zone: ZONES[character.zone ?? START_ZONE]?.name ?? "Brasalume", theme: ZONES[character.zone ?? START_ZONE]?.theme, risco: ZONES[character.zone ?? START_ZONE]?.risco, verb: "Entrando em" });
 // clique com o botão direito dentro do jogo não abre o menu do navegador (Salvar imagem, Inspecionar...)
 document.getElementById("game")?.addEventListener("contextmenu", (e) => e.preventDefault());
 new Phaser.Game({

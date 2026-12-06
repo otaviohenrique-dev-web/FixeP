@@ -98,6 +98,8 @@ const acc = await conta();
 let P = await entrar(acc, "zone4");
 check("ao entrar na cidade, sem quests", P.ev.quests.quests.length === 0);
 await P.walk(GARRICK.x, GARRICK.y);
+// walk volta a 0,6 do destino, e dali (vindo do nascimento) o Garrick ainda está além do alcance: espera chegar de fato
+await until(() => Math.hypot(P.me().x - GARRICK.x, P.me().y - GARRICK.y) < 0.1);
 P.r.send("quest_aceitar", { id: QID });
 check("aceita a quest perto do Garrick (ativa, sem progresso)", await until(() => P.estado() === "ativa") && P.quest().progresso[0] === 0, JSON.stringify(P.quest()));
 
