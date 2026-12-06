@@ -18,7 +18,7 @@ async function spawn(cls) {
   const name = "Re" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { hits: [] };
   // golpes na ordem em que chegam (uma única conexão mantém a ordem): a provocação se mede pela sequência, não pelo relógio
@@ -39,7 +39,7 @@ const arrive = (P, x, y, ms = 6000) => { P.go(x, y); return until(() => Math.hyp
 console.log("\n== 1. Clérigo: acúmulos da Cura Focada (até 3) ==");
 {
   const W = await spawn("warrior"), C = await spawn("cleric");
-  await Promise.all([arrive(W, 22, 20.5), arrive(C, 19, 20.5)]); // o aliado fica a 3 tiles: a mira no aliado escolhe ele, não o Clérigo
+  await Promise.all([arrive(W, 130, 224.5), arrive(C, 127, 224.5)]); // o aliado fica a 3 tiles: a mira no aliado escolhe ele, não o Clérigo
   C.q(1);
   check("troca para Cura Focada fora de combate", await until(() => C.me().qMode === 1, 3000));
   const ally = () => C.room.state.players.get(W.id);
@@ -63,7 +63,7 @@ console.log("\n== 2. Guerreiro: provocar (E) ==");
   const G = await spawn("warrior"), B = await spawn("warrior");
   // o esqueleto e1 (30,16): B (outro guerreiro) está MAIS perto que G (2 tiles contra 6); sem provocar, o esqueleto bateria em B.
   // G fica do outro lado, longe de B, para o golpe do esqueleto contra G não atingir B de raspão.
-  await Promise.all([arrive(B, 28, 16), arrive(G, 30, 22)]);
+  await Promise.all([arrive(B, 136, 220), arrive(G, 138, 226)]);
   // a provocação só puxa inimigos dentro de 7 tiles do Guerreiro (tauntRadius); se ele não chegou perto, o teste não mede nada
   const e1 = G.room.state.enemies.get("e1");
   const dG = e1 ? Math.hypot(G.me().x - e1.x, G.me().y - e1.y) : Infinity;
@@ -90,9 +90,9 @@ console.log("\n== 2. Guerreiro: provocar (E) ==");
 console.log("\n== 3. Mago: lentidão da Bola de Fogo ==");
 {
   const M = await spawn("mage");
-  await arrive(M, 24, 16); // e1 (30,16) a 6 tiles: dentro do alcance da Bola (10)
+  await arrive(M, 132, 220); // e1 (138,220) a 6 tiles: dentro do alcance da Bola (10)
   const e = M.room.state.enemies.get("e1");
-  M.act("skill1", 30, 16);
+  M.act("skill1", 138, 220);
   check("a Bola de Fogo deixa o inimigo lento (flag slowed na tela)", await until(() => e.slowed === true, 3000, 50));
   check("a Bola de Fogo não acende queimadura (a classe não tem mais queimadura)", e.burning !== true);
   check("o lento acaba depois de 3 s", await until(() => e.slowed === false, 8000, 100));

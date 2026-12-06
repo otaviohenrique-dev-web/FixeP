@@ -11,7 +11,7 @@ export * from "./profissoes";
 export * from "./tmj-loader";
 export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
-// MAP_W/MAP_H/SPAWN são os da zona 1; cada zona tem os seus em ZONES (zones.ts).
+// MAP_W/MAP_H/SPAWN são os padrões antigos; cada zona tem os seus em ZONES (zones.ts).
 export const MAP_W = 40;
 export const MAP_H = 40;
 export const TICK_RATE = 20; // Hz
@@ -587,8 +587,6 @@ ENEMY_KINDS.crypt_lord = { ...base, name: "Soberano das Catacumbas", hpMul: 18, 
   scale: 1.8, boss: { xpMul: 2, slamEveryS: 8, slamRadius: 4, slamMul: 1.5, ...bossBase } }; // xpMul: o dev mudou a regra (antes 10)
 export const enemyKind = (k: string): EnemyKindDef => ENEMY_KINDS[k as EnemyKind] ?? ENEMY_KINDS.skeleton;
 
-/** Spawns da zona 1 (compatibilidade): os de cada zona ficam em ZONES. */
-export const ENEMY_SPAWNS = ZONES[1].enemies;
 
 /** Vida, dano e XP do inimigo por nível (o nível 1 é o Esqueleto base). Vida cresce 25% por nível (antes 40%). */
 export const enemyHp = (level: number, kind: string = "skeleton") => Math.round(SKELETON.maxHp * enemyKind(kind).hpMul * (1 + ENEMY_HP_PER_LEVEL * (level - 1)));

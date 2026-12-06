@@ -6,6 +6,8 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// sair da sala logo depois da travessia: o servidor pode já ter fechado a conexão e o leave() nunca resolveria
+const sairDaSala = (r, ...a) => Promise.race([r.leave(...a), new Promise((ok) => setTimeout(ok, 2000))]);
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push(ok);
@@ -30,11 +32,10 @@ async function travelFromCity(token, to) {
   let gate = false, travel = null;
   r.onMessage("world_map", () => (gate = true));
   r.onMessage("travel", (m) => (travel = m));
-  r.send("move_to", { x: 24, y: 0 });
-  await until(() => gate, 14000);
-  r.send("travel", { to });
-  await until(() => travel, 5000);
-  await r.leave(true);
+  const portal = to === 5 ? { x: 6, y: 58 } : { x: 24, y: 0 }; // portais de Brasalume: arena (zona 5) e Orla (zona 6)
+  // recém-chegado à cidade: a viagem é recusada até passar a espera (TRAVEL_COOLDOWN_S); insiste a cada segundo pisando de novo no portal
+  for (let i = 0; i < 20 && !travel; i++) { r.send("move_to", portal); await until(() => travel, 1000); }
+  await sairDaSala(r, true);
   await sleep(300);
 }
 
@@ -104,14 +105,14 @@ const D = await newChar("warrior");
 const E = await newChar("warrior");
 await travelFromCity(D.token, 1);
 await travelFromCity(E.token, 1);
-const DP = await join(D.token, "zone");
-const EP = await join(E.token, "zone");
+const DP = await join(D.token, "zone6");
+const EP = await join(E.token, "zone6");
 await until(() => DP.me() && EP.me(), 5000);
 const eHp0 = EP.me().hp;
 DP.hit(EP.me()); await sleep(900);
 check("na zona 1 (Cinzas) um jogador não fere o outro", EP.me().hp === eHp0, `hp ${eHp0} -> ${EP.me().hp}`);
 check("o PvP da zona 1 não liga (nem pelo pedido antigo)", (DP.r.send("pvp", { on: true }), await sleep(400), DP.me().pvp === false));
-check("o servidor avisa que o PvP só existe na arena", DP.ev.notice.some((t) => /arena/i.test(t)));
+check("o servidor avisa que o PvP só existe na arena", DP.ev.notice.some((t) => /arena|pacífica/i.test(t)));
 
 for (const x of [A, B, C]) x.P.r.leave(true);
 DP.r.leave(true); EP.r.leave(true);

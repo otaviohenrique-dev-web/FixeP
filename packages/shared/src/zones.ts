@@ -7,8 +7,6 @@ import type { MaterialId, Rarity } from "./items";
 export type EnemyKind = "skeleton" | "wolf" | "wraith" | "bone_king" | "frost_alpha" | "crypt_lord";
 export type ZoneTheme = "ash" | "frost" | "crypt" | "town";
 
-/** Destino especial de um portal: o PORTÃO da cidade. Pisar nele abre o mapa-mundo (o jogador escolhe a zona de combate); não leva a uma zona fixa. */
-export const WORLD_GATE = 0; // LEGADO: nenhum portal usa mais (o menu do portão saiu); fica só para o modo de teste TRAVEL_LIVRE_TEST
 export interface PortalDef { x: number; y: number; r: number; to: number }
 /** Ponto de caça (estilo MU): `count` inimigos espalhados num círculo de raio `spread` em volta de (x, y). Sem `count` é um inimigo só, exatamente em (x, y).
  *  `levelMax` faz o nível subir ao longo do grupo, de `level` até `levelMax`. A ordem da lista define os ids (e1, e2...): pontos novos vão sempre no FIM. */
@@ -84,91 +82,12 @@ export const PORTAL_TRIGGER_RADIUS = 0.6;
 export const HUB_ZONE = 4;
 
 export const ZONES: Record<number, ZoneDef> = {
-  1: {
-    id: 1, name: "Cinzas", theme: "ash", w: 40, h: 40,
-    // Os dois portões ficam na muralha oeste, no canto sudoeste, e quem chega aparece ARRIVAL_GATE_DIST tiles à frente deles, numa clareira sem inimigos (raio ARRIVAL_SAFE_RADIUS).
-    spawn: { x: 12, y: 31 },
-    arrive: { 2: { x: 7, y: 35 }, 4: { x: 7, y: 28 } },
-    portals: [{ x: 4, y: 35, r: PORTAL_RADIUS, to: 2 }, { x: 4, y: 28, r: PORTAL_RADIUS, to: 4 }],
-    enemies: [
-      // todos a mais de ARRIVAL_SAFE_RADIUS (14) tiles do spawn e dos pontos de chegada (aggro de 7 a 11): o jogador nasce em segurança (teste: zones.mjs).
-      // Quanto mais longe do início, mais forte (e mais XP): o nível de cada ponto fica aqui.
-      { kind: "skeleton", x: 30, y: 16, level: 1 },
-      { kind: "skeleton", x: 31, y: 24, level: 1 },
-      { kind: "skeleton", x: 26, y: 30, level: 1 },
-      { kind: "skeleton", x: 37, y: 5, level: 2 }, // (era 26,36: colado em (26,30) e (31,24) puxava 3 de uma vez no primeiro abate do tutorial; agora fica longe do bando)
-      { kind: "skeleton", x: 11, y: 12, level: 3 },
-      // pontos de caça (grupos): quanto mais fundo no mapa (para leste), mais nível. Fora do raio seguro dos pontos de chegada, contando o spread.
-      { kind: "skeleton", x: 5, y: 4, level: 2, levelMax: 3, count: 5, spread: 2.5 },
-      { kind: "skeleton", x: 33, y: 35, level: 3, levelMax: 4, count: 5, spread: 3 },
-      { kind: "skeleton", x: 22, y: 6, level: 4, levelMax: 5, count: 6, spread: 4 },
-    ],
-    lootMult: 1,
-    // o dev mudou a regra: verde (incomum) domina e sai com frequência; raro é ocasional; nada épico+ (ver EPIC_PLUS_MIN_BOSS_LEVEL)
-    drops: { gear: 0.12, potion: 0.08, weights: { junk: 25, common: 30, uncommon: 70 }, material: 0.25, materials: { mat_ferro_bruto: 70, mat_couro_curtido: 20, mat_essencia_arcana: 10 } },
-    boss: { kind: "bone_king", name: "Rei Ossudo", x: 33, y: 7, level: 6, respawnS: 300, chest: { count: 2, min: "rare", weights: { uncommon: 40, rare: 60 } } },
-  },
-  2: {
-    id: 2, name: "Floresta Gélida", theme: "frost", w: 44, h: 44,
-    spawn: { x: 8, y: 8 },
-    arrive: { 1: { x: 6.2, y: 6.2 }, 3: { x: 37.9, y: 37.9 }, 4: { x: 7, y: 14 } },
-    portals: [
-      { x: 4, y: 4, r: PORTAL_RADIUS, to: 1 },
-      { x: 4, y: 14, r: PORTAL_RADIUS, to: 4 },
-      { x: 40, y: 40, r: PORTAL_RADIUS, to: 3 },
-    ],
-    enemies: [
-      { kind: "wolf", x: 24, y: 8, level: 6 },
-      { kind: "wolf", x: 14, y: 31, level: 6 },
-      { kind: "skeleton", x: 28, y: 14, level: 6 },
-      { kind: "skeleton", x: 22, y: 26, level: 7 },
-      { kind: "wolf", x: 30, y: 22, level: 8 },
-      { kind: "skeleton", x: 14, y: 34, level: 8 },
-      { kind: "wolf", x: 22, y: 38, level: 9 },
-      { kind: "wolf", x: 41, y: 22, level: 10 },
-      { kind: "wolf", x: 28, y: 19, level: 6, levelMax: 7, count: 5, spread: 3.5 },
-      { kind: "skeleton", x: 34, y: 17, level: 8, levelMax: 9, count: 5, spread: 3 },
-      { kind: "wolf", x: 10, y: 38, level: 8, levelMax: 9, count: 6, spread: 4 },
-      { kind: "wolf", x: 22, y: 27, level: 9, levelMax: 10, count: 5, spread: 3 },
-      { kind: "wolf", x: 30, y: 4, level: 10, levelMax: 11, count: 4, spread: 3 },
-    ],
-    lootMult: 1.6,
-    // o dev mudou a regra: verde domina; raro ocasional; sem épico (o baú de chefe também para no raro)
-    drops: { gear: 0.14, potion: 0.1, weights: { junk: 20, common: 20, uncommon: 80 }, material: 0.25, materials: { mat_couro_curtido: 60, mat_ferro_bruto: 25, mat_essencia_arcana: 15 } },
-    boss: { kind: "frost_alpha", name: "Lobo Alfa", x: 37, y: 10, level: 11, respawnS: 420, chest: { count: 3, min: "rare", weights: { uncommon: 30, rare: 70 } } },
-  },
-  3: {
-    id: 3, name: "Catacumbas", theme: "crypt", w: 44, h: 44,
-    spawn: { x: 8, y: 8 },
-    arrive: { 2: { x: 6.2, y: 6.2 }, 4: { x: 7, y: 14 } },
-    portals: [{ x: 4, y: 4, r: PORTAL_RADIUS, to: 2 }, { x: 4, y: 14, r: PORTAL_RADIUS, to: 4 }],
-    enemies: [
-      { kind: "skeleton", x: 24, y: 12, level: 12 },
-      { kind: "wraith", x: 16, y: 30, level: 13 },
-      { kind: "skeleton", x: 28, y: 18, level: 13 },
-      { kind: "wraith", x: 26, y: 28, level: 15 },
-      { kind: "skeleton", x: 20, y: 34, level: 15 },
-      { kind: "wraith", x: 34, y: 14, level: 16 },
-      { kind: "wraith", x: 36, y: 32, level: 18 },
-      { kind: "wraith", x: 22, y: 38, level: 20 },
-      { kind: "wraith", x: 28, y: 23, level: 13, levelMax: 14, count: 4, spread: 3 },
-      { kind: "skeleton", x: 10, y: 33, level: 12, levelMax: 13, count: 6, spread: 3.5 },
-      { kind: "wraith", x: 36, y: 22, level: 16, levelMax: 17, count: 4, spread: 3 },
-      { kind: "skeleton", x: 28, y: 5, level: 12, levelMax: 14, count: 5, spread: 3.5 },
-      { kind: "wraith", x: 10, y: 40, level: 17, levelMax: 19, count: 5, spread: 4 },
-      { kind: "skeleton", x: 40, y: 38, level: 18, levelMax: 19, count: 5, spread: 3 },
-    ],
-    lootMult: 2.4,
-    // o dev mudou a regra: verde domina; raro ocasional; sem épico nem acima (o baú do Soberano para no raro até o nível 45 de chefe)
-    drops: { gear: 0.16, potion: 0.12, weights: { junk: 15, common: 20, uncommon: 80 }, material: 0.25, materials: { mat_essencia_arcana: 60, mat_ferro_bruto: 20, mat_couro_curtido: 20 } },
-    boss: { kind: "crypt_lord", name: "Soberano das Catacumbas", x: 36, y: 8, level: 21, respawnS: 600, chest: { count: 3, min: "rare", weights: { uncommon: 25, rare: 75 } } },
-  },
   4: {
     id: 4, name: "Cidade de Brasalume", theme: "town", w: 120, h: 120,
     spawn: { x: 24, y: 30 },
-    // a cidade tem o portão norte (leva direto à Orla de Cinzas) e o portal provisório da Arena. As zonas 1 a 3 não têm mais entrada pelo jogo normal (voltam na etapa 2).
+    // a cidade tem o portão norte (leva direto à Orla de Cinzas) e o portal provisório da Arena.
     // chegando de qualquer zona de combate o jogador aparece logo dentro do portão (fora do raio dele)
-    arrive: { 1: { x: 24, y: 3 }, 2: { x: 24, y: 3 }, 3: { x: 24, y: 3 }, 5: { x: 9, y: 58 }, 6: { x: 24, y: 3 } },
+    arrive: { 5: { x: 9, y: 58 }, 6: { x: 24, y: 3 } },
     // portal 0: o portão norte leva DIRETO à Orla de Cinzas (sem menu); y 0 = borda andável (o mapa prende em 0): o arco pintado fica na muralha logo acima
     // portal 1: Arena Sangrenta, PROVISÓRIO (sai depois): disco rúnico no NO do minimapa (x pequeno, meio da muralha oeste). Para remover: apague este item, `arrive[5]` e o marcador em portalprev.ts
     portals: [{ x: 24, y: 0, r: PORTAL_RADIUS, to: 6 }, { x: 6, y: 58, r: PORTAL_RADIUS, to: 5 }],
@@ -290,9 +209,10 @@ export function expandSpawns(zone: Pick<ZoneDef, "enemies" | "w" | "h">, mult: (
 }
 
 export const ZONE_IDS: readonly number[] = Object.keys(ZONES).map(Number);
-/** Sala antiga "zone" (zona 1). A zona inicial dos personagens novos é HUB_ZONE. */
-export const DEFAULT_ZONE = 1;
+/** A zona inicial dos personagens novos é HUB_ZONE. */
 export const START_ZONE = HUB_ZONE;
 export const isZoneId = (z: unknown): z is number => typeof z === "number" && Number.isInteger(z) && z in ZONES;
-/** Nome da sala do Colyseus de cada zona (a zona 1 mantém o nome antigo "zone"). */
-export const zoneRoomName = (id: number) => (id === DEFAULT_ZONE ? "zone" : `zone${id}`);
+/** Zona gravada no banco que não existe mais (ex.: as antigas 1 a 3): o personagem cai na cidade em vez de quebrar. */
+export const zonaValidaOuCidade = (z: unknown): number => (isZoneId(z) ? z : HUB_ZONE);
+/** Nome da sala do Colyseus de cada zona. */
+export const zoneRoomName = (id: number) => `zone${id}`;

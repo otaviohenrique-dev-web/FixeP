@@ -32,9 +32,9 @@ Cada zona nova precisa de conteúdo espalhado pelo mapa inteiro, não só em pon
 | Zona | Função | Inimigos atuais | Alvo de mobs 240×240 | Dungeons | Eventos | Nós de coleta | Chefe |
 |---|---|---:|---:|---:|---:|---:|---|
 | Brasalume | Cidade segura, serviços, baú e portão | 0 | 0 | 0 | 0 | 0 | — |
-| Cinzas | Primeira zona de combate, cinzas e esqueletos | 21 | 60 | 1 | 1 | 18 | Rei Ossudo |
-| Floresta Gélida | Lobos e esqueletos, progressão intermediária | 33 | 84 | 2 | 2 | 24 | Lobo Alfa |
-| Catacumbas | Zona avançada, espectros e esqueletos | 37 | 96 | 2 | 2 | 30 | Soberano das Catacumbas |
+| Orla de Cinzas | Primeira zona de combate (azul, sem PvP), cinzas e esqueletos | 21 | 60 | 1 | 1 | 18 | Rei Ossudo |
+| Bosque Retorcido | Zona amarela (PvP opcional), mata fechada e rio, progressão intermediária | 33 | 84 | 2 | 2 | 24 | Lobo Alfa |
+| Fenda do Eclipse | Zona preta (PvP sempre), ilhas sobre o abismo, zona avançada | 37 | 96 | 2 | 2 | 30 | Soberano das Catacumbas |
 | Arena Sangrenta | PvP, sem mobs e sem loot de PvE | 0 | 0 | 0 | 2 | 0 | — |
 
 Os nós previstos são minério, ervas e madeira, em proporção inicial aproximada de 40%, 35% e 25%. Eventos previstos: invasão de monstros, elite errante, escolta e objetivo de coleta. Dungeons são entradas instanciadas ligadas à zona; a primeira versão usa 1 em Cinzas, 2 na Floresta Gélida e 2 nas Catacumbas.

@@ -5,6 +5,7 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push(ok);
@@ -18,7 +19,7 @@ const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Aut
 if (!cr.ok) throw new Error("criar personagem de teste falhou " + cr.status);
 
 async function enter() {
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const st = { snap: null, loot: [], notices: [], hits: [], left: null };
   room.onMessage("inv", (s) => (st.snap = s));
@@ -52,7 +53,7 @@ check("vida inicial = 120 (nível 1, sem armadura)", me().maxHp === 120, `maxHp 
 console.log("\n== 2. Loot ao matar ==");
 const e1 = room.state.enemies.get("e1");
 room.send("move_to", { x: e1.x - 1.2, y: e1.y });
-await sleep(4000);
+await until(() => Math.hypot(me().x - e1.x, me().y - e1.y) < 2.6, 30000); // atacar antes de chegar interrompe a caminhada (o CI é mais lento)
 const t0 = Date.now();
 while (e1.st !== "dead" && Date.now() - t0 < 40000 && !me().dead) {
   room.send("act", { a: Math.random() < 0.5 ? "attack" : "skill1", ax: e1.x, ay: e1.y });

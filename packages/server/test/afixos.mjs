@@ -8,6 +8,7 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push(ok);
@@ -20,7 +21,7 @@ const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Aut
 if (!cr.ok) throw new Error("criar personagem de teste falhou " + cr.status);
 
 async function enter() {
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const st = { snap: null };
   room.onMessage("inv", (s) => (st.snap = s));
@@ -28,7 +29,7 @@ async function enter() {
   await sleep(400);
   return { room, st, me: () => room.state.players.get(room.sessionId) };
 }
-async function collect(room, ms = 9000) {
+async function collect(room, ms = 25000) {
   const t = Date.now();
   while (room.state.items.size > 0 && Date.now() - t < ms) {
     let g = null;
@@ -44,7 +45,7 @@ console.log("\n== 1. Drop com afixos");
 let { room, st, me } = await enter();
 const e1 = room.state.enemies.get("e1");
 room.send("move_to", { x: e1.x - 1.2, y: e1.y });
-await sleep(4000);
+await until(() => Math.hypot(me().x - e1.x, me().y - e1.y) < 2.6, 30000); // atacar antes de chegar interrompe a caminhada (o CI é mais lento)
 const t0 = Date.now();
 while (e1.st !== "dead" && Date.now() - t0 < 40000 && !me().dead) {
   room.send("act", { a: "attack", ax: e1.x, ay: e1.y });
@@ -56,7 +57,7 @@ room.state.items.forEach((g) => chao.push({ id: g.itemId, af: g.af }));
 check("o abate solta o equipamento de teste com o afixo no chão", chao.some((g) => g.id === "espada_1m_common" && g.af === "afiado") && chao.some((g) => g.id === "warrior_armor_common" && g.af === "vigor"), JSON.stringify(chao));
 check("cada afixo do chão é um id conhecido e no máximo 3 por item", chao.every((g) => !g.af || (g.af.split(",").length <= 3 && g.af.split(",").every((a) => /^[a-z_]+$/.test(a)))));
 await collect(room);
-await sleep(300);
+await until(() => st.snap && afixosDe(st.snap, "espada_1m_common").length > 0 && afixosDe(st.snap, "warrior_armor_common").length > 0, 5000);
 check("ao pegar, a mochila guarda o item com o afixo", afixosDe(st.snap, "espada_1m_common").join() === "afiado" && afixosDe(st.snap, "warrior_armor_common").join() === "vigor", JSON.stringify(st.snap.inv.filter(Boolean)));
 check("pocao (sem afixo) continua sem afixo na mochila", afixosDe(st.snap, "pocao_de_vida").length === 0);
 

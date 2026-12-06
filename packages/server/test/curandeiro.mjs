@@ -17,7 +17,7 @@ async function spawn(cls) {
   const name = "Cu" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { hits: [], heal: [], notice: [], left: null };
   room.onMessage("hit", (m) => ev.hits.push(m));
@@ -26,7 +26,7 @@ async function spawn(cls) {
   room.onMessage("*", () => {});
   room.onLeave((c) => (ev.left = c));
   await sleep(250);
-  return { room, ev, id: room.sessionId, me: () => room.state.players.get(room.sessionId), act: (a, ax = 25, ay = 20) => room.send("act", { a, ax, ay }), go: (x, y) => room.send("move_to", { x, y }), q: (mode) => room.send("q_mode", { mode }) };
+  return { room, ev, id: room.sessionId, me: () => room.state.players.get(room.sessionId), act: (a, ax = 120, ay = 235) => room.send("act", { a, ax, ay }), go: (x, y) => room.send("move_to", { x, y }), q: (mode) => room.send("q_mode", { mode }) };
 }
 const arrive = (P, x, y, ms = 6000) => { P.go(x, y); return until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.35, ms); };
 
@@ -35,7 +35,7 @@ console.log("\n== A. Cura em Área (padrão): cura todos em volta, mas pouco =="
   const W = await spawn("warrior"), C = await spawn("cleric");
   const e = W.room.state.enemies.get("e1"); // (30,16)
   check("o Clérigo nasce com o Q em 'cura em área' (qMode 0)", C.me().qMode === 0);
-  await Promise.all([arrive(W, 25.9, 16.5), arrive(C, 22.5, 17.5)]); // o Clérigo fica fora do aggro do esqueleto (7 tiles) e a 3,5 do guerreiro (dentro da cura de 4): só o guerreiro apanha
+  await Promise.all([arrive(W, 133.9, 220.5), arrive(C, 130.5, 221.5)]); // o Clérigo fica fora do aggro do esqueleto (7 tiles) e a 3,5 do guerreiro (dentro da cura de 4): só o guerreiro apanha
   check("o guerreiro apanha do esqueleto (perde mais de 20 de vida)", await until(() => W.me().hp <= W.me().maxHp - 20, 15000, 100), `hp ${W.me().hp}/${W.me().maxHp}`);
   C.act("skill1", C.me().x, C.me().y);
   // REBALANCE: cura em área 16 → 26 (raio 4 → 5); cura focada 65 → 30 com acúmulos (ver test/rebalance.mjs)
@@ -66,7 +66,7 @@ console.log("\n== B. Cura Focada: um aliado só, bem mais forte ==");
   check("quem não é Clérigo não troca (aviso)", W2.me().qMode === 0 && W2.ev.notice.some((t) => /Cl[ée]rigo/i.test(t)), JSON.stringify(W2.ev.notice));
   W2.room.leave();
 
-  await Promise.all([arrive(W, 27.3, 23.6), arrive(C, 24, 22.5)]); // o esqueleto e2 (31,24) bate só no guerreiro; o Clérigo fica fora do alcance dele
+  const s2 = W.room.state.enemies.get("e2"); await Promise.all([arrive(W, s2.x - 3.7, s2.y - 0.4), arrive(C, s2.x - 7, s2.y - 1.5)]); // o esqueleto e2 (31,24) bate só no guerreiro; o Clérigo fica fora do alcance dele
   check("o guerreiro apanha (perde mais de 40 de vida)", await until(() => W.me().hp <= W.me().maxHp - 40, 20000, 100), `hp ${W.me().hp}/${W.me().maxHp}`);
   const m0 = C.me().mana, hp0 = W.me().hp;
   C.act("skill1", W.me().x, W.me().y);

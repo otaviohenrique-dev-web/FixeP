@@ -7,6 +7,8 @@ const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 let ROOM = "zone4"; // as lojas ficam na cidade; a seção do abate vai às Cinzas (zona 1)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// sair da sala logo depois da travessia: o servidor pode já ter fechado a conexão e o leave() nunca resolveria
+const sairDaSala = (r, ...a) => Promise.race([r.leave(...a), new Promise((ok) => setTimeout(ok, 2000))]);
 async function until(cond, ms = 3000, step = 60) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(step); } return cond(); }
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -301,11 +303,11 @@ console.log("\n== 7. Abate: tostões garantidos, sacola e Óbolo no chão ==");
   // vai às Cinzas pelo portal leste da cidade (A anda até lá e o servidor aprova a travessia)
   A.room.send("move_to", { x: 24, y: 0 });
   for (let t = 0; t < 200 && Math.hypot(A.me().x - 24, A.me().y - 0) > 0.5; t++) await sleep(100);
-  A.room.send("travel", { to: 1 });
+  A.room.send("travel", { to: 6 });
   for (let t = 0; t < 150 && !A.st.travel?.length; t++) await sleep(100);
-  await A.room.leave();
+  await sairDaSala(A.room);
   await sleep(500);
-  ROOM = "zone";
+  ROOM = "zone6";
   A = await enter(accA);
   const e1 = A.room.state.enemies.get("e1");
   const ironAntes = A.st.snap.iron, obolAntes = A.st.snap.obols;
@@ -342,7 +344,7 @@ console.log("\n== 7. Abate: tostões garantidos, sacola e Óbolo no chão ==");
 console.log("\n== 8. Persistência do saldo ==");
 {
   const saldo = A.st.snap.iron, obols = A.st.snap.obols;
-  await A.room.leave();
+  await sairDaSala(A.room);
   await sleep(800);
   A = await enter(accA);
   check("o saldo e os itens sobrevivem a sair e entrar de novo", A.st.snap.iron === saldo && A.st.snap.obols === obols, `${A.st.snap.iron}/${A.st.snap.obols} (esperado ${saldo}/${obols})`);
@@ -350,5 +352,5 @@ console.log("\n== 8. Persistência do saldo ==");
 
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} passaram`);
-await A.room.leave();
+await sairDaSala(A.room);
 process.exit(failed ? 1 : 0);

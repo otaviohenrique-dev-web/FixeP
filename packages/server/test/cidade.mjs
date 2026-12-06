@@ -9,6 +9,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(60); } return false; };
+// Orla (zona 6): ponto a 2 tiles do esqueleto mais próximo do spawn (120, 235), do lado do spawn; a caminhada é em pernas (sem desvio de obstáculo)
+const alvoOrla = (w) => { const r = w.r ?? w;
+  const sp = { x: 120, y: 235 };
+  const e = [...r.state.enemies.values()].filter((q) => q.kind === "skeleton").sort((a, b) => Math.hypot(a.x - sp.x, a.y - sp.y) - Math.hypot(b.x - sp.x, b.y - sp.y))[0];
+  const d = Math.hypot(e.x - sp.x, e.y - sp.y);
+  return [e.x + ((sp.x - e.x) * 2) / d, e.y + ((sp.y - e.y) * 2) / d];
+};
+const andarOrla = async (P, pontos) => { const r = P.r ?? P; const me = () => (P.me ? P.me() : r.state.players.get(r.sessionId)); for (const [x, y] of pontos) { r.send("move_to", { x, y }); await until(() => Math.hypot(me().x - x, me().y - y) < 1.2, 12000); } };
 
 async function account(cls = "warrior") {
   const { token } = await (await fetch(`${HTTP}/auth/guest`, { method: "POST" })).json();
@@ -150,17 +158,17 @@ await sleep(500);
 const D = await enter(await account(), "zone4");
 D.send("move_to", { x: 24, y: 0 });
 await until(() => Math.hypot(D.me().x - 24, D.me().y - 0) < 0.5, 20000);
-D.send("travel", { to: 1 });
-check("sai pelo portão (mapa-mundo) para as Cinzas", await until(() => D.ev.travel.length > 0, 14000) && D.ev.travel[0].zone === 1);
-await D.r.leave(true);
+// o portal norte leva à Orla ao ser pisado
+check("sai pelo portão norte para a Orla de Cinzas", await until(() => D.ev.travel.length > 0, 14000) && D.ev.travel[0].zone === 6);
+await Promise.race([D.r.leave(true), sleep(2000)]); // o servidor fecha o socket ao atravessar: leave() pode nunca resolver
 await sleep(400);
-const Z = await enter(D.acc, "zone");
-Z.send("move_to", { x: 30, y: 16 }); // direto para os esqueletos
+const Z = await enter(D.acc, "zone6");
+const [ax, ay] = alvoOrla(Z); await andarOrla(Z, [[120, 215], [ax, ay]]);
 check("morre numa zona de combate", await until(() => Z.ev.died > 0 || Z.me()?.dead, 90_000), `hp ${Z.me()?.hp}`);
 check("cair para inimigo: levanta no lugar, sem viagem à cidade", await until(() => !Z.me().dead, 60_000) && !Z.ev.travel.length);
 await Z.r.leave(true);
 await sleep(500);
-const R = await enter(D.acc, "zone");
+const R = await enter(D.acc, "zone6");
 check("a cidade (reentrada) recebe o personagem vivo", R.me().hp > 0, `(${R.me().x}, ${R.me().y})`);
 await R.r.leave(true);
 

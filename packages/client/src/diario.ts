@@ -55,7 +55,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
 const NPCS_TODOS = Object.values(ZONE_NPCS).flat();
 const nomeNpc = (id: string) => nomeNpcPorId(id, NPCS_TODOS);
 
-/** texto de um objetivo com o progresso atual, ex.: "Derrotar Esqueleto na zona 1: 1/3" */
+/** texto de um objetivo com o progresso atual, ex.: "Derrotar Esqueleto na Orla de Cinzas: 1/3" */
 function linhaObjetivo(o: Objetivo, valor: number): string {
   if (o.tipo === "abater") {
     const nome = ENEMY_KINDS[o.kind as keyof typeof ENEMY_KINDS]?.name ?? o.kind;

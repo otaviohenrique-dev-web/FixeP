@@ -102,10 +102,10 @@ Quatro zonas: a **Cidade segura** (onde todos nascem) e três de combate. Cada u
 
 | Zona | Tema | Inimigos (nível) | Recursos |
 |---|---|---|---|
-| 4. Cidade de Brasalume (segura) | pedras claras, lanternas e fogueiras | nenhum (sem dano, sem PvP, sem chefe) | comerciante, ferreira, leiloeiro, baú pessoal, **um só portão** (mapa-mundo para as 3 zonas) |
-| 1. Cinzas | ruínas escuras | Esqueletos 1 a 3; chefe **Rei Ossudo** (nv 6) | itens até **incomum** |
-| 2. Floresta Gélida | neve e gelo | Lobos Gélidos e Esqueletos 6 a 10; chefe **Lobo Alfa** (nv 11) | itens até **raro** (baú até épico) |
-| 3. Catacumbas | pedra roxa | Espectros e Esqueletos 12 a 20; chefe **Soberano das Catacumbas** (nv 21) | itens até **épico** (baú até mítico) |
+| 4. Cidade de Brasalume (segura) | pedras claras, lanternas e fogueiras | nenhum (sem dano, sem PvP, sem chefe) | comerciante, ferreira, leiloeiro, baú pessoal, **um só portão** (mapa-mundi para as zonas de combate) |
+| 6. Orla de Cinzas (azul, sem PvP) | cinzas e ruínas | Esqueletos nv 1 a 7; chefe **Rei Ossudo** | itens até **incomum** |
+| 7. Bosque Retorcido (amarela, PvP opcional) | mata fechada e rio | Inimigos nv 8 a 12; chefe **Lobo Alfa** | itens até **raro** (baú até épico) |
+| 8. Fenda do Eclipse (preta, PvP sempre) | ilhas sobre o abismo | Inimigos nv 16 a 21; chefe **Soberano das Catacumbas** | itens até **épico** (baú até mítico) |
 
 - **Sem faixa de nível**: qualquer jogador pode ir quando quiser. As zonas mais fundas são muito punitivas, mas soltam mais itens e raridades melhores (`drops` e `boss` em `zones.ts`).
 - **Pontos de caça (estilo MU)**: cada zona tem, além dos inimigos soltos, grupos de 4 a 6 inimigos espalhados num círculo em volta de um ponto fixo (`count`, `spread` e `levelMax` em `ZONES[...].enemies`; `expandSpawns` gera as posições, sem sorteio). A coleira dos inimigos subiu de 14 para 24 tiles (espectro 26) para o grupo poder perseguir sem voltar ao ponto. Pontos novos entram sempre no FIM da lista (os ids e1, e2... não mudam) e fora da **área de chegada** (veja abaixo).
@@ -232,12 +232,12 @@ Arma de duas mãos libera a mão secundária (o item volta à mochila); com arma
 
 **Drops no chão** (`ZoneRoom`): o abate solta os itens no chão, visíveis a todos na cor da raridade (brilho; coluna de luz de raro para cima). Só o **dono de cada item** (rodízio entre os elegíveis do abate) pega por 30 s (baú do chefe: 60 s);
 um **anel em volta do item esvazia como relógio** e um número mostra os segundos (colorido para quem pode pegar, cinza para os outros). Depois disso qualquer um pega; o item some em 3 min. Para pegar, basta andar até ele (ou clicar nele de perto: `pickup { id }`).
-**Raridade do drop**: cada zona tem um **teto** (tabela `drops` em `zones.ts`): impossível épico na zona 1. Taxas baixas: 7%/9%/11% de equipamento por abate e 8%/10%/12% de poção; raro ou melhor fica abaixo de ~2% dos abates. Lendário e mítico **só saem de baús de chefe**.
+**Raridade do drop**: cada zona tem um **teto** (tabela `drops` em `zones.ts`): impossível épico na Orla de Cinzas. Taxas baixas: 7%/9%/11% de equipamento por abate e 8%/10%/12% de poção; raro ou melhor fica abaixo de ~2% dos abates. Lendário e mítico **só saem de baús de chefe**.
 **Animação de raridade**: ao receber item raro ou melhor, o centro da tela mostra um efeito que cresce com a raridade (`packages/client/src/loot-fx.ts`): raro, anel azul; épico, raios roxos; lendário, chamas e anéis alaranjados; mítico, aura vermelha pulsante com estrelas (cores vindas de `RARITY_COLOR`).
 
 **Chefes** (um por zona, `boss` em `zones.ts`): aparecem sempre em campo, com 15 a 18 vezes a vida de um inimigo do mesmo nível, golpe mais forte, **pancada em área** telegrafada em volta deles (a cada 8 a 9 s) e **fúria** abaixo de 30% de vida (mais rápidos, pancadas mais seguidas). Dão 8 a 10 vezes o XP.
 Ao morrer reaparecem em 5 / 7 / 10 min (`respawnS`) e o servidor avisa a todos ("Rei Ossudo despertou!"). **O baú** só existe quando o chefe morre: **cada jogador que lutou** (e está por perto) ganha a sua própria rolagem (elegíveis: veja "Regras de combate e grupo"), reservada a ele, e o cliente mostra a explosão do baú (`chest`).
-Zona 1: 2 itens, no máximo incomuns; zona 2: 3 itens, o primeiro pelo menos raro, até épico; zona 3: 3 itens, o primeiro pelo menos épico, com lendário (~18%) e mítico (~2%).
+Orla: 2 itens, no máximo incomuns; Bosque: 3 itens, o primeiro pelo menos raro, até épico; Fenda: 3 itens, o primeiro pelo menos épico, com lendário (~18%) e mítico (~2%).
 
 **Itens antigos**: os 13 itens da primeira versão são traduzidos ao carregar o inventário (`migrateItemId`: espada → Espada de Uma Mão; arco/cajado → equivalente; armadura → a da classe do personagem, mesma raridade) e gravados de novo no próximo salvamento. A migração `006_equipamentos.sql` libera os novos espaços de equipamento e a `005_mago.sql`, a classe `mage`.
 Os ícones novos ainda não existem (`assets/items/item_<id>.png`); enquanto isso o cliente mostra um desenho provisório por tipo de item.

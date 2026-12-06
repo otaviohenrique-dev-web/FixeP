@@ -22,7 +22,7 @@ async function spawn(cls) {
   const name = "Cb" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { xp: [], loot: [], hit: [], invites: 0, party: null, left: null };
   room.onMessage("xp", (m) => ev.xp.push(m.amount));
@@ -48,10 +48,10 @@ console.log("\n== 1. Regeneração de vida (fora de combate) ==");
   let lastCombat = 0, prev = W.me().hp; // último dano causado OU recebido
   W.room.onMessage("hit", (m) => { if (m.by === W.id || (m.k === "p" && m.id === W.id)) lastCombat = Date.now(); });
   W.go(sk.x - 2.2, sk.y); // entra no aggro e luta até o esqueleto cair (o Guerreiro apanha um pouco)
-  await sleep(1500);
+  await until(() => Math.hypot(W.me().x - sk.x, W.me().y - sk.y) < 3.2, 15000); // atacar antes de chegar interrompe a caminhada
   const t00 = Date.now();
   while (sk.st !== "dead" && Date.now() - t00 < 40000 && !W.me().dead) { W.act("attack", sk.x, sk.y); await sleep(550); }
-  W.go(14, 20); // sai do alcance (o esqueleto renasce em 8 s)
+  W.go(122, 224); // sai do alcance (o esqueleto renasce em 8 s)
   const apanhou = W.me().hp < W.me().maxHp;
   check("o Guerreiro luta e termina ferido (vida abaixo do máximo)", apanhou && !W.me().dead, `hp ${W.me().hp}/${W.me().maxHp}`);
   lastCombat = Math.max(lastCombat, Date.now() - 100);
@@ -86,7 +86,7 @@ console.log("\n== 2. Inimigo que perde o alvo: volta para casa SEM oscilar e SEM
   const t0 = Date.now();
   const iv = setInterval(() => samples.push({ t: Date.now() - t0, st: e.st, hp: e.hp, d: dist(e, home), x: e.x, y: e.y, home: dist(e, { x: 11, y: 12 }) }), 40);
   // 1) puxa: acerta uma flecha de 6,8 tiles; o inimigo persegue o jogador, que recua mantendo distância (coleira do teste: 9 tiles)
-  A.go(17.5, 13);
+  A.go(125.5, 217);
   await until(() => dist(A.me(), e) < 8.5, 8000, 50);
   for (let i = 0; i < 6 && e.st === "idle"; i++) { A.act("attack", e.x, e.y); await sleep(550); }
   check("o inimigo ataca o jogador (perseguição)", ["chase", "windup", "recover"].includes(e.st), `st=${e.st}`);
@@ -127,7 +127,7 @@ console.log("\n== 2. Inimigo que perde o alvo: volta para casa SEM oscilar e SEM
   const minHp = Math.min(...samples.map((s) => s.hp));
   check("a vida só sobe se ele passar vários segundos sem apanhar (cura de verdade fora de combate)", true, `vida mínima ${minHp.toFixed(0)}`);
   // 4) deixado em paz, ele se recupera em casa (depois do atraso) e volta ao normal
-  A.go(20, 20);
+  A.go(128, 224);
   const recuperou = await until(() => e.hp >= e.maxHp - 0.01 || e.st === "dead", 25000, 100);
   check("sem ninguém atacando, ele se recupera por inteiro depois de alguns segundos", recuperou, `hp ${e.hp.toFixed(0)}/${e.maxHp}`);
   A.room.leave();

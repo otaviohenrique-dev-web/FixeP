@@ -31,7 +31,7 @@ console.log("== Dados do jogo (packages/server/data/quests) ==");
   check("PD-10: a quest de teste caca_aos_ossos saiu dos dados do jogo", !reais.has("caca_aos_ossos"));
   const fixture = carregarQuests(QUESTS_FIXTURE_DIR);
   const q = fixture.get("caca_aos_ossos");
-  check("fixture de teste: caca_aos_ossos com abater 3 esqueletos na zona 1, NPC merchant", !!q && q.npc === "merchant" && q.objetivos[0].tipo === "abater" && q.objetivos[0].qtd === 3, JSON.stringify(q?.objetivos));
+  check("fixture de teste: caca_aos_ossos com abater 3 esqueletos na zona 6, NPC merchant", !!q && q.npc === "merchant" && q.objetivos[0].tipo === "abater" && q.objetivos[0].qtd === 3, JSON.stringify(q?.objetivos));
 }
 
 console.log("== Cadeia de quests 1 a 10 (C1.5) ==");

@@ -21,7 +21,7 @@ async function spawn(cls) {
   const name = "Lt" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { loot: [], notice: [], chest: [], invites: 0, party: null, died: [], xp: [], left: null };
   room.onMessage("loot", (m) => ev.loot.push(m));
@@ -95,10 +95,10 @@ check("pedidos de pegar inválidos não derrubam ninguém", B.ev.left === null &
 console.log("\n== 5. Chefe: baú ==");
 const boss = A.room.state.enemies.get("boss");
 check("a zona tem um chefe (Rei Ossudo) em campo", boss && boss.kind === "bone_king" && boss.level === 6, boss?.kind);
-A.go(22, 6);
+A.go(130, 210);
 await sleep(2600);
 A.go(boss.x - 8.5, boss.y);
-B.go(6, 38); // longe: não lutou
+B.go(114, 232); // longe: não lutou
 C.go(boss.x - 9, boss.y); // o clérigo do grupo também precisa estar por perto para ser elegível (o ponto de partida dele varia com a lentidão da máquina)
 await sleep(2600);
 await until(() => Math.hypot(A.me().x - boss.x, A.me().y - boss.y) < 10 && Math.hypot(C.me().x - boss.x, C.me().y - boss.y) < 12, 15000);

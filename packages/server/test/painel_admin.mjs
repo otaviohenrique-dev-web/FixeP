@@ -40,7 +40,7 @@ async function jogador(prefix) {
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: "warrior" }) });
   if (!cr.ok) throw new Error(`criar personagem: ${cr.status}`);
   const { character } = await cr.json();
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { left: null };
   room.onLeave((c) => (ev.left = c));
@@ -131,7 +131,7 @@ const caiu = await until(() => T.ev.left !== null, 3000);
 check("a conexão do banido cai", caiu, `código ${T.ev.left}`);
 check("a queda usa o código de banimento (4003)", T.ev.left === 4003);
 let entrou = true;
-try { await new Client(WS).joinOrCreate("zone", { token: T.token }); } catch { entrou = false; }
+try { await new Client(WS).joinOrCreate("zone6", { token: T.token }); } catch { entrou = false; }
 check("o banido não consegue entrar de novo", !entrou);
 const aud2 = await api("GET", "/auditoria?limite=50", CP);
 check("o banimento ficou na auditoria", aud2.body.itens?.some((a) => a.acao === "banir" && a.alvo_nome === T.name));
