@@ -118,8 +118,6 @@ function anotarGravacao(charId: string, pr: Promise<void>) {
 const ultimaBolha = new Map<string, number>(); // personagem -> quando (ms) ganhou a última bolha de chegada por portal (ARRIVAL_SHIELD_CD_S)
 
 /** segundos sem dano (causado ou recebido) para o personagem de quem saiu poder deixar o mapa */
-/** TRAVEL_LIVRE_TEST=1 (só fora de produção): devolve o antigo menu do portão da cidade (qualquer zona de combate), para os testes que viajam às zonas 1 a 3, hoje sem entrada pelo jogo. */
-const travelLivreTest = () => process.env.TRAVEL_LIVRE_TEST === "1" && process.env.NODE_ENV !== "production";
 const saidaCombateS = () => { const o = Number(process.env.SAIDA_COMBATE_TEST_S); return process.env.NODE_ENV !== "production" && o > 0 ? o : COMBAT_LOGOUT_S; };
 const CORPO_MORTO_S = 3; // o corpo abatido de quem saiu fica este tempo caído antes de sumir
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
@@ -307,14 +305,6 @@ export class ZoneRoom extends Room<ZoneState> {
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || typeof p?.to !== "number") return void client.send(Evt.TravelDenied, {});
       if (pl.traveling) return; // já atravessando: a resposta Travel está a caminho
-      if (this.zone.safe && travelLivreTest()) { // SÓ EM TESTE (TRAVEL_LIVRE_TEST): o antigo menu do portão; vale qualquer zona de combate; vale qualquer zona de combate, mas só junto do portão
-        const gate = this.zone.portals[0];
-        const dest = ZONES[p.to as number];
-        if (!gate || !dest || dest.safe || dest.pelaZona) return void client.send(Evt.TravelDenied, {}); // zonas fundas: só andando, pelos portais
-        // com o mapa-mundo aberto há pouco (30 s), uns passos a mais não fazem a escolha falhar
-        if (dist(pl.x, pl.y, gate.x, gate.y) > gate.r + 0.5 && !(this.t - pl.mapaAt < 30 && dist(pl.x, pl.y, gate.x, gate.y) <= 3)) { client.send(Evt.TravelDenied, {}); return this.notify(client.sessionId, "Você está longe demais do portão."); }
-        return void this.travel(client.sessionId, pl, { to: dest.id });
-      }
       const portal = this.zone.portals.find((q) => q.to === p.to);
       if (!portal || dist(pl.x, pl.y, portal.x, portal.y) > portal.r + 0.5) { client.send(Evt.TravelDenied, {}); return this.notify(client.sessionId, "Você está longe demais do portal."); }
       if (p.risco !== true && entradaPerigosa(this.zone.id, portal.to)) return this.avisarRisco(client.sessionId, pl, portal.to);
@@ -602,10 +592,8 @@ export class ZoneRoom extends Room<ZoneState> {
     }
   }
 
-  /** Ponto de nascimento. Só nos testes (TEST_START_ZONE, fora de produção) os bots antigos (sem `load: true`) nascem nas Cinzas no ponto de antes da clareira segura, (20, 20),
-   *  de onde as suítes de combate andam até os esqueletos e1..e3 com tempos fixos; o cliente de verdade e os testes de chegada usam sempre o `spawn` real da zona. */
-  private spawnPoint(bot: boolean): { x: number; y: number } {
-    if (bot && this.zone.id === 1 && process.env.TEST_START_ZONE && process.env.NODE_ENV !== "production") return { x: 20, y: 20 };
+  /** Ponto de nascimento: o `spawn` real da zona (o cliente e os testes de chegada usam sempre este). */
+  private spawnPoint(_bot: boolean): { x: number; y: number } {
     return this.zone.spawn;
   }
 
@@ -2105,9 +2093,7 @@ export class ZoneRoom extends Room<ZoneState> {
       this.autoPotTick(id, p);
       if (!p.dead && !p.traveling) { // pisou num portal: atravessa (sem apertar nada)
         const portal = this.zone.portals.find((q) => dist(p.x, p.y, q.x, q.y) <= PORTAL_TRIGGER_RADIUS); // só quem encosta na passagem
-        if (portal && this.zone.safe && travelLivreTest() && portal === this.zone.portals[0]) { // SÓ EM TESTE: o portão antigo abria o mapa-mundo uma vez por entrada no raio
-          if (!p.atGate) { p.atGate = true; p.mapaAt = this.t; p.tx = p.x; p.ty = p.y; this.clients.getById(id)?.send(Evt.WorldMap, {}); } // para o personagem enquanto escolhe
-        } else if (portal && entradaPerigosa(this.zone.id, portal.to)) { // risco maior: para e pede confirmação (uma vez por pisada)
+        if (portal && entradaPerigosa(this.zone.id, portal.to)) { // risco maior: para e pede confirmação (uma vez por pisada)
           if (!p.atGate) { p.atGate = true; this.avisarRisco(id, p, portal.to); }
         } else if (portal) void this.travel(id, p, portal);
         else p.atGate = false;

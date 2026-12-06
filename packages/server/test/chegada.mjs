@@ -37,7 +37,7 @@ const closestEnemy = (P) => { let d = 1e9; P.r.state.enemies.forEach((e) => { if
 
 console.log("\n== Entrada sem aviso de carregamento (bots, testes antigos): sem bolha ==");
 {
-  const A = await join("zone", await account(), false);
+  const A = await join("zone6", await account(), false);
   check("sem o aviso de carregamento não há bolha", A.me().shield === false);
   await A.r.leave(true);
 }
@@ -45,9 +45,9 @@ console.log("\n== Entrada sem aviso de carregamento (bots, testes antigos): sem 
 console.log("\n== Bolha durante o carregamento: sem dano e sem ser perseguido ==");
 {
   const tkP = await account("warrior"), tkC = await account("warrior");
-  const P = await join("zone", tkP, true); // protegido (carregando)
-  const C = await join("zone", tkC, false); // controle: sem bolha, no mesmo lugar
-  check("nasce no ponto de nascimento da zona 1", near(P.me(), 12, 31, 0.5), `(${P.me().x}, ${P.me().y})`);
+  const P = await join("zone6", tkP, true); // protegido (carregando)
+  const C = await join("zone6", tkC, false); // controle: sem bolha, no mesmo lugar
+  check("nasce no ponto de nascimento da Orla (zona 6)", near(P.me(), 120, 235, 0.5), `(${P.me().x}, ${P.me().y})`);
   check("entra já com a bolha (shield=true) enquanto carrega", P.me().shield === true);
   check("o servidor ainda não mandou a contagem (nada de tempo durante o load)", P.ev.shield.length === 0);
   // os dois caminham até o esqueleto e1 (30,16), como se a tela estivesse carregando por muito tempo (sem "ready")
@@ -74,8 +74,8 @@ console.log("\n== Bolha durante o carregamento: sem dano e sem ser perseguido ==
 
 console.log("\n== A bolha estoura na hora se o jogador agir; o Ready solta destino preso ==");
 {
-  const A = await join("zone", await account("warrior"), true);
-  A.go(1, 20); // destino pedido durante o load (longe)
+  const A = await join("zone6", await account("warrior"), true);
+  A.go(120, 200); // destino pedido durante o load (longe)
   await sleep(300);
   A.ready();
   check("com o Ready a contagem começa", await until(() => A.me().shield === true && A.ev.shield.length > 0, 1500));
@@ -92,7 +92,7 @@ console.log("\n== A bolha estoura na hora se o jogador agir; o Ready solta desti
 
 console.log("\n== Esquiva não estoura a bolha ==");
 {
-  const A = await join("zone", await account("warrior"), true);
+  const A = await join("zone6", await account("warrior"), true);
   A.ready(); await sleep(300);
   A.act("dodge", A.me().x + 3, A.me().y);
   await sleep(400);
@@ -100,12 +100,12 @@ console.log("\n== Esquiva não estoura a bolha ==");
   await A.r.leave(true);
 }
 
-console.log("\n== Travessia: aparece logo à frente do portão, sem inimigo por perto, protegido durante o load ==");
+console.log("\n== Travessia: aparece logo à frente do portal, sem inimigo por perto, protegido durante o load ==");
 {
   const tk = await account("warrior");
-  let A = await join("zone", tk, true);
+  let A = await join("zone6", tk, true);
   A.ready(); await sleep(200);
-  A.go(4, 28); // portão para a cidade (oeste)
+  A.go(120, 238); // portal sul da Orla, para a cidade
   check("pisar no portão atravessa", await until(() => A.ev.travel.length > 0, 8000) && A.ev.travel[0].zone === 4, JSON.stringify(A.ev.travel));
   await A.r.leave(true);
   await sleep(500);
@@ -115,17 +115,13 @@ console.log("\n== Travessia: aparece logo à frente do portão, sem inimigo por 
   A.ready(); await sleep(200);
   A.go(24, 0.6);
   check("anda até o portão da cidade", await until(() => Math.hypot(A.me().x - 24, A.me().y - 0.6) < 0.4, 5000));
-  A.r.send("travel", { to: 1 });
-  await sleep(600);
-  check("recém-chegado: o portão recusa viajar de novo na hora (espera)", A.ev.travel.length === 0 && A.ev.notice.some((t) => t.includes("Recém-chegado")), JSON.stringify(A.ev.notice.slice(-1)));
-  let viajou = false;
-  for (let i = 0; i < 14 && !viajou; i++) { A.r.send("travel", { to: 1 }); viajou = await until(() => A.ev.travel.length > 0, 1000); }
-  check("passada a espera, o mapa-mundo leva à zona 1", viajou && A.ev.travel[0].zone === 1);
+  A.go(24, 0); // portal norte da cidade: leva à Orla
+  check("pisar no portal norte leva à Orla (zona 6)", await until(() => A.ev.travel.length > 0, 8000) && A.ev.travel[0].zone === 6, JSON.stringify(A.ev.travel));
   await A.r.leave(true);
   await sleep(500);
-  A = await join("zone", tk, true);
+  A = await join("zone6", tk, true);
   const me = A.me();
-  check("chega nas Cinzas no ponto de chegada vindo da cidade (7; 28), a 3 tiles do portão", near(me, 7, 28, 0.2) && Math.hypot(me.x - 4, me.y - 28) >= 2.9, `(${me.x}, ${me.y})`);
+  check("chega à Orla no ponto de chegada vindo da cidade (120; 235), a 3 tiles do portal", near(me, 120, 235, 0.2) && Math.hypot(me.x - 120, me.y - 238) >= 2.9, `(${me.x}, ${me.y})`);
   check("segunda travessia em menos de 60 s: sem bolha nova (não se renova a proteção atravessando)", A.me().shield === false);
   check("sem nenhum inimigo a menos de 14 tiles", closestEnemy(A) >= 14, `mais perto ${closestEnemy(A).toFixed(1)}`);
   await sleep(4000); // 4 s "carregando" (sem ready): nada acontece com ele
@@ -135,10 +131,10 @@ console.log("\n== Travessia: aparece logo à frente do portão, sem inimigo por 
 
 console.log("\n== Em combate o portão recusa e o servidor avisa o cliente (que tira a tela de load) ==");
 {
-  const A = await join("zone", await account("warrior"), false);
-  A.go(6, 10); // dentro do aggro do ponto de caça em (5, 4)
+  const A = await join("zone6", await account("warrior"), false);
+  A.go(100, 207); // dentro do aggro do ponto de caça em (100, 200), raio 7
   check("o grupo de esqueletos ataca quem chega perto", await until(() => A.me().hp < A.me().maxHp, 20000), `vida ${A.me().hp}/${A.me().maxHp}`);
-  A.go(4, 28); // corre para o portão da cidade, ainda em combate
+  A.go(120, 238); // corre para o portal sul, ainda em combate
   check("pisar no portão em combate avisa (texto) e manda travel_denied", await until(() => A.ev.notice.some((t) => t.includes("Em combate")) && A.ev.denied > 0, 15000), `notice ${A.ev.notice.slice(-1)} denied ${A.ev.denied}`);
   check("e não atravessa", A.ev.travel.length === 0 && A.ev.left === null);
   await A.r.leave(true);

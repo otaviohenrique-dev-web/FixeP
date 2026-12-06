@@ -56,7 +56,7 @@ const gameServer = new Server({
       permitida(info.origin) ? cb(true) : cb(false, 403, "Origem não permitida"),
   }),
 });
-for (const id of ZONE_IDS) gameServer.define(zoneRoomName(id), ZoneRoom, { repo, balance }); // uma sala por zona ("zone", "zone2", "zone3")
+for (const id of ZONE_IDS) gameServer.define(zoneRoomName(id), ZoneRoom, { repo, balance }); // uma sala por zona ("zone4" a "zone8")
 await gameServer.listen(port);
 // Porteiro HTTP na frente de TUDO (Express e matchmaking do Colyseus): Origin de fora da lista leva 403. /health é sempre liberado.
 const ouvintes = httpServer.listeners("request").slice(0) as http.RequestListener[];
