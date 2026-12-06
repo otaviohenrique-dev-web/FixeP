@@ -141,7 +141,7 @@ export const ZONES: Record<number, ZoneDef> = {
     spawn: { x: 120, y: 235 },
     arrive: { 6: { x: 120, y: 235 }, 8: { x: 120, y: 16 } },
     portals: [{ x: 120, y: 238, r: PORTAL_RADIUS, to: 6 }, { x: 120, y: 13, r: PORTAL_RADIUS, to: 8 }],
-    // Lobos do bosque (nível 8 a 12) e esqueletos na pedreira.
+    // Lobos do bosque (nível 8 a 15, mais fortes ao norte) e esqueletos na pedreira.
     enemies: [
       { kind: "wolf", x: 95, y: 205, level: 8, levelMax: 9, count: 5, spread: 9 },
       { kind: "wolf", x: 150, y: 205, level: 8, levelMax: 9, count: 5, spread: 9 },
@@ -150,12 +150,12 @@ export const ZONES: Record<number, ZoneDef> = {
       { kind: "wolf", x: 120, y: 160, level: 10, levelMax: 10, count: 4, spread: 8 },
       { kind: "wolf", x: 45, y: 140, level: 10, levelMax: 11, count: 5, spread: 10 },
       { kind: "wolf", x: 195, y: 140, level: 10, levelMax: 11, count: 5, spread: 10 },
-      { kind: "wolf", x: 80, y: 95, level: 11, levelMax: 12, count: 5, spread: 10 },
-      { kind: "wolf", x: 160, y: 95, level: 11, levelMax: 12, count: 5, spread: 10 },
+      { kind: "wolf", x: 80, y: 95, level: 12, levelMax: 13, count: 5, spread: 10 },
+      { kind: "wolf", x: 160, y: 95, level: 12, levelMax: 13, count: 5, spread: 10 },
       { kind: "skeleton", x: 55, y: 55, level: 9, levelMax: 10, count: 6, spread: 12 }, // pedreira
-      { kind: "wolf", x: 110, y: 60, level: 11, levelMax: 12, count: 5, spread: 10 },
-      { kind: "wolf", x: 175, y: 65, level: 12, levelMax: 12, count: 5, spread: 10 },  // perto do covil
-      { kind: "wolf", x: 120, y: 48, level: 12, levelMax: 12, count: 4, spread: 8 },
+      { kind: "wolf", x: 110, y: 60, level: 13, levelMax: 14, count: 5, spread: 10 },
+      { kind: "wolf", x: 175, y: 65, level: 14, levelMax: 15, count: 5, spread: 10 },  // perto do covil
+      { kind: "wolf", x: 120, y: 48, level: 14, levelMax: 15, count: 4, spread: 8 },
     ],
     lootMult: 1.6,
     drops: { gear: 0.14, potion: 0.1, weights: { junk: 20, common: 20, uncommon: 80 }, material: 0.25, materials: { mat_couro_curtido: 60, mat_ferro_bruto: 25, mat_essencia_arcana: 15 } },

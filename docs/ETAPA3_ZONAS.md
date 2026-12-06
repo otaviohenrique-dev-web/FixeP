@@ -21,6 +21,12 @@ Revisão de ritmo de nível, faixa esperada e quests iniciais. Números conferid
 7. **`zonas_config.json` está defasado.** O arquivo `packages/server/data/zonas/zonas_config.json` ainda descreve `zona_1`, `zona_2` e `zona_3` com os nomes antigos (Orla, Bosque e Fenda com ids diferentes do código, que agora usa 6, 7 e 8). Nenhum `.ts` lê esse arquivo hoje. Sugestão: atualizar ou remover na etapa 3, junto com a remoção dos resíduos da etapa 2b.
 8. **Drops da Fenda.** `lootMult` 2.4 e `gear` 0.16 com peso de 80 por cento para incomum sem nenhum comum no topo. Parece intencional (zona preta), mas vale checar com a economia de mercado antes de liberar a zona.
 
+## Aplicado depois da revisão (06/12/2026)
+
+- Bosque: grupos do norte subiram para 12 a 15 (o Lobo Alfa continua no nível 11).
+- `cadeia_09` a `cadeia_12`: `nivelMin` 8 (XP 456).
+- Fenda: entrada livre; o aviso de risco informa quando o nível está abaixo de 16.
+
 ## Quests criadas nesta etapa
 
 Bosque (zona 7), em `packages/server/data/quests`:

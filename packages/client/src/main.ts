@@ -420,7 +420,7 @@ class WorldScene extends Phaser.Scene {
       renomear: (slot, nome) => this.room?.send(Msg.LoadoutNome, { slot, nome }),
     });
     this.montarJogo();
-    this.avisoRisco = mountAvisoRisco((to) => { this.room?.send(Msg.Travel, { to, risco: true }); });
+    this.avisoRisco = mountAvisoRisco((to) => { this.room?.send(Msg.Travel, { to, risco: true }); }, () => this.me()?.level ?? 1);
     this.worldMap = mountWorldMap((to) => { this.room.send(Msg.Travel, { to }); }); // o load só aparece quando o servidor aprova (Evt.Travel)
     this.vault = mountVault({ send: (t, p) => this.room?.send(t, p) });
     const chat = mountChat({
