@@ -70,13 +70,13 @@ config_suite() {
     test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/inventory.mjs|test/poder.mjs)
       echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1|" ;;
-    test/rebalance.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=0.01|" ;;  # idem combate: seções esperam sala nova
+    test/rebalance.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 SAIDA_COMBATE_TEST_S=0.01 ESQUELETOS_PERTO_TEST=1|" ;;  # idem combate: seções esperam sala nova
     # Itens no chão e chefe de 1 de vida.
-    test/loot.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 BOSS_TEST=1 TEST_START_ZONE=6|" ;;
+    test/loot.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 BOSS_TEST=1 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1|" ;;
     # Regras de combate e grupo (coleira curta).
     test/combate.mjs) echo "LOOT_TEST=1 LOOT_LOCK_S=3 ENEMY_LEASH_TEST=9 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 SAIDA_COMBATE_TEST_S=0.01|" ;;  # cada seção conta com sala nova: sem corpo de quem sai (a regra é de luta-saida.mjs)
     # Grupo (convites e ausência encurtados) e chegada nas Cinzas.
-    test/party.mjs) echo "PARTY_TEST=1 TEST_START_ZONE=6 API_RATE_MULT=100|PARTY_TEST=1" ;;
+    test/party.mjs) echo "PARTY_TEST=1 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|PARTY_TEST=1" ;;
     test/chegada.mjs) echo "TEST_START_ZONE=6|" ;;
     # Buffs próprios (ícones do HUD).
     test/buffs.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6|" ;;

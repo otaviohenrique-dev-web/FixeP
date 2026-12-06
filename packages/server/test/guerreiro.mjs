@@ -53,7 +53,7 @@ console.log("\n== Q Investida: avanço que machuca e ATORDOA; W Correntes: ENRA�
   check("o atordoamento passa (cerca de 1,5 s)", await until(() => !e.stunned, 2500));
 
   // Correntes: afasta-se e enraíza (o esqueleto estaria perseguindo)
-  await arrive(W, 23.5, 16.2, 4000);
+  await arrive(W, 131.5, 220.2, 4000);
   await until(() => e.st === "chase" || e.st === "windup" || e.st === "recover", 2000);
   const hp1 = e.hp;
   W.act("skill2", e.x, e.y);

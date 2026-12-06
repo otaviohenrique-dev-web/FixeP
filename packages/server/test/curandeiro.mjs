@@ -35,7 +35,7 @@ console.log("\n== A. Cura em Área (padrão): cura todos em volta, mas pouco =="
   const W = await spawn("warrior"), C = await spawn("cleric");
   const e = W.room.state.enemies.get("e1"); // (30,16)
   check("o Clérigo nasce com o Q em 'cura em área' (qMode 0)", C.me().qMode === 0);
-  await Promise.all([arrive(W, 25.9, 16.5), arrive(C, 22.5, 17.5)]); // o Clérigo fica fora do aggro do esqueleto (7 tiles) e a 3,5 do guerreiro (dentro da cura de 4): só o guerreiro apanha
+  await Promise.all([arrive(W, 133.9, 220.5), arrive(C, 130.5, 221.5)]); // o Clérigo fica fora do aggro do esqueleto (7 tiles) e a 3,5 do guerreiro (dentro da cura de 4): só o guerreiro apanha
   check("o guerreiro apanha do esqueleto (perde mais de 20 de vida)", await until(() => W.me().hp <= W.me().maxHp - 20, 15000, 100), `hp ${W.me().hp}/${W.me().maxHp}`);
   C.act("skill1", C.me().x, C.me().y);
   // REBALANCE: cura em área 16 → 26 (raio 4 → 5); cura focada 65 → 30 com acúmulos (ver test/rebalance.mjs)
