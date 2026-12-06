@@ -91,7 +91,7 @@ export interface MapaParseadoFrixeP {
   altura: number;
   tileWidth: number;
   tileHeight: number;
-  gridColisao: Uint8Array; // 0 = livre, 1 = bloqueado
+  gridColisao: Uint8Array; // 0 = livre, 1 = bloqueado (tile inteiro), 2 = tronco (só um círculo pequeno no centro do tile bloqueia: árvores)
   nosColeta: NoColetaSpawn[];
   portais: PortalMapa[];
   spawns: Record<string, SpawnJogadorMapa>;
@@ -154,7 +154,7 @@ export function parsearMapaTmj(tmj: TiledMapJSON): MapaParseadoFrixeP {
       if (nomeNorm === 'colisao') {
         for (let i = 0; i < totalTiles; i++) {
           // Qualquer GID diferente de 0 na camada "colisao" bloqueia o tile
-          gridColisao[i] = layer.data[i] !== 0 ? 1 : 0;
+          gridColisao[i] = layer.data[i] === 2 ? 2 : layer.data[i] !== 0 ? 1 : 0;
         }
       } else if (nomeNorm === 'chao') {
         camadasTiles.chao = layer.data;
@@ -237,7 +237,23 @@ export function isTileBloqueado(mapa: MapaParseadoFrixeP, tileX: number, tileY: 
   if (tileX < 0 || tileY < 0 || tileX >= mapa.largura || tileY >= mapa.altura) {
     return true;
   }
-  return mapa.gridColisao[tileY * mapa.largura + tileX] === 1;
+  return mapa.gridColisao[tileY * mapa.largura + tileX] > 0;
+}
+
+/** Raio do tronco (tile de valor 2 na colisão): árvores bloqueiam só este círculo, não o tile inteiro. */
+export const TRONCO_RAIO = 0.2;
+
+/** Um círculo de `raio` centrado em (x, y) cabe aqui? Paredes e água (valor 1) bloqueiam os tiles que o círculo toca; troncos (valor 2), só o círculo pequeno do centro. */
+export function pontoAndavel(mapa: MapaParseadoFrixeP, x: number, y: number, raio: number): boolean {
+  for (let tx = Math.floor(x - raio + 0.5); tx <= Math.floor(x + raio + 0.5); tx++) {
+    for (let ty = Math.floor(y - raio + 0.5); ty <= Math.floor(y + raio + 0.5); ty++) {
+      if (tx < 0 || ty < 0 || tx >= mapa.largura || ty >= mapa.altura) return false;
+      const v = mapa.gridColisao[ty * mapa.largura + tx];
+      if (v === 1) return false;
+      if (v === 2 && Math.hypot(x - tx, y - ty) < TRONCO_RAIO + raio) return false;
+    }
+  }
+  return true;
 }
 
 

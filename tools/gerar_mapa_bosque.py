@@ -130,12 +130,12 @@ def gerar():
             if r1 < dens: deco[I(x, y)] = 2 if r2 < .45 else (1 if r2 < .85 else 3)
             elif r3 < 0.05: deco[I(x, y)] = 4
     for i, d in enumerate(deco):
-        if d in (1, 2, 3): col[i] = 1
+        if d in (1, 2, 3): col[i] = 2
     # Árvore-Arco: troncos altos dos dois lados da ponte central
     for dy in (-12, -10, -8, 8, 10, 12):
         for dx in (-4, 4):
             x, y = 120 + dx, int(rio(120)) + dy
-            if not agua(x, y): deco[I(x, y)] = 1; col[I(x, y)] = 1
+            if not agua(x, y): deco[I(x, y)] = 1; col[I(x, y)] = 2
     # entrada e saída livres
     for y in list(range(226, 240)) + list(range(8, 22)):
         for x in range(114, 127):
