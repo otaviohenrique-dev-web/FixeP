@@ -236,7 +236,7 @@ export class ZoneRoom extends Room<ZoneState> {
     });
     this.onMessage(Msg.ColetaSync, (client) => {
       const pl = this.state.players.get(client.sessionId);
-      if (pl && this.allow(client)) this.sendEstadoColeta(client.sessionId, pl);
+      if (pl && this.allow(client)) this.sendEstadoColeta(client.sessionId);
     });
     // Cliente envia INTENÇÃO (alvo / ação), nunca posição nem dano. Servidor valida e simula.
     this.onMessage(Msg.MoveTo, (client, p: MoveToPayload) => {
@@ -865,36 +865,50 @@ export class ZoneRoom extends Room<ZoneState> {
     this.clients.getById(sid)?.send(Evt.Coleta, ev);
   }
 
-  private sendEstadoColeta(sid: string, p: Player) {
-    const ev = this.estadoColeta(p);
+  private sendEstadoColeta(sid: string) {
+    const ev = this.estadoColeta();
     this.coletaEnviado.set(sid, JSON.stringify(ev));
     this.sendColeta(sid, ev);
   }
 
-  /** Nós como ESTE personagem os vê (lugar e quais estão sem carga). Nunca leva tempos. */
-  private estadoColeta(p: Player): ColetaEvent {
+  /** Os nós da zona como estão agora (lugar e quais estão sem carga): iguais para todos. Nunca leva tempos. */
+  private estadoColeta(): ColetaEvent {
     const mapa = this.mapaCidade;
     if (!mapa?.nosColeta.length) return { s: "estado", nos: [], esgotados: [] };
-    return { s: "estado", nos: posicoesDosNos(mapa, this.zone.spawn, p.charId, this.zone.id), esgotados: esgotados(p.charId, this.zone.id, mapa) };
+    return { s: "estado", nos: posicoesDosNos(mapa, this.zone.spawn, this.zone.id), esgotados: esgotados(this.zone.id, mapa) };
   }
 
-  /** Uma vez por segundo: carga que voltou ou nó que mudou de lugar vira um novo estado para o dono (o cliente não conta tempo). */
-  private atualizarNos() {
-    if (!this.mapaCidade?.nosColeta.length || this.t < this.nosAt) return;
-    this.nosAt = this.t + 1;
-    this.state.players.forEach((p, sid) => {
-      const antes = this.coletaEnviado.get(sid);
-      if (antes === undefined) return; // ainda não pediu o estado (coleta_sync)
-      const ev = this.estadoColeta(p), agora = JSON.stringify(ev);
-      if (agora === antes) return;
+  /** Manda o estado a quem já o pediu (coleta_sync) e ainda não tem este. */
+  private difundirNos() {
+    if (!this.coletaEnviado.size) return;
+    const ev = this.estadoColeta(), agora = JSON.stringify(ev);
+    this.coletaEnviado.forEach((antes, sid) => {
+      if (antes === agora) return;
       this.coletaEnviado.set(sid, agora);
       this.sendColeta(sid, ev);
     });
   }
 
-  private posicaoDoNo(p: Player, id: number): { x: number; y: number } | null {
+  /** O ponto esgotou: quem ainda o coletava para na hora e todos recebem o novo estado. */
+  private noEsgotou(id: number, nome: string) {
+    this.coletando.forEach((c, sid) => {
+      if (c.no !== id) return;
+      this.pararColeta(sid);
+      this.notify(sid, `${nome}: esgotado.`);
+    });
+    this.difundirNos();
+  }
+
+  /** Uma vez por segundo: carga que voltou ou nó que mudou de lugar vira um novo estado para todos (o cliente não conta tempo). */
+  private atualizarNos() {
+    if (!this.mapaCidade?.nosColeta.length || this.t < this.nosAt) return;
+    this.nosAt = this.t + 1;
+    this.difundirNos();
+  }
+
+  private posicaoDoNo(id: number): { x: number; y: number } | null {
     if (!this.mapaCidade) return null;
-    const n = posicoesDosNos(this.mapaCidade, this.zone.spawn, p.charId, this.zone.id).find((q) => q[0] === id);
+    const n = posicoesDosNos(this.mapaCidade, this.zone.spawn, this.zone.id).find((q) => q[0] === id);
     return n ? { x: n[1], y: n[2] } : null;
   }
 
@@ -920,7 +934,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private comecarColeta(sid: string, p: Player, noId: number) {
     const no = this.mapaCidade?.nosColeta.find((n) => n.id === noId);
     const r = no ? RECURSOS_COLETA[no.recursoId] : undefined;
-    const pos = this.posicaoDoNo(p, noId);
+    const pos = this.posicaoDoNo(noId);
     if (!no || !r || !pos) return;
     if (p.trading || p.marketBusy) return this.notify(sid, "Termine a negociação antes de coletar.");
     const travado = faltaNivel(p.profXp, r);
@@ -931,7 +945,7 @@ export class ZoneRoom extends Room<ZoneState> {
       const minimo = Math.max(1, r.tier - 1) as Grau;
       return this.notify(sid, `Você precisa de uma ferramenta de grau ${GRAUS[minimo].nome} ou melhor: ${ITEMS[ferramentaId(r.ferramentaNecessaria, minimo)].name} (a Ferreira de Brasalume fabrica).`);
     }
-    if (cargasDe(p.charId, `${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado.`);
+    if (cargasDe(`${this.zone.id}:${no.id}`, r) <= 0) return this.notify(sid, `${r.nome}: esgotado.`);
     if (this.coletando.get(sid)?.no === noId) return;
     p.tx = p.x; p.ty = p.y;
     this.coletando.set(sid, { no: noId, x: p.x, y: p.y, inicio: this.t, fim: this.t + ms / 1000 });
@@ -951,20 +965,20 @@ export class ZoneRoom extends Room<ZoneState> {
     const no = this.mapaCidade!.nosColeta.find((n) => n.id === c.no)!;
     const r = RECURSOS_COLETA[no.recursoId];
     const chave = `${this.zone.id}:${no.id}`;
-    const pos = this.posicaoDoNo(p, no.id);
+    const pos = this.posicaoDoNo(no.id);
     if (!pos || dist(p.x, p.y, pos.x, pos.y) > COLETA_ALCANCE) return this.pararColeta(sid); // o nó mudou de lugar
-    if (tempoDeColeta(p.inv, r) === null || cargasDe(p.charId, chave, r) <= 0) return this.pararColeta(sid);
+    if (tempoDeColeta(p.inv, r) === null || cargasDe(chave, r) <= 0) return this.pararColeta(sid);
     const qtd = r.quantidadeMin + Math.floor(Math.random() * (r.quantidadeMax - r.quantidadeMin + 1));
     const ganhou = qtd - addItem(p.inv, r.itemDropId, qtd);
     if (ganhou <= 0) { this.notify(sid, "Mochila cheia."); return this.pararColeta(sid); }
-    const sobra = gastarCarga(p.charId, chave, r, this.mapaCidade!.nosColeta.indexOf(no));
+    const sobra = gastarCarga(chave, r, this.mapaCidade!.nosColeta.indexOf(no));
     this.clients.getById(sid)?.send(Evt.Loot, { id: r.itemDropId, qty: ganhou });
     p.invDirty = true;
     this.sendInv(sid, p);
     this.darXpProfissao(sid, p, r.profissao, r.xpProfissao);
     this.pararColeta(sid);
     if (sobra > 0) this.comecarColeta(sid, p, no.id);
-    else this.sendEstadoColeta(sid, p);
+    else for (const sala of liveRooms) if (sala.zone.id === this.zone.id) sala.noEsgotou(no.id, r.nome);
   }
 
   // ------------------------------------------------------------------ inventário

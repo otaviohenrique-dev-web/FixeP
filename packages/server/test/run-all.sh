@@ -47,6 +47,8 @@ config_suite() {
     test/cidade.mjs) echo "ECON_TEST=1|" ;;
     test/brasalume120.mjs|test/duelos.mjs) echo "TEST_START_ZONE=4 API_RATE_MULT=100|" ;;
     test/orla.mjs) echo "TEST_START_ZONE=4 ECON_TEST=1 COLETA_TEST=1 COLETA_ROTACAO_S=100000 PROF_TEST_XP=290 API_RATE_MULT=100|" ;;
+    # Coleta compartilhada: dois clientes no mesmo ponto.
+    test/coleta-dupla.mjs) echo "TEST_START_ZONE=6 COLETA_ROTACAO_S=100000 API_RATE_MULT=100|" ;;
     # Zonas de risco (amarela e preta) com dois clientes: PvP, queda da mochila, portais.
     test/zonas-pvp.mjs)
       echo "TEST_START_ZONE=7 ECON_TEST=1 COLETA_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|ZONA=7"

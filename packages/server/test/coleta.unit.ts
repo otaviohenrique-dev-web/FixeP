@@ -43,48 +43,51 @@ check("o nível é por profissão", faltaNivel({ lenhador: 1800 }, prata) !== nu
 console.log("== recarga por carga");
 const t0 = 1_000_000_000;
 for (const [r, total, passo] of [[ferro, 300, 100], [prata, 600, 300], [alma, 900, 900]] as const) {
-  const c = `rec-${r.id}`;
-  for (let i = r.cargasMaximas - 1; i >= 0; i--) check(`${r.id}: sobram ${i}`, gastarCarga(c, "6:1", r, 0, t0, 1e9) === i);
+  const c = `rec:${r.id}`;
+  for (let i = r.cargasMaximas - 1; i >= 0; i--) check(`${r.id}: sobram ${i}`, gastarCarga(c, r, 0, t0, 1e9) === i);
+  check(`${r.id}: sem carga não há o que gastar`, gastarCarga(c, r, 0, t0, 1e9) === -1);
   check(`${r.id}: de zero ao máximo em ${total} s`, r.recargaTotalSegundos === total && total / r.cargasMaximas === passo);
   for (let k = 1; k <= r.cargasMaximas; k++) {
-    check(`${r.id}: ainda ${k - 1} carga(s) 1 s antes de ${k * passo} s`, cargasDe(c, "6:1", r, t0 + (k * passo - 1) * 1000) === k - 1);
-    check(`${r.id}: ${k} carga(s) aos ${k * passo} s`, cargasDe(c, "6:1", r, t0 + k * passo * 1000) === k);
+    check(`${r.id}: ainda ${k - 1} carga(s) 1 s antes de ${k * passo} s`, cargasDe(c, r, t0 + (k * passo - 1) * 1000) === k - 1);
+    check(`${r.id}: ${k} carga(s) aos ${k * passo} s`, cargasDe(c, r, t0 + k * passo * 1000) === k);
   }
-  check(`${r.id}: não passa do máximo`, cargasDe(c, "6:1", r, t0 + 1e8) === r.cargasMaximas);
+  check(`${r.id}: não passa do máximo`, cargasDe(c, r, t0 + 1e8) === r.cargasMaximas);
 }
-check("parcial também recarrega, sem zerar o relógio a cada coleta", gastarCarga("p", "6:1", ferro, 0, t0, 1e9) === 2 && gastarCarga("p", "6:1", ferro, 0, t0 + 50_000, 1e9) === 1 && cargasDe("p", "6:1", ferro, t0 + 100_000) === 2 && cargasDe("p", "6:1", ferro, t0 + 200_000) === 3);
-for (let i = 0; i < 3; i++) gastarCarga("q", "6:1", ferro, 0, t0, 1e9);
-check("com 1 carga de volta já se coleta", cargasDe("q", "6:1", ferro, t0 + 100_000) === 1 && gastarCarga("q", "6:1", ferro, 0, t0 + 100_000, 1e9) === 0);
-check("cargas são por personagem", cargasDe("outro", "6:1", ferro, t0) === 3);
+check("parcial também recarrega, sem zerar o relógio a cada coleta", gastarCarga("p:1", ferro, 0, t0, 1e9) === 2 && gastarCarga("p:1", ferro, 0, t0 + 50_000, 1e9) === 1 && cargasDe("p:1", ferro, t0 + 100_000) === 2 && cargasDe("p:1", ferro, t0 + 200_000) === 3);
+for (let i = 0; i < 3; i++) gastarCarga("q:1", ferro, 0, t0, 1e9);
+check("com 1 carga de volta já se coleta, uma vez só", cargasDe("q:1", ferro, t0 + 100_000) === 1 && gastarCarga("q:1", ferro, 0, t0 + 100_000, 1e9) === 0 && gastarCarga("q:1", ferro, 0, t0 + 100_000, 1e9) === -1);
 
 console.log("== rodízio só depois de esgotar");
 const mapa = await carregarMapaServidor("orla_de_cinzas.tmj"), entrada = { x: 120, y: 235 }, rot = 600;
 const no = mapa.nosColeta[0], rec = R[no.recursoId], chave = `6:${no.id}`;
-const onde = (c: string, t: number) => posicoesDosNos(mapa, entrada, c, 6, t)[0].slice(1).join();
-const inicio = onde("r", t0);
-gastarCarga("r", chave, rec, 0, t0, rot);
-check("coletado em parte: nunca muda de lugar", onde("r", t0 + 5 * rot * 1000) === inicio);
+const onde = (t: number) => posicoesDosNos(mapa, entrada, 6, t)[0].slice(1).join();
+const inicio = onde(t0);
+const outrosAntes = posicoesDosNos(mapa, entrada, 6, t0).slice(1).join();
+gastarCarga(chave, rec, 0, t0, rot);
+check("coletado em parte: nunca muda de lugar", onde(t0 + 5 * rot * 1000) === inicio);
 const t1 = t0 + 6 * rot * 1000;
-for (let i = 0; i < rec.cargasMaximas; i++) gastarCarga("r", chave, rec, 0, t1, rot);
-check("o estado leva só os ids sem carga, sem tempo", JSON.stringify(esgotados("r", 6, mapa, t1)) === JSON.stringify([no.id]));
+let entregues = 0;
+for (let i = 0; i < rec.cargasMaximas * 2; i++) if (gastarCarga(chave, rec, 0, t1, rot) >= 0) entregues++;
+check("disputando o ponto, saem só as cargas que existem", entregues === rec.cargasMaximas);
+check("o estado leva só os ids sem carga, sem tempo", JSON.stringify(esgotados(6, mapa, t1)) === JSON.stringify([no.id]));
+check("outra zona não é afetada", esgotados(7, mapa, t1).length === 0);
 const virada = proximaVirada(0, t1, rot);
 check("a virada marcada é no futuro e em até um intervalo", virada > t1 && virada <= t1 + rot * 1000);
-const antesDaVirada = onde("r", virada - 1);
+const antesDaVirada = onde(virada - 1);
 check("esgotado: espera no lugar até a hora do rodízio", antesDaVirada === inicio);
-const depois = onde("r", virada);
+const depois = onde(virada);
 check("esgotado e chegou a hora: reaparece em outro lugar", depois !== inicio);
-check("outro personagem continua vendo o nó no lugar de antes", onde("outro", virada) === inicio);
-check("no lugar novo, espera até ser esgotado de novo", onde("r", virada + 20 * rot * 1000) === depois);
-const a = posicoesDosNos(mapa, entrada, "r", 6, virada);
-check("os demais nós (não coletados) não se mexeram", a.slice(1).join() === posicoesDosNos(mapa, entrada, "outro", 6, virada).slice(1).join());
+check("no lugar novo, espera até ser esgotado de novo", onde(virada + 20 * rot * 1000) === depois);
+const a = posicoesDosNos(mapa, entrada, 6, virada);
+check("os demais nós (não coletados) não se mexeram", a.slice(1).join() === outrosAntes);
 const unicos = (l: [number, number, number][]) => new Set(l.map((n) => `${n[1]},${n[2]}`)).size === l.length;
 const quantos = (g: number, prof: string, mao: boolean) => mapa.nosColeta.filter((n) => R[n.recursoId].tier === g && R[n.recursoId].profissao === prof && R[n.recursoId].maoLivre === mao).length;
 check("zona azul: cada profissão tem 24 nós Profanos, 12 de mãos vazias e nada de outro grau", PROFISSOES_LISTA.every((p) => quantos(1, p.id, false) === 24 && quantos(1, p.id, true) === 12 && quantos(2, p.id, false) === 0 && quantos(3, p.id, false) === 0));
 for (const [arq, grau, total] of [["bosque_retorcido.tmj", 2, 48], ["fenda_do_eclipse.tmj", 3, 16]] as const) {
-  const m = await carregarMapaServidor(arq), pos = posicoesDosNos(m, entrada, "x", 7, t0);
+  const m = await carregarMapaServidor(arq), pos = posicoesDosNos(m, entrada, 7, t0);
   check(`${arq}: ${total} nós, só de grau ${grau}, os 8 materiais do grau, em lugares livres e distintos`, m.largura === 240 && m.altura === 240 && pos.length === total && m.nosColeta.every((n) => R[n.recursoId].tier === grau && !R[n.recursoId].maoLivre) && new Set(m.nosColeta.map((n) => n.recursoId)).size === 8 && unicos(pos) && pos.every((n) => !isTileBloqueado(m, n[1], n[2])));
 }
-const p6 = posicoesDosNos(mapa, entrada, "novo", 6, t0);
+const p6 = posicoesDosNos(mapa, entrada, 9, t0); // zona sem nada coletado
 check("144 nós, cada um num lugar livre e só seu", p6.length === 144 && unicos(p6) && p6.every((n) => !isTileBloqueado(mapa, n[1], n[2])) && unicos(a));
 
 console.log("== a cadeia fecha para um personagem novo");
