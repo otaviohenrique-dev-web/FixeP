@@ -125,6 +125,7 @@ const QUEDA_SOLO_S = 8; // sozinho: tempo para se levantar
 const QUEDA_GRUPO_LUTANDO_S = 30; // em grupo, com o grupo ainda lutando: barra lenta
 const QUEDA_GRUPO_LIVRE_S = 3; // luta acabou (inimigo morto ou reiniciado): levanta rápido
 const QUEDA_VIDA_PCT = 0.4;
+const QUEDA_RAPIDA = !!process.env.QUEDA_RAPIDA_TEST && process.env.NODE_ENV !== "production"; // suítes antigas: levanta em 1 s com a vida cheia
 const CORPO_MORTO_S = 3; // o corpo abatido de quem saiu fica este tempo caído antes de sumir
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 /** DANO_FIXO_TEST=1 (só fora de produção): sem crítico e sem variação de dano, para os testes de números exatos não sortearem. */
@@ -2249,13 +2250,13 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.players.forEach((q: Player, qid: string) => { if (qid !== id && !q.dead && q.party && q.party === p.party) aliados.add(qid); });
     let lutando = false;
     if (aliados.size > 0) this.state.enemies.forEach((e: Enemy) => { if (aliados.has(e.targetId) && (e.st === "chase" || e.st === "windup" || e.st === "recover")) lutando = true; });
-    const seg = aliados.size === 0 ? QUEDA_SOLO_S : lutando ? QUEDA_GRUPO_LUTANDO_S : QUEDA_GRUPO_LIVRE_S;
+    const seg = QUEDA_RAPIDA ? 1 : aliados.size === 0 ? QUEDA_SOLO_S : lutando ? QUEDA_GRUPO_LUTANDO_S : QUEDA_GRUPO_LIVRE_S;
     p.queda = Math.min(1, p.queda + dt / seg);
     const v = Math.round(p.queda * 100) / 100;
     if (p.rise !== v) p.rise = v;
     if (p.queda < 1) return;
     p.dead = false; p.rise = -1; p.queda = 0; p.quedaPve = false;
-    p.hp = Math.max(1, Math.round(p.maxHp * QUEDA_VIDA_PCT));
+    p.hp = Math.max(1, Math.round(p.maxHp * (QUEDA_RAPIDA ? 1 : QUEDA_VIDA_PCT)));
     p.combatAt = this.t;
     p.invulnUntil = this.t + 3; // um respiro ao levantar
     p.tx = p.x; p.ty = p.y;
