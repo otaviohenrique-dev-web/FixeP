@@ -221,7 +221,7 @@ def gerar():
             elif r3 < 0.02 + (0.05 if 64 <= x <= 114 else 0): deco[I(x, y)] = 4
     # árvores bloqueiam; arbustos não
     for i, d in enumerate(deco):
-        if d in (1, 2, 3): col[i] = 1
+        if d in (1, 2, 3): col[i] = 2
     # praia vira passagem livre mesmo depois da vegetação; garante o corredor e a entrada
     for y in range(8, 240):
         for dx in range(-3, 4):

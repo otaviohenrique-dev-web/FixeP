@@ -116,7 +116,7 @@ def gerar():
         if nm == "so" and not livre[y][x] and col[I(x, y)] == 0 and arv.random() < 0.20: deco[I(x, y)] = 2 if arv.random() < .6 else 3
         elif nm in ("no", "ne", "o", "l", "se") and not livre[y][x] and col[I(x, y)] == 0 and arv.random() < 0.015: deco[I(x, y)] = 4
     for i, d in enumerate(deco):
-        if d in (1, 2, 3): col[i] = 1
+        if d in (1, 2, 3): col[i] = 2
     # a chegada e o corredor ficam sempre livres
     for y in range(204, 240):
         for x in range(116, 125):
