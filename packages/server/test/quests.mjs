@@ -72,8 +72,8 @@ check("aceitar de novo é recusado", P.said("já aceitou"));
 P.r.send("quest_entregar", { id: QID });
 await until(() => P.said("ainda não está pronta"));
 check("não entrega sem completar", P.said("ainda não está pronta") && P.quest()?.estado === "ativa");
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
 check("dois abates contam (progresso 2)", await until(() => P.quest()?.progresso[0] === 2), JSON.stringify(P.quest()));
 
 console.log("\n== Persistência: sair e voltar ==");
@@ -81,11 +81,11 @@ await P.sair();
 P = await entrar(acc);
 check("depois de reconectar, o progresso (2) continua", await until(() => P.quest()?.progresso[0] === 2 && P.quest()?.estado === "ativa"), JSON.stringify(P.quest()));
 await P.walk(19, 21);
-P.r.send("quest_teste_abate", { kind: "wolf", zona: 1 });
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 2 });
+P.r.send("quest_teste_abate", { kind: "wolf", zona: 6 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 7 });
 await sleep(250);
 check("abate de outro tipo ou zona não conta", P.quest()?.progresso[0] === 2);
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
 check("terceiro abate: a quest fica pronta", await until(() => P.quest()?.estado === "pronta"), JSON.stringify(P.quest()));
 
 console.log("\n== Entrega ==");
