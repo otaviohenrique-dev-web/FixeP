@@ -77,7 +77,7 @@ check("o convidado recebe o convite (tipo, quem convidou, validade)", await unti
 check("quem convidou recebe a confirmação e ainda não tem grupo", await until(() => A.said("Convite enviado")) && !A.inGroup());
 B.accept();
 check("aceitar forma o grupo para os dois (A é o líder)", await until(() => A.members().length === 2 && B.members().length === 2) && A.leader() === A.name && B.leader() === A.name, JSON.stringify(B.members()));
-check("o evento traz vida, nível, classe e zona de cada membro", (() => { const m = B.ev.party.members.find((x) => x.name === A.name); return m && m.hp > 0 && m.maxHp > 0 && m.level === 1 && m.cls === "warrior" && m.zone === 1 && m.maxMana > 0 && m.dead === false; })(), JSON.stringify(B.ev.party.members[0]));
+check("o evento traz vida, nível, classe e zona de cada membro", (() => { const m = B.ev.party.members.find((x) => x.name === A.name); return m && m.hp > 0 && m.maxHp > 0 && m.level === 1 && m.cls === "warrior" && m.zone === 6 && m.maxMana > 0 && m.dead === false; })(), JSON.stringify(B.ev.party.members[0]));
 check("o convite acaba para quem aceitou (evento de fim)", B.ev.inviteEnd >= 1);
 check("a marca de grupo (schema) é igual nos dois e vazia nos outros", await until(() => A.me().party !== "" && A.me().party === B.me().party) && C.me().party === "");
 
@@ -206,7 +206,7 @@ console.log("\n== PvP: só na Arena Sangrenta (zona 5); fora dela é recusado ==
   const Q = await spawn("warrior"); // nasce nas Cinzas (zona 1), onde o PvP não existe
   Q.room.send("pvp", { on: true });
   await sleep(500);
-  check("fora da arena o pedido de PvP é recusado (com aviso) e a flag não liga", !Q.me().pvp && Q.said("Arena"), JSON.stringify(Q.ev.notices));
+  check("fora da arena o pedido de PvP é recusado (com aviso) e a flag não liga", !Q.me().pvp && Q.said("pacífica"), JSON.stringify(Q.ev.notices));
   await Q.room.leave();
 }
 

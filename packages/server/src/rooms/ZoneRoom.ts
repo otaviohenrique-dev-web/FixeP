@@ -266,8 +266,8 @@ export class ZoneRoom extends Room<ZoneState> {
       boss.kind = b.kind; boss.x = boss.sx = bx; boss.y = boss.sy = by; boss.level = b.level;
       boss.maxHp = boss.hp = enemyHp(b.level, b.kind);
       boss.nextSlam = 6;
-      if (process.env.BOSS_TEST === "1" && process.env.NODE_ENV !== "production") { // só nos testes: chefe de 1 de vida, num canto livre da zona 1
-        boss.x = boss.sx = this.zone.w - 4; boss.y = boss.sy = 4;
+      if (process.env.BOSS_TEST === "1" && process.env.NODE_ENV !== "production") { // só nos testes: chefe de 1 de vida, perto do nascimento
+        const [tx, ty] = tileLivrePerto(this.mapaCidade, this.zone.spawn.x - 22, this.zone.spawn.y - 12); boss.x = boss.sx = tx; boss.y = boss.sy = ty; // perto do nascimento (o canto da zona antiga ficava a centenas de tiles)
         boss.maxHp = boss.hp = 1;
       }
       this.state.enemies.set("boss", boss);
