@@ -146,7 +146,7 @@ console.log("\n== Em combate o portão recusa e o servidor avisa o cliente (que 
   check("o grupo de esqueletos ataca quem chega perto", await until(() => A.me().hp < A.me().maxHp, 20000), `vida ${A.me().hp}/${A.me().maxHp}`);
   // a trava de combate dura 8 s desde o último golpe: o portal recusa só se o jogador chegar nesse intervalo (o caminho até o portal é longo)
   const tGolpe = Date.now();
-  A.go(120, 238); // corre para o portal sul, ainda em combate
+  A.go(120, 222); const ate = Date.now(); while (Date.now() - ate < 4000 && Math.hypot(A.me().x - 120, A.me().y - 222) > 2) await sleep(150); A.go(120, 238); // corre para o portal sul, ainda em combate
   const chegou = await until(() => A.ev.travel.length > 0 || A.ev.notice.some((t) => t.includes("Em combate")), 15000);
   const dentroDaTrava = Date.now() - tGolpe < 7000;
   check("o portal respeita a trava de combate: dentro de 8 s do golpe recusa (Em combate), depois atravessa", chegou && (!dentroDaTrava || (A.ev.notice.some((t) => t.includes("Em combate")) && A.ev.denied > 0)), `notice ${A.ev.notice.slice(-1)} denied ${A.ev.denied} travel ${A.ev.travel.length} (${Date.now() - tGolpe} ms)`);
