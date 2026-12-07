@@ -1,3 +1,4 @@
+import { ARRIVAL_SAFE_RADIUS } from "./index";
 // Zonas do mundo: cada uma é uma sala própria no servidor. Os dados ficam aqui para servidor e cliente concordarem.
 // Não há faixa de nível: qualquer jogador pode atravessar quando quiser; as zonas mais fundas são MUITO mais punitivas
 // (inimigos de nível alto) e, em troca, concentram mais recursos (`lootMult` maior = mais itens e raridades melhores).
@@ -203,6 +204,32 @@ export function expandSpawns(zone: Pick<ZoneDef, "enemies" | "w" | "h">, mult: (
       const y = Math.min(zone.h - 2, Math.max(1, s.y + Math.sin(ang) * rad));
       const level = s.levelMax && n > 1 ? Math.round(s.level + ((s.levelMax - s.level) * i) / (n - 1)) : s.level;
       out.push({ kind: s.kind, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, level });
+    }
+  }
+  return out;
+}
+
+/** Passo (tiles) da grade dos mobs soltos pelo mapa. */
+export const PASSO_ESPALHADOS = 22;
+
+/** Mobs soltos pelo mapa todo (1 a 3 por ponto de uma grade), além dos grupos de caça: sem trecho vazio para atravessar sem atenção.
+ *  Determinístico. Tipo e nível vêm do grupo de caça mais próximo. `valido` descarta tile bloqueado; longe de chegadas, portais e chefe. */
+export function mobsEspalhados(zone: ZoneDef, valido: (x: number, y: number) => boolean): EnemyPlacement[] {
+  if (!zone.enemies.length) return [];
+  const out: EnemyPlacement[] = [];
+  const livres = [zone.spawn, ...Object.values(zone.arrive), ...zone.portals];
+  const ruido = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let gy = PASSO_ESPALHADOS / 2; gy < zone.h; gy += PASSO_ESPALHADOS) for (let gx = PASSO_ESPALHADOS / 2; gx < zone.w; gx += PASSO_ESPALHADOS) {
+    const cx = gx + (ruido(gx, gy) - 0.5) * 12, cy = gy + (ruido(gy, gx) - 0.5) * 12;
+    let perto = zone.enemies[0], dPerto = Infinity;
+    for (const g of zone.enemies) { const d = Math.hypot(g.x - cx, g.y - cy); if (d < dPerto) { dPerto = d; perto = g; } }
+    const n = 1 + Math.floor(ruido(gx + 7, gy + 3) * 3);
+    for (let i = 0; i < n; i++) {
+      const x = Math.round((cx + Math.cos(i * 2.4) * i * 1.6) * 100) / 100, y = Math.round((cy + Math.sin(i * 2.4) * i * 1.6) * 100) / 100;
+      if (x < 2 || y < 2 || x > zone.w - 3 || y > zone.h - 3 || !valido(x, y)) continue;
+      if (livres.some((q) => Math.hypot(x - q.x, y - q.y) <= ARRIVAL_SAFE_RADIUS + 2)) continue;
+      if (zone.boss && Math.hypot(x - zone.boss.x, y - zone.boss.y) <= 12) continue;
+      out.push({ kind: perto.kind, x, y, level: perto.level });
     }
   }
   return out;

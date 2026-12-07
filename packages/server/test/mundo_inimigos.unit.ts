@@ -1,5 +1,5 @@
 // Etapa 2: inimigos e chefes das zonas novas (Orla 6, Bosque 7, Fenda 8): nascem em lugar andável, alcançável e longe das chegadas.
-import { ZONES, ARRIVAL_SAFE_RADIUS, expandSpawns, isTileBloqueado } from "@frixep/shared";
+import { ZONES, ARRIVAL_SAFE_RADIUS, expandSpawns, mobsEspalhados, isTileBloqueado } from "@frixep/shared";
 import { carregarMapaServidor } from "../src/mapas/carregador-tmj.js";
 import { tileLivrePerto } from "../src/game/spawnLivre.js";
 
@@ -23,6 +23,9 @@ for (const id of [6, 7, 8]) {
   check(`zona ${id}: o chefe ${boss.name} nasce em tile andável e alcançável, longe da entrada`, !isTileBloqueado(mapa, Math.floor(bp[0] + 0.5), Math.floor(bp[1] + 0.5)) && alcanca(bp) && longe.every((q) => Math.hypot(bp[0] - q.x, bp[1] - q.y) > 30));
   const [lo, hi] = [Math.min(...pts.map((p) => p.level)), Math.max(...pts.map((p) => p.level))];
   check(`zona ${id}: níveis dos inimigos ${lo} a ${hi} dentro da faixa da zona`, id === 6 ? lo >= 1 && hi <= 7 : id === 7 ? lo >= 8 && hi <= 15 : lo >= 16 && hi <= 25);
+  const soltos = mobsEspalhados(z, (x, y) => !isTileBloqueado(mapa, Math.floor(x + 0.5), Math.floor(y + 0.5)));
+  console.log(`zona ${id}: ${pts.length} em grupos + ${soltos.length} soltos`);
+  check(`zona ${id}: há mobs soltos pelo mapa, longe das chegadas`, soltos.length >= 40 && soltos.every((s) => longe.every((q) => Math.hypot(s.x - q.x, s.y - q.y) > ARRIVAL_SAFE_RADIUS)));
   check(`zona ${id}: tabela de drops preenchida`, z.drops.gear > 0 && z.lootMult > 0);
 }
 console.log(`${ok}/${ok + falhas} verificações passaram`);

@@ -9,6 +9,7 @@ import {
   LOOT_LOCK_S, CHEST_LOCK_S, GROUND_TTL_S, PICKUP_AUTO, PICKUP_REACH, GROUND_MAX, type Rarity,
   COIN_OBOL, isCoinItem, mobIron, bossIron, zoneNpcs, NPC_REACH,
   ELIGIBLE_DMG_PCT, PLAYER_REGEN_DELAY_S, PLAYER_REGEN_PCT_S, ENEMY_REGEN, BOSS_RESET_GRACE_S, BOSS_GROUP_MIN, BOSS_COUNT_RADIUS, bossDmgMult, bossEnrageMult,
+  MOB_BASICO, bonusPorNivel, mobsEspalhados,
   START_ZONE, HUB_ZONE, TRAVEL_COMBAT_LOCK_S, TRAVEL_COOLDOWN_S, ARRIVAL_SHIELD_CD_S, PORTAL_TRIGGER_RADIUS, ARRIVAL_SHIELD_S, ARRIVAL_SHIELD_WAIT_S, expandSpawns, mulGrupo, mulXp, mulTostoes, VAULT_REACH, TRADE_INVITE_S, TRADE_RANGE, MARKET_MAX_OPEN, type MarketMineEvent, type MarketDoneEvent, type NpcKind, type TradeEvent, type TradeOfferSide,
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
@@ -248,6 +249,10 @@ export class ZoneRoom extends Room<ZoneState> {
     const listaInimigos = pontosTeste
       ? pontosTeste.map(([dx, dy, lv]) => ({ kind: "skeleton" as const, x: this.zone.spawn.x + dx, y: this.zone.spawn.y + dy, level: lv }))
       : expandSpawns(this.zone, mulGrupo);
+    // mobs soltos pelo mapa (depois dos grupos: os ids antigos não mudam)
+    const semEspalhados = process.env.SEM_ESPALHADOS_TEST === "1" && process.env.NODE_ENV !== "production";
+    const mapa = this.mapaCidade;
+    if (!pontosTeste && !semEspalhados && mapa) listaInimigos.push(...mobsEspalhados(this.zone, (x, y) => !isTileBloqueado(mapa, Math.floor(x + 0.5), Math.floor(y + 0.5))));
     if (!semInimigos) listaInimigos.forEach((s, i) => {
       const e = new Enemy();
       e.kind = s.kind;
@@ -2644,7 +2649,7 @@ export class ZoneRoom extends Room<ZoneState> {
         break;
       }
       case "dodge": {
-        p.invulnUntil = this.t + (def.invulnS ?? 0);
+        p.invulnUntil = p.dodgeUntil = this.t + (def.invulnS ?? 0);
         this.startDash(p, dx, dy, def);
         break;
       }
@@ -2946,6 +2951,9 @@ export class ZoneRoom extends Room<ZoneState> {
     if (attG && att && shown > 0 && attG.af.lifesteal > 0) this.healPlayer(by, att, Math.max(1, Math.round(shown * attG.af.lifesteal / 100))); // Roubo de Vida (proc de afixo)
     if (attG && e.hp > 0 && attG.af.burnChance > 0 && Math.random() * 100 < attG.af.burnChance) this.burnEnemy(e, by, Math.max(1, Math.round(dmg * 0.2)), 3); // Queimadura ao Acertar (proc de afixo)
     if (!e.targetId && e.st !== "evade") e.targetId = by; // quem bate chama a atenção (inimigo voltando para casa ignora)
+    if (att) this.state.enemies.forEach((v: Enemy, vid) => { // os vizinhos parados vêm ajudar
+      if (v !== e && v.st === "idle" && !v.targetId && !vid.startsWith("training_") && !enemyKind(v.kind).boss && dist(v.x, v.y, e.x, e.y) <= MOB_BASICO.ajudaRaio) { v.targetId = by; v.st = "chase"; }
+    });
     this.broadcast(Evt.Hit, { k: "e", id: eid, dmg, crit, x: e.x, y: e.y, by, refl: refl || undefined });
     if (e.hp > 0) return;
     e.st = "dead";
@@ -3269,7 +3277,15 @@ export class ZoneRoom extends Room<ZoneState> {
           this.broadcast(Evt.Telegraph, { id: _id, x: e.x, y: e.y, r: K.boss.slamRadius, ms: K.boss.slamWindupS * 1000 });
           break;
         }
-        if (d <= K.engage) {
+        // básico: quem está ao alcance apanha, sem área no chão e sem esquiva
+        if (d <= K.engage && this.t >= e.nextBasic) {
+          e.nextBasic = this.t + MOB_BASICO.everyS;
+          e.face = Math.atan2(p.y - e.y, p.x - e.x);
+          if (this.t >= p.invulnUntil || this.t < p.dodgeUntil) // só a esquiva é ignorada; o respiro de chegar/levantar continua valendo
+            this.damagePlayer(target![0], p, enemyDmg(e.level, e.kind) * MOB_BASICO.mul * (K.boss ? this.bossMult(e) : 1) * bonusPorNivel(e.level, p.level), undefined, false, { id: _id, e });
+        }
+        if (d <= K.engage && this.t >= e.nextEspecial) {
+          e.nextEspecial = this.t + MOB_BASICO.especialEveryS;
           e.slam = false;
           // telégrafo: a área é travada agora; quem sair dela antes do golpe não leva dano
           const dir = Math.atan2(p.y - e.y, p.x - e.x);

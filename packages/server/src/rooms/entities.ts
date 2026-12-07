@@ -72,6 +72,7 @@ export class Player extends Schema {
   dashVy = 0;
   dashLeft = 0;
   invulnUntil = 0;
+  dodgeUntil = 0; // i-frames da esquiva: não valem contra o ataque básico
   shieldPending = false; // bolha já ativa, mas ainda sem contar: o cliente está carregando (começa em Msg.Ready)
   shieldUntil = 0; // fim da bolha (relógio da simulação); com shieldPending vale como o prazo máximo da espera
   buffUntil = 0;
@@ -154,6 +155,8 @@ export class Enemy extends Schema {
   respawnAt = 0;
   nextSlam = 0; // chefe: próxima pancada em área
   slam = false; // o golpe em preparo é a pancada em área
+  nextBasic = 0; // próximo ataque básico (inevitável)
+  nextEspecial = 0; // próximo golpe com área no chão (dá para esquivar)
   contrib = new Map<string, number>(); // sessão -> dano causado (define quem é elegível a XP e loot)
   lastHurt = -1e9; // último dano recebido: o inimigo só regenera depois de ENEMY_REGEN.delayS sem apanhar
   noTargetSince = -1; // chefe em luta: desde quando não há nenhum alvo vivo (-1 = há alvo)

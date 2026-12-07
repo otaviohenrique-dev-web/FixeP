@@ -545,6 +545,11 @@ export const TRAVEL_COOLDOWN_S = 8;
 /** A bolha de chegada por portal só vem de novo depois deste tempo (s): atravessar várias vezes não renova a proteção. */
 export const ARRIVAL_SHIELD_CD_S = 60;
 
+/** Ataque básico dos inimigos: acerta sempre quem está ao alcance (a esquiva não evita). */
+export const MOB_BASICO = { everyS: 1.6, mul: 0.6, especialEveryS: 5, ajudaRaio: 6 };
+/** Inimigo muito acima do nível do jogador bate mais forte (+10% por nível além de 3 de diferença, até +60%). */
+export const bonusPorNivel = (mob: number, jogador: number) => 1 + Math.min(0.6, Math.max(0, mob - jogador - 3) * 0.1);
+
 export const SKELETON = {
   name: "Esqueleto",
   maxHp: 60,
