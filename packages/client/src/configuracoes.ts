@@ -3,6 +3,7 @@
  * O rascunho só vai para o jogo ao clicar em "Aplicar" (ou "Restaurar padrão", que aplica o padrão na hora).
  * O que é salvo e aplicado vem de config.ts; o modo de teste A/B (quality.ts) continua funcionando e recarrega a página.
  */
+import { atalhoAndar, gravarAtalhoAndar, nomeAtalho, reativarAvisosDeRisco } from "./preferencias";
 import { ESCALAS_UI, PADRAO, PRESETS, type Config, type Efeitos, type EscalaUi, type Qualidade, config, salvarConfig } from "./config";
 import { type Modo, modoQualidade, NOME_MODO, setModo } from "./quality";
 
@@ -83,6 +84,9 @@ const CONTROLES: [string, string][] = [
   ["Shift", "Esquiva"],
   ["F", "Beber a primeira poção"],
   ["Z", "Trocar o Q do Clérigo"],
+  ["N", "Mapa da zona"],
+  ["M", "Mapa-múndi"],
+  ["H", "Medidor de dano e cura"],
   ["J · P · I · T · V · B", "Diário, Profissões, Mochila, Talentos, Variações e Builds"],
   ["F3", "Mostrar ou ocultar FPS e ping"],
   ["Esc", "Abrir o menu ou fechar a janela aberta"],
@@ -375,6 +379,36 @@ export function mountConfiguracoes(): ConfigUi {
       lista.append(r);
     }
     p.append(lista);
+
+    // andar automático: tecla livre (só computador)
+    const titulo = document.createElement("h3");
+    titulo.className = "cf-sec-t";
+    titulo.textContent = "Andar automático";
+    const linha = document.createElement("div");
+    linha.className = "cf-key";
+    const tecla = document.createElement("button");
+    tecla.type = "button";
+    tecla.textContent = nomeAtalho(atalhoAndar());
+    tecla.title = "Clique e aperte a nova combinação (Esc cancela)";
+    tecla.onclick = () => {
+      tecla.textContent = "Aperte a tecla...";
+      const ouvir = (e: KeyboardEvent) => {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (/^(Control|Shift|Alt|Meta)/.test(e.code)) return; // espera a tecla principal
+        window.removeEventListener("keydown", ouvir, true);
+        if (e.code !== "Escape") gravarAtalhoAndar({ code: e.code, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey });
+        tecla.textContent = nomeAtalho(atalhoAndar());
+      };
+      window.addEventListener("keydown", ouvir, true);
+    };
+    const explica = document.createElement("span");
+    explica.textContent = "Liga e desliga; o personagem segue o mouse";
+    linha.append(tecla, explica);
+    const avisos = document.createElement("button");
+    avisos.type = "button";
+    avisos.textContent = "Voltar a mostrar os avisos de zona perigosa";
+    avisos.onclick = () => { reativarAvisosDeRisco(); avisos.textContent = "Avisos reativados"; };
+    p.append(titulo, linha, avisos);
   }
 
   function desenharTudo() {

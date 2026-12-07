@@ -4,7 +4,7 @@ import { ISO_K } from "./iso";
 /**
  * Minimapa, mapa da zona e mapa-múndi. Tudo usa a MESMA projeção da câmera (iso.ts): o que está acima na tela está acima no mapa.
  * Orientação (padrão dos RPGs): N = topo da TELA, S = embaixo, E = direita, O = esquerda. Na grade do jogo isso dá
- * N = (-x,-y), S = (+x,+y), E = (+x,-y), O = (-x,+y), NE = -y, SE = +x, SO = +y, NO = -x. Ou seja: uma saída em y pequeno ("portal norte" dos textos antigos) cai no NE.
+ * N = (-x,-y), S = (+x,+y), E = (+x,-y), W = (-x,+y), NE = -y, SE = +x, SW = +y, NW = -x. Ou seja: uma saída em y pequeno ("portal norte" dos textos antigos) cai no NE.
  * O chão vem dos mesmos .tmj do jogo (chão, colisão, árvores), pintado uma vez por zona num canvas de 1 pixel por tile.
  */
 export interface PontoMapa { x: number; y: number; tipo: "grupo" | "hostil" | "outro" | "chefe" }
@@ -25,7 +25,7 @@ const gravarZoom = (n: number) => { try { localStorage.setItem(ZOOM_CHAVE, Strin
 /** Rosa dos ventos: nome, direção na GRADE do jogo e ângulo na TELA (graus, 0 = direita, sentido horário). */
 export const ROSA: readonly { nome: string; dx: number; dy: number; tela: number }[] = [
   { nome: "N", dx: -1, dy: -1, tela: -90 }, { nome: "NE", dx: 0, dy: -1, tela: -45 }, { nome: "E", dx: 1, dy: -1, tela: 0 }, { nome: "SE", dx: 1, dy: 0, tela: 45 },
-  { nome: "S", dx: 1, dy: 1, tela: 90 }, { nome: "SO", dx: 0, dy: 1, tela: 135 }, { nome: "O", dx: -1, dy: 1, tela: 180 }, { nome: "NO", dx: -1, dy: 0, tela: -135 },
+  { nome: "S", dx: 1, dy: 1, tela: 90 }, { nome: "SW", dx: 0, dy: 1, tela: 135 }, { nome: "W", dx: -1, dy: 1, tela: 180 }, { nome: "NW", dx: -1, dy: 0, tela: -135 },
 ];
 /** direção da grade -> direção unitária na tela (mesma projeção do chão) */
 export const naTela = (dx: number, dy: number) => { const x = dx - dy, y = (dx + dy) * ISO_K, n = Math.hypot(x, y) || 1; return { x: x / n, y: y / n }; };
@@ -386,9 +386,9 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   mundo.addEventListener("pointerdown", (e) => { if (e.target === mundo) fecharMundo(); });
   window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") { if (mundo.classList.contains("open") || zonaEl.classList.contains("open")) { e.preventDefault(); fecharMundo(); fecharZona(); } return; } // preventDefault: o menu ☰ não abre junto
-    if ((e.code !== "KeyN" && e.code !== "KeyL") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || digitando()) return;
-    if (e.code === "KeyN") { if (mundo.classList.contains("open")) fecharMundo(); else abrirMundo(); }
-    else if (zonaEl.classList.contains("open")) fecharZona(); else abrirZona();
+    if ((e.code !== "KeyN" && e.code !== "KeyM") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || digitando()) return;
+    if (e.code === "KeyM") { if (mundo.classList.contains("open")) fecharMundo(); else abrirMundo(); } // M: mapa-múndi
+    else if (zonaEl.classList.contains("open")) fecharZona(); else abrirZona(); // N: mapa da zona (minimapa ampliado)
   });
 
   function desenharPequeno() {

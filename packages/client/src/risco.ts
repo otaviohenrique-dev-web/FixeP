@@ -1,4 +1,5 @@
 import { RISCOS, ZONES } from "@frixep/shared";
+import { riscoOculto, ocultarRisco } from "./preferencias";
 
 /** nível recomendado por zona (só aviso: a entrada continua livre) */
 const NIVEL_RECOMENDADO: Record<number, number> = { 8: 16 };
@@ -27,26 +28,33 @@ export function mountAvisoRisco(onEntrar: (zona: number) => void, getLevel: () =
     return b;
   };
   const voltar = botao("Ficar aqui", "#2d3a2a"), entrar = botao("Entrar mesmo assim", "#4a1f1f");
-  box.append(simbolo, titulo, faixa, texto, voltar, entrar);
+  const rotulo = document.createElement("label");
+  rotulo.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 12px;font:400 14px Georgia,serif;cursor:pointer";
+  const marca = document.createElement("input");
+  marca.type = "checkbox";
+  rotulo.append(marca, "Não mostrar novamente");
+  box.append(simbolo, titulo, faixa, texto, rotulo, voltar, entrar);
   root.append(box);
   document.body.append(root);
-  let destino = 0;
+  let destino = 0, risco = "";
   const close = () => { root.style.display = "none"; };
   voltar.onclick = close;
-  entrar.onclick = () => { close(); onEntrar(destino); };
+  entrar.onclick = () => { if (marca.checked) ocultarRisco(risco); close(); onEntrar(destino); };
   root.addEventListener("pointerdown", (e) => { if (e.target === root) close(); });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   return {
     open(zona) {
       const z = ZONES[zona], r = z?.risco ? RISCOS[z.risco] : null;
       if (!r) return;
-      destino = zona;
+      destino = zona; risco = z.risco!;
+      const rec = NIVEL_RECOMENDADO[zona], nivel = getLevel(), fraco = !!rec && nivel < rec;
+      if (!fraco && riscoOculto(risco)) { onEntrar(zona); return; } // jogador dispensou o aviso (abaixo do nível recomendado ele ainda aparece)
+      marca.checked = false;
       simbolo.textContent = r.simbolo;
       simbolo.style.color = titulo.style.color = faixa.style.color = box.style.borderColor = r.cor;
       titulo.textContent = z.name;
       faixa.textContent = r.nome;
-      const rec = NIVEL_RECOMENDADO[zona], nivel = getLevel();
-      texto.textContent = rec && nivel < rec ? `${r.aviso} Seu nível (${nivel}) está abaixo do recomendado (${rec}).` : r.aviso;
+      texto.textContent = fraco ? `${r.aviso} Seu nível (${nivel}) está abaixo do recomendado (${rec}).` : r.aviso;
       root.style.display = "flex";
     },
     close,
