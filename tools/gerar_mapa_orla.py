@@ -100,6 +100,20 @@ def estrada(y):
     k = min(1.0, max(0.0, (min(y - 14, 232 - y)) / 28.0))
     return 120 + 9 * math.sin((y - 120) / 38.0) * k
 
+# peças grandes: (código na camada de decoração, x, y, meia largura e meia altura da base bloqueada, em pixels da tela)
+def marcos(deco, col):
+    for codigo, cx, cy, a, b in ((6, int(costa(121)) + 5, 122, 140, 62), (7, int(costa(52)) + 5, 52, 0, 0),
+                                 (8, 194, 51, 100, 55), (9, 163, 131, 95, 48)):
+        for dy in range(-7, 8):
+            for dx in range(-7, 8):
+                sx, sy = (dx - dy) * 32, (dx + dy) * 23
+                i = (cy + dy) * W + cx + dx
+                if deco[i] in (1, 2, 3, 4) and (sx / 220) ** 2 + (sy / 150) ** 2 <= 1:  # sem árvore em volta
+                    if deco[i] != 4: col[i] = 0
+                    deco[i] = 0
+                if a and (sx / a) ** 2 + (sy / b) ** 2 <= 1: col[i] = 1  # o farol já está sobre a base de rocha
+        deco[cy * W + cx] = codigo
+
 def gerar():
     chao = [0] * (W * H); deco = [0] * (W * H); col = [0] * (W * H)
     I = lambda x, y: y * W + x
