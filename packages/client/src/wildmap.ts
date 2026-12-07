@@ -14,7 +14,9 @@ const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
   amarela: { veu: "rgba(48,36,6,.45)", deco: 0xb0a070 },
   preta: { veu: "rgba(14,4,30,.64)", deco: 0x71607f },
 };
-const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6], 5: ["arvore_arco", 1] };
+const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
+/** Árvore-Arco: atravessada na ponte, o tronco da esquerda fica mais ao fundo que o da direita (alturas na tela em relação ao centro). */
+const ARCO = 5, ARCO_ORIGEM_Y = 0.768, ARCO_PERNA_Y = 69;
 
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
@@ -42,8 +44,17 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const gid = layers.chao[y * w + x] ?? 0;
       if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, (x - x0 - (y - y0)) * HX + ox - HX, (x - x0 + (y - y0)) * HY, TW, TH);
+      if (layers.decoracao[y * w + x] === ARCO) { // duas metades, cada uma na profundidade do seu tronco
+        const p = toScreen(x + 0.5, y + 0.5);
+        for (const lado of [-1, 1]) {
+          const im = scene.add.image(p.sx, p.sy, townAssetKey("arvore_arco")).setOrigin(0.5, ARCO_ORIGEM_Y).setDepth(p.sy + lado * ARCO_PERNA_Y);
+          im.setCrop(lado < 0 ? 0 : im.width / 2, 0, im.width / 2, im.height);
+          if (sombra) im.setTint(sombra.deco);
+          marcos.add(im); objects.push(im);
+        }
+      }
       const d = DECO[layers.decoracao[y * w + x] ?? 0];
-      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); if (d[0] === "arvore_arco") marcos.add(im); objects.push(im); }
+      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); objects.push(im); }
     }
     if (sombra) { // escurece só onde há chão
       ctx.globalCompositeOperation = "source-atop";
@@ -61,11 +72,14 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
     update(cam: Phaser.Cameras.Scene2D.Camera) {
       const v = cam.worldView, m = 220;
       const meio = cam.midPoint; // a câmera acompanha o personagem
+      // a árvore inteira clareia junta: se uma metade cobre o personagem, as duas ficam translúcidas (sem corte no meio)
+      const cobertos = new Set<string>();
       for (const im of marcos) {
         if (!im.active) { marcos.delete(im); continue; }
-        const cobre = meio.y < im.depth && meio.y > im.depth - im.displayHeight && Math.abs(meio.x - im.x) < im.displayWidth / 2;
-        im.setAlpha(cobre ? 0.5 : 1);
+        const esquerda = im.depth < im.y, dx = meio.x - im.x;
+        if (meio.y < im.depth && meio.y > im.depth - 360 && (esquerda ? dx < 0 && dx > -im.width / 2 : dx >= 0 && dx < im.width / 2)) cobertos.add(`${im.x},${im.y}`);
       }
+      for (const im of marcos) im.setAlpha(cobertos.has(`${im.x},${im.y}`) ? 0.5 : 1);
       // retângulo da tela -> faixa de tiles (inverso da projeção isométrica)
       const corners = [[v.left - m, v.top - m], [v.right + m, v.top - m], [v.left - m, v.bottom + m], [v.right + m, v.bottom + m]]
         .map(([sx, sy]) => [(sx / HX + sy / HY) / 2, (sy / HY - sx / HX) / 2]);

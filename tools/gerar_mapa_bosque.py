@@ -21,13 +21,13 @@ def eixo(bx, y):  # eixo de uma estrada norte-sul que cruza o rio exatamente na 
     return bx + 6 * math.sin(y / 33.0 + bx) * k
 
 def arco(deco, col):
-    """Árvore-Arco ao sul da ponte central: os dois troncos bloqueiam e o vão do meio fica livre."""
-    cy = int(rio(120)) + 11; cx = round(eixo(120, cy))
-    for y in range(cy - 3, cy + 4):
+    """Árvore-Arco na boca sul da ponte central, atravessada: só se entra na ponte passando entre os dois troncos."""
+    cx, cy = 120, 121
+    for y in range(cy - 2, cy + 8):
         for x in range(cx - 5, cx + 6):
             if deco[y * W + x]: deco[y * W + x] = 0; col[y * W + x] = 0
     deco[cy * W + cx] = 5
-    for x, y in ((cx - 1, cy + 1), (cx + 1, cy - 1)): col[y * W + x] = 1
+    for x, y in ((cx - 3, cy), (cx + 3, cy), (cx + 3, cy - 1)): col[y * W + x] = 1
     return cx, cy
 
 def gerar():
