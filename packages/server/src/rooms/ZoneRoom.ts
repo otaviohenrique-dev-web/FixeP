@@ -2635,6 +2635,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (!slot.equipSalvo) return this.notify(sid, "Este slot não tem equipamento salvo: salve um conjunto nele primeiro.");
     const r = aplicarEquipBuild(pl.inv, slot.equip ?? {}, cls, pl.level);
     if (!r.ok) return this.notify(sid, r.error);
+    this.trocaEquipRetorno(sid); // aplicar uma build troca o equipamento: cancela o retorno em andamento
     pl.invDirty = true;
     this.refreshStats(pl);
     this.sendInv(sid, pl);
