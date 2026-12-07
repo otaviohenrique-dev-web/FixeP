@@ -20,6 +20,9 @@ const PANTANO: Record<number, [TownAsset, number][]> = { 1: [["salgueiro", 0.42]
 /** Árvore-Arco: atravessada na ponte, o tronco da esquerda fica mais ao fundo que o da direita (alturas na tela em relação ao centro). */
 const ARCO = 5, ARCO_ORIGEM_X = 0.511, ARCO_ORIGEM_Y = 0.872, ARCO_PERNA_Y = 30;
 
+/** Peças grandes da Orla: [arte, altura do centro da base acima do fim da imagem (px)]. */
+const MARCOS: Record<number, [TownAsset, number]> = { 6: ["navio", 74], 7: ["farol", 52], 8: ["ruina", 78], 9: ["ossada", 54] };
+
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
 
@@ -34,7 +37,8 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
   const sombra = risco ? SOMBRA[risco] : undefined;
   const { layers, w, h, tiles } = map;
   const live = new Map<string, { key: string; objects: Phaser.GameObjects.Image[] }>();
-  const marcos = new Set<Phaser.GameObjects.Image>(); // peças grandes: ficam translúcidas quando cobrem o personagem
+  // peças grandes: ficam translúcidas quando cobrem o personagem (valor: faixa horizontal coberta, relativa ao x)
+  const marcos = new Map<Phaser.GameObjects.Image, [number, number]>();
   const build = (cx: number, cy: number) => {
     const x0 = cx * CHUNK, y0 = cy * CHUNK, x1 = Math.min(w, x0 + CHUNK), y1 = Math.min(h, y0 + CHUNK);
     const canvas = document.createElement("canvas");
@@ -53,8 +57,16 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
           const meio = Math.round(im.width * ARCO_ORIGEM_X);
           im.setCrop(lado < 0 ? 0 : meio, 0, lado < 0 ? meio : im.width - meio, im.height);
           if (sombra) im.setTint(sombra.deco);
-          marcos.add(im); objects.push(im);
+          marcos.set(im, lado < 0 ? [-im.width * ARCO_ORIGEM_X, 0] : [0, im.width * (1 - ARCO_ORIGEM_X)]); objects.push(im);
         }
+      }
+      const m = MARCOS[layers.decoracao[y * w + x] ?? 0];
+      if (m) {
+        const p = toScreen(x + 0.5, y + 0.5);
+        const im = scene.add.image(p.sx, p.sy, townAssetKey(m[0])).setDepth(p.sy);
+        im.setOrigin(0.5, (im.height - 4 - m[1]) / im.height);
+        if (sombra) im.setTint(sombra.deco);
+        marcos.set(im, [-im.width * 0.35, im.width * 0.35]); objects.push(im);
       }
       const d = DECO[layers.decoracao[y * w + x] ?? 0];
       if (d) {
@@ -84,14 +96,14 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
       const meio = cam.midPoint; // a câmera acompanha o personagem
       // a árvore inteira clareia junta: se uma metade cobre o personagem, as duas ficam translúcidas (sem corte no meio)
       const cobertos = new Set<string>();
-      for (const im of marcos) {
+      for (const [im, [x0, x1]] of marcos) {
         if (!im.active) { marcos.delete(im); continue; }
-        const esquerda = im.depth < im.y, dx = meio.x - im.x;
-        if (meio.y < im.depth && meio.y > im.depth - 360 && (esquerda ? dx < 0 && dx > -im.width / 2 : dx >= 0 && dx < im.width / 2)) cobertos.add(`${im.x},${im.y}`);
+        const dx = meio.x - im.x;
+        if (meio.y < im.depth && meio.y > im.depth - im.height * im.originY && dx >= x0 && dx < x1) cobertos.add(`${im.x},${im.y}`);
       }
-      for (const im of marcos) im.setAlpha(cobertos.has(`${im.x},${im.y}`) ? 0.5 : 1);
+      for (const im of marcos.keys()) im.setAlpha(cobertos.has(`${im.x},${im.y}`) ? 0.5 : 1);
       // retângulo da tela -> faixa de tiles (inverso da projeção isométrica)
-      const corners = [[v.left - m, v.top - m], [v.right + m, v.top - m], [v.left - m, v.bottom + m], [v.right + m, v.bottom + m]]
+      const corners = [[v.left - m, v.top - m], [v.right + m, v.top - m], [v.left - m, v.bottom + m + 220], [v.right + m, v.bottom + m + 220]]
         .map(([sx, sy]) => [(sx / HX + sy / HY) / 2, (sy / HY - sx / HX) / 2]);
       const range = (i: number, max: number) => [Math.max(0, Math.floor(Math.min(...corners.map((c) => c[i])) / CHUNK)), Math.min(Math.ceil(max / CHUNK) - 1, Math.floor(Math.max(...corners.map((c) => c[i])) / CHUNK))];
       const [ax, bx] = range(0, w), [ay, by] = range(1, h);
@@ -100,7 +112,7 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
       for (let cx = ax; cx <= bx; cx++) for (let cy = ay; cy <= by; cy++) {
         // o bloco só interessa se o losango dele tocar a tela
         const left = (cx - cy - 1) * CHUNK * HX, top = (cx + cy) * CHUNK * HY;
-        if (left > v.right + m || left + 2 * CHUNK * HX < v.left - m || top > v.bottom + m || top + 2 * CHUNK * HY < v.top - m) continue;
+        if (left > v.right + m || left + 2 * CHUNK * HX < v.left - m || top > v.bottom + m + 220 || top + 2 * CHUNK * HY < v.top - m) continue;
         const id = `${cx},${cy}`;
         wanted.add(id);
         if (!live.has(id) && built < 3) { build(cx, cy); built++; }
