@@ -226,7 +226,7 @@ export interface ActPayload {
 }
 
 export interface SwingEvent { id: string; a: ActionId; x: number; y: number; dir: number }
-export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number } // cone e linha saem de (x, y) na direção `dir`; r = alcance
+export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
 /** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
 export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
 export interface HitEvent { k: "e" | "p"; id: string; dmg: number; crit: boolean; x: number; y: number; by?: string; refl?: boolean } // refl: dano devolvido pelo Escudo Refletor
