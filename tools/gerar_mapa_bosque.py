@@ -27,7 +27,8 @@ def arco(deco, col):
         for x in range(cx - 5, cx + 6):
             if deco[y * W + x]: deco[y * W + x] = 0; col[y * W + x] = 0
     deco[cy * W + cx] = 5
-    for x, y in ((cx - 3, cy), (cx + 3, cy), (cx + 3, cy - 1)): col[y * W + x] = 1
+    # troncos em (118,122) e (122,121); os vizinhos fecham a passagem por fora até a água
+    for x, y in ((cx - 3, cy), (cx - 2, cy), (cx - 2, cy + 1), (cx + 2, cy), (cx + 3, cy), (cx + 3, cy - 1)): col[y * W + x] = 1
     return cx, cy
 
 def gerar():

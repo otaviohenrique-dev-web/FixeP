@@ -16,7 +16,7 @@ const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
 };
 const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
 /** Árvore-Arco: atravessada na ponte, o tronco da esquerda fica mais ao fundo que o da direita (alturas na tela em relação ao centro). */
-const ARCO = 5, ARCO_ORIGEM_Y = 0.768, ARCO_PERNA_Y = 69;
+const ARCO = 5, ARCO_ORIGEM_X = 0.533, ARCO_ORIGEM_Y = 0.867, ARCO_PERNA_Y = 34;
 
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
@@ -45,10 +45,11 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
       const gid = layers.chao[y * w + x] ?? 0;
       if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, (x - x0 - (y - y0)) * HX + ox - HX, (x - x0 + (y - y0)) * HY, TW, TH);
       if (layers.decoracao[y * w + x] === ARCO) { // duas metades, cada uma na profundidade do seu tronco
-        const p = toScreen(x + 0.5, y + 0.5);
+        const p = toScreen(x + 0.5, y + 1);
         for (const lado of [-1, 1]) {
-          const im = scene.add.image(p.sx, p.sy, townAssetKey("arvore_arco")).setOrigin(0.5, ARCO_ORIGEM_Y).setDepth(p.sy + lado * ARCO_PERNA_Y);
-          im.setCrop(lado < 0 ? 0 : im.width / 2, 0, im.width / 2, im.height);
+          const im = scene.add.image(p.sx, p.sy, townAssetKey("arvore_arco")).setOrigin(ARCO_ORIGEM_X, ARCO_ORIGEM_Y).setDepth(p.sy + lado * ARCO_PERNA_Y);
+          const meio = Math.round(im.width * ARCO_ORIGEM_X);
+          im.setCrop(lado < 0 ? 0 : meio, 0, lado < 0 ? meio : im.width - meio, im.height);
           if (sombra) im.setTint(sombra.deco);
           marcos.add(im); objects.push(im);
         }
