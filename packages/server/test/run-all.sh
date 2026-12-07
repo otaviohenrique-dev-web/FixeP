@@ -194,7 +194,8 @@ attempt_case() {
   # TRAVEL_LIVRE_TEST: o menu do portão saiu do jogo; as suítes que viajam às zonas 1 a 3 mantêm o antigo (só em teste). Orla e portais testam a regra REAL.
   local livre="COMBATE_CLASSICO_TEST=1 SEM_ESPALHADOS_TEST=1 QUEDA_RAPIDA_TEST=1"  # QUEDA_RAPIDA_TEST: levantar da queda em 1 s (suítes antigas esperam o renascer rápido)
   case "$file" in test/orla.mjs|test/portais.mjs|test/morte.mjs) livre="COMBATE_CLASSICO_TEST=1 SEM_ESPALHADOS_TEST=1" ;;
-    test/combate_novo.mjs) livre="SEM_ESPALHADOS_TEST=1" ;; # a suíte do combate atual (básico inevitável e golpes) esac
+    test/combate_novo.mjs) livre="SEM_ESPALHADOS_TEST=1" ;; # a suíte do combate atual (básico inevitável e golpes)
+  esac
   if start_server "$port" "$srv $livre"; then
     # shellcheck disable=SC2086
     # limite de 5 min por tentativa: uma suíte travada falha e repete, em vez de gastar o limite do job inteiro
