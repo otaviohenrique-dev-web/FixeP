@@ -161,6 +161,10 @@ export class Enemy extends Schema {
   golpe: Golpe | null = null; // golpe especial em preparo
   golpeIdx = 0;
   furiaUntil = 0; // uivo da matilha: mais rápido até aqui
+  fase = 0; // chefe: fase atual (0, 1, 2)
+  nextMecanica = 0;
+  passoMecanica = 0;
+  dono = ""; // servo invocado: id do chefe (some ao morrer, sem recompensa)
   contrib = new Map<string, number>(); // sessão -> dano causado (define quem é elegível a XP e loot)
   lastHurt = -1e9; // último dano recebido: o inimigo só regenera depois de ENEMY_REGEN.delayS sem apanhar
   noTargetSince = -1; // chefe em luta: desde quando não há nenhum alvo vivo (-1 = há alvo)
