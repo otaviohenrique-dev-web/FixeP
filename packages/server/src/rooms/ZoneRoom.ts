@@ -3279,8 +3279,10 @@ export class ZoneRoom extends Room<ZoneState> {
           this.broadcast(Evt.Telegraph, { id: _id, x: e.x, y: e.y, r: K.boss.slamRadius, ms: K.boss.slamWindupS * 1000 });
           break;
         }
+        // COMBATE_CLASSICO_TEST (só fora de produção): sem básico nem golpes novos, para suítes que testam as habilidades de classe
+        const classico = process.env.COMBATE_CLASSICO_TEST === "1" && process.env.NODE_ENV !== "production";
         // básico: quem está ao alcance apanha, sem área no chão e sem esquiva
-        if (d <= K.engage && this.t >= e.nextBasic) {
+        if (!classico && d <= K.engage && this.t >= e.nextBasic) {
           e.nextBasic = this.t + MOB_BASICO.everyS * (furia ? UIVO.intervalo : 1);
           this.broadcast(Evt.Basico, { id: _id, x: e.x, y: e.y, tx: p.x, ty: p.y });
           e.face = Math.atan2(p.y - e.y, p.x - e.x);
@@ -3288,11 +3290,11 @@ export class ZoneRoom extends Room<ZoneState> {
             this.damagePlayer(target![0], p, enemyDmg(e.level, e.kind) * MOB_BASICO.mul * (K.boss ? this.bossMult(e) : 1) * bonusPorNivel(e.level, p.level), undefined, false, { id: _id, e });
         }
         // golpes próprios do tipo (cone, investida, bote...): o chefe segue com os dele
-        if (!K.boss && this.t >= e.nextEspecial && this.t >= e.rootUntil) {
+        if (!classico && !K.boss && this.t >= e.nextEspecial && this.t >= e.rootUntil) {
           const escolha = escolherGolpe(e.kind, d, e.golpeIdx);
           if (escolha) { this.prepararGolpe(_id, e, escolha.golpe, p); e.golpeIdx = escolha.prox; break; }
         }
-        if (K.boss && d <= K.engage && this.t >= e.nextEspecial) {
+        if ((K.boss || classico) && d <= K.engage && (classico || this.t >= e.nextEspecial)) {
           e.nextEspecial = this.t + MOB_BASICO.especialEveryS;
           e.slam = false;
           // telégrafo: a área é travada agora; quem sair dela antes do golpe não leva dano

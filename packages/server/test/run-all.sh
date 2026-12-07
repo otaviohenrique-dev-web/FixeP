@@ -68,7 +68,7 @@ config_suite() {
     test/persistence.mjs) echo "TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
     test/anticheat.mjs) echo "TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
     # Classes e inventário com loot garantido. DANO_FIXO_TEST=1: sem crítico nem variação (PD-01/PD-02).
-    test/classes.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
+    test/classes.mjs) echo "COMBATE_CLASSICO_TEST=1 LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/mago.mjs|test/guerreiro.mjs|test/curandeiro.mjs) echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/inventory.mjs|test/poder.mjs)
       echo "LOOT_TEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
