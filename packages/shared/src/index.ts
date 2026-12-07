@@ -33,6 +33,7 @@ export const Msg = {
   InvSync: "inv_sync", // pede a fotografia do inventário (o cliente pede depois de registrar os receptores)
   Chat: "chat", // { text }: mensagem para toda a zona (o servidor limpa o texto e usa o nome do personagem)
   Pvp: "pvp", // { on: boolean }: pede para entrar (true) ou sair (false) do modo PvP; o servidor canaliza e decide
+  Retorno: "retorno", // {confirmar?}: T. Sem confirmar, o servidor responde o custo (Evt.Retorno "info"); confirmando, inicia a canalização de retorno à cidade
   Travel: "travel", // { to }: pede para atravessar o portal da zona `to` (o servidor valida a distância; andar até o portal já basta)
   Ping: "ping", // { t }: o servidor devolve o mesmo t em Evt.Pong (o cliente mede a ida e volta)
   PartyInvite: "party_invite", // { name }: convida o jogador (pelo nome do personagem) para o seu grupo; quem convida sem grupo vira líder
@@ -125,6 +126,7 @@ export const Evt = {
   Chest: "chest", // ChestEvent: o baú do chefe abriu (animação) naquele ponto
   Notice: "notice", // aviso de texto para o dono
   Chat: "chat", // { id, name, text }: mensagem de chat de um jogador, para toda a zona
+  Retorno: "retorno", // RetornoEvent: custo, canalização, cancelamento (motivo), conclusão e recarga (só para o dono)
   Pvp: "pvp", // { s: "start" | "cancel" | "stop" | "on" | "off" }: andamento do modo PvP, só para o dono
   Party: "party", // PartyEvent: estado do grupo (lista vazia = sem grupo); enviado só aos membros, de qualquer zona
   PartyInvite: "party_invite", // PartyInviteEvent: convite ou pedido recebido (expira em PARTY_INVITE_S)
@@ -668,6 +670,7 @@ export * from "./crafting";
 export * from "./refino";
 export * from "./desmontar";
 export * from "./engaste";
+export * from "./retorno";
 export * from "./refino_stats";
 export * from "./durabilidade";
 export * from "./modo_deus";
