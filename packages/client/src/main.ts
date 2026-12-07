@@ -7,6 +7,7 @@ import { viewSize } from "./viewport";
 import { registerPwa } from "./pwa";
 registerPwa();
 import { isTypingTarget } from "./keys";
+import { atalhoAndar, bate } from "./preferencias";
 import Phaser from "phaser";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
@@ -194,7 +195,7 @@ class WorldScene extends Phaser.Scene {
   private variacoes!: VariacoesUi;
   private talentos!: TalentosUi;
   private builds!: BuildsUi;
-  private medidor?: Medidor; // medidor de dano e cura (tecla M / menu Jogo)
+  private medidor?: Medidor; // medidor de dano e cura (tecla H / menu Jogo)
   private pendingNpc: NpcDef | null = null; // clicou num NPC longe: abre a conversa quando chegar perto
   private qDefs = new Map<string, QuestDef>(); // definições das missões (para o "?" dourado dos NPCs)
   private qEstados: QuestEstado[] = [];
@@ -497,6 +498,7 @@ class WorldScene extends Phaser.Scene {
       const near = this.ground.nearest(x, y, 0.9); // clicar num item no chão também pede para pegá-lo (se estiver ao alcance)
       const me = this.me();
       if (near && me) { const g = this.state.items.get(near); if (g && Math.hypot(g.x - me.x, g.y - me.y) <= 2.6) this.room.send(Msg.Pickup, { id: near }); }
+      this.autoAndar = false; // clicar no chão retoma o controle
       this.room.send(Msg.MoveTo, { x, y });
       this.moveMarker(x, y);
     });
@@ -519,7 +521,8 @@ class WorldScene extends Phaser.Scene {
         if (this.aimA) { e.preventDefault(); this.aimEnd(); return; } // ESC com a mira de uma skill aberta: cancela a skill (nada é gasto nem lançado)
         this.lockKey = ""; this.chase = null; if (this.selId) this.deselect();
       }
-      if (e.code === "KeyS" && !e.repeat && !menuOpen()) { // S: para o personagem onde ele está (cancela o caminho em andamento)
+      if (e.code === "Escape") this.autoAndar = false;
+      if (e.code === "KeyS" && !e.repeat && !menuOpen()) { this.autoAndar = false; // S: para o personagem onde ele está (cancela o caminho em andamento)
         const me = this.me();
         if (me && this.room) {
           this.chase = null; this.pendingNpc = null; this.pendingVault = false;
@@ -527,7 +530,8 @@ class WorldScene extends Phaser.Scene {
         }
         return;
       }
-      if (e.code === "KeyZ" && !e.repeat && !menuOpen() && this.cls === "cleric") { this.hud.toggleQ(); return; } // Z: alterna o Q do Clérigo
+      if (bate(e, atalhoAndar()) && !e.repeat && !menuOpen()) { e.preventDefault(); this.autoAndar = !this.autoAndar; if (!this.autoAndar) this.pararAndar(); else { this.chase = null; this.pendingNpc = null; this.pendingVault = false; this.inv.toast("Andar automático ligado: o personagem segue o mouse.", "#9fd08a"); } return; }
+      if (e.code === "KeyZ" && !e.ctrlKey && !e.repeat && !menuOpen() && this.cls === "cleric") { this.hud.toggleQ(); return; } // Z: alterna o Q do Clérigo
       if (e.code === "F10" && !e.repeat && ehAdmin() && !menuOpen()) { // F10 (admin): painel direto na aba Modo Deus
         e.preventDefault();
         const tk = (this.sys.settings.data as { token: string }).token;
@@ -1012,6 +1016,30 @@ class WorldScene extends Phaser.Scene {
       if (d < bd) { bd = d; best = { id, p }; }
     });
     return best;
+  }
+
+  private autoAndar = false;
+  private autoAndarAt = 0;
+
+  private pararAndar() {
+    const me = this.me();
+    this.autoAndar = false;
+    if (me && this.room) this.room.send(Msg.MoveTo, { x: me.x, y: me.y, stop: true });
+  }
+
+  /** andar automático (computador): manda um destino 4 tiles à frente, na direção do mouse, 10 vezes por segundo */
+  private driveAutoAndar(time: number) {
+    if (!this.autoAndar || time - this.autoAndarAt < 100) return;
+    const me = this.me();
+    if (!me || !this.room || me.dead || this.touchMode) { this.autoAndar = false; return; }
+    const p = this.input.activePointer;
+    p.updateWorldPoint(this.cameras.main);
+    const alvo = toGrid(p.worldX, p.worldY);
+    const dx = alvo.x - me.x, dy = alvo.y - me.y, n = Math.hypot(dx, dy);
+    if (n < 0.8) return; // mouse em cima do personagem: espera
+    this.autoAndarAt = time;
+    this.gathering?.cancelPending();
+    this.room.send(Msg.MoveTo, { x: me.x + (dx / n) * 4, y: me.y + (dy / n) * 4 });
   }
 
   /** joystick: manda um destino 4 tiles à frente na direção do polegar (10 vezes por segundo) e para ao soltar */
@@ -1863,7 +1891,7 @@ class WorldScene extends Phaser.Scene {
       },
     });
     const itens: AtalhoJogo[] = [
-      { label: "Medidor", tecla: "M", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
+      { label: "Medidor", tecla: "H", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
       { label: "Diário", tecla: "J", icone: ICONES_JOGO.diario, run: () => this.diario.toggle(), aberto: () => this.diario.isOpen() },
       { label: "Profissões", tecla: "P", icone: ICONES_JOGO.oficio, run: () => this.profissoes.toggle(), aberto: () => this.profissoes.isOpen() },
       { label: "Mochila", tecla: "I", icone: ICONES_JOGO.mochila, run: () => this.inv.toggle(), aberto: () => this.inv.isOpen() },
@@ -1940,7 +1968,7 @@ class WorldScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const st = this.state;
     if (!st?.players || !st?.enemies) return;
-    if (!this.busy) this.driveJoystick(time);
+    if (!this.busy) { this.driveJoystick(time); this.driveAutoAndar(time); }
     timed("chao", () => this.ground?.update(time, this.room.sessionId, String(this.me()?.party ?? "")));
     if (!SEM_DESENHOS) timed("armas", () => this.weaponAuras?.update(time, st.players, this.sprites));
     const meNow = this.me();

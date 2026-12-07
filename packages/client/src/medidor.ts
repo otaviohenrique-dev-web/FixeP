@@ -285,9 +285,9 @@ export function mountMedidor(opts: MedidorOpts): Medidor {
   head.addEventListener("pointerup", soltar);
   head.addEventListener("pointercancel", soltar);
 
-  // ---- tecla M (abre/fecha); não abre por cima de outra janela
+  // ---- tecla H (abre/fecha); não abre por cima de outra janela
   window.addEventListener("keydown", (e) => {
-    if (e.code !== "KeyM" || e.repeat || isTypingTarget()) return;
+    if (e.code !== "KeyH" || e.repeat || isTypingTarget()) return;
     if (aberto) { e.preventDefault(); fecharNaMao(); return; }
     if (document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open")) return;
     e.preventDefault();
