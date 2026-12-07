@@ -1,3 +1,4 @@
+import type { Golpe } from "@frixep/shared";
 import type { XpProfissoes } from "@frixep/shared";
 import { Schema, MapSchema, type } from "@colyseus/schema";
 import { SPAWN, CLASS_DEFS, SKELETON, emptyBonuses, type GearBonuses } from "@frixep/shared";
@@ -157,6 +158,9 @@ export class Enemy extends Schema {
   slam = false; // o golpe em preparo é a pancada em área
   nextBasic = 0; // próximo ataque básico (inevitável)
   nextEspecial = 0; // próximo golpe com área no chão (dá para esquivar)
+  golpe: Golpe | null = null; // golpe especial em preparo
+  golpeIdx = 0;
+  furiaUntil = 0; // uivo da matilha: mais rápido até aqui
   contrib = new Map<string, number>(); // sessão -> dano causado (define quem é elegível a XP e loot)
   lastHurt = -1e9; // último dano recebido: o inimigo só regenera depois de ENEMY_REGEN.delayS sem apanhar
   noTargetSince = -1; // chefe em luta: desde quando não há nenhum alvo vivo (-1 = há alvo)

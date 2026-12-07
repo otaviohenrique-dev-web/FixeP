@@ -9,7 +9,7 @@ import {
   LOOT_LOCK_S, CHEST_LOCK_S, GROUND_TTL_S, PICKUP_AUTO, PICKUP_REACH, GROUND_MAX, type Rarity,
   COIN_OBOL, isCoinItem, mobIron, bossIron, zoneNpcs, NPC_REACH,
   ELIGIBLE_DMG_PCT, PLAYER_REGEN_DELAY_S, PLAYER_REGEN_PCT_S, ENEMY_REGEN, BOSS_RESET_GRACE_S, BOSS_GROUP_MIN, BOSS_COUNT_RADIUS, bossDmgMult, bossEnrageMult,
-  MOB_BASICO, bonusPorNivel, mobsEspalhados,
+  MOB_BASICO, bonusPorNivel, escolherGolpe, golpeAcerta, UIVO, type Golpe, mobsEspalhados,
   START_ZONE, HUB_ZONE, TRAVEL_COMBAT_LOCK_S, TRAVEL_COOLDOWN_S, ARRIVAL_SHIELD_CD_S, PORTAL_TRIGGER_RADIUS, ARRIVAL_SHIELD_S, ARRIVAL_SHIELD_WAIT_S, expandSpawns, mulGrupo, mulXp, mulTostoes, VAULT_REACH, TRADE_INVITE_S, TRADE_RANGE, MARKET_MAX_OPEN, type MarketMineEvent, type MarketDoneEvent, type NpcKind, type TradeEvent, type TradeOfferSide,
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
@@ -3267,7 +3267,8 @@ export class ZoneRoom extends Room<ZoneState> {
         const p = target![1];
         const d = dist(e.x, e.y, p.x, p.y);
         const enraged = !!K.boss && e.hp < e.maxHp * K.boss.enrageAt;
-        if (d > K.engage * 0.85) this.moveToward(e, p.x, p.y, K.speed * (enraged ? K.boss!.enrageSpeed : 1), dt);
+        const furia = this.t < e.furiaUntil;
+        if (d > K.engage * 0.85) this.moveToward(e, p.x, p.y, K.speed * (enraged ? K.boss!.enrageSpeed : 1) * (furia ? UIVO.velocidade : 1), dt);
         if (K.boss && this.t >= e.nextSlam && d <= K.boss.slamRadius + 1.5) { // pancada em área: telégrafo grande em volta do chefe
           e.slam = true;
           e.strikeX = e.x;
@@ -3280,12 +3281,18 @@ export class ZoneRoom extends Room<ZoneState> {
         }
         // básico: quem está ao alcance apanha, sem área no chão e sem esquiva
         if (d <= K.engage && this.t >= e.nextBasic) {
-          e.nextBasic = this.t + MOB_BASICO.everyS;
+          e.nextBasic = this.t + MOB_BASICO.everyS * (furia ? UIVO.intervalo : 1);
+          this.broadcast(Evt.Basico, { id: _id, x: e.x, y: e.y, tx: p.x, ty: p.y });
           e.face = Math.atan2(p.y - e.y, p.x - e.x);
           if (this.t >= p.invulnUntil || this.t < p.dodgeUntil) // só a esquiva é ignorada; o respiro de chegar/levantar continua valendo
             this.damagePlayer(target![0], p, enemyDmg(e.level, e.kind) * MOB_BASICO.mul * (K.boss ? this.bossMult(e) : 1) * bonusPorNivel(e.level, p.level), undefined, false, { id: _id, e });
         }
-        if (d <= K.engage && this.t >= e.nextEspecial) {
+        // golpes próprios do tipo (cone, investida, bote...): o chefe segue com os dele
+        if (!K.boss && this.t >= e.nextEspecial && this.t >= e.rootUntil) {
+          const escolha = escolherGolpe(e.kind, d, e.golpeIdx);
+          if (escolha) { this.prepararGolpe(_id, e, escolha.golpe, p); e.golpeIdx = escolha.prox; break; }
+        }
+        if (K.boss && d <= K.engage && this.t >= e.nextEspecial) {
           e.nextEspecial = this.t + MOB_BASICO.especialEveryS;
           e.slam = false;
           // telégrafo: a área é travada agora; quem sair dela antes do golpe não leva dano
@@ -3301,6 +3308,13 @@ export class ZoneRoom extends Room<ZoneState> {
       }
 
       case "windup":
+        if (this.t >= e.windupEnd && e.golpe) {
+          this.aplicarGolpe(_id, e, e.golpe);
+          e.golpe = null;
+          e.recoverEnd = this.t + K.recoverS;
+          e.st = "recover";
+          break;
+        }
         if (this.t >= e.windupEnd) {
           const mult = K.boss ? this.bossMult(e) : 1;
           this.state.players.forEach((p, pid) => {
@@ -3317,6 +3331,45 @@ export class ZoneRoom extends Room<ZoneState> {
       case "recover":
         if (this.t >= e.recoverEnd) e.st = "chase";
         break;
+    }
+  }
+
+  private prepararGolpe(id: string, e: Enemy, g: Golpe, p: Player) {
+    const dir = Math.atan2(p.y - e.y, p.x - e.x);
+    e.face = dir;
+    e.golpe = g;
+    e.slam = false;
+    const noAlvo = g.forma === "circulo";
+    e.strikeX = noAlvo ? p.x : e.x;
+    e.strikeY = noAlvo ? p.y : e.y;
+    e.windupEnd = this.t + g.windupS;
+    e.nextEspecial = this.t + MOB_BASICO.especialEveryS;
+    e.st = "windup";
+    this.broadcast(Evt.Telegraph, { id, x: e.strikeX, y: e.strikeY, r: g.alcance, ms: g.windupS * 1000, forma: g.forma === "circulo" ? undefined : g.forma, dir, ang: g.ang, largura: g.largura });
+  }
+
+  private aplicarGolpe(id: string, e: Enemy, g: Golpe) {
+    if (g.forma === "uivo") { // acelera a matilha em volta
+      this.state.enemies.forEach((v: Enemy) => { if (v.kind === e.kind && v.st !== "dead" && dist(v.x, v.y, e.x, e.y) <= g.alcance) v.furiaUntil = this.t + UIVO.duracaoS; });
+      return;
+    }
+    const dir = e.face;
+    let causou = 0;
+    this.state.players.forEach((p, pid) => {
+      if (p.dead || this.t < p.invulnUntil || !golpeAcerta(g, e.strikeX, e.strikeY, dir, p.x, p.y, PLAYER_RADIUS)) return;
+      const antes = p.hp;
+      this.damagePlayer(pid, p, enemyDmg(e.level, e.kind) * g.mul * bonusPorNivel(e.level, p.level), undefined, false, { id, e });
+      causou += Math.max(0, antes - p.hp);
+    });
+    if (g.drena && causou > 0 && e.hp > 0) e.hp = Math.min(e.maxHp, e.hp + Math.round(causou * g.drena));
+    if (g.avanca) { // salta ou investe até o fim, parando antes de parede
+      const destino = g.forma === "linha" ? { x: e.x + Math.cos(dir) * g.alcance, y: e.y + Math.sin(dir) * g.alcance } : { x: e.strikeX, y: e.strikeY };
+      const total = dist(e.x, e.y, destino.x, destino.y);
+      for (let andado = 0; andado < total; andado += 0.25) {
+        const x = e.x + ((destino.x - e.x) / (total - andado)) * 0.25, y = e.y + ((destino.y - e.y) / (total - andado)) * 0.25;
+        if (this.mapaCidade && isTileBloqueado(this.mapaCidade, Math.floor(x + 0.5), Math.floor(y + 0.5))) break;
+        e.x = x; e.y = y;
+      }
     }
   }
 
