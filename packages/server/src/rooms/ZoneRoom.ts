@@ -2644,6 +2644,7 @@ export class ZoneRoom extends Room<ZoneState> {
           if (e.st !== "dead" && dist(e.x, e.y, p.x, p.y) <= (def.tauntRadius ?? 0)) {
             e.tauntId = id;
             e.tauntUntil = this.t + (def.tauntS ?? 0);
+            if (e.st === "windup" && !e.slam) { e.st = "recover"; e.recoverEnd = this.t + 0.3; } // o golpe mirado em outro é interrompido (a pancada do chefe não)
           }
         });
         break;
