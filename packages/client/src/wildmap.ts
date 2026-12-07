@@ -15,6 +15,8 @@ const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
   preta: { veu: "rgba(14,4,30,.64)", deco: 0x71607f },
 };
 const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
+/** Bosque Retorcido (zona amarela): árvores de pântano no lugar das comuns. Origem no pé do tronco, que não é sempre o meio da arte. */
+const PANTANO: Record<number, [TownAsset, number][]> = { 1: [["salgueiro", 0.42], ["mangue", 0.5]], 2: [["arvore_torta", 0.625]], 3: [["arvore_seca", 0.465]] };
 /** Árvore-Arco: atravessada na ponte, o tronco da esquerda fica mais ao fundo que o da direita (alturas na tela em relação ao centro). */
 const ARCO = 5, ARCO_ORIGEM_X = 0.511, ARCO_ORIGEM_Y = 0.872, ARCO_PERNA_Y = 30;
 
@@ -55,7 +57,14 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
         }
       }
       const d = DECO[layers.decoracao[y * w + x] ?? 0];
-      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); objects.push(im); }
+      if (d) {
+        const opcoes = risco === "amarela" ? PANTANO[layers.decoracao[y * w + x]] : undefined;
+        const arvore = opcoes?.[(x * 7 + y * 13) % opcoes.length]; // variação fixa por posição
+        const p = toScreen(x, y);
+        const im = scene.add.image(p.sx, p.sy, townAssetKey(arvore?.[0] ?? d[0])).setOrigin(arvore?.[1] ?? 0.5, arvore ? 0.92 : 0.95).setScale(arvore ? 1 : d[1]).setDepth(p.sy);
+        if (sombra) im.setTint(arvore ? 0xd0cec0 : sombra.deco); // as de pântano já são escuras: só um leve sombreado
+        objects.push(im);
+      }
     }
     if (sombra) { // escurece só onde há chão
       ctx.globalCompositeOperation = "source-atop";
