@@ -102,6 +102,7 @@ export const Evt = {
   Profissoes: "profissoes", // ProfissoesEvent: XP das profissões e aviso de nível novo (só para o dono)
   Coleta: "coleta", // ColetaEvent: início/fim da canalização e nós esgotados (só para o dono)
   Swing: "swing", // alguém executou uma ação (visual)
+  Basico: "basico", // inimigo bateu o ataque básico (animação)
   Telegraph: "telegraph", // área que vai ser atingida (inimigo ou chuva de flechas)
   Hit: "hit", // dano aplicado
   Died: "died",
@@ -225,7 +226,9 @@ export interface ActPayload {
 }
 
 export interface SwingEvent { id: string; a: ActionId; x: number; y: number; dir: number }
-export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx }
+export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo"; dir?: number; ang?: number; largura?: number } // cone e linha saem de (x, y) na direção `dir`; r = alcance
+/** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
+export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
 export interface HitEvent { k: "e" | "p"; id: string; dmg: number; crit: boolean; x: number; y: number; by?: string; refl?: boolean } // refl: dano devolvido pelo Escudo Refletor
 export interface DiedEvent { k: "e" | "p"; id: string }
 export interface ChestEvent { x: number; y: number; rarity: Rarity; boss: string }
@@ -545,6 +548,11 @@ export const TRAVEL_COOLDOWN_S = 8;
 /** A bolha de chegada por portal só vem de novo depois deste tempo (s): atravessar várias vezes não renova a proteção. */
 export const ARRIVAL_SHIELD_CD_S = 60;
 
+/** Ataque básico dos inimigos: acerta sempre quem está ao alcance (a esquiva não evita). */
+export const MOB_BASICO = { everyS: 1.6, mul: 0.6, especialEveryS: 5, ajudaRaio: 6 };
+/** Inimigo muito acima do nível do jogador bate mais forte (+10% por nível além de 3 de diferença, até +60%). */
+export const bonusPorNivel = (mob: number, jogador: number) => 1 + Math.min(0.6, Math.max(0, mob - jogador - 3) * 0.1);
+
 export const SKELETON = {
   name: "Esqueleto",
   maxHp: 60,
@@ -676,3 +684,4 @@ export function nomeOculto(risco: "azul" | "amarela" | "preta" | undefined, olha
   if (olha.party && olha.party === alvo.party) return false;
   return risco === "preta" || (risco === "amarela" && alvo.pvp);
 }
+export * from "./golpes";

@@ -15,7 +15,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
+  type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -643,6 +643,7 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.Trap, (m: TrapEvent) => this.onTrap(m));
     room.onMessage(Evt.Heal, (m: HealEvent) => this.onHeal(m));
     room.onMessage(Evt.Telegraph, (m: TelegraphEvent) => this.onTelegraph(m));
+    room.onMessage(Evt.Basico, (m: BasicoEvent) => this.onBasico(m));
     room.onMessage(Evt.Hit, (m: HitEvent) => this.onHit(m));
     room.onMessage(Evt.Died, (m: DiedEvent) => this.onDied(m));
     // XP do abate: mesmo estilo do número de dano, no lugar onde o inimigo caiu
@@ -1328,7 +1329,43 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** cone ou linha no chão: o contorno é montado na grade (mesma conta do servidor) e projetado na tela */
+  private telegrafoForma(m: TelegraphEvent) {
+    const dir = m.dir ?? 0, pts: { x: number; y: number }[] = [];
+    const pt = (gx: number, gy: number) => { const s = toScreen(gx, gy); pts.push({ x: s.sx, y: s.sy }); };
+    if (m.forma === "cone") {
+      pt(m.x, m.y);
+      const meia = m.ang ?? 0.8;
+      for (let i = 0; i <= 10; i++) { const a = dir - meia + (meia * 2 * i) / 10; pt(m.x + Math.cos(a) * m.r, m.y + Math.sin(a) * m.r); }
+    } else {
+      const lx = -Math.sin(dir) * (m.largura ?? 1) / 2, ly = Math.cos(dir) * (m.largura ?? 1) / 2;
+      const fx = m.x + Math.cos(dir) * m.r, fy = m.y + Math.sin(dir) * m.r;
+      pt(m.x + lx, m.y + ly); pt(fx + lx, fy + ly); pt(fx - lx, fy - ly); pt(m.x - lx, m.y - ly);
+    }
+    const g = this.add.graphics().setDepth(0.5);
+    g.fillStyle(0xff2a2a, 0.16).fillPoints(pts, true).lineStyle(2, 0xff5a4a, 0.95).strokePoints(pts, true, true);
+    const cheio = this.add.graphics().setDepth(0.55).setAlpha(0);
+    cheio.fillStyle(0xff2a2a, 0.45).fillPoints(pts, true);
+    this.tweens.add({ targets: cheio, alpha: 1, duration: m.ms, ease: "Quad.easeIn" });
+    this.time.delayedCall(m.ms + 120, () => { g.destroy(); cheio.destroy(); });
+    sfx.warn();
+  }
+
+  /** ataque básico de um inimigo: três riscos de garra/lâmina em cima de quem apanhou */
+  private onBasico(m: BasicoEvent) {
+    const de = toScreen(m.x, m.y), ate = toScreen(m.tx, m.ty);
+    const wv = this.cameras.main.worldView;
+    if (!wv.contains(ate.sx, ate.sy)) return;
+    const a = Math.atan2(ate.sy - de.sy, ate.sx - de.sx), g = this.add.graphics().setDepth(1e6).setPosition(ate.sx, ate.sy - 26);
+    g.lineStyle(3, 0xffe9d0, 1);
+    for (const k of [-9, 0, 9]) g.lineBetween(-Math.cos(a + 0.8) * 14 - Math.sin(a) * k, -Math.sin(a + 0.8) * 14 + Math.cos(a) * k, Math.cos(a + 0.8) * 14 - Math.sin(a) * k, Math.sin(a + 0.8) * 14 + Math.cos(a) * k);
+    g.setScale(0.5);
+    this.tweens.add({ targets: g, scale: 1.2, alpha: 0, duration: 220, ease: "Quad.easeOut", onComplete: () => g.destroy() });
+  }
+
   private onTelegraph(m: TelegraphEvent) {
+    if (m.forma === "cone" || m.forma === "linha") return this.telegrafoForma(m);
+    if (m.forma === "uivo") { this.ring(m.x, m.y, m.r, 0xffb347, m.ms, 0.18); sfx.warn(); return; }
     const { sx, sy } = toScreen(m.x, m.y);
     const w = m.r * ELL_W, h = m.r * ELL_H;
     const col = m.friendly ? 0x66ccff : 0xff2a2a;
