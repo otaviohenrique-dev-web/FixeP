@@ -14,7 +14,7 @@ const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
   amarela: { veu: "rgba(48,36,6,.45)", deco: 0xb0a070 },
   preta: { veu: "rgba(14,4,30,.64)", deco: 0x71607f },
 };
-const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
+const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6], 5: ["arvore_arco", 1] };
 
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
@@ -30,6 +30,7 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
   const sombra = risco ? SOMBRA[risco] : undefined;
   const { layers, w, h, tiles } = map;
   const live = new Map<string, { key: string; objects: Phaser.GameObjects.Image[] }>();
+  const marcos = new Set<Phaser.GameObjects.Image>(); // peças grandes: ficam translúcidas quando cobrem o personagem
   const build = (cx: number, cy: number) => {
     const x0 = cx * CHUNK, y0 = cy * CHUNK, x1 = Math.min(w, x0 + CHUNK), y1 = Math.min(h, y0 + CHUNK);
     const canvas = document.createElement("canvas");
@@ -42,7 +43,7 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
       const gid = layers.chao[y * w + x] ?? 0;
       if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, (x - x0 - (y - y0)) * HX + ox - HX, (x - x0 + (y - y0)) * HY, TW, TH);
       const d = DECO[layers.decoracao[y * w + x] ?? 0];
-      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); objects.push(im); }
+      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); if (d[0] === "arvore_arco") marcos.add(im); objects.push(im); }
     }
     if (sombra) { // escurece só onde há chão
       ctx.globalCompositeOperation = "source-atop";
@@ -59,6 +60,12 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
   return {
     update(cam: Phaser.Cameras.Scene2D.Camera) {
       const v = cam.worldView, m = 220;
+      const meio = cam.midPoint; // a câmera acompanha o personagem
+      for (const im of marcos) {
+        if (!im.active) { marcos.delete(im); continue; }
+        const cobre = meio.y < im.depth && meio.y > im.depth - im.displayHeight && Math.abs(meio.x - im.x) < im.displayWidth / 2;
+        im.setAlpha(cobre ? 0.5 : 1);
+      }
       // retângulo da tela -> faixa de tiles (inverso da projeção isométrica)
       const corners = [[v.left - m, v.top - m], [v.right + m, v.top - m], [v.left - m, v.bottom + m], [v.right + m, v.bottom + m]]
         .map(([sx, sy]) => [(sx / HX + sy / HY) / 2, (sy / HY - sx / HX) / 2]);
