@@ -1,4 +1,4 @@
-import { type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
+import { RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
@@ -17,6 +17,7 @@ import {
   EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, pontoAndavel, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
+import { marcarRecargaRetorno, recargaRetornoRestanteS } from "../game/retorno.js";
 import { tileLivrePerto } from "../game/spawnLivre.js";
 import { cargasDe, esgotados, faltaNivel, gastarCarga, posicoesDosNos, tempoDeColeta } from "../game/coleta.js";
 import { carregarMapaServidor } from "../mapas/carregador-tmj.js";
@@ -331,6 +332,13 @@ export class ZoneRoom extends Room<ZoneState> {
       void this.travel(client.sessionId, pl, portal);
     });
 
+    // T: sem confirmar, mostra o custo; confirmando, inicia a canalização de retorno à cidade (o servidor decide tudo)
+    this.onMessage(Msg.Retorno, (client, p: { confirmar?: unknown }) => {
+      if (!this.allow(client)) return;
+      const pl = this.state.players.get(client.sessionId);
+      if (pl) this.pedirRetorno(client.sessionId, pl, p?.confirmar === true);
+    });
+
     this.onMessage(Msg.Act, (client, p: ActPayload) => {
       if (!this.allow(client)) return;
       const pl = this.state.players.get(client.sessionId);
@@ -341,8 +349,8 @@ export class ZoneRoom extends Room<ZoneState> {
     });
 
     // Inventário: o cliente pede, o servidor valida e devolve a fotografia completa.
-    this.onMessage(Msg.InvEquip, (client, p: { slot?: unknown }) => this.invOp(client, (pl) => equipFromSlot(pl.inv, p?.slot, pl.level, pl.cls as CharClass)));
-    this.onMessage(Msg.InvUnequip, (client, p: { slot?: unknown }) => this.invOp(client, (pl) => unequip(pl.inv, p?.slot)));
+    this.onMessage(Msg.InvEquip, (client, p: { slot?: unknown }) => { this.trocaEquipRetorno(client.sessionId); this.invOp(client, (pl) => equipFromSlot(pl.inv, p?.slot, pl.level, pl.cls as CharClass)); });
+    this.onMessage(Msg.InvUnequip, (client, p: { slot?: unknown }) => { this.trocaEquipRetorno(client.sessionId); this.invOp(client, (pl) => unequip(pl.inv, p?.slot)); });
     this.onMessage(Msg.InvSort, (client) => this.invOp(client, (pl) => { sortInventory(pl.inv); return { ok: true }; }));
     this.onMessage(Msg.Pickup, (client, p: { id?: unknown }) => {
       if (!this.allow(client)) return;
@@ -671,6 +679,82 @@ export class ZoneRoom extends Room<ZoneState> {
     setTimeout(() => this.clients.getById(id)?.leave(4010), 3000); // se o cliente não sair sozinho, o servidor o solta
   }
 
+  // ------------------------------------------------------------------ Retorno à cidade (T)
+  /** custo do retorno agora: casas ocupadas da mochila + IP do equipamento que está vestido (servidor decide) */
+  private custoRetornoDe(p: Player): number {
+    const slots = p.inv.slots.filter((s) => s !== null).length;
+    return custoRetorno(slots, poderDoEquipamento(p.cls as CharClass, p.level, equipAtivo(p.inv)));
+  }
+
+  private recargaRetornoS(charId: string): number {
+    return recargaRetornoRestanteS(charId, Date.now());
+  }
+
+  /** trocar equipamento no meio do retorno cancela a canalização */
+  private trocaEquipRetorno(id: string) {
+    const pl = this.state.players.get(id);
+    if (pl) this.cancelarRetorno(id, pl, "equip");
+  }
+
+  private retornoEvt(id: string, e: RetornoEvent) {
+    this.clients.getById(id)?.send(Evt.Retorno, e);
+  }
+
+  private pedirRetorno(id: string, p: Player, confirmar: boolean) {
+    if (p.dead || p.traveling || p.retornoChan) return;
+    if (this.zone.id === HUB_ZONE) return this.notify(id, "Você já está em Brasalume.");
+    if (this.duelFor(id)) return this.notify(id, "Termine o duelo antes de voltar à cidade.");
+    if (p.pvpChan !== 0) return this.notify(id, "Espere a mudança de PvP terminar para voltar à cidade.");
+    const recarga = this.recargaRetornoS(p.charId);
+    if (recarga > 0) {
+      this.retornoEvt(id, { s: "cd", seg: Math.ceil(recarga) });
+      return this.notify(id, `Retorno em recarga: espere ${Math.ceil(recarga)}s.`);
+    }
+    const custo = this.custoRetornoDe(p);
+    if (!confirmar) { this.retornoEvt(id, { s: "info", custo, seg: RETORNO_CANAL_S }); return; }
+    if (this.t - p.combatAt < TRAVEL_COMBAT_LOCK_S) return this.notify(id, `Em combate: espere ${Math.ceil(TRAVEL_COMBAT_LOCK_S - (this.t - p.combatAt))}s para voltar à cidade.`);
+    if (p.travelOkAt > this.t) return this.notify(id, "Recém-chegado: espere um pouco para voltar à cidade.");
+    if (!this.standingStill(p)) return this.notify(id, "Pare para iniciar o retorno.");
+    if (p.inv.iron < custo) {
+      this.retornoEvt(id, { s: "info", custo, seg: RETORNO_CANAL_S, why: "cost" });
+      return this.notify(id, `Tostões insuficientes para o retorno (precisa de ${custo}).`);
+    }
+    p.tx = p.x; p.ty = p.y;
+    p.retornoChan = true;
+    p.retornoChanUntil = this.t + RETORNO_CANAL_S;
+    this.retornoEvt(id, { s: "start", custo, seg: RETORNO_CANAL_S });
+  }
+
+  /** qualquer interrupção: cancela a canalização e a recarga começa por inteira (como um uso completo) */
+  private cancelarRetorno(id: string, p: Player, why: NonNullable<RetornoEvent["why"]>, msg?: string) {
+    if (!p.retornoChan) return;
+    p.retornoChan = false;
+    marcarRecargaRetorno(p.charId, Date.now());
+    this.retornoEvt(id, { s: "cancel", why, seg: RETORNO_RECARGA_S });
+    this.notify(id, msg ?? `Retorno cancelado: recarga de ${RETORNO_RECARGA_S}s.`);
+  }
+
+  private updateRetorno(id: string, p: Player) {
+    if (!p.retornoChan) return;
+    if (p.dead) return this.cancelarRetorno(id, p, "death", "Retorno cancelado: você caiu.");
+    if (p.stunned || p.stunUntil > this.t) return this.cancelarRetorno(id, p, "stun");
+    if (p.dashLeft > 0) return this.cancelarRetorno(id, p, "dodge");
+    if (!this.standingStill(p)) return this.cancelarRetorno(id, p, "move");
+    if (this.t < p.retornoChanUntil) return;
+    // conclusão: cobra só agora, com o custo recalculado, e viaja pela mesma rotina das travessias
+    p.retornoChan = false;
+    const custo = this.custoRetornoDe(p);
+    if (p.inv.iron < custo) return this.cancelarRetorno(id, p, "cost", `Retorno cancelado: faltam tostões (custo ${custo}).`);
+    if (this.t - p.combatAt < TRAVEL_COMBAT_LOCK_S || p.travelOkAt > this.t) return this.cancelarRetorno(id, p, "travel", "Retorno cancelado: não é possível viajar agora.");
+    p.inv.iron -= custo;
+    p.invDirty = true;
+    this.sendInv(id, p);
+    marcarRecargaRetorno(p.charId, Date.now());
+    this.retornoEvt(id, { s: "done", custo, seg: RETORNO_RECARGA_S });
+    this.notify(id, `Retorno a Brasalume: ${custo} tostões. Recarga de ${RETORNO_RECARGA_S}s.`);
+    void this.travel(id, p, { to: HUB_ZONE });
+  }
+
   // ------------------------------------------------------------------ PvP
   private pvpEvt(id: string, s: "start" | "cancel" | "stop" | "on" | "off", why?: "move" | "act" | "damage") {
     this.clients.getById(id)?.send(Evt.Pvp, { s, why });
@@ -788,6 +872,7 @@ export class ZoneRoom extends Room<ZoneState> {
     o.stunUntil = Math.max(o.stunUntil, this.t + s);
     o.dashLeft = 0; // corta a esquiva ou investida no meio
     this.interruptPvp(oid, o, "damage");
+    this.cancelarRetorno(oid, o, "stun");
   }
 
   private rootPlayer(oid: string, o: Player, s: number) {
@@ -2113,6 +2198,7 @@ export class ZoneRoom extends Room<ZoneState> {
       this.updatePlayer(id, p, dt);
       this.updateColeta(id, p);
       this.updatePvp(id, p);
+      this.updateRetorno(id, p);
       if (this.corpos.has(id)) return; // sem ninguém no controle: não bebe poção nem atravessa
       this.autoPotTick(id, p);
       if (!p.dead && !p.traveling) { // pisou num portal: atravessa (sem apertar nada)
@@ -2595,6 +2681,7 @@ export class ZoneRoom extends Room<ZoneState> {
     }
 
     this.interruptPvp(id, p, "act"); // agir cancela a canalização do PvP
+    this.cancelarRetorno(id, p, "act");
     let dx = ax - p.x, dy = ay - p.y;
     const aimDist = Math.hypot(dx, dy);
     if (aimDist < 0.01) { dx = Math.cos(p.face); dy = Math.sin(p.face); } else { dx /= aimDist; dy /= aimDist; }
@@ -3515,6 +3602,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (by) { const a = this.state.players.get(by); if (a) a.combatAt = this.t; }
     p.hurtAt = this.t;
     this.interruptPvp(id, p, "damage"); // qualquer dano (inimigo, projétil, habilidade, área) cancela a canalização do PvP
+    this.cancelarRetorno(id, p, "damage");
     const reduction = Math.min(0.8, (this.t < p.buffUntil ? p.buffRed : 0) + p.gear.dr / 100);
     if (src && this.t < p.reflectUntil && p.reflectPct > 0) this.damageEnemy(id, src.id, src.e, Math.max(1, baseDmg * p.reflectPct), true); // Escudo Refletor: parte do golpe volta ao atacante
     if (src && p.gear.af.reflect > 0) this.damageEnemy(id, src.id, src.e, Math.max(1, baseDmg * p.gear.af.reflect / 100), true); // afixo Espinhos: devolve parte do golpe

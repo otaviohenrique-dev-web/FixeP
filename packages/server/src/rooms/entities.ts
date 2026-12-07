@@ -95,6 +95,8 @@ export class Player extends Schema {
   dropAt = 0; // último item solto no chão (limite de frequência)
   traveling = false; // travessia aprovada: o jogador não age nem é alvo até sair da sala
   pvpChanUntil = 0; // fim da canalização (relógio da simulação)
+  retornoChan = false; // canalizando o retorno à cidade (T); só no servidor
+  retornoChanUntil = 0; // fim da canalização do retorno (relógio da simulação)
   stunUntil = 0; // atordoado até este instante (Investida, Chuva, Compressor de Ar...)
   rootUntil = 0; // enraizado até este instante (Correntes)
   pullUntil = 0; // puxado pelo Compressor de Ar até este instante

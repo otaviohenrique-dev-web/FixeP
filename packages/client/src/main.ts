@@ -7,14 +7,15 @@ import { viewSize } from "./viewport";
 import { registerPwa } from "./pwa";
 registerPwa();
 import { isTypingTarget } from "./keys";
-import { atalhoAndar, bate } from "./preferencias";
+import { atalhoAndar, atalhoRetorno, bate } from "./preferencias";
+import { mountRetornoHud, type RetornoUi } from "./retornoHud";
 import Phaser from "phaser";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   RISCOS, type RiscoEvent,
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
-  type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
+  type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
   type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
@@ -389,6 +390,7 @@ class WorldScene extends Phaser.Scene {
   /** interface do DOM (HUD, mochila, loja, baú, chat, grupo, FPS) e entradas: montada UMA vez; as salas só trocam os receptores */
   private mountUi() {
     this.lowHp = mountLowHp();
+    this.retornoUi = mountRetornoHud({ touch: this.touchMode, onPress: () => this.pressRetorno() });
     this.hud = mountHud({ cls: this.cls, name: this.meuNome, onAction: (a) => this.act(a), aim: { start: (a, x, y) => this.aimStart(a, x, y), move: (x, y) => this.aimMove(x, y), end: () => this.aimEnd() }, onNextTarget: () => this.cycleTarget(), targetMode: this.targetMode, onTargetMode: (m) => this.setTargetMode(m), onPotion: () => this.drinkPotion(), onPvp: (on) => this.room.send(Msg.Pvp, { on }), onQMode: (m) => this.setQMode(m), onAutoPotion: (at) => this.setAutoPot(at) });
     this.joy = mountJoystick();
     this.applyTouch();
@@ -531,6 +533,7 @@ class WorldScene extends Phaser.Scene {
         }
         return;
       }
+      if (bate(e, atalhoRetorno()) && !e.repeat && !menuOpen()) { e.preventDefault(); this.pressRetorno(); return; } // retorno rápido à cidade (tecla reconfigurável)
       if (bate(e, atalhoAndar()) && !e.repeat && !menuOpen()) { e.preventDefault(); this.autoAndar = !this.autoAndar; if (!this.autoAndar) this.pararAndar(); else { this.chase = null; this.pendingNpc = null; this.pendingVault = false; this.inv.toast("Andar automático ligado: o personagem segue o mouse.", "#9fd08a"); } return; }
       if (e.code === "KeyZ" && !e.ctrlKey && !e.repeat && !menuOpen() && this.cls === "cleric") { this.hud.toggleQ(); return; } // Z: alterna o Q do Clérigo
       if (e.code === "F10" && !e.repeat && ehAdmin() && !menuOpen()) { // F10 (admin): painel direto na aba Modo Deus
@@ -696,6 +699,7 @@ class WorldScene extends Phaser.Scene {
       if (m.s === "cancel") this.hud.alert({ move: "Canalização cancelada: você se moveu", act: "Canalização cancelada: você agiu", damage: "Canalização interrompida: dano recebido" }[m.why ?? "damage"] ?? t[0]);
       else this.inv.toast(t[0], t[1]);
     });
+    room.onMessage(Evt.Retorno, (m: RetornoEvent) => this.onRetorno(m));
     room.onMessage(Evt.Notice, (m: NoticeEvent) => { this.inv.toast(String(m.text), m.ok ? "#9fe0a8" : "#ffb3a6"); this.econ.questNotice(String(m.text), !!m.ok); if (!m.ok) this.dicaDoAviso(String(m.text)); });
     room.onMessage(Evt.Quests, (m: QuestEvent) => { this.qEstados = m?.quests ?? []; this.marcarEntregas(); this.econ.setQuests(m); this.diario.setQuests(m); this.tutorial.setQuests(m); this.rastreador.setQuests(m); });
     room.onMessage(Evt.QuestDefs, (m: QuestDefsEvent) => { this.qDefs = new Map((m?.defs ?? []).map((d) => [d.id, d])); this.marcarEntregas(); this.econ.setQuestDefs(m); this.diario.setDefs(m); this.tutorial.setDefs(m); this.rastreador.setDefs(m); });
@@ -1583,6 +1587,33 @@ class WorldScene extends Phaser.Scene {
     } });
   }
 
+  /** T (ou o botão do celular): 1º toque mostra o custo; toque de novo em até 8 s confirma. O servidor decide tudo. */
+  private retornoPendente = 0;
+  private retornoUi!: RetornoUi;
+  private pressRetorno() {
+    const agora = performance.now();
+    const confirmar = this.retornoPendente > agora;
+    this.retornoPendente = confirmar ? 0 : agora + 8000;
+    this.room.send(Msg.Retorno, { confirmar });
+  }
+
+  private onRetorno(m: RetornoEvent) {
+    if (m.s === "info") {
+      if (m.why === "cost") return this.inv.toast(`Tostões insuficientes para voltar (precisa de ${m.custo}).`, "#ffb3a6");
+      this.inv.toast(`Retorno a Brasalume: ${m.custo} tostões, ${m.seg}s parado. Aperte de novo para confirmar.`, "#f0dfb8");
+    } else if (m.s === "start") {
+      this.retornoPendente = 0;
+      this.retornoUi.start(m.custo ?? 0, m.seg ?? 10);
+    } else if (m.s === "cancel") {
+      this.retornoUi.cancel(m.seg ?? 300);
+      this.hud.alert({ move: "Retorno cancelado: você se moveu", act: "Retorno cancelado: você agiu", damage: "Retorno interrompido: dano recebido", dodge: "Retorno cancelado: você se esquivou", stun: "Retorno cancelado: atordoado", death: "Retorno cancelado: você caiu", equip: "Retorno cancelado: equipamento trocado", cost: "Retorno cancelado: faltam tostões", travel: "Retorno cancelado: não é possível viajar agora" }[m.why ?? "move"] ?? "Retorno cancelado");
+    } else if (m.s === "done") {
+      this.retornoUi.done(m.seg ?? 300);
+    } else if (m.s === "cd") {
+      this.retornoUi.cooldown(m.seg ?? 0);
+    }
+  }
+
   private onHit(m: HitEvent) {
     if (m.by) this.medidor?.dano(m.by, m.dmg); // medidor: dano de quem bateu (monstro ou jogador)
     const mine = m.by === this.room.sessionId;
@@ -1605,12 +1636,11 @@ class WorldScene extends Phaser.Scene {
         this.hitstopUntil = this.time.now + (m.crit ? 90 : 55);
       }
     } else {
-      this.emitters.red.explode(12, sx, sy - 10);
+      // dano recebido: gotinhas discretas saindo do personagem (sem tela vermelha nem tremor)
+      this.emitters.red.explode(toMe ? 4 : 12, sx, sy - (toMe ? 14 : 10));
       if (config().numDano) this.floatText(m.x, m.y, String(m.dmg), "#ff6a5a", 20, true);
       if (toMe) {
-        this.cameras.main.shake(170, 0.008);
-        this.cameras.main.flash(130, 255, 50, 40);
-        this.hitstopUntil = this.time.now + 70;
+        this.hitstopUntil = this.time.now + 50;
         sfx.hurt();
       }
     }

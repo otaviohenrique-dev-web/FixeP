@@ -3,7 +3,7 @@
  * O rascunho só vai para o jogo ao clicar em "Aplicar" (ou "Restaurar padrão", que aplica o padrão na hora).
  * O que é salvo e aplicado vem de config.ts; o modo de teste A/B (quality.ts) continua funcionando e recarrega a página.
  */
-import { atalhoAndar, gravarAtalhoAndar, nomeAtalho, reativarAvisosDeRisco } from "./preferencias";
+import { atalhoAndar, gravarAtalhoAndar, atalhoRetorno, gravarAtalhoRetorno, nomeAtalho, reativarAvisosDeRisco, type Atalho } from "./preferencias";
 import { ESCALAS_UI, PADRAO, PRESETS, type Config, type Efeitos, type EscalaUi, type Qualidade, config, salvarConfig } from "./config";
 import { type Modo, modoQualidade, NOME_MODO, setModo } from "./quality";
 
@@ -380,35 +380,40 @@ export function mountConfiguracoes(): ConfigUi {
     }
     p.append(lista);
 
-    // andar automático: tecla livre (só computador)
-    const titulo = document.createElement("h3");
-    titulo.className = "cf-sec-t";
-    titulo.textContent = "Andar automático";
-    const linha = document.createElement("div");
-    linha.className = "cf-key";
-    const tecla = document.createElement("button");
-    tecla.type = "button";
-    tecla.textContent = nomeAtalho(atalhoAndar());
-    tecla.title = "Clique e aperte a nova combinação (Esc cancela)";
-    tecla.onclick = () => {
-      tecla.textContent = "Aperte a tecla...";
-      const ouvir = (e: KeyboardEvent) => {
-        e.preventDefault(); e.stopImmediatePropagation();
-        if (/^(Control|Shift|Alt|Meta)/.test(e.code)) return; // espera a tecla principal
-        window.removeEventListener("keydown", ouvir, true);
-        if (e.code !== "Escape") gravarAtalhoAndar({ code: e.code, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey });
-        tecla.textContent = nomeAtalho(atalhoAndar());
+    // teclas livres: andar automático (só computador) e retorno rápido à cidade
+    const teclaLivre = (nome: string, atual: () => Atalho, gravar: (a: Atalho | null) => void, explica: string) => {
+      const titulo = document.createElement("h3");
+      titulo.className = "cf-sec-t";
+      titulo.textContent = nome;
+      const linha = document.createElement("div");
+      linha.className = "cf-key";
+      const tecla = document.createElement("button");
+      tecla.type = "button";
+      tecla.textContent = nomeAtalho(atual());
+      tecla.title = "Clique e aperte a nova combinação (Esc cancela)";
+      tecla.onclick = () => {
+        tecla.textContent = "Aperte a tecla...";
+        const ouvir = (e: KeyboardEvent) => {
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (/^(Control|Shift|Alt|Meta)/.test(e.code)) return; // espera a tecla principal
+          window.removeEventListener("keydown", ouvir, true);
+          if (e.code !== "Escape") gravar({ code: e.code, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey });
+          tecla.textContent = nomeAtalho(atual());
+        };
+        window.addEventListener("keydown", ouvir, true);
       };
-      window.addEventListener("keydown", ouvir, true);
+      const txt = document.createElement("span");
+      txt.textContent = explica;
+      linha.append(tecla, txt);
+      return [titulo, linha];
     };
-    const explica = document.createElement("span");
-    explica.textContent = "Liga e desliga; o personagem segue o mouse";
-    linha.append(tecla, explica);
+    const [tAndar, lAndar] = teclaLivre("Andar automático", atalhoAndar, gravarAtalhoAndar, "Liga e desliga; o personagem segue o mouse");
+    const [tRetorno, lRetorno] = teclaLivre("Retorno à cidade", atalhoRetorno, gravarAtalhoRetorno, "Canaliza 10 s e leva a Brasalume (no celular, o botão Cidade)");
     const avisos = document.createElement("button");
     avisos.type = "button";
     avisos.textContent = "Voltar a mostrar os avisos de zona perigosa";
     avisos.onclick = () => { reativarAvisosDeRisco(); avisos.textContent = "Avisos reativados"; };
-    p.append(titulo, linha, avisos);
+    p.append(tAndar, lAndar, tRetorno, lRetorno, avisos);
   }
 
   function desenharTudo() {

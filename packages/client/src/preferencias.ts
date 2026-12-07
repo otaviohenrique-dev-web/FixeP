@@ -1,4 +1,4 @@
-/** Preferências locais do jogador (só neste navegador): aviso de risco dispensado e tecla do andar automático. */
+/** Preferências locais do jogador (só neste navegador): aviso de risco dispensado, tecla do andar automático e do retorno à cidade. */
 const ler = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const gravar = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
 
@@ -19,6 +19,19 @@ export function atalhoAndar(): Atalho {
   return ANDAR_PADRAO;
 }
 export const gravarAtalhoAndar = (a: Atalho | null) => gravar(CHAVE_ANDAR, a ? JSON.stringify(a) : null);
+
+// retorno rápido à cidade: X por padrão (T já abre Talentos; a tecla pode ser trocada em Configurações)
+export const RETORNO_PADRAO: Atalho = { code: "KeyX", ctrl: false, shift: false, alt: false };
+const CHAVE_RETORNO = "frixep.tecla.retorno";
+
+export function atalhoRetorno(): Atalho {
+  try {
+    const a = JSON.parse(ler(CHAVE_RETORNO) ?? "null");
+    if (a && typeof a.code === "string") return { code: a.code, ctrl: !!a.ctrl, shift: !!a.shift, alt: !!a.alt };
+  } catch { /* valor estragado: usa o padrão */ }
+  return RETORNO_PADRAO;
+}
+export const gravarAtalhoRetorno = (a: Atalho | null) => gravar(CHAVE_RETORNO, a ? JSON.stringify(a) : null);
 
 export const bate = (e: KeyboardEvent, a: Atalho): boolean => e.code === a.code && (e.ctrlKey || e.metaKey) === a.ctrl && e.shiftKey === a.shift && e.altKey === a.alt;
 export const nomeAtalho = (a: Atalho): string => [a.ctrl && "Ctrl", a.alt && "Alt", a.shift && "Shift", a.code.replace(/^(Key|Digit)/, "")].filter(Boolean).join(" + ");
