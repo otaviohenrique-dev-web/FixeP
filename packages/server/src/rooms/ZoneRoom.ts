@@ -9,7 +9,7 @@ import {
   LOOT_LOCK_S, CHEST_LOCK_S, GROUND_TTL_S, PICKUP_AUTO, PICKUP_REACH, GROUND_MAX, type Rarity,
   COIN_OBOL, isCoinItem, mobIron, bossIron, zoneNpcs, NPC_REACH,
   ELIGIBLE_DMG_PCT, PLAYER_REGEN_DELAY_S, PLAYER_REGEN_PCT_S, ENEMY_REGEN, BOSS_RESET_GRACE_S, BOSS_GROUP_MIN, BOSS_COUNT_RADIUS, bossDmgMult, bossEnrageMult,
-  MOB_BASICO, bonusPorNivel, escolherGolpe, golpeAcerta, UIVO, type Golpe, mobsEspalhados,
+  MOB_BASICO, bonusPorNivel, escolherGolpe, golpeAcerta, UIVO, CHEFES, type Golpe, mobsEspalhados,
   START_ZONE, HUB_ZONE, TRAVEL_COMBAT_LOCK_S, TRAVEL_COOLDOWN_S, ARRIVAL_SHIELD_CD_S, PORTAL_TRIGGER_RADIUS, ARRIVAL_SHIELD_S, ARRIVAL_SHIELD_WAIT_S, expandSpawns, mulGrupo, mulXp, mulTostoes, VAULT_REACH, TRADE_INVITE_S, TRADE_RANGE, MARKET_MAX_OPEN, type MarketMineEvent, type MarketDoneEvent, type NpcKind, type TradeEvent, type TradeOfferSide,
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
@@ -2100,6 +2100,8 @@ export class ZoneRoom extends Room<ZoneState> {
   private projs: Proj[] = [];
   private traps: Trap[] = [];
   private pending: { at: number; run: () => void }[] = [];
+  private sombras: { x: number; y: number; r: number; until: number; next: number; dono: string; dano: number }[] = [];
+  private invocados = 0;
   private seq = 0;
   private questChegadaAt = 0; // próxima conferência dos objetivos "chegar" (relógio da simulação)
 
@@ -2139,6 +2141,7 @@ export class ZoneRoom extends Room<ZoneState> {
       }
     }
     this.state.enemies.forEach((e, id) => this.updateEnemy(id, e, dt));
+    this.tickSombras();
   }
 
   private inspectSnapshot(target:Player): InspectEvent {
@@ -2933,6 +2936,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (attG.af.execute > 0 && e.hp < e.maxHp * 0.25) baseDmg *= 1 + attG.af.execute / 100; // Execução: inimigo com pouca vida
       if (attG.af.bossPct > 0 && enemyKind(e.kind).boss) baseDmg *= 1 + attG.af.bossPct / 100; // Caçador de Chefes
     }
+    if (e.kind === "bone_king" && this.temServo(eid)) baseDmg *= CHEFES.protecaoRei; // protegido pelos servos
     const fixo = danoFixo();
     const crit = !refl && !fixo && Math.random() < this.critChance(by);
     const variance = fixo ? 1 : 1 + (Math.random() * 2 - 1) * DAMAGE_VARIANCE;
@@ -2961,7 +2965,9 @@ export class ZoneRoom extends Room<ZoneState> {
     e.respawnAt = this.t + enemyKind(e.kind).respawnS;
     e.targetId = "";
     this.broadcast(Evt.Died, { k: "e", id: eid });
+    if (e.dono) { e.contrib.clear(); return; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)
     const K = enemyKind(e.kind);
+    if (K.boss) this.limparChefe(eid, e);
     const els = this.eligible(e);
     this.rewardKill(e, K.boss ? K.name : "", els);
     e.contrib.clear();
@@ -3149,6 +3155,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (e.noTargetSince < 0) { e.noTargetSince = this.t; return false; }
     if (this.t - e.noTargetSince < BOSS_RESET_GRACE_S) return false;
     e.hp = e.maxHp; e.contrib.clear(); e.fightStart = 0; e.noTargetSince = -1; e.nextSlam = this.t + 6; e.slam = false;
+    this.state.enemies.forEach((v: Enemy, vid) => { if (v === e) this.limparChefe(vid, e); });
     if (e.st !== "idle" && e.st !== "evade") this.startEvade(e);
     return true;
   }
@@ -3172,6 +3179,108 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Pulso Sombrio do chefe: telégrafo de 1,5 s e depois dano a todos no raio (ignora esquiva): sem curandeiro e tanque não se sobrevive. */
+  private temServo(chefe: string): boolean {
+    let ha = false;
+    this.state.enemies.forEach((v: Enemy) => { if (v.dono === chefe && v.st !== "dead") ha = true; });
+    return ha;
+  }
+
+  /** fim da luta (morte ou reinício): servos e sombras somem e as fases recomeçam */
+  private limparChefe(id: string, e: Enemy) {
+    e.fase = 0; e.nextMecanica = 0; e.passoMecanica = 0;
+    this.sombras = this.sombras.filter((s) => s.dono !== id);
+    const servos: string[] = [];
+    this.state.enemies.forEach((v: Enemy, vid) => { if (v.dono === id) servos.push(vid); });
+    for (const vid of servos) this.state.enemies.delete(vid);
+  }
+
+  private invocar(chefe: string, e: Enemy, kind: string) {
+    for (let i = 0; i < CHEFES.invocados; i++) {
+      const a = (i / CHEFES.invocados) * Math.PI * 2;
+      const [x, y] = tileLivrePerto(this.mapaCidade, e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3);
+      const s = new Enemy();
+      s.kind = kind; s.x = s.sx = x; s.y = s.sy = y; s.level = Math.max(1, e.level - 1);
+      s.maxHp = s.hp = enemyHp(s.level, s.kind);
+      s.dono = chefe; s.targetId = e.targetId; s.st = "chase";
+      this.state.enemies.set(`inv_${++this.invocados}`, s);
+    }
+  }
+
+  private alvosDoChefe(e: Enemy): [string, Player][] {
+    const out: [string, Player][] = [];
+    this.state.players.forEach((p, pid) => { if (!p.dead && !p.traveling && !p.shield && !(p.gm && p.gmInvis) && dist(p.x, p.y, e.x, e.y) <= 14) out.push([pid, p]); });
+    return out;
+  }
+
+  private mecanicaDoChefe(id: string, e: Enemy) {
+    const fase = CHEFES.fases.filter((f) => e.hp <= e.maxHp * f).length;
+    const mudou = fase > e.fase;
+    if (mudou) e.fase = fase;
+    const alvos = this.alvosDoChefe(e);
+    if (!alvos.length) return;
+    const nome = enemyKind(e.kind).name;
+    const sorteado = () => alvos[Math.floor(Math.random() * alvos.length)];
+
+    if (e.kind === "bone_king" && mudou) {
+      this.invocar(id, e, "skeleton");
+      this.broadcast(Evt.Notice, { text: `${nome} ergue seus servos. Derrube-os: eles protegem o rei!` });
+    }
+    if (e.kind === "frost_alpha") {
+      if (mudou) { this.invocar(id, e, "wolf"); e.furiaUntil = this.t + UIVO.duracaoS; this.broadcast(Evt.Notice, { text: `${nome} chama a matilha!` }); }
+      if (!e.nextMecanica) e.nextMecanica = this.t + 6;
+      if (this.t >= e.nextMecanica && e.st === "chase") {
+        e.nextMecanica = this.t + CHEFES.cacadaEveryS;
+        const [pid, p] = sorteado();
+        this.broadcast(Evt.Notice, { text: `${nome} marcou ${p.name}!` });
+        e.st = "recover"; e.recoverEnd = this.t + 3.6; // parado entre os saltos
+        for (let i = 0; i < 3; i++) this.pending.push({ at: this.t + i * 1.1, run: () => {
+          const alvo = this.state.players.get(pid);
+          if (e.st === "dead" || e.st === "evade" || !alvo || alvo.dead) return;
+          const x = alvo.x, y = alvo.y;
+          this.broadcast(Evt.Telegraph, { id: `${id}-salto`, x, y, r: 1.4, ms: 800 });
+          this.pending.push({ at: this.t + 0.8, run: () => {
+            if (e.st === "dead" || e.st === "evade") return;
+            [e.x, e.y] = tileLivrePerto(this.mapaCidade, x, y);
+            this.state.players.forEach((v, vid) => { if (!v.dead && this.t >= v.invulnUntil && dist(v.x, v.y, x, y) <= 1.4 + PLAYER_RADIUS) this.damagePlayer(vid, v, enemyDmg(e.level, e.kind) * 1.3 * this.bossMult(e)); });
+          } });
+        } });
+      }
+    }
+    if (e.kind === "crypt_lord") {
+      if (mudou) for (const [, p] of alvos) this.criarSombra(id, e, p.x, p.y);
+      if (!e.nextMecanica) e.nextMecanica = this.t + 5;
+      if (this.t < e.nextMecanica) return;
+      e.nextMecanica = this.t + CHEFES.soberanoEveryS;
+      const [, p] = sorteado();
+      if (e.passoMecanica++ % 2 === 0) { this.criarSombra(id, e, p.x, p.y); return; }
+      const D = CHEFES.dividido, x = p.x, y = p.y;
+      this.broadcast(Evt.Notice, { text: `${nome}: Sentença do Eclipse! Juntem-se no círculo para dividir o golpe.` });
+      this.broadcast(Evt.Telegraph, { id: `${id}-sentenca`, x, y, r: D.raio, ms: D.windupS * 1000, forma: "dividido" });
+      this.pending.push({ at: this.t + D.windupS, run: () => {
+        if (e.st === "dead" || e.st === "evade") return;
+        const dentro = this.alvosDoChefe(e).filter(([, v]) => this.t >= v.invulnUntil && dist(v.x, v.y, x, y) <= D.raio + PLAYER_RADIUS);
+        for (const [vid, v] of dentro) this.damagePlayer(vid, v, (enemyDmg(e.level, e.kind) * D.mul * this.bossMult(e)) / dentro.length);
+      } });
+    }
+  }
+
+  private criarSombra(id: string, e: Enemy, x: number, y: number) {
+    const S = CHEFES.sombra;
+    this.sombras.push({ x, y, r: S.raio, until: this.t + S.duracaoS, next: this.t + S.tiqueS, dono: id, dano: enemyDmg(e.level, e.kind) * S.mul });
+    this.broadcast(Evt.Telegraph, { id: `${id}-sombra`, x, y, r: S.raio, ms: S.duracaoS * 1000, forma: "sombra" });
+  }
+
+  /** zonas de sombra no chão: ferem a cada tique quem ficar em cima */
+  private tickSombras() {
+    if (!this.sombras.length) return;
+    this.sombras = this.sombras.filter((s) => this.t < s.until);
+    for (const s of this.sombras) {
+      if (this.t < s.next) continue;
+      s.next = this.t + CHEFES.sombra.tiqueS;
+      this.state.players.forEach((p, pid) => { if (!p.dead && this.t >= p.invulnUntil && dist(p.x, p.y, s.x, s.y) <= s.r) this.damagePlayer(pid, p, s.dano); });
+    }
+  }
+
   private bossPulse(id: string, e: Enemy, B: NonNullable<ReturnType<typeof enemyKind>["boss"]>) {
     e.nextPulse = this.t + B.pulseEveryS;
     this.broadcast(Evt.Telegraph, { id: `${id}-pulso`, x: e.x, y: e.y, r: B.pulseRadius, ms: 1500 });
@@ -3197,6 +3306,7 @@ export class ZoneRoom extends Room<ZoneState> {
       return;
     }
     if (e.st === "dead") {
+      if (e.dono) { this.state.enemies.delete(_id); return; } // servo invocado não renasce
       e.burning = false; // morto: a queimadura apaga (ela não renova depois da morte)
       e.burnUntil = 0;
       if (this.t >= e.respawnAt) {
@@ -3255,6 +3365,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if ((away || (!target && (e.st === "chase" || e.st === "recover"))) && e.st !== "windup") return this.startEvade(e);
 
     if (K.boss && e.fightStart && this.t >= e.nextPulse && e.st !== "idle") this.bossPulse(_id, e, K.boss);
+    if (K.boss && e.fightStart && e.st !== "idle" && !(process.env.COMBATE_CLASSICO_TEST === "1" && process.env.NODE_ENV !== "production")) this.mecanicaDoChefe(_id, e);
 
     switch (e.st) {
       case "idle":
@@ -3290,11 +3401,11 @@ export class ZoneRoom extends Room<ZoneState> {
             this.damagePlayer(target![0], p, enemyDmg(e.level, e.kind) * MOB_BASICO.mul * (K.boss ? this.bossMult(e) : 1) * bonusPorNivel(e.level, p.level), undefined, false, { id: _id, e });
         }
         // golpes próprios do tipo (cone, investida, bote...): o chefe segue com os dele
-        if (!classico && !K.boss && this.t >= e.nextEspecial && this.t >= e.rootUntil) {
+        if (!classico && this.t >= e.nextEspecial && this.t >= e.rootUntil) {
           const escolha = escolherGolpe(e.kind, d, e.golpeIdx);
           if (escolha) { this.prepararGolpe(_id, e, escolha.golpe, p); e.golpeIdx = escolha.prox; break; }
         }
-        if ((K.boss || classico) && d <= K.engage && (classico || this.t >= e.nextEspecial)) {
+        if (classico && d <= K.engage) {
           e.nextEspecial = this.t + MOB_BASICO.especialEveryS;
           e.slam = false;
           // telégrafo: a área é travada agora; quem sair dela antes do golpe não leva dano
@@ -3360,7 +3471,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.state.players.forEach((p, pid) => {
       if (p.dead || this.t < p.invulnUntil || !golpeAcerta(g, e.strikeX, e.strikeY, dir, p.x, p.y, PLAYER_RADIUS)) return;
       const antes = p.hp;
-      this.damagePlayer(pid, p, enemyDmg(e.level, e.kind) * g.mul * bonusPorNivel(e.level, p.level), undefined, false, { id, e });
+      this.damagePlayer(pid, p, (enemyKind(e.kind).boss ? this.bossMult(e) : 1) * enemyDmg(e.level, e.kind) * g.mul * bonusPorNivel(e.level, p.level), undefined, false, { id, e });
       causou += Math.max(0, antes - p.hp);
     });
     if (g.drena && causou > 0 && e.hp > 0) e.hp = Math.min(e.maxHp, e.hp + Math.round(causou * g.drena));

@@ -1365,6 +1365,14 @@ class WorldScene extends Phaser.Scene {
 
   private onTelegraph(m: TelegraphEvent) {
     if (m.forma === "cone" || m.forma === "linha") return this.telegrafoForma(m);
+    if (m.forma === "sombra" || m.forma === "dividido") {
+      const { sx, sy } = toScreen(m.x, m.y), sombra = m.forma === "sombra", cor = sombra ? 0x5a1e8c : 0xffc23a;
+      const z = this.add.ellipse(sx, sy, m.r * ELL_W, m.r * ELL_H, cor, sombra ? 0.45 : 0.2).setStrokeStyle(3, sombra ? 0xa86be0 : 0xffe08a, 0.95).setDepth(0.5);
+      this.tweens.add({ targets: z, fillAlpha: sombra ? 0.62 : 0.55, duration: sombra ? 600 : m.ms, yoyo: sombra, repeat: sombra ? -1 : 0 });
+      this.time.delayedCall(m.ms + 120, () => { this.tweens.killTweensOf(z); z.destroy(); });
+      sfx.warn();
+      return;
+    }
     if (m.forma === "uivo") { this.ring(m.x, m.y, m.r, 0xffb347, m.ms, 0.18); sfx.warn(); return; }
     const { sx, sy } = toScreen(m.x, m.y);
     const w = m.r * ELL_W, h = m.r * ELL_H;

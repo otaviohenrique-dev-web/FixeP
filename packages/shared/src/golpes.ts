@@ -2,7 +2,7 @@
 export type FormaGolpe = "circulo" | "cone" | "linha" | "uivo";
 
 export interface Golpe {
-  id: "corte" | "investida" | "bote" | "uivo" | "lanca" | "dreno";
+  id: "corte" | "investida" | "bote" | "uivo" | "lanca" | "dreno" | "ceifada" | "esmagar" | "mordida";
   forma: FormaGolpe;
   min: number; max: number; // distância do alvo em que o golpe pode começar
   alcance: number; // raio (círculo, cone, uivo) ou comprimento (linha)
@@ -27,6 +27,31 @@ export const GOLPES: Record<string, Golpe[]> = {
     { id: "lanca", forma: "linha", min: 1.5, max: 7, alcance: 7, largura: 1.1, windupS: 0.8, mul: 1.1 },
     { id: "dreno", forma: "circulo", min: 0, max: 5, alcance: 1.6, windupS: 1.0, mul: 0.9, drena: 3 },
   ],
+  // chefes: cone, golpe em um alvo (círculo pequeno e forte) e linha; a pancada em área e as mecânicas ficam no servidor
+  bone_king: [
+    { id: "ceifada", forma: "cone", min: 0, max: 3, alcance: 3.8, ang: 1.1, windupS: 1.0, mul: 1.3 },
+    { id: "esmagar", forma: "circulo", min: 0, max: 4, alcance: 0.9, windupS: 0.85, mul: 2.0 },
+  ],
+  frost_alpha: [
+    { id: "mordida", forma: "circulo", min: 0, max: 3, alcance: 0.9, windupS: 0.65, mul: 1.8 },
+    { id: "corte", forma: "cone", min: 0, max: 3, alcance: 3.4, ang: 1.2, windupS: 0.8, mul: 1.2 },
+  ],
+  crypt_lord: [
+    { id: "ceifada", forma: "cone", min: 0, max: 3.5, alcance: 4.4, ang: 1.0, windupS: 1.0, mul: 1.3 },
+    { id: "lanca", forma: "linha", min: 0, max: 8, alcance: 8, largura: 1.6, windupS: 0.9, mul: 1.4 },
+    { id: "esmagar", forma: "circulo", min: 0, max: 5, alcance: 1.0, windupS: 0.85, mul: 2.0 },
+  ],
+};
+
+/** Mecânicas próprias dos chefes (fases em 66% e 33% de vida). */
+export const CHEFES = {
+  fases: [0.66, 0.33],
+  invocados: 3,
+  protecaoRei: 0.4, // o Rei Ossudo recebe só esta fração do dano enquanto houver servo de pé
+  cacadaEveryS: 13, // Lobo Alfa: marca um jogador e salta nele três vezes
+  soberanoEveryS: 9, // Soberano: alterna sombra no chão e golpe dividido
+  sombra: { raio: 2.2, duracaoS: 16, tiqueS: 1, mul: 0.35 },
+  dividido: { raio: 3, windupS: 2.2, mul: 4 }, // dano total repartido entre quem estiver dentro
 };
 
 /** quanto o uivo acelera os lobos e por quanto tempo */
