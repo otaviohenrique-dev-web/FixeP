@@ -20,6 +20,17 @@ def eixo(bx, y):  # eixo de uma estrada norte-sul que cruza o rio exatamente na 
     if bx == 120: k *= min(1.0, max(0.0, min(y - 14, 232 - y) / 26.0))
     return bx + 6 * math.sin(y / 33.0 + bx) * k
 
+def arco(deco, col):
+    """Árvore-Arco na boca sul da ponte central, atravessada: só se entra na ponte passando entre os dois troncos."""
+    cx, cy = 120, 121
+    for y in range(cy - 2, cy + 8):
+        for x in range(cx - 5, cx + 6):
+            if deco[y * W + x]: deco[y * W + x] = 0; col[y * W + x] = 0
+    deco[cy * W + cx] = 5
+    # troncos em (118,122) e (122,121); os vizinhos fecham a passagem por fora até a água
+    for x, y in ((cx - 3, cy), (cx - 2, cy), (cx - 2, cy + 1), (cx + 2, cy), (cx + 3, cy), (cx + 3, cy - 1)): col[y * W + x] = 1
+    return cx, cy
+
 def gerar():
     chao = [0] * (W * H); deco = [0] * (W * H); col = [0] * (W * H)
     I = lambda x, y: y * W + x
@@ -132,10 +143,11 @@ def gerar():
     for i, d in enumerate(deco):
         if d in (1, 2, 3): col[i] = 2
     # Árvore-Arco: troncos altos dos dois lados da ponte central
-    for dy in (-12, -10, -8, 8, 10, 12):
+    for dy in (-12, -10, -8):
         for dx in (-4, 4):
             x, y = 120 + dx, int(rio(120)) + dy
             if not agua(x, y): deco[I(x, y)] = 1; col[I(x, y)] = 2
+    arco(deco, col)
     # entrada e saída livres
     for y in list(range(226, 240)) + list(range(8, 22)):
         for x in range(114, 127):

@@ -15,6 +15,10 @@ const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
   preta: { veu: "rgba(14,4,30,.64)", deco: 0x71607f },
 };
 const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
+/** Bosque Retorcido (zona amarela): árvores de pântano no lugar das comuns. Origem no pé do tronco, que não é sempre o meio da arte. */
+const PANTANO: Record<number, [TownAsset, number][]> = { 1: [["salgueiro", 0.42], ["mangue", 0.5]], 2: [["arvore_torta", 0.625]], 3: [["arvore_seca", 0.465]] };
+/** Árvore-Arco: atravessada na ponte, o tronco da esquerda fica mais ao fundo que o da direita (alturas na tela em relação ao centro). */
+const ARCO = 5, ARCO_ORIGEM_X = 0.511, ARCO_ORIGEM_Y = 0.872, ARCO_PERNA_Y = 30;
 
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
@@ -30,6 +34,7 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
   const sombra = risco ? SOMBRA[risco] : undefined;
   const { layers, w, h, tiles } = map;
   const live = new Map<string, { key: string; objects: Phaser.GameObjects.Image[] }>();
+  const marcos = new Set<Phaser.GameObjects.Image>(); // peças grandes: ficam translúcidas quando cobrem o personagem
   const build = (cx: number, cy: number) => {
     const x0 = cx * CHUNK, y0 = cy * CHUNK, x1 = Math.min(w, x0 + CHUNK), y1 = Math.min(h, y0 + CHUNK);
     const canvas = document.createElement("canvas");
@@ -41,8 +46,25 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const gid = layers.chao[y * w + x] ?? 0;
       if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, (x - x0 - (y - y0)) * HX + ox - HX, (x - x0 + (y - y0)) * HY, TW, TH);
+      if (layers.decoracao[y * w + x] === ARCO) { // duas metades, cada uma na profundidade do seu tronco
+        const p = toScreen(x + 0.5, y + 1);
+        for (const lado of [-1, 1]) {
+          const im = scene.add.image(p.sx, p.sy, townAssetKey("arvore_arco")).setOrigin(ARCO_ORIGEM_X, ARCO_ORIGEM_Y).setDepth(p.sy + lado * ARCO_PERNA_Y);
+          const meio = Math.round(im.width * ARCO_ORIGEM_X);
+          im.setCrop(lado < 0 ? 0 : meio, 0, lado < 0 ? meio : im.width - meio, im.height);
+          if (sombra) im.setTint(sombra.deco);
+          marcos.add(im); objects.push(im);
+        }
+      }
       const d = DECO[layers.decoracao[y * w + x] ?? 0];
-      if (d) { const p = toScreen(x, y); const im = scene.add.image(p.sx, p.sy, townAssetKey(d[0])).setOrigin(0.5, 0.95).setScale(d[1]).setDepth(p.sy); if (sombra) im.setTint(sombra.deco); objects.push(im); }
+      if (d) {
+        const opcoes = risco === "amarela" ? PANTANO[layers.decoracao[y * w + x]] : undefined;
+        const arvore = opcoes?.[(x * 7 + y * 13) % opcoes.length]; // variação fixa por posição
+        const p = toScreen(x, y);
+        const im = scene.add.image(p.sx, p.sy, townAssetKey(arvore?.[0] ?? d[0])).setOrigin(arvore?.[1] ?? 0.5, arvore ? 0.92 : 0.95).setScale(arvore ? 1 : d[1]).setDepth(p.sy);
+        if (sombra) im.setTint(arvore ? 0xd0cec0 : sombra.deco); // as de pântano já são escuras: só um leve sombreado
+        objects.push(im);
+      }
     }
     if (sombra) { // escurece só onde há chão
       ctx.globalCompositeOperation = "source-atop";
@@ -59,6 +81,15 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
   return {
     update(cam: Phaser.Cameras.Scene2D.Camera) {
       const v = cam.worldView, m = 220;
+      const meio = cam.midPoint; // a câmera acompanha o personagem
+      // a árvore inteira clareia junta: se uma metade cobre o personagem, as duas ficam translúcidas (sem corte no meio)
+      const cobertos = new Set<string>();
+      for (const im of marcos) {
+        if (!im.active) { marcos.delete(im); continue; }
+        const esquerda = im.depth < im.y, dx = meio.x - im.x;
+        if (meio.y < im.depth && meio.y > im.depth - 360 && (esquerda ? dx < 0 && dx > -im.width / 2 : dx >= 0 && dx < im.width / 2)) cobertos.add(`${im.x},${im.y}`);
+      }
+      for (const im of marcos) im.setAlpha(cobertos.has(`${im.x},${im.y}`) ? 0.5 : 1);
       // retângulo da tela -> faixa de tiles (inverso da projeção isométrica)
       const corners = [[v.left - m, v.top - m], [v.right + m, v.top - m], [v.left - m, v.bottom + m], [v.right + m, v.bottom + m]]
         .map(([sx, sy]) => [(sx / HX + sy / HY) / 2, (sy / HY - sx / HX) / 2]);
