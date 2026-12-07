@@ -30,6 +30,7 @@ import { mountMinimapa, nomeMapa, type Minimapa, type PontoMapa } from "./minima
 import { ehAdmin, gmVisivel, rotuloGm, indicadorGm } from "./gm/modo-deus";
 import { mountInventory, type InventoryUi } from "./inventory";
 import { mountInspect, type InspectUi } from "./inspect";
+import { fxGolpe } from "./golpes-fx";
 import { sfx } from "./sfx";
 import { mountStats } from "./stats";
 import { mountJoystick } from "./touch";
@@ -1356,6 +1357,14 @@ class WorldScene extends Phaser.Scene {
     const de = toScreen(m.x, m.y), ate = toScreen(m.tx, m.ty);
     const wv = this.cameras.main.worldView;
     if (!wv.contains(ate.sx, ate.sy)) return;
+    const corpo = this.sprites.get(`e:${m.id}`)?.obj;
+    if (corpo) { // avanço curto de quem bate; o laço de movimento devolve o sprite ao lugar
+      const d = Math.atan2(ate.sy - de.sy, ate.sx - de.sx);
+      corpo.x += Math.cos(d) * 12; corpo.y += Math.sin(d) * 12;
+      this.sprites.get(`e:${m.id}`)!.trigger("attack", this.time.now);
+    }
+    const eu = this.me();
+    if (eu && Math.hypot(eu.x - m.tx, eu.y - m.ty) < 0.8) sfx.basico();
     const a = Math.atan2(ate.sy - de.sy, ate.sx - de.sx), g = this.add.graphics().setDepth(1e6).setPosition(ate.sx, ate.sy - 26);
     g.lineStyle(3, 0xffe9d0, 1);
     for (const k of [-9, 0, 9]) g.lineBetween(-Math.cos(a + 0.8) * 14 - Math.sin(a) * k, -Math.sin(a + 0.8) * 14 + Math.cos(a) * k, Math.cos(a + 0.8) * 14 - Math.sin(a) * k, Math.sin(a + 0.8) * 14 + Math.cos(a) * k);
@@ -1364,6 +1373,17 @@ class WorldScene extends Phaser.Scene {
   }
 
   private onTelegraph(m: TelegraphEvent) {
+    const inimigo = this.state?.enemies?.get(m.id); // só golpes de inimigo usam o próprio id dele
+    if (inimigo && !m.friendly) {
+      const key = `e:${m.id}`;
+      fxGolpe({
+        scene: this,
+        corpo: () => this.sprites.get(key)?.obj as Phaser.GameObjects.Sprite | undefined,
+        vale: () => { const st = this.state.enemies.get(m.id)?.st; return st === "windup" || st === "recover"; },
+        poeira: (n, x, y) => this.emitters.orange.explode(n, x, y),
+        perto: (x, y) => { const me = this.me(); return !!me && Math.hypot(me.x - x, me.y - y) <= 7; },
+      }, m);
+    }
     if (m.forma === "cone" || m.forma === "linha") return this.telegrafoForma(m);
     if (m.forma === "sombra" || m.forma === "dividido") {
       const { sx, sy } = toScreen(m.x, m.y), sombra = m.forma === "sombra", cor = sombra ? 0x5a1e8c : 0xffc23a;

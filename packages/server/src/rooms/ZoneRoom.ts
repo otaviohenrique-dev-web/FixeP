@@ -3458,7 +3458,7 @@ export class ZoneRoom extends Room<ZoneState> {
     e.windupEnd = this.t + g.windupS;
     e.nextEspecial = this.t + MOB_BASICO.especialEveryS;
     e.st = "windup";
-    this.broadcast(Evt.Telegraph, { id, x: e.strikeX, y: e.strikeY, r: g.alcance, ms: g.windupS * 1000, forma: g.forma === "circulo" ? undefined : g.forma, dir, ang: g.ang, largura: g.largura });
+    this.broadcast(Evt.Telegraph, { id, x: e.strikeX, y: e.strikeY, r: g.alcance, ms: g.windupS * 1000, forma: g.forma === "circulo" ? undefined : g.forma, dir, ang: g.ang, largura: g.largura, golpe: g.id });
   }
 
   private aplicarGolpe(id: string, e: Enemy, g: Golpe) {
