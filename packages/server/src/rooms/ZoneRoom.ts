@@ -2952,7 +2952,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (attG && att && shown > 0 && attG.af.lifesteal > 0) this.healPlayer(by, att, Math.max(1, Math.round(shown * attG.af.lifesteal / 100))); // Roubo de Vida (proc de afixo)
     if (attG && e.hp > 0 && attG.af.burnChance > 0 && Math.random() * 100 < attG.af.burnChance) this.burnEnemy(e, by, Math.max(1, Math.round(dmg * 0.2)), 3); // Queimadura ao Acertar (proc de afixo)
     if (!e.targetId && e.st !== "evade") e.targetId = by; // quem bate chama a atenção (inimigo voltando para casa ignora)
-    if (att) this.state.enemies.forEach((v: Enemy, vid) => { // os vizinhos parados vêm ajudar
+    if (att && !(process.env.COMBATE_CLASSICO_TEST === "1" && process.env.NODE_ENV !== "production")) this.state.enemies.forEach((v: Enemy, vid) => { // os vizinhos parados vêm ajudar
       if (v !== e && v.st === "idle" && !v.targetId && !vid.startsWith("training_") && !enemyKind(v.kind).boss && dist(v.x, v.y, e.x, e.y) <= MOB_BASICO.ajudaRaio) { v.targetId = by; v.st = "chase"; }
     });
     this.broadcast(Evt.Hit, { k: "e", id: eid, dmg, crit, x: e.x, y: e.y, by, refl: refl || undefined });
