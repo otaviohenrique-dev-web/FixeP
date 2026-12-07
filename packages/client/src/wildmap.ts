@@ -16,7 +16,7 @@ const SOMBRA: Partial<Record<Risco, { veu: string; deco: number }>> = {
 };
 const DECO: Record<number, [TownAsset, number]> = { 1: ["tree", 0.95], 2: ["tree_cypress", 0.9], 3: ["tree_birch", 0.9], 4: ["shrub", 0.6] };
 /** Árvore-Arco: atravessada na ponte, o tronco da esquerda fica mais ao fundo que o da direita (alturas na tela em relação ao centro). */
-const ARCO = 5, ARCO_ORIGEM_X = 0.533, ARCO_ORIGEM_Y = 0.867, ARCO_PERNA_Y = 34;
+const ARCO = 5, ARCO_ORIGEM_X = 0.511, ARCO_ORIGEM_Y = 0.872, ARCO_PERNA_Y = 30;
 
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
