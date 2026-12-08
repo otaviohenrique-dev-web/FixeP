@@ -8,6 +8,8 @@ import json, math, random
 from pathlib import Path
 from PIL import Image
 
+from limpar_estruturas import limpar
+
 RAIZ = Path(__file__).resolve().parent.parent
 ATLAS = RAIZ / "assets/tiles/brasalume_ground_tiles.png"
 TMJ = RAIZ / "packages/server/data/mapas/orla_de_cinzas.tmj"
@@ -102,7 +104,7 @@ def estrada(y):
 
 # peças grandes: (código na camada de decoração, x, y, meia largura e meia altura da base bloqueada, em pixels da tela)
 def marcos(deco, col):
-    for codigo, cx, cy, a, b in ((6, int(costa(121)) + 5, 122, 140, 62), (7, int(costa(52)) + 5, 52, 0, 0),
+    for codigo, cx, cy, a, b in ((6, int(costa(121)) + 5, 122, 140, 62), (7, int(costa(52)) + 5, 52, 75, 50),
                                  (8, 194, 51, 100, 55), (9, 163, 131, 95, 48)):
         for dy in range(-7, 8):
             for dx in range(-7, 8):
@@ -111,7 +113,7 @@ def marcos(deco, col):
                 if deco[i] in (1, 2, 3, 4) and (sx / 220) ** 2 + (sy / 150) ** 2 <= 1:  # sem árvore em volta
                     if deco[i] != 4: col[i] = 0
                     deco[i] = 0
-                if a and (sx / a) ** 2 + (sy / b) ** 2 <= 1: col[i] = 1  # o farol já está sobre a base de rocha
+                if a and (sx / a) ** 2 + (sy / b) ** 2 <= 1: col[i] = 1
         deco[cy * W + cx] = codigo
 
 def gerar():
@@ -259,6 +261,8 @@ AREAS = {  # recurso -> retângulo [x0, y0, x1, y1] em tiles
 def main():
     estender_atlas()
     chao, deco, col = gerar()
+    limpar(chao, col, var, madeira=True)
+    marcos(deco, col)
     antigo = json.loads(TMJ.read_text(encoding="utf8"))
     base = [o for o in antigo["layers"][3]["objects"] if o["type"] != "coleta"]
     objs = list(base); nid = max(o["id"] for o in base) + 1

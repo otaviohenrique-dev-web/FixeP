@@ -9,6 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gerar_mapa_orla import (WATER, SHALLOW, ASH, BURNT, ROCK, WOOD, MOSS, BOG, STONE, GRASS, SAND, hrand, ruido, var, W, H)
 
+from limpar_estruturas import limpar, irregular
+
 RAIZ = Path(__file__).resolve().parent.parent
 TMJ = RAIZ / "packages/server/data/mapas/bosque_retorcido.tmj"
 BASE_X = (70, 120, 170)  # pontes
@@ -154,6 +156,9 @@ def gerar():
             if chao[I(x, y)] not in range(ROCK, ROCK + 4): deco[I(x, y)] = 0; col[I(x, y)] = 0
     return chao, deco, col
 
+# manchas geradas em retângulo (pântano, pedreira, clareira): [x0, y0, x1, y1, chãos a esfumar]
+MANCHAS = [(14, 148, 96, 228, (BOG,)), (14, 24, 93, 87, (ASH,)), (160, 160, 221, 221, (GRASS,))]
+
 AREAS = {
     "prata_palida": "20,20,92,92", "obsidiana_sangrenta": "20,20,92,92",             # pedreira (NO)
     "flor_cadaver": "20,150,95,226", "esporo_nevoa": "20,150,95,226",                 # pântano (SO)
@@ -163,6 +168,8 @@ AREAS = {
 
 def main():
     chao, deco, col = gerar()
+    limpar(chao, col, var)
+    irregular(chao, var, ruido, MANCHAS, MOSS)
     antigo = json.loads(TMJ.read_text(encoding="utf8"))
     base = [o for o in antigo["layers"][3]["objects"] if o["type"] != "coleta"]
     objs = list(base); nid = max(o["id"] for o in base) + 1
