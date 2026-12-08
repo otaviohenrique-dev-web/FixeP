@@ -42,7 +42,7 @@ async function entrar(acc) {
     inv: () => ev.inv?.inv ?? [],
     contar: (id) => P.inv().reduce((a, s) => a + (s && s.id === id ? s.qty : 0), 0),
     indiceBolsa: (id) => P.inv().findIndex((s) => s && s.id === id),
-    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
+    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 30000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
     async sair() { ev.left = false; r.leave(); await until(() => ev.left, 3000); await sleep(400); },
   };
   r.send("inv_sync", {});
@@ -53,7 +53,7 @@ async function entrar(acc) {
 
 // o Garrick da cidade (ver packages/shared/src/economy.ts): perto dele aceita e entrega
 const GARRICK = { x: 19, y: 21 };
-const FLAG = { x: 24, y: 22 };
+const BANDEIRAS = [[24, 48], [60, 90], [60, 33], [74, 47]];
 
 async function rodar(cls) {
   console.log(`\n== Tutorial: ${cls} ==`);
@@ -74,9 +74,11 @@ async function rodar(cls) {
   check(`${pre} a quest 2 não abre antes da 1 entregue`, P.estado(T[1]) === "nenhuma" && P.said("Antes, conclua"));
   P.r.send("quest_aceitar", { id: T[0] });
   check(`${pre} perto do Garrick, a quest 1 é aceita`, await until(() => P.estado(T[0]) === "ativa"), JSON.stringify(P.q(T[0])));
-  await P.walk(FLAG.x, FLAG.y);
+  // vai a cada bandeira pelo teleporte de teste (a chegada é conferida pelo servidor a cada 0,5 s)
+  for (const [i, [x, y]] of BANDEIRAS.entries()) { P.r.send("quest_teste_ir", { x, y }); await until(() => P.q(T[0])?.progresso[i] >= 1); }
   check(`${pre} chegar à bandeira completa o objetivo (pronta)`, await until(() => P.estado(T[0]) === "pronta"), JSON.stringify(P.q(T[0])));
-  await P.walk(GARRICK.x, GARRICK.y);
+  P.r.send("quest_teste_ir", GARRICK);
+  await until(() => Math.hypot(P.me().x - GARRICK.x, P.me().y - GARRICK.y) < 0.2);
   const xp0 = P.me().xp ?? 0, lv0 = P.me().level ?? 1;
   P.r.send("quest_entregar", { id: T[0] });
   check(`${pre} entregar a 1 (no Garrick) a marca como entregue`, await until(() => P.estado(T[0]) === "entregue"), JSON.stringify(P.q(T[0])));
@@ -114,6 +116,8 @@ async function rodar(cls) {
   check(`${pre} a quest 4 abre depois da 3`, await until(() => P.estado(T[3]) !== "nenhuma"), JSON.stringify(P.q(T[3])));
   check(`${pre} a poção na mochila já cumpre o objetivo de coletar (pronta)`, await until(() => P.estado(T[3]) === "pronta"), JSON.stringify(P.q(T[3])));
   P.r.send("quest_entregar", { id: T[3] });
+  check(`${pre} a 4 não se entrega ao Garrick (é do Aldric, nas Cinzas)`, await until(() => P.said("quem recebe")) && P.estado(T[3]) === "pronta");
+  P.r.send("quest_teste_entregar", { id: T[3] });
   check(`${pre} entregar a 4 consome a poção e dá a armadura da classe`, await until(() => P.estado(T[3]) === "entregue") && P.contar("pocao_de_vida") === 0 && P.contar(`${cls}_armor_common`) === 1,
     `pocoes=${P.contar("pocao_de_vida")} armadura=${P.contar(cls + "_armor_common")}`);
 

@@ -574,6 +574,13 @@ export class ZoneRoom extends Room<ZoneState> {
         const pl = this.state.players.get(client.sessionId);
         if (pl && typeof p?.kind === "string" && typeof p?.zona === "number") this.questAbate(client.sessionId, pl, p.kind, p.zona);
       });
+      // teleporte: as bandeiras do tutorial ficam longe e o CI corta cada suíte em 5 minutos
+      this.onMessage("quest_teste_ir", (client, p: { x?: unknown; y?: unknown }) => {
+        const pl = this.state.players.get(client.sessionId);
+        if (pl && typeof p?.x === "number" && typeof p?.y === "number") { pl.x = pl.tx = p.x; pl.y = pl.ty = p.y; }
+      });
+      // entrega sem conferir a distância: quem recebe pode estar escondido em outra zona (a travessia a pé é longa demais para o CI)
+      this.onMessage("quest_teste_entregar", (client, p: { id?: unknown }) => this.questEntregar(client.sessionId, p?.id, true));
     }
     this.onMessage(Msg.InvSync, (client) => {
       if (!this.allow(client)) return;
@@ -1614,7 +1621,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (econTest() && !auth.inventory.slots.some(Boolean) && auth.inventory.iron === 0) { // só nos testes (ECON_TEST=1): kit inicial para exercitar loja, fusão e troca sem jogar horas
       const i = auth.inventory;
       i.iron = 50000; i.obols = 2;
-      for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
+      for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
       addItem(i, "pocao_de_vida", 5);
       if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS.filter((t) => ITEMS[t].tool!.tier === 1)) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta de grau 1
       if (process.env.CRAFT_TEST === "1") for (const m of ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"]) for (let k = 0; k < 2; k++) addItem(i, m, 50); // CRAFT_TEST=1 (só testes): ingredientes para o craft
@@ -2119,7 +2126,7 @@ export class ZoneRoom extends Room<ZoneState> {
    * Enquanto isso o jogador fica travado (marketBusy), então nada mexe na mochila por outro caminho.
    * Mochila cheia = recusa antes de gravar: nada se perde.
    */
-  private questEntregar(sid: string, id: unknown) {
+  private questEntregar(sid: string, id: unknown, semDistancia = false) {
     const p = this.state.players.get(sid);
     if (!p || p.dead) return;
     if (typeof id !== "string") return this.notify(sid, "Missão inválida.");
@@ -2128,7 +2135,8 @@ export class ZoneRoom extends Room<ZoneState> {
     if (!def || !rt) return this.notify(sid, "Você não aceitou essa missão.");
     if (rt.estado === "entregue") return this.notify(sid, "Você já entregou essa missão.");
     if (p.trading || p.marketBusy) return this.notify(sid, "Espere a operação em andamento terminar.");
-    if (def.npc && !this.npcPerto(p, def.npc)) return this.notify(sid, "Chegue mais perto de quem dá essa missão.");
+    const quem = def.npcEntrega ?? def.npc;
+    if (quem && !semDistancia && !this.npcPerto(p, quem)) return this.notify(sid, "Chegue mais perto de quem recebe essa missão.");
     this.questsDaMochila(sid, p); // confere o estado com a mochila de agora
     if (rt.estado !== "pronta") return this.notify(sid, "Essa missão ainda não está pronta.");
     p.marketBusy = true;

@@ -29,9 +29,9 @@ const ORDEM = [
 const PARADA = { merchant: { x: 19, y: 21 }, smith: { x: 34, y: 22 }, auctioneer: { x: 20, y: 12 } };
 const GATE = { x: 24, y: 1 }; // dentro do raio do portão da cidade (24, 0): dali o pedido do mapa-mundo vale
 // saídas das zonas de combate: [x, y, zona de destino] (ver shared/src/zones.ts)
-const SAIDA = { "1>2": [4, 35, 2], "1>4": [4, 28, 4], "2>1": [4, 4, 1], "2>4": [4, 14, 4] };
+const SAIDA = { "6>4": [120, 238, 4], "6>7": [120, 13, 7], "7>6": [120, 238, 6] };
 // clareira sem inimigos onde o personagem descansa (chegada de cada zona)
-const CLAREIRA = { 1: { x: 9.5, y: 28 }, 2: { x: 8.5, y: 8.5 }, 4: { x: 24, y: 12 } };
+const CLAREIRA = { 6: { x: 120, y: 233 }, 7: { x: 120, y: 233 }, 4: { x: 24, y: 12 } };
 
 async function conta() {
   const { token } = await (await fetch(`${HTTP}/auth/guest`, { method: "POST" })).json();
@@ -63,7 +63,7 @@ async function entrar(acc, zona) {
     slots: () => ev.inv?.inv ?? [],
     contar: (id) => P.slots().reduce((a, s) => a + (s && s.id === id ? s.qty : 0), 0),
     bolsa: (pred) => P.slots().findIndex((s) => s && pred(s.id)),
-    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
+    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 90000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
     async sair() { ev.left = false; r.leave(); await until(() => ev.left, 3000); await sleep(400); },
   };
   r.send("ready", {});
@@ -92,9 +92,9 @@ async function irPara(dest) {
   const saida = SAIDA[`${P.zona}>${dest}`];
   if (saida) { const [x, y, to] = saida; await viajar(to, () => P.r.send("move_to", { x, y })); }
   else { // ex.: Floresta (2) -> cidade (4): passa pela Cinzas (1)
-    const via = SAIDA[`${P.zona}>1`] ? 1 : null;
+    const via = SAIDA[`${P.zona}>6`] ? 6 : null;
     if (!via) throw new Error(`sem caminho da zona ${P.zona} para ${dest}`);
-    await irPara(1);
+    await irPara(6);
   }
   if (P.zona !== dest) return irPara(dest);
 }
@@ -231,12 +231,15 @@ for (const id of ORDEM) {
     if (!feito) { cumpriu = false; check(`${id}: objetivo ${i + 1} (${o.tipo}) cumprido`, false, `estado ${P.estado(id)} progresso ${JSON.stringify(P.q(id)?.progresso)} avisos: ${P.ev.notice.slice(-2).join(" | ")}`); }
   }
   if (cumpriu) check(`${id}: todos os objetivos cumpridos (pronta)`, await until(() => P.estado(id) === "pronta", 4000), JSON.stringify(P.q(id)));
+  // a volta das bandeiras do tutorial: o jogo não busca caminho, então contorna as casas por dois pontos
+  if (id === "tutorial_1_andar") { await P.walk(40, 60); await P.walk(24, 48); }
   if (cumpriu && P.estado(id) === "pronta") {
     const ferro0 = P.ev.inv?.iron ?? 0;
-    await irParaNpc(d.npc);
+    if (d.npcEntrega === "ferido") { await irPara(6); await P.walk(189, 229); await P.walk(191, 227); } else await irParaNpc(d.npc);
     P.r.send("quest_entregar", { id });
     const entregue = await until(() => P.estado(id) === "entregue", 4000);
     check(`${id}: entregue ao ${d.npc}, recompensa paga`, entregue && (P.ev.inv?.iron ?? 0) >= ferro0, entregue ? "" : `avisos: ${P.ev.notice.slice(-2).join(" | ")}`);
+    if (d.npcEntrega === "ferido") await P.walk(189, 229); await P.walk(120, 233); // volta pelo caminho livre até a entrada
   }
 }
 

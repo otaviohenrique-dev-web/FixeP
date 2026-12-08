@@ -1,5 +1,5 @@
 import {
-  ITEMS, ENEMY_KINDS, COIN_IRON, ZONE_NPCS, nomeNpcPorId, formatarProgresso, agruparDiario,
+  ITEMS, nomeRecompensaDeClasse, ENEMY_KINDS, COIN_IRON, ZONE_NPCS, nomeNpcPorId, formatarProgresso, agruparDiario,
   type Objetivo, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent, type EntradaDiario,
 } from "@frixep/shared";
 import { isTypingTarget } from "./keys";
@@ -82,14 +82,15 @@ function blocoQuest(e: EntradaDiario): HTMLElement {
   const ul = el("ul");
   d.objetivos.forEach((o, i) => ul.append(el("li", "", linhaObjetivo(o, q.progresso[i] ?? 0))));
   blk.append(ul);
-  if (q.estado === "pronta" && d.npc) blk.append(el("p", "qst-rew", `Entregar a ${nomeNpc(d.npc)}.`));
+  const quem = d.npcEntrega ?? d.npc;
+  if (q.estado === "pronta" && quem) blk.append(el("p", "qst-rew", `Entregar a ${nomeNpc(quem)}.`));
   blk.append(el("p", "qst-rew", `Recompensa: ${recompensaTexto(d)}`));
   return blk;
 }
 
 function recompensaTexto(d: QuestDef): string {
   const r = d.recompensa;
-  const itens = r.itens.map((it) => `${ITEMS[it.id]?.name ?? it.id} ×${it.qtd}`);
+  const itens = r.itens.map((it) => `${nomeRecompensaDeClasse(it.id) ?? ITEMS[it.id]?.name ?? it.id} ×${it.qtd}`);
   return [`${r.xp} XP`, `${r.ferro} ${COIN_IRON.name.toLowerCase()}`, ...itens].join(" · ");
 }
 

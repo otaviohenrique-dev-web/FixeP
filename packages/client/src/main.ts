@@ -327,7 +327,7 @@ class WorldScene extends Phaser.Scene {
     this.aneis = new AneisDeTier(this);
     this.npcs = new NpcLayer(this, toScreen, zoneNpcs(this.zoneId), this.atlases);
     this.marcarEntregas(); // a camada de NPCs é refeita a cada zona: reaplica as marcas
-    this.tutorial = mountTutorial({ scene: this, toScreen, getZone: () => this.zoneId, getPlayer: () => { const m = this.me(); return m ? { x: Number(m.x), y: Number(m.y) } : null; } }); // bandeira e trilha no chão do tutorial (C1.4)
+    this.tutorial = mountTutorial({ scene: this, toScreen, getZone: () => this.zoneId }); // bandeiras do tutorial e pontos de missão (C1.4)
     this.rastreador = mountRastreador({ onAbrirDiario: () => this.diario.open() }); // rastreador de missões à esquerda (abre o diário ao clicar)
     this.dicas = mountDicas({ enviar: (id) => this.room?.send(Msg.DicaVista, { id }), tutorialAberto: tutorialFaixaAberta }); // dicas contextuais (C1.6)
     this.selG = this.add.graphics().setDepth(0.35);
@@ -934,7 +934,7 @@ class WorldScene extends Phaser.Scene {
     for (const d of this.qDefs.values()) {
       if (!d.npc) continue;
       const e = est.get(d.id);
-      if (e === "pronta") entregar.push(d.npc);
+      if (e === "pronta") entregar.push(d.npcEntrega ?? d.npc);
       else if ((!e || (e === "entregue" && d.repetivel)) && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
     }
     this.npcs?.setMarcas(entregar, aceitar);
@@ -974,6 +974,7 @@ class WorldScene extends Phaser.Scene {
       const grupo = !!me.party && p.party === me.party;
       pontos.push({ x: p.x, y: p.y, tipo: grupo ? "grupo" : p.pvp ? "hostil" : "outro" });
     });
+    for (const d of this.tutorial.destinos()) pontos.push({ x: d.x, y: d.y, tipo: "missao" });
     this.minimapa.atualizar(this.zoneId, { x: me.x, y: me.y, face: Number(me.face) || 0 }, pontos, this.state.players.size);
   }
 

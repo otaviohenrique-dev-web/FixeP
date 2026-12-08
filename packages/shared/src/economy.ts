@@ -55,7 +55,7 @@ export const ZONE_COINS: Record<number, { bag: number; obol: number; bossObol: n
 export const coinZone = (zoneId: number) => ZONE_COINS[zoneId] ?? ZONE_COINS[6];
 
 // ------------------------------------------------------------ NPCs
-export type NpcKind = "merchant" | "smith" | "auctioneer";
+export type NpcKind = "merchant" | "smith" | "auctioneer" | "ferido";
 export interface NpcDef { id: string; kind: NpcKind; name: string; title: string; x: number; y: number }
 /** Distância (tiles) até o NPC para conversar, comprar, vender e fundir. O servidor valida a cada pedido. */
 export const NPC_REACH = 3.5;
@@ -67,21 +67,15 @@ const npcPair = (mx: number, my: number, sx: number, sy: number, ax: number, ay:
 /** Os NPCs de ofício ficam só na cidade segura (zona 4), na praça: comerciante à esquerda da fonte, ferreira à direita. */
 export const ZONE_NPCS: Record<number, NpcDef[]> = {
   4: npcPair(18, 18, 34, 20, 18, 13),
+  // Orla de Cinzas: batedor ferido, escondido entre as árvores a leste da entrada (missão "Socorro nas Cinzas")
+  6: [{ id: "ferido", kind: "ferido", name: "Aldric", title: "Batedor ferido", x: 191, y: 227 }],
 };
 export const zoneNpcs = (zoneId: number): NpcDef[] => ZONE_NPCS[zoneId] ?? [];
 
 // ------------------------------------------------------------ comerciante
-/** O que o comerciante vende a uma classe: poção e o equipamento dela só COMUM.
- *  o dev mudou a regra (design definitivo): o comerciante NÃO vende mais verdes (incomum); verdes saem de drops, quests e craft, e raros para cima de drops/chefes/craft. */
-export const SHOP_MAX_RARITY: Rarity = "common";
-export function shopStock(cls: CharClass): string[] {
-  const out = ["pocao_de_vida"];
-  const cap = rarityIndex(SHOP_MAX_RARITY);
-  const order: ItemKind[] = ["weapon", "offhand", "helmet", "armor", "boots", "cape"];
-  const items = Object.values(ITEMS).filter((i) => i.cls === cls && i.rarity !== "junk" && rarityIndex(i.rarity) <= cap); // Lixo só cai de inimigo
-  items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rarityIndex(a.rarity) - rarityIndex(b.rarity) || a.name.localeCompare(b.name, "pt"));
-  for (const i of items) out.push(i.id);
-  return out;
+/** O que o comerciante vende: só poção. Equipamento (até o comum) se coleta e fabrica, ou vem de drops, quests e chefes. */
+export function shopStock(_cls: CharClass): string[] {
+  return ["pocao_de_vida"];
 }
 
 // ------------------------------------------------------------ ferreira: fusão

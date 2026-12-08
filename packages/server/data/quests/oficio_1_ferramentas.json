@@ -1,0 +1,42 @@
+{
+  "id": "oficio_1_ferramentas",
+  "nome": "Ofício: Ferramentas",
+  "texto": "Nas Cinzas, cate à mão pedras, galhos, fibras e restos de carcaça. Depois fabrique comigo a picareta, o machado, a foice e a faca de esfolar.",
+  "nivelMin": 1,
+  "npc": "smith",
+  "preRequisitos": [
+    "tutorial_5_equipar"
+  ],
+  "objetivos": [
+    {
+      "tipo": "coletar",
+      "itemId": "ferr_picareta_t1",
+      "qtd": 1
+    },
+    {
+      "tipo": "coletar",
+      "itemId": "ferr_machado_t1",
+      "qtd": 1
+    },
+    {
+      "tipo": "coletar",
+      "itemId": "ferr_foice_t1",
+      "qtd": 1
+    },
+    {
+      "tipo": "coletar",
+      "itemId": "ferr_faca_esfola_t1",
+      "qtd": 1
+    }
+  ],
+  "recompensa": {
+    "xp": 150,
+    "ferro": 40,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      }
+    ]
+  }
+}

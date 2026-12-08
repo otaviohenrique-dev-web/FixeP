@@ -7,7 +7,7 @@ import { ISO_K } from "./iso";
  * N = (-x,-y), S = (+x,+y), E = (+x,-y), W = (-x,+y), NE = -y, SE = +x, SW = +y, NW = -x. Ou seja: uma saída em y pequeno ("portal norte" dos textos antigos) cai no NE.
  * O chão vem dos mesmos .tmj do jogo (chão, colisão, árvores), pintado uma vez por zona num canvas de 1 pixel por tile.
  */
-export interface PontoMapa { x: number; y: number; tipo: "grupo" | "hostil" | "outro" }
+export interface PontoMapa { x: number; y: number; tipo: "grupo" | "hostil" | "outro" | "missao" }
 export interface EuMapa { x: number; y: number; face: number }
 export interface Minimapa {
   atualizar(zona: number, eu: EuMapa, pontos: PontoMapa[], jogadores: number): void;
@@ -170,6 +170,12 @@ function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt
     }
   }
   for (const o of pontos) {
+    if (o.tipo === "missao") { // "!" dourado; fora do alcance fica preso na borda e dá a direção
+      const q = prende(proj(v, o.x, o.y));
+      g.font = `900 ${26 * k}px Georgia,serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+      g.lineWidth = 6 * k; g.strokeStyle = "#000"; g.strokeText("!", q.x, q.y); g.fillStyle = "#ffd21f"; g.fillText("!", q.x, q.y);
+      continue;
+    }
     const q = o.tipo === "grupo" ? prende(proj(v, o.x, o.y)) : proj(v, o.x, o.y);
     bola(g, q, 5 * k, o.tipo === "grupo" ? "#4aa8ff" : o.tipo === "hostil" ? "#ff5a4a" : "#e6eef9", 2 * px);
   }
@@ -276,7 +282,7 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   const zQuadro = mk("div", "mz-q");
   const zCanvas = mk("canvas");
   zQuadro.append(zCanvas);
-  const zLeg = mk("div", "mz-leg", "◆ portal · ▮ baú · seta verde = você · azul = grupo · vermelho = PvP ligado · arraste para mover, role para aproximar");
+  const zLeg = mk("div", "mz-leg", "◆ portal · ▮ baú · seta verde = você · ! = missão · azul = grupo · vermelho = PvP ligado · arraste para mover, role para aproximar");
   zonaEl.append(zTopo, zQuadro, zLeg);
 
   // ---- mapa-múndi

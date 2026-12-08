@@ -31,7 +31,8 @@ export function encurtar(texto: string, max = RASTREADOR_NOME_MAX): string {
  */
 export function linhaRastreador(def: QuestDef, est: QuestEstado, nomeNpc: (id: string) => string): string {
   if (est.estado === "pronta") {
-    return def.npc ? `Pronta: entregar a ${nomeNpc(def.npc)}` : `Pronta: ${encurtar(def.nome)}`;
+    const quem = def.npcEntrega ?? def.npc;
+    return quem ? `Pronta: entregar a ${nomeNpc(quem)}` : `Pronta: ${encurtar(def.nome)}`;
   }
   const i = objetivoAtual(def, est.progresso);
   const nome = encurtar(def.nome);

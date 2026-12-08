@@ -216,6 +216,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     opts.send("quest_falar", { npc: n.id }); // objetivos "falar": o servidor confere a distância
     if (quest.open(n)) return; // quem tem missão a dar/receber (inclusive o leiloeiro) mostra a caixa de missões primeiro
     if (n.kind === "auctioneer") { closeNpc(); market.open(n); return; }
+    if (n.kind === "ferido") { opts.toast(`${n.name}: "Preciso de uma poção... fale com o Garrick."`); return; }
     openShop(n);
   }
   function openShop(n: NpcDef) {
@@ -294,7 +295,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
         }
         list.append(row);
       }
-      card.append(list, el("p", "ec-note", `O comerciante só vende o equipamento da sua classe (${CLASS_DEFS[opts.getClass()].name}) até a raridade ${RARITY_NAME.rare.toLowerCase()}. O resto vem dos chefes e da forja.`));
+      card.append(list, el("p", "ec-note", `O comerciante só vende poções. Equipamento se coleta e fabrica com a Brasa, ou vem de inimigos e chefes.`));
     } else {
       let any = false;
       snap.inv.forEach((st, i) => {

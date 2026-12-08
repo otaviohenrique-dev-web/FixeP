@@ -51,12 +51,10 @@ console.log("\n== Moedas ==");
 console.log("\n== Compra ==");
 {
   const i = inv(1000);
-  const id = shopStock("warrior").find((x) => x === "espada_1m_common")!;
+  const id = "pocao_de_vida";
   const p = buyPrice(id);
-  // o dev mudou a regra: o comerciante NÃO vende mais verde (incomum); só comum e poção. Verdes saem de drop, quest e craft.
-  check("o comerciante vende poção e equipamento só COMUM, da classe do jogador", shopStock("mage")[0] === "pocao_de_vida" && shopStock("mage").slice(1).every((x) => ITEMS[x].cls === "mage" && ITEMS[x].rarity === "common") && shopStock("mage").length > 3);
-  check("nenhum item verde (incomum) ou acima aparece na loja de nenhuma classe", (["warrior", "archer", "cleric", "mage"] as const).every((c) => shopStock(c).every((x) => x === "pocao_de_vida" || ITEMS[x].rarity === "common")));
-  check("o verde do guerreiro (espada de uma mão incomum) não está à venda nem se compra", !shopStock("warrior").includes("espada_1m_uncommon") && !buyItem(i, "warrior", "espada_1m_uncommon", 1).ok);
+  check("o comerciante só vende poção, para qualquer classe", (["warrior", "archer", "cleric", "mage"] as const).every((c) => shopStock(c).join() === "pocao_de_vida"));
+  check("equipamento comum não se compra", !buyItem(i, "warrior", "espada_1m_common", 1).ok && !buyItem(i, "warrior", "warrior_armor_common", 1).ok);
   const r = buyItem(i, "warrior", id, 1);
   check("comprar cobra o preço e põe o item na mochila", r.ok && i.iron === 1000 - p && count(i, id) === 1, `iron ${i.iron}`);
   const before = JSON.stringify(snapshot(i));
@@ -218,7 +216,7 @@ console.log("\n== NPCs ==");
   const hub = ZONES[HUB_ZONE];
   const inHub = zoneNpcs(HUB_ZONE);
   check("a cidade tem comerciante e ferreira, dentro do mapa", inHub.some((x) => x.kind === "merchant") && inHub.some((x) => x.kind === "smith") && inHub.every((x) => x.x >= 0 && x.y >= 0 && x.x < hub.w && x.y < hub.h));
-  check("NENHUMA outra zona tem NPC de ofício (só a cidade)", Object.values(ZONES).filter((z) => z.id !== HUB_ZONE).every((z) => zoneNpcs(z.id).length === 0));
+  check("NENHUMA outra zona tem NPC de ofício (só a cidade)", Object.values(ZONES).filter((z) => z.id !== HUB_ZONE).every((z) => zoneNpcs(z.id).every((n) => n.kind === "ferido")));
   check("a ferreira da cidade funde até o teto do mundo (a cidade não tem drops próprios)", zoneRarityCap(HUB_ZONE) === zoneRarityCap(8));
   check("o alcance de conversa é de alguns tiles", NPC_REACH >= 2 && NPC_REACH <= 6);
 }

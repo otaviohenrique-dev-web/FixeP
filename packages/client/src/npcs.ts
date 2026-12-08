@@ -91,7 +91,31 @@ export class NpcLayer {
     if (v?.sprite) this.play(v, "talk", true);
   }
 
+  /** batedor caído, encostado numa pedra, com a barra de vida quase vazia */
+  private buildFerido(n: NpcDef) {
+    const s = this.scene;
+    const { sx, sy } = this.toScreen(n.x, n.y);
+    const g = s.add.graphics();
+    g.fillStyle(0x000000, 0.35).fillEllipse(0, 2, 46, chaoH(26));
+    g.fillStyle(0x6a1a1a, 0.75).fillEllipse(8, 3, 22, chaoH(12)); // sangue
+    g.fillStyle(0x55555e, 1).fillEllipse(-14, -9, 24, 22); // pedra
+    g.fillStyle(0x3d4a35, 1).fillTriangle(-16, -2, 0, -24, 8, 0); // tronco recostado
+    g.fillStyle(0x3a2819, 1).fillRect(2, -6, 22, 7); // pernas estendidas
+    g.fillStyle(0x15100c, 1).fillRect(21, -7, 6, 9); // bota
+    g.fillStyle(0xc08a62, 1).fillCircle(-2, -27, 7);
+    g.fillStyle(0x2b3426, 1).fillCircle(-4, -30, 7); // capuz
+    g.fillStyle(0xd8d2c0, 1).fillRect(-8, -13, 13, 4); // atadura
+    const barra = s.add.graphics();
+    barra.fillStyle(0x000000, 0.7).fillRect(-21, -46, 42, 6);
+    barra.fillStyle(0xd83a2c, 1).fillRect(-20, -45, 7, 4);
+    const nome = s.add.text(0, -56, n.name, { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "12px", color: "#f4e6b8", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5);
+    const body = s.add.container(sx, sy, [g, barra, nome]).setDepth(sy);
+    const ring = s.add.graphics().setDepth(0.7);
+    this.views.set(n.id, { def: n, sx, sy, ring, body, dir: "se", cur: "", busyUntil: 0, nextAct: Infinity });
+  }
+
   private buildFallback(n: NpcDef) {
+    if (n.kind === "ferido") return this.buildFerido(n);
     const s = this.scene;
     const { sx, sy } = this.toScreen(n.x, n.y);
     const smith = n.kind === "smith";

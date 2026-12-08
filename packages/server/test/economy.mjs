@@ -125,11 +125,7 @@ console.log("\n== 4. Ferreira (fusão) ==");
   A.room.send("smith_merge", { npc: "merchant", slots: [0, 1, 2] }); // NPC errado
   await sleep(250);
   check("NPC errado não funde", count(A.st.snap, "warrior_armor_common") === base);
-  // as armaduras comuns estão nos espaços 4..; acha 3 iguais (restam 2 depois de quebrar 1: compra mais uma)
-  await goto(A, 19, 21);
-  A.room.send("shop_buy", { npc: "merchant", id: "warrior_armor_common", qty: 1 });
-  await sleep(300);
-  await goto(A, 34, 22);
+  // 3 armaduras comuns iguais (o kit de teste traz 4: uma é quebrada antes)
   const slots = A.st.snap.inv.flatMap((s, i) => (s?.id === "warrior_armor_common" ? [i] : [])).slice(0, 3);
   const ironB = A.st.snap.iron, tot = totalItems(A.st.snap);
   A.room.send("smith_merge", { npc: "smith", slots });
