@@ -13,6 +13,8 @@ import { ZONES, ZONE_NPCS, HUB_ZONE, PORTAL_TRIGGER_RADIUS, objetivoAtual, type 
 export interface TutorialUi {
   setQuests(ev: QuestEvent): void;
   setDefs(ev: QuestDefsEvent): void;
+  /** pontos da missão atual nesta zona (para o minimapa) */
+  destinos(): { x: number; y: number }[];
 }
 
 const TOWN = HUB_ZONE; // a cidade segura (onde ficam os NPCs)
@@ -48,7 +50,7 @@ function portalPara(zona: number, alvo: number): Ponto | null {
   return p ? { x: p.x, y: p.y, raio: PORTAL_TRIGGER_RADIUS } : null;
 }
 
-/** Destinos da trilha (o mais perto do jogador é usado): ponto do "chegar", NPC, pontos de caça do "abater";
+/** Destinos da missão atual (marcados no minimapa): ponto do "chegar", NPC, pontos de caça do "abater";
  *  se o objetivo é em outra zona, o portal que leva até lá. */
 export function destinoTrilha(defs: Map<string, QuestDef>, estados: Map<string, QuestEstado>, zona: number): Ponto[] {
   const naZona = (z: number | undefined, pts: Ponto[]): Ponto[] => (z === undefined || z === zona ? pts : (() => { const p = portalPara(zona, z); return p ? [p] : []; })());
@@ -62,13 +64,14 @@ export function destinoTrilha(defs: Map<string, QuestDef>, estados: Map<string, 
   const objetivo = (def: QuestDef, est: QuestEstado): Ponto[] => {
     if (est.estado === "pronta") {
       if (!def.npcEntrega) return npc(def.npc ?? "merchant");
-      // quem recebe está escondido: a trilha só leva até a zona dele
+      // quem recebe está escondido: o "!" só leva até a zona dele
       const z = zonaDoNpc(def.npcEntrega);
       return z === zona ? [] : naZona(z, []);
     }
     const o = def.objetivos[objetivoAtual(def, est.progresso)];
     if (!o) return [];
-    if (o.tipo === "chegar") return naZona(o.zona, [{ x: o.x, y: o.y, raio: o.raio }]);
+    if (o.tipo === "chegar") // todos os pontos que faltam: o jogador escolhe a ordem
+      return def.objetivos.flatMap((q, i) => (q.tipo === "chegar" && (est.progresso[i] ?? 0) < 1 ? naZona(q.zona, [{ x: q.x, y: q.y, raio: q.raio }]) : []));
     if (o.tipo === "falar") return npc(o.npc);
     if (o.tipo === "abater") {
       const z = o.zona ?? zona;
@@ -93,7 +96,7 @@ export function destinoTrilha(defs: Map<string, QuestDef>, estados: Map<string, 
   return [];
 }
 
-export function mountTutorial(opts: { scene?: Phaser.Scene; toScreen: ToScreen; getZone(): number; getPlayer?(): { x: number; y: number } | null }): TutorialUi {
+export function mountTutorial(opts: { scene?: Phaser.Scene; toScreen: ToScreen; getZone(): number }): TutorialUi {
   // a cena é refeita a cada travessia de zona: remove a bandeira e o estilo da montagem anterior
   document.querySelectorAll("style[data-tut]").forEach((e) => e.remove());
 
@@ -115,35 +118,7 @@ export function mountTutorial(opts: { scene?: Phaser.Scene; toScreen: ToScreen; 
   let defs = new Map<string, QuestDef>();
   let estados = new Map<string, QuestEstado>();
 
-  // trilha tracejada no chão até o destino: só mostra o caminho, nunca anda pelo jogador; some ao chegar perto
-  let destinos: Ponto[] = [];
-  const trilha = opts.scene?.add.graphics().setDepth(0.29);
-  if (opts.scene && trilha) {
-    const desenhar = (time: number) => {
-      trilha.clear();
-      const p = opts.getPlayer?.();
-      if (!destinos.length || !p) return;
-      let destino = destinos[0];
-      for (const d of destinos) if (Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(destino.x - p.x, destino.y - p.y)) destino = d;
-      const dx = destino.x - p.x, dy = destino.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= destino.raio + 0.5) return; // chegou
-      const passo = 0.7; // tiles entre os pontos
-      const desloc = ((time / 900) % 1) * passo; // anda devagar na direção do destino
-      const ux = dx / dist, uy = dy / dist;
-      for (let d = 1 + desloc; d < dist - 0.6; d += passo) {
-        const fade = Math.min(1, (d - 0.6) / 1.5) * Math.min(1, (dist - d) / 1.2);
-        const a = toS(p.x + ux * d, p.y + uy * d);
-        const b = toS(p.x + ux * (d + 0.38), p.y + uy * (d + 0.38));
-        trilha.lineStyle(6, 0x000000, 0.35 * fade).lineBetween(a.sx, a.sy + 1, b.sx, b.sy + 1);
-        trilha.lineStyle(3.5, 0xffe08a, 0.95 * fade).lineBetween(a.sx, a.sy, b.sx, b.sy);
-      }
-    };
-    const toS = opts.toScreen;
-    const onUpdate = (time: number) => desenhar(time);
-    opts.scene.events.on("update", onUpdate);
-    opts.scene.events.once("shutdown", () => opts.scene?.events.off("update", onUpdate));
-  }
+  let destinos: Ponto[] = []; // para onde a missão manda: o minimapa marca com "!" dourado (sem linha no chão)
 
   /** uma bandeira em cada ponto "chegar" que falta no passo ativo, na zona atual */
   function atualizar() {
@@ -164,6 +139,7 @@ export function mountTutorial(opts: { scene?: Phaser.Scene; toScreen: ToScreen; 
   }
 
   return {
+    destinos: () => destinos,
     setQuests(ev) {
       estados = new Map((ev?.quests ?? []).map((q) => [q.id, q]));
       atualizar();
