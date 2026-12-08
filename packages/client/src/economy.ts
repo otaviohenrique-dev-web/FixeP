@@ -1,6 +1,7 @@
 import { isTypingTarget } from "./keys";
 import { mountMarket } from "./market";
 import { mountQuests } from "./quests";
+import { setVoltaMissoes } from "./npcpanel";
 import { bindItemTip, hideItemTip } from "./itemtip";
 import { createFerreira } from "./ferreira";
 import { brief, createComerciante } from "./comerciante";
@@ -175,13 +176,15 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
   const market = mountMarket({ send: opts.send, toast: opts.toast, getClass: opts.getClass });
   const closeNpc = () => { back.classList.remove("open"); market.close(); npc = null; hideItemTip(); };
   // caixa de quests do NPC (C1.2): abre antes do comércio quando o NPC dá ou recebe quest; "Comércio" dentro dela abre a loja
-  const quest = mountQuests({ send: opts.send, getLevel: opts.getLevel, onTrade: (n) => { if (n.kind === "auctioneer") { closeNpc(); market.open(n); } else openShop(n); } });
+  const quest = mountQuests({ send: opts.send, getLevel: opts.getLevel, onTrade: (n) => { if (n.kind === "auctioneer") { closeNpc(); market.open(n, voltar(n)); } else openShop(n); } });
+  /** aba "Missões" dentro da loja, só para quem tem missão */
+  const voltar = (n: NpcDef) => (quest.temMissoes(n) ? () => { closeNpc(); quest.open(n); } : undefined);
   function openNpc(n: NpcDef) {
     if (tradeOpen) return;
     opts.onNpc?.(n);
     opts.send("quest_falar", { npc: n.id }); // objetivos "falar": o servidor confere a distância
     if (quest.open(n)) return; // quem tem missão a dar/receber (inclusive o leiloeiro) mostra a caixa de missões primeiro
-    if (n.kind === "auctioneer") { closeNpc(); market.open(n); return; }
+    if (n.kind === "auctioneer") { closeNpc(); market.open(n, voltar(n)); return; }
     if (n.kind === "ferido") { opts.toast(`${n.name}: "Preciso de uma poção... fale com o Garrick."`); return; }
     openShop(n);
   }
@@ -189,6 +192,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     if (tradeOpen) return;
     market.close();
     npc = n; ferreira.reset(); comerciante.reset();
+    setVoltaMissoes(card, voltar(n));
     back.classList.add("open");
     renderNpc();
   }

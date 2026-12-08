@@ -4,14 +4,14 @@ import {
   type InventorySnapshot, type ItemDef, type NpcDef, type MarketPage, type MarketMineEvent, type MarketDoneEvent, type MarketFilter, type MarketPricesEvent, type MyListing, type MarketCurrency, type CharClass, type ItemKind, type Rarity,
 } from "@frixep/shared";
 import { bindItemTip, openItemTip, hideItemTip, type ItemTipData } from "./itemtip";
-import { button, el, empty, grid, itemCard, list, money, mountNpcPanel, num, preview, row, title, type NpcPanel } from "./npcpanel";
+import { button, el, empty, grid, itemCard, list, money, mountNpcPanel, setVoltaMissoes, num, preview, row, title, type NpcPanel } from "./npcpanel";
 
 /**
  * Janela do leiloeiro (mercado dos jogadores), em DOM. O servidor decide tudo (taxa, custódia, limites, quem comprou primeiro):
  * aqui só se mostram as listagens e se pedem as ações. Abas: Comprar, Vender e Minhas vendas.
  */
 export interface MarketUi {
-  open(npc: NpcDef): void;
+  open(npc: NpcDef, voltarMissoes?: () => void): void;
   close(): void;
   isOpen(): boolean;
   setSnapshot(s: InventorySnapshot): void;
@@ -96,7 +96,8 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   const browseSoon = () => { clearTimeout(browseTimer); browseTimer = setTimeout(browse, 250); };
   const equippedOf = (kind: string): ItemDef | null => { const id = (snap.equip as Record<string, string | null>)[kind]; return id ? ITEMS[id] ?? null : null; };
 
-  function open(n: NpcDef) {
+  function open(n: NpcDef, voltarMissoes?: () => void) {
+    setVoltaMissoes(card, voltarMissoes);
     npc = n; tab = "buy"; listSlot = -1; pickedId = null; draft = null; busy = false; page = null; mine = null;
     delete card.dataset.service;
     back.classList.add("open");

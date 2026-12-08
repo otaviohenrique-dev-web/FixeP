@@ -1,7 +1,7 @@
 import {
   ITEMS, nomeRecompensaDeClasse, ENEMY_KINDS, COIN_IRON, ZONE_NPCS, nomeNpcPorId, type NpcDef, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent, type Objetivo,
 } from "@frixep/shared";
-import { button, list, mountNpcPanel, row, title } from "./npcpanel";
+import { ABA_MISSOES, button, list, mountNpcPanel, row, title } from "./npcpanel";
 
 /**
  * Caixa de quest do NPC (C1.2): mostra a oferta, o progresso, "pronta para entregar" ou "já entregue", com Aceitar,
@@ -11,6 +11,7 @@ import { button, list, mountNpcPanel, row, title } from "./npcpanel";
 export interface QuestUi {
   /** abre a caixa se o NPC dá ou recebe alguma quest; devolve false se não tiver nenhuma (aí o painel comum abre) */
   open(npc: NpcDef): boolean;
+  temMissoes(npc: NpcDef): boolean;
   close(): void;
   isOpen(): boolean;
   setQuests(ev: QuestEvent): void;
@@ -147,7 +148,7 @@ export function mountQuests(opts: {
     escolhida = d?.id ?? "";
 
     const loja = n.kind === "smith" ? { label: "Ferraria", icon: "espada_de_ferro" } : n.kind === "auctioneer" ? { label: "Leilão", icon: "coin_bag" } : { label: "Comércio", icon: COIN_IRON.id };
-    const servicos = [{ id: "quest", label: "Missões", icon: "/assets/items/item_mat_essencia_arcana.png" }];
+    const servicos = [ABA_MISSOES];
     if (n.kind !== "ferido") servicos.push({ id: "loja", label: loja.label, icon: `/assets/items/item_${loja.icon}.png` });
     const panel = mountNpcPanel(card, {
       name: `${n.name} · ${n.title}`,
@@ -221,6 +222,7 @@ export function mountQuests(opts: {
       return true;
     },
     close,
+    temMissoes: (n: NpcDef) => todasDoNpc(n.id).length > 0,
     isOpen: () => back.classList.contains("open"),
     setQuests(ev) {
       estados = new Map((ev?.quests ?? []).map((q) => [q.id, q]));
