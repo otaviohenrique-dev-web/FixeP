@@ -3,9 +3,9 @@ import { mountMarket } from "./market";
 import { mountQuests } from "./quests";
 import { bindItemTip, hideItemTip } from "./itemtip";
 import { createFerreira } from "./ferreira";
-import { unmountNpcPanel } from "./npcpanel";
+import { brief, createComerciante } from "./comerciante";
 import {
-  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS, rarityIndex, itemValue, buyPrice, sellPrice, breakValue, shopStock, coinName, type CharClass, TRADE_CHAT_MAX_LEN, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
+  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS, rarityIndex, breakValue, coinName, type CharClass, TRADE_CHAT_MAX_LEN, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
 } from "@frixep/shared";
 
 /**
@@ -138,26 +138,6 @@ function itemImg(id: string, cls = "ec-ic"): HTMLImageElement {
 }
 const coinImg = (kind: "iron" | "obols") => itemImg(kind === "iron" ? COIN_IRON.id : COIN_OBOL.id, "ec-coin");
 
-function price(n: number, bad = false): HTMLElement {
-  const p = el("span", "ec-price" + (bad ? " bad" : ""));
-  p.append(coinImg("iron"), document.createTextNode(num(n)));
-  return p;
-}
-
-/** resumo curto dos atributos de um item */
-function brief(d: ItemDef): string {
-  const o: string[] = [];
-  if (d.dmgPct) o.push(`+${d.dmgPct}% poder`);
-  if (d.hp) o.push(`+${d.hp} vida`);
-  if (d.crit) o.push(`+${d.crit}% crít.`);
-  if (d.dr) o.push(`−${d.dr}% dano`);
-  if (d.cdr) o.push(`−${d.cdr}% recarga`);
-  if (d.mana) o.push(`+${d.mana} rec.`);
-  if (d.regen) o.push(`+${d.regen}/s`);
-  if (d.heal) o.push(`cura ${d.heal}`);
-  return `${RARITY_NAME[d.rarity]} · nv ${d.minLevel}${o.length ? " · " + o.join(" · ") : ""}`;
-}
-
 export function mountEconomy(opts: { send(type: string, payload: unknown): void; getClass(): CharClass; getZone(): number; getLevel(): number; toast(text: string, color?: string): void; onNpc?(npc: NpcDef): void }): EconomyUi {
   const style = el("style");
   style.textContent = CSS;
@@ -191,11 +171,9 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
   back.append(card);
   document.body.append(back);
   let npc: NpcDef | null = null;
-  let tab: "buy" | "sell" = "buy";
-  const confirmSell = new Set<number>(); // venda de item raro: pede um segundo clique
 
   const market = mountMarket({ send: opts.send, toast: opts.toast, getClass: opts.getClass });
-  const closeNpc = () => { back.classList.remove("open"); market.close(); npc = null; confirmSell.clear(); hideItemTip(); };
+  const closeNpc = () => { back.classList.remove("open"); market.close(); npc = null; hideItemTip(); };
   // caixa de quests do NPC (C1.2): abre antes do comércio quando o NPC dá ou recebe quest; "Comércio" dentro dela abre a loja
   const quest = mountQuests({ send: opts.send, getLevel: opts.getLevel, onTrade: (n) => { if (n.kind === "auctioneer") { closeNpc(); market.open(n); } else openShop(n); } });
   function openNpc(n: NpcDef) {
@@ -210,12 +188,14 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
   function openShop(n: NpcDef) {
     if (tradeOpen) return;
     market.close();
-    npc = n; tab = "buy"; ferreira.reset(); confirmSell.clear();
+    npc = n; ferreira.reset(); comerciante.reset();
     back.classList.add("open");
     renderNpc();
   }
   back.onclick = (e) => { if (e.target === back) closeNpc(); };
   const ferreira = createFerreira({ card, send: opts.send, getClass: opts.getClass, getZone: opts.getZone, getLevel: opts.getLevel, onClose: closeNpc });
+
+  const comerciante = createComerciante({ card, send: opts.send, getClass: opts.getClass, onClose: closeNpc });
 
   function head(title: string, sub: string, onClose: () => void) {
     const h = el("div", "ec-head");
@@ -228,97 +208,10 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     h.append(t, x);
     return h;
   }
-  const balance = () => {
-    const b = el("div", "ec-bal");
-    const a = el("span"); a.append(coinImg("iron"), document.createTextNode(`${num(snap.iron)} ${COIN_IRON.short}`));
-    const c = el("span"); c.style.color = COIN_OBOL.color; c.append(coinImg("obols"), document.createTextNode(`${num(snap.obols)} ${COIN_OBOL.short}`));
-    b.append(a, c);
-    return b;
-  };
-
   function renderNpc() {
     if (!npc) return;
-    if (npc.kind !== "merchant") { ferreira.render(npc, snap); return; }
-    unmountNpcPanel(card, "ec-card");
-    card.replaceChildren();
-    renderMerchant(npc);
-  }
-
-  function renderMerchant(n: NpcDef) {
-    card.append(head(`${n.name} · ${n.title}`, "Compro barato, vendo caro. Nada é de graça no submundo.", closeNpc), balance());
-    const tabs = el("div", "ec-tabs");
-    tabs.setAttribute("role", "tablist");
-    for (const [k, label] of [["buy", "Comprar"], ["sell", "Vender"]] as const) {
-      const b = el("button", "ec-tab", label);
-      b.type = "button";
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", String(tab === k));
-      b.onclick = () => { tab = k; confirmSell.clear(); renderNpc(); };
-      tabs.append(b);
-    }
-    card.append(tabs);
-    const list = el("div", "ec-list");
-    if (tab === "buy") {
-      for (const id of shopStock(opts.getClass())) {
-        const d = ITEMS[id];
-        const p = buyPrice(id);
-        const row = el("div", "ec-row" + (snap.iron < p ? " dis" : ""));
-        const info = el("div", "ec-info");
-        const nm = el("b", "", d.name);
-        nm.style.color = RARITY_COLOR[d.rarity];
-        info.append(nm, el("small", "", d.kind === "potion" ? d.desc : brief(d)));
-        const b = el("button", "ec-btn", "Comprar");
-        b.type = "button";
-        b.disabled = snap.iron < p;
-        b.onclick = () => opts.send(Msg.ShopBuy, { npc: n.id, id, qty: 1 });
-        const ic = itemImg(id);
-        // ficha completa do item (atributos, classe, nível), igual à da mochila; no toque, o botão Comprar não abre a ficha
-        const tipData = () => ({ def: d, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null });
-        bindItemTip(ic, tipData);
-        bindItemTip(info, tipData);
-        row.append(ic, info, price(p, snap.iron < p), b);
-        if (d.kind === "potion") {
-          const b5 = el("button", "ec-btn", "×5");
-          b5.type = "button";
-          b5.disabled = snap.iron < p * 5;
-          b5.onclick = () => opts.send(Msg.ShopBuy, { npc: n.id, id, qty: 5 });
-          row.append(b5);
-        }
-        list.append(row);
-      }
-      card.append(list, el("p", "ec-note", `O comerciante só vende poções. Equipamento se coleta e fabrica com a Brasa, ou vem de inimigos e chefes.`));
-    } else {
-      let any = false;
-      snap.inv.forEach((st, i) => {
-        if (!st || !ITEMS[st.id]) return;
-        any = true;
-        const d = ITEMS[st.id];
-        const each = sellPrice(st.id);
-        const row = el("div", "ec-row");
-        const info = el("div", "ec-info");
-        const nm = el("b", "", d.name + (st.qty > 1 ? ` ×${st.qty}` : ""));
-        nm.style.color = RARITY_COLOR[d.rarity];
-        info.append(nm, el("small", "", `Valor médio ${num(itemValue(st.id))} · ${d.kind === "potion" ? d.desc : brief(d)}`));
-        const strong = rarityIndex(d.rarity) >= BREAK_CONFIRM_FROM;
-        const b = el("button", "ec-btn" + (confirmSell.has(i) ? " danger" : ""), confirmSell.has(i) ? "Confirmar?" : "Vender");
-        b.type = "button";
-        b.onclick = () => {
-          if (strong && !confirmSell.has(i)) { confirmSell.add(i); renderNpc(); return; }
-          confirmSell.delete(i);
-          opts.send(Msg.ShopSell, { npc: n.id, slot: i, qty: 1 });
-        };
-        row.append(itemImg(st.id), info, price(each), b);
-        if (st.qty > 1) {
-          const all = el("button", "ec-btn", "Tudo");
-          all.type = "button";
-          all.onclick = () => opts.send(Msg.ShopSell, { npc: n.id, slot: i, qty: st.qty });
-          row.append(all);
-        }
-        list.append(row);
-      });
-      if (!any) list.append(el("div", "ec-empty", "Sua mochila está vazia."));
-      card.append(list, el("p", "ec-note", "Só o que está na mochila se vende (equipado, não). O comerciante paga bem menos que o valor médio."));
-    }
+    if (npc.kind === "merchant") comerciante.render(npc, snap);
+    else ferreira.render(npc, snap);
   }
 
   // ---- troca entre jogadores

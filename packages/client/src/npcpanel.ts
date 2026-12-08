@@ -26,7 +26,7 @@ const CSS = `
 .np-x{flex:none;width:44px;height:44px;border-radius:4px;border:2px solid var(--brass);background:var(--wood2);color:#f4e6b8;font-size:22px;line-height:1}
 .np-main{flex:1;min-height:0;display:flex}
 .np-rail{flex:none;width:132px;display:flex;flex-direction:column;gap:3px;padding:6px 0 6px 6px;overflow-y:auto}
-.np-rail button{flex:1;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 6px;border:0;border-radius:4px 0 0 4px;background:#5c3b22;color:#f4e6b8;font:700 12px/1.1 "Cinzel",Georgia,serif;text-align:left}
+.np-rail button{flex:1;min-height:44px;max-height:84px;display:flex;align-items:center;gap:6px;padding:0 6px;border:0;border-radius:4px 0 0 4px;background:#5c3b22;color:#f4e6b8;font:700 12px/1.1 "Cinzel",Georgia,serif;text-align:left}
 .np-rail img{flex:none;width:30px;height:30px}
 .np-rail button[aria-selected=true]{background:var(--bg);color:var(--tx);box-shadow:inset 4px 0 0 var(--ac)}
 .np-body{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr);background:var(--bg) radial-gradient(#8a6a3c14 1px,transparent 1.5px) 0 0/7px 7px}
@@ -82,6 +82,28 @@ const CSS = `
 .np-go.alt{min-height:44px;font-size:12px;background:#5c3b22}
 .np-go:disabled{background:#5c3b22;border-color:var(--line);color:#d9bf8e}
 .np-empty{margin:0;padding:18px 8px;text-align:center;color:var(--mut)}
+/* lista de linhas (listagens, vendas, missões) */
+.np-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.np-row{flex:none;display:flex;align-items:center;gap:8px;width:100%;min-height:56px;padding:5px 8px;border:1px solid var(--line);border-left:5px solid var(--r,var(--line));border-radius:3px;background:var(--card);color:var(--tx);text-align:left;box-shadow:inset 0 0 0 2px #fff6}
+.np-row[aria-pressed=true]{border-color:var(--ac);border-left-color:var(--r,var(--ac));background:#fff4d6;box-shadow:0 0 0 2px var(--brass)}
+.np-row>img{flex:none;width:40px;height:40px}
+.np-row>span:not(.np-end){flex:1;min-width:0}
+.np-row b{display:block;font:700 12.5px/1.25 "Cinzel",Georgia,serif}
+.np-row small{display:block;font-size:11px;color:var(--mut)}
+.np-end{flex:none;display:flex;align-items:center;gap:4px;font:700 13px/1 "Cinzel",Georgia,serif;white-space:nowrap}
+.np-end img{width:18px;height:18px}
+.np-end.no{color:var(--no)}
+.np input,.np select{min-width:0;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:3px;background:#fff8e6;color:var(--tx);font:700 16px/1 Georgia,serif}
+.np select{font-size:13px}
+.np input:focus-visible,.np select:focus-visible{outline:3px solid var(--brass)}
+.np-fields{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.np-fields>*{flex:1 1 110px}
+.np-fields label{display:flex;flex-direction:column;gap:2px;font:700 11px/1.2 "Cinzel",Georgia,serif;color:var(--mut)}
+.np-text{margin:6px 0;font-size:13px;line-height:1.45}
+.np-btns{display:flex;gap:6px}
+.np-btns>*{flex:1}
+.np-act p.ok{color:#c4f0a8}
+.qst-back:has(>.np){padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));height:var(--vh,100dvh);bottom:auto;box-sizing:border-box}
 /* celular deitado: cabeçalho baixo, trilho só com ícone e rótulo curto */
 @media (max-height:500px){
   .np{height:100%;border-width:3px}
@@ -112,7 +134,9 @@ const CSS = `
   .np-rail img{width:24px;height:24px}
   .np-body{display:block;min-height:0;overflow-y:auto}
   .np-pick,.np-bench{overflow:visible}
-  .np-side{border-left:0;border-top:2px solid var(--line)}
+  .np-side{display:contents}
+  .np-bench{border-top:2px solid var(--line);background:var(--bg2)}
+  .np-act:empty{display:none}
   .np-act{position:sticky;bottom:0}
 }
 `;
@@ -143,6 +167,34 @@ export function button(cls: string, text: string, onClick: () => void, enabled =
 
 export const title = (text: string) => el("h3", "", text);
 export const empty = (text: string) => el("p", "np-empty", text);
+
+export const num = (n: number) => n.toLocaleString("pt-BR");
+
+/** linha de lista selecionável; `end` é o canto direito (preço, estado) */
+export function row(o: { icon?: string; name: string; color?: string; lines?: string[]; end?: HTMLElement; selected?: boolean; onClick: () => void }): HTMLButtonElement {
+  const b = button("np-row", "", o.onClick);
+  b.setAttribute("aria-pressed", String(!!o.selected));
+  if (o.color) b.style.setProperty("--r", o.color);
+  const t = el("span");
+  t.append(el("b", "", o.name), ...(o.lines ?? []).map((l) => el("small", "", l)));
+  if (o.icon) b.append(img(o.icon));
+  b.append(t);
+  if (o.end) b.append(o.end);
+  return b;
+}
+
+export const list = (rows: HTMLElement[]) => {
+  const w = el("div", "np-list");
+  w.append(...rows);
+  return w;
+};
+
+/** valor com o ícone da moeda */
+export function money(icon: string, value: number, missing = false): HTMLElement {
+  const s = el("span", "np-end" + (missing ? " no" : ""));
+  s.append(img(icon), document.createTextNode(num(value)));
+  return s;
+}
 
 /** abas pequenas no topo da escolha */
 export function chips<T extends string>(options: [T, string][], current: T, pick: (v: T) => void): HTMLElement {
@@ -204,7 +256,7 @@ export const mats = (tiles: HTMLElement[]) => {
 export interface NpcPanelConfig {
   name: string; // "Brasa, a Ferreira"
   say: string; // fala do serviço atual
-  portrait: string; // atlas do NPC (quadros de 64 px, 10 por linha)
+  portrait?: string; // atlas do NPC (quadros de 64 px, 10 por linha)
   services: { id: string; label: string; icon: string }[];
   current: string;
   coins: { icon: string; value: string; label: string }[];
@@ -232,10 +284,6 @@ export function mountNpcPanel(card: HTMLElement, cfg: NpcPanelConfig): NpcPanel 
   card.setAttribute("aria-label", cfg.name);
 
   const hd = el("div", "np-hd");
-  const face = el("div", "np-face");
-  const sprite = el("i");
-  sprite.style.backgroundImage = `url(${cfg.portrait})`;
-  face.append(sprite);
   const who = el("div", "np-who");
   who.append(el("h2", "", cfg.name), el("p", "np-say", `“${cfg.say}”`));
   const coins = el("div", "np-coins");
@@ -247,7 +295,14 @@ export function mountNpcPanel(card: HTMLElement, cfg: NpcPanelConfig): NpcPanel 
   }
   const x = button("np-x", "×", cfg.onClose);
   x.setAttribute("aria-label", "Fechar");
-  hd.append(face, who, coins, x);
+  if (cfg.portrait) {
+    const face = el("div", "np-face");
+    const sprite = el("i");
+    sprite.style.backgroundImage = `url(${cfg.portrait})`;
+    face.append(sprite);
+    hd.append(face);
+  }
+  hd.append(who, coins, x);
 
   const main = el("div", "np-main");
   const rail = el("div", "np-rail");
