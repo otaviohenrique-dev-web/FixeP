@@ -21,7 +21,8 @@ const PANTANO: Record<number, [TownAsset, number][]> = { 1: [["salgueiro", 0.42]
 const ARCO = 5, ARCO_ORIGEM_X = 0.511, ARCO_ORIGEM_Y = 0.872, ARCO_PERNA_Y = 30;
 
 /** Peças grandes da Orla: [arte, altura do centro da base acima do fim da imagem (px)]. */
-const MARCOS: Record<number, [TownAsset, number]> = { 6: ["navio", 74], 7: ["farol", 52], 8: ["ruina", 78], 9: ["ossada", 54] };
+const MARCOS: Record<number, [TownAsset, number]> = { 6: ["navio", 74], 7: ["farol", 52], 8: ["ruina", 78], 9: ["ossada", 54],
+  10: ["casa_queimada", 80], 11: ["cabana", 66], 12: ["cais", 48], 13: ["barco", 44] };
 
 type Layers = { chao: number[]; decoracao: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
