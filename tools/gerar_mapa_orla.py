@@ -118,6 +118,8 @@ def marcos(deco, col):
                     if deco[i] != 4: col[i] = 0
                     deco[i] = 0
                 if a and (sx / a) ** 2 + (sy / b) ** 2 <= 1: col[i] = 1
+        if codigo == 12:  # cais: comprido no eixo x (da praia para a água)
+            for dx in range(-2, 3): col[cy * W + cx + dx] = 1
         deco[cy * W + cx] = codigo
 
 def gerar():
