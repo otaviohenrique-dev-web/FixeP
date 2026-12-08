@@ -238,6 +238,7 @@ class WorldScene extends Phaser.Scene {
 
   /** tela de load: só depois que o servidor aprova a travessia (Evt.Travel); bloqueia novas entradas enquanto carrega */
   private beginTravel(zoneId: number, verb = "Viajando para") {
+    this.autoAndar = false; // mudança de mapa ou reconexão
     if (this.busy && this.loader.visible) return;
     const z = ZONES[zoneId] ?? ZONES[START_ZONE];
     this.busy = true;
@@ -453,6 +454,7 @@ class WorldScene extends Phaser.Scene {
     this.input.on("wheel", (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.rodaZoom(dy)); // PC: zoom
     this.input.on("pointerdown", (ptr: Phaser.Input.Pointer) => {
       if (this.busy) return;
+      this.cancelarAndar();
       const npc = this.npcs.hit(ptr.worldX, ptr.worldY); // clicar num NPC: conversa se estiver perto; senão, anda até ele
       if (npc) {
         const me = this.me();
@@ -617,9 +619,9 @@ class WorldScene extends Phaser.Scene {
     if (this.cls === "cleric" && this.savedQMode() === 1) room.send(Msg.QMode, { mode: 1 }); // lembra a escolha entre sessões
     // travessia aprovada pelo servidor: sai desta sala e entra na da nova zona, sem recarregar a página
     room.onMessage("duel",(m)=>duelEvent(m,(type,payload)=>room.send(type,payload)));
-    room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) this.worldMap.open(); });
+    room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.worldMap.open(); } });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
-    room.onMessage(Evt.Risco, (m: RiscoEvent) => { if (!this.busy && !this.entering) this.avisoRisco.open(m.zone); });
+    room.onMessage(Evt.Risco, (m: RiscoEvent) => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.avisoRisco.open(m.zone); } });
     room.onMessage(Evt.ActDenied, (m: { a: ActionId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
     room.onMessage(Evt.TravelDenied, () => { // recusado (em combate): não houve load; só o aviso discreto do servidor
       if (this.entering) return;
@@ -884,6 +886,7 @@ class WorldScene extends Phaser.Scene {
 
   private drinkPotion() {
     if (this.busy) return;
+    this.cancelarAndar();
     if (!this.hud.potionReady()) return; // em recarga: o slot da HUD já mostra a contagem
     const slot = this.inv.firstPotionSlot();
     if (slot >= 0) { this.room.send(Msg.InvUse, { slot }); this.dicas.gatilho("primeira_pocao"); }
@@ -1032,11 +1035,17 @@ class WorldScene extends Phaser.Scene {
     if (me && this.room) this.room.send(Msg.MoveTo, { x: me.x, y: me.y, stop: true });
   }
 
+  /** qualquer outra ação (golpe, poção, clique, retorno, janela) desliga o andar automático e para o personagem */
+  private cancelarAndar() {
+    if (this.autoAndar) this.pararAndar();
+  }
+
   /** andar automático (computador): manda um destino 4 tiles à frente, na direção do mouse, 10 vezes por segundo */
   private driveAutoAndar(time: number) {
     if (!this.autoAndar || time - this.autoAndarAt < 100) return;
     const me = this.me();
     if (!me || !this.room || me.dead || this.touchMode) { this.autoAndar = false; return; }
+    if (menuOpen()) { this.pararAndar(); return; } // NPC, loja, baú, mochila ou outra janela aberta
     const p = this.input.activePointer;
     p.updateWorldPoint(this.cameras.main);
     const alvo = toGrid(p.worldX, p.worldY);
@@ -1591,6 +1600,7 @@ class WorldScene extends Phaser.Scene {
   private retornoPendente = 0;
   private retornoUi!: RetornoUi;
   private pressRetorno() {
+    this.cancelarAndar();
     const agora = performance.now();
     const confirmar = this.retornoPendente > agora;
     this.retornoPendente = confirmar ? 0 : agora + 8000;
@@ -1861,6 +1871,7 @@ class WorldScene extends Phaser.Scene {
 
   /** toque segurado numa habilidade: a prévia aparece já seguindo o alvo travado; arrastar além da zona morta assume a mira manual; soltar lança */
   aimStart(a: ActionId, x = 0, y = 0) {
+    this.cancelarAndar();
     // área: mostra a área; alcance/direção (corpo a corpo, projétil): mostra o alcance e a linha até a mira; básico e buffs: nada
     this.aimA = a !== "attack" && this.aimRange(a) > 0 ? a : null;
     this.aimScreen = null;
@@ -2038,6 +2049,7 @@ class WorldScene extends Phaser.Scene {
   private act(a: ActionId) {
     const me = this.me();
     if (!me || me.dead || !this.room || this.busy) return;
+    this.cancelarAndar();
     // ataque básico com o alvo travado fora do alcance: anda até ele e ataca ao chegar (o joystick cancela)
     if (a === "attack" && this.lockKey && this.touchMode) {
       const t = this.targets().find((q) => q.key === this.lockKey);
