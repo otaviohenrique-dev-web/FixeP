@@ -77,7 +77,10 @@ function guardTex(scene: Phaser.Scene, key: string, color: string) {
   });
 }
 
-export function drawGatehouse(scene: Phaser.Scene, S: ToScreen) {
+/** [x, y, cor, espelhado] nas coordenadas do portão da cidade (vão centrado em x = 24, muralha em y = 0) */
+type Guardas = readonly (readonly [number, number, string, boolean])[];
+
+export function drawGatehouse(scene: Phaser.Scene, S: ToScreen, postos?: Guardas) {
   const BLUE = "#2f4a86", RED = "#84303a";
   // estrada do lado de fora
   const road = scene.add.graphics().setDepth(-5);
@@ -112,7 +115,7 @@ export function drawGatehouse(scene: Phaser.Scene, S: ToScreen) {
     }
   });
 
-  const guards = ([[21.9, 1.4, BLUE, false], [26.1, 1.4, RED, true], [22.6, -1.05, RED, false], [23.85, -1.05, BLUE, true]] as const).map(([x, y, color, flip]) => {
+  const guards = (postos ?? [[21.9, 1.4, BLUE, false], [26.1, 1.4, RED, true], [22.6, -1.05, RED, false], [23.85, -1.05, BLUE, true]] as Guardas).map(([x, y, color, flip]) => {
     const key = `town_guard_${color.slice(1)}`;
     guardTex(scene, key, color);
     const [sx, sy] = S(x, y);
@@ -141,5 +144,35 @@ export function drawGatehouse(scene: Phaser.Scene, S: ToScreen) {
       // o rótulo de cada guarda aparece de perto; os dois de um mesmo lado não se sobrepõem
       guards.forEach((g, i) => g.label.setVisible(!!me && Math.hypot(me.x - g.x, me.y - g.y) < 3).setY(S(g.x, g.y)[1] - 82 - (i % 2) * 13));
     },
+  };
+}
+
+/**
+ * A mesma entrada vista de FORA: muralha da cidade ao longo de toda a borda sul da zona selvagem, o portão e dois guardas.
+ * `porta` é o ponto da zona onde fica o portal; a muralha corre logo atrás dele e clareia quando cobre o personagem.
+ */
+export function drawCityWall(scene: Phaser.Scene, S: ToScreen, porta: { x: number; y: number }, largura: number) {
+  const dx = porta.x - GATE.x, dy = porta.y + 1.4; // muralha logo além do portal
+  const local: ToScreen = (x, y) => S(x + dx, y + dy);
+  const gate = drawGatehouse(scene, local, [[22.2, -3.6, "#2f4a86", false], [25.8, -3.6, "#84303a", true]]);
+  const trechos: { x: number; img: Phaser.GameObjects.Image }[] = [];
+  const H = 92, W = 4;
+  const trecho = (xmax: number, w: number) => {
+    const img = block(scene, S, `town_wall_${w.toFixed(1)}`, xmax, dy, w, 1, H, 0, (c, C) => {
+      const top: Pt = [C[0], C[1] - H];
+      for (let u = 0.15; u < w - 0.3; u += 1) isoBox(c, [top[0] - HX * u, top[1] - HY * u], 0.5, 0.45, 13, cols(shade(STONE, 1.04)));
+    });
+    img.setDepth(S(xmax - w / 2, dy)[1]);
+    trechos.push({ x: xmax - w / 2, img });
+  };
+  const esq = 20.4 + dx, dir = 27.6 + dx; // onde começam as torres
+  for (let x = esq; x > 0; x -= W) trecho(x, Math.min(W, Math.round(x * 10) / 10));
+  for (let x = dir; x < largura; x += W) trecho(Math.min(largura, x + W), Math.round(Math.min(W, largura - x) * 10) / 10);
+  return {
+    update(time: number, me: { x: number; y: number } | null) {
+      gate.update(time, me ? { x: me.x - dx, y: me.y - dy } : null);
+      for (const t of trechos) t.img.setAlpha(me && me.y > dy - 5 && Math.abs(t.x - me.x - 1) < 5 ? 0.45 : 1);
+    },
+    destroy() { for (const t of trechos) t.img.destroy(); },
   };
 }

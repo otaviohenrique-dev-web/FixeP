@@ -57,8 +57,8 @@ function faces(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, c
   }
 }
 
-/** Como o terreno da frente cobre o personagem: sólido com silhueta, translúcido ou com uma janela redonda. */
-export type ModoRelevo = "silhueta" | "translucido" | "janela";
+/** Como o terreno da frente cobre o personagem: translúcido (como as casas) ou sólido com a silhueta por cima. */
+export type ModoRelevo = "silhueta" | "translucido";
 const RECORTE = 192; // lado do recorte de terreno redesenhado por cima do personagem
 
 type Layers = { chao: number[]; decoracao: number[]; altura?: number[] };
@@ -177,15 +177,15 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
     }
     if (cobre) {
       if (sombra) { ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = sombra.veu; ctx.fillRect(0, 0, RECORTE, RECORTE); }
-      if (modo === "janela") { // abre um círculo suave em volta do corpo
-        const mx = p.sx - left, my = p.sy - 26 - top;
-        const g = ctx.createRadialGradient(mx, my, 14, mx, my, 52);
-        g.addColorStop(0, "rgba(0,0,0,.7)"); g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = g; ctx.fillRect(0, 0, RECORTE, RECORTE);
-      }
+      ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "rgba(20,14,10,.35)"; ctx.fillRect(0, 0, RECORTE, RECORTE); // um tom abaixo: dá para ver o que está cobrindo
+      // bordas suaves: sem isso o recorte aparece como um retângulo escuro em volta do personagem
+      const mx = p.sx - left, my = p.sy - top - 20;
+      const g = ctx.createRadialGradient(mx, my, 40, mx, my, 92);
+      g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = g; ctx.fillRect(0, 0, RECORTE, RECORTE);
       tela.refresh();
     }
-    frente.setOrigin(0, 0).setPosition(left, top).setDepth((x + y) * HY + 0.6).setAlpha(modo === "translucido" ? 0.55 : 1).setVisible(cobre);
+    frente.setOrigin(0, 0).setPosition(left, top).setDepth((x + y) * HY + 0.6).setAlpha(modo === "translucido" ? 0.6 : 1).setVisible(cobre);
     return cobre;
   };
   return {
