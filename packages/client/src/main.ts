@@ -74,16 +74,10 @@ import { checkGpu } from "./gpucheck";
 import { mountDurabilidadeHud } from "./durabilidadeHud";
 
 import { loadAtlases, ActorView, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
-import { TILE_W, TILE_H, chaoH } from "./iso";
+import { TILE_W, TILE_H, chaoH, toScreen, toGrid, altura, setAlturas } from "./iso";
 
 const AIM_DEAD_PX = 24; // arrasto menor que isso mantém a mira automática no alvo travado
 const AIM_FULL_PX = 110; // arrasto que chega ao alcance máximo
-// projeção iso: grade (x,y) -> tela, e inversa
-const toScreen = (x: number, y: number) => ({ sx: (x - y) * (TILE_W / 2), sy: (x + y) * (TILE_H / 2) });
-const toGrid = (sx: number, sy: number) => ({
-  x: (sx / (TILE_W / 2) + sy / (TILE_H / 2)) / 2,
-  y: (sy / (TILE_H / 2) - sx / (TILE_W / 2)) / 2,
-});
 /** alcance máximo (tiles) para manter o foco e a seleção: mais longe que isso, o alvo se solta */
 const TARGET_RANGE = 14;
 /** prioridade do alvo sem foco: "low" = menos vida em % (padrão); "near" = mais próximo. Fica salva neste navegador */
@@ -380,6 +374,7 @@ class WorldScene extends Phaser.Scene {
     this.projs.clear(); this.traps.clear(); this.floatFree.clear(); this.floatUsed = 0;
     this.town = null;
     this.wild = null;
+    setAlturas(undefined);
     this.avisoRisco?.close();
     this.gathering = null;
     this.gates = null;
@@ -2130,7 +2125,7 @@ class WorldScene extends Phaser.Scene {
         s.y += (sy - s.y) * 0.35;
       }
       if (s.x < wv.x - 140 || s.x > wv.right + 140 || s.y < wv.y - 160 || s.y > wv.bottom + 160) { this.labels.get(key)?.setVisible(false); this.levelTags.get(key)?.setVisible(false); return; }
-      s.setDepth(s.y).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : 1);
+      s.setDepth(s.y + altura(x, y)).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : 1);
       if (v.isSprite && !SEM_DESENHOS) timed("sombras", () => this.shadows.fillStyle(0x000000, 0.32).fillEllipse(s.x, s.y, 28 * v.escalaMundo, chaoH(24) * v.escalaMundo));
       // placa: nome, barra de vida e selo de nível (as bordas do selo mudam a cada 10 níveis)
       count("placas");

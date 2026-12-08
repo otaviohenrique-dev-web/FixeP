@@ -2,10 +2,9 @@
 // Só desenho e som: quem decide o acerto é o servidor.
 import type Phaser from "phaser";
 import type { TelegraphEvent } from "@frixep/shared";
-import { TILE_W, TILE_H } from "./iso";
+import { TILE_W, TILE_H, toScreen } from "./iso";
 import { sfx } from "./sfx";
 
-const toScreen = (x: number, y: number) => ({ sx: (x - y) * (TILE_W / 2), sy: (x + y) * (TILE_H / 2) });
 const ELL_W = Math.SQRT2 * TILE_W, ELL_H = Math.SQRT2 * TILE_H; // tamanho da elipse por unidade de raio
 
 const NOMES: Record<string, string> = {

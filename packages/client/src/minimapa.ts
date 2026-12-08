@@ -91,7 +91,7 @@ function terrenoDaZona(zona: number): Promise<Terreno | null> {
         if (!m?.width) return null;
         const cores = await coresAtlas();
         const cam = (n: string) => m.layers.find((l) => l.name === n)?.data ?? [];
-        const chao = cam("chao"), col = cam("colisao"), deco = cam("decoracao");
+        const chao = cam("chao"), col = cam("colisao"), deco = cam("decoracao"), alt = cam("altura");
         const c = document.createElement("canvas"); c.width = m.width; c.height = m.height;
         const g = c.getContext("2d")!;
         const im = g.createImageData(m.width, m.height);
@@ -104,6 +104,13 @@ function terrenoDaZona(zona: number): Promise<Terreno | null> {
           if (col[i] && !agua && !d && !vazio) { r = r * 0.2 + 0x6a * 0.8; gg = gg * 0.2 + 0x48 * 0.8; b = b * 0.2 + 0x30 * 0.8; } // paredes, casas e rochas
           else if (col[i] && agua) { r *= 0.7; gg *= 0.75; b = Math.min(255, b * 1.05); }
           if (d) { const n = parseInt(d.slice(1), 16); r = n >> 16; gg = (n >> 8) & 255; b = n & 255; }
+          const alto = alt[i] ?? 0;
+          if (alto) { // relevo: o alto fica mais claro; o barranco da frente, escuro; a quina de trás, clara
+            const frente = alto - (alt[i + 1] ?? 0) > 12 || alto - (alt[i + m.width] ?? 0) > 12;
+            const atras = alto - (alt[i - 1] ?? 0) > 12 || alto - (alt[i - m.width] ?? 0) > 12;
+            const k = frente ? 0.45 : atras ? 1.6 : 1 + alto / 220;
+            r *= k; gg *= k; b *= k;
+          }
           const t = d ? tom.map((k) => (1 + k) / 2) : tom; // árvores só levam metade do tom da zona: continuam distintas do chão
           im.data[i * 4] = Math.min(255, r * t[0]); im.data[i * 4 + 1] = Math.min(255, gg * t[1]); im.data[i * 4 + 2] = Math.min(255, b * t[2]); im.data[i * 4 + 3] = 255;
         }
