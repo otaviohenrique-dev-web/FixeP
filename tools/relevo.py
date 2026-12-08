@@ -13,6 +13,12 @@ PLATOS = {
                        (146, 34, 12, 9, "-x"), (97, 214, 8, 9, "x"), (96, 62, 12, 14, "x"), (180, 168, 12, 10, "-x")],
 }
 
+# onde o relevo não entra (x, y, raio): a chegada e os grupos de inimigos de packages/shared/src/zones.ts (sem desvio automático, o barranco prende)
+PROTEGIDOS = {
+    "orla_de_cinzas": [(120, 235, 36), (100, 200, 10), (145, 205, 10), (75, 200, 12), (150, 165, 11), (55, 130, 11), (85, 120, 13),
+                       (165, 125, 15), (198, 150, 11), (85, 70, 13), (50, 60, 9), (200, 70, 11), (130, 40, 13)],
+}
+
 def gerar_alturas(platos, livre_de):
     alt = [0] * (W * H)
     for cx, cy, rx, ry, lado in platos:
@@ -51,7 +57,7 @@ def beiradas(alt):
             h = alt[y * W + x]
             if h and any(h - alt[j] > PASSO * 2 for j in (y * W + x - 1, y * W + x + 1, (y - 1) * W + x, (y + 1) * W + x)): yield y * W + x
 
-def aplicar(mapa, platos):
+def aplicar(mapa, platos, protegidos=()):
     camadas = {c["name"]: c for c in mapa["layers"]}
     chao, deco, col = (camadas[n]["data"] for n in ("chao", "decoracao", "colisao"))
     objetos = camadas["pontos"]["objects"]
@@ -61,7 +67,7 @@ def aplicar(mapa, platos):
             if col[i] == 1: col[i] = 0
         mapa["layers"].remove(anterior)
     AREIA = 33
-    fixos = [(i % W, i // W, 8) for i, d in enumerate(deco) if d >= 5] + [(int(o["x"] // 46), int(o["y"] // 46), 3) for o in objetos]
+    fixos = [(i % W, i // W, 8) for i, d in enumerate(deco) if d >= 5] + [(int(o["x"] // 46), int(o["y"] // 46), 3) for o in objetos] + list(protegidos)
     def livre_de(x, y):  # sem relevo sobre estradas, praia, água, paredão, peças grandes, portais e nós de coleta
         if not (4 <= x < W - 4 and 12 <= y < H - 12): return True
         for j in (-2, 0, 2):
@@ -87,11 +93,12 @@ def aplicar(mapa, platos):
         for i in beiradas(junto): c[i] = 1
         chega = alcance(c)
         return all(i in chega for i in pontos if i in inicio) and len(inicio - chega - {i for i in range(W * H) if c[i] == 1}) < 80
-    desvios = sorted(((dx, dy) for dx in range(-14, 15, 2) for dy in range(-14, 15, 2)), key=lambda d: math.hypot(*d))
+    desvios = sorted(((dx, dy) for dx in range(-30, 31, 2) for dy in range(-30, 31, 2)), key=lambda d: math.hypot(*d))
     for cx, cy, rx, ry, lado in platos:
         achou = None
         for menos in (0, 2, 4):
             for dx, dy in desvios:
+                if not (30 <= cx + dx < W - 30 and 26 <= cy + dy < H - 26): continue
                 novo = gerar_alturas([(cx + dx, cy + dy, rx - menos, ry - menos, lado)], livre_de)
                 if serve(novo): achou = novo; break
             if achou: break
@@ -117,7 +124,7 @@ def main():
                     if 0 <= j < W * H and j not in v and col[j] != 1: v.add(j); f.append(j)
             return v
         antes = alcance()
-        alt, novas = aplicar(mapa, platos)
+        alt, novas = aplicar(mapa, platos, PROTEGIDOS.get(nome, ()))
         isolados = [i for i in antes - alcance() if col[i] != 1]
         bloq = next(c for c in mapa["layers"] if c["name"] == "altura")["bloqueadas"]
         for i in isolados:  # bolsões fechados pelo barranco: bloqueia, para nada nascer onde ninguém chega
