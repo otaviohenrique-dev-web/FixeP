@@ -6,6 +6,6 @@
   "npc": "merchant",
   "preRequisitos": ["cadeia_08_habilidade_1"],
   "objetivos": [{ "tipo": "chegar", "zona": 7, "x": 120, "y": 230, "raio": 8 }],
-  "recompensa": { "xp": 456, "ferro": 30, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_couro_curtido", "qtd": 3 }] },
+  "recompensa": { "xp": 114, "ferro": 30, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_couro_curtido", "qtd": 3 }] },
   "dica": { "toque": "Ande até o portão do norte, pise nele e escolha Floresta Gélida no mapa.", "teclado": "Ande até o portão do norte, passe por ele e escolha Floresta Gélida no mapa." }
 }

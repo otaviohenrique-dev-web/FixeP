@@ -55,11 +55,11 @@ console.log("== Cadeia de quests 1 a 10 (C1.5) ==");
   check("cadeia: níveis de 3 a 10", cadeia.every((d) => d.nivelMin >= 3 && d.nivelMin <= 10));
   check("cadeia: abater na Orla (zona 6) até 4 e no Bosque (zona 7) até 5; chefe da Orla só como quest opcional", cadeia.every((d) =>
     d.objetivos.every((o) => o.tipo !== "abater" || (o.zona === 6 && o.qtd <= 4) || (o.zona === 7 && o.qtd <= 5) || (o.kind === "bone_king" && o.zona === 6 && o.qtd === 1 && d.nivelMin >= 8))));
-  // o dev mudou a regra: QUEST é a maior fonte de XP (XP das quests x8; mob e chefe caíram, ver XP_MOB_MULT). Antes: 8% a 15% do nível.
-  // Agora cada quest vale cerca de 1 nível do próprio nível (faixa 60% a 120%).
-  check("cadeia: recompensa de XP entre 60% e 120% do XP do nível da quest (quest é a principal fonte de XP)", cadeia.every((d) => {
+  // o dev mudou a regra: QUEST é a maior fonte de XP (dez/2026, o dev cortou o XP das missões para um quarto: subia rápido demais.
+  // Cada quest vale cerca de um quarto de nível (faixa 15% a 30%).
+  check("cadeia: recompensa de XP entre 15% e 30% do XP do nível da quest", cadeia.every((d) => {
     const base = xpToNext(d.nivelMin);
-    return d.recompensa.xp >= Math.floor(base * 0.6) && d.recompensa.xp <= Math.ceil(base * 1.2);
+    return d.recompensa.xp >= Math.floor(base * 0.15) && d.recompensa.xp <= Math.ceil(base * 0.3);
   }), cadeia.map((d) => `${d.id}:${d.recompensa.xp}`).join(" "));
   // XP total das quests (tutorial + cadeia) basta para chegar ao nível 12 só com elas (o dev: nível 12-15 em um fluxo normal; nível 50 não).
   const xpTotal = todas.reduce((n, d) => n + d.recompensa.xp, 0);

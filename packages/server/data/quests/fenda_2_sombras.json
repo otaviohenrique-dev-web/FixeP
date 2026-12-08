@@ -6,5 +6,5 @@
   "npc": "merchant",
   "preRequisitos": ["fenda_1_portal_do_eclipse"],
   "objetivos": [{ "tipo": "abater", "kind": "wraith", "qtd": 8, "zona": 8 }],
-  "recompensa": { "xp": 900, "ferro": 80, "itens": [{ "id": "mat_essencia_arcana", "qtd": 3 }, { "id": "{classe}_helmet_uncommon", "qtd": 1 }] }
+  "recompensa": { "xp": 225, "ferro": 80, "itens": [{ "id": "mat_essencia_arcana", "qtd": 3 }, { "id": "{classe}_helmet_uncommon", "qtd": 1 }] }
 }

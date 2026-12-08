@@ -6,5 +6,5 @@
   "npc": "merchant",
   "preRequisitos": ["bosque_3_caca_solitaria"],
   "objetivos": [{ "tipo": "chegar", "zona": 8, "x": 120, "y": 230, "raio": 8 }],
-  "recompensa": { "xp": 1000, "ferro": 60, "itens": [{ "id": "pocao_de_vida", "qtd": 2 }, { "id": "mat_essencia_arcana", "qtd": 2 }] }
+  "recompensa": { "xp": 250, "ferro": 60, "itens": [{ "id": "pocao_de_vida", "qtd": 2 }, { "id": "mat_essencia_arcana", "qtd": 2 }] }
 }

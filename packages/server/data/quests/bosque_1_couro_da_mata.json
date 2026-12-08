@@ -6,5 +6,5 @@
   "npc": "merchant",
   "preRequisitos": ["cadeia_14_lobos_2"],
   "objetivos": [{ "tipo": "coletar", "itemId": "mat_couro_curtido", "qtd": 6 }],
-  "recompensa": { "xp": 480, "ferro": 35, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_ferro_bruto", "qtd": 2 }] }
+  "recompensa": { "xp": 120, "ferro": 35, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_ferro_bruto", "qtd": 2 }] }
 }
