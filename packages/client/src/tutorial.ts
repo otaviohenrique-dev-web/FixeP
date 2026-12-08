@@ -62,12 +62,7 @@ export function destinoTrilha(defs: Map<string, QuestDef>, estados: Map<string, 
     return n ? naZona(z, [{ x: n.x, y: n.y, raio: 2.5 }]) : [];
   };
   const objetivo = (def: QuestDef, est: QuestEstado): Ponto[] => {
-    if (est.estado === "pronta") {
-      if (!def.npcEntrega) return npc(def.npc ?? "merchant");
-      // quem recebe está escondido: o "!" só leva até a zona dele
-      const z = zonaDoNpc(def.npcEntrega);
-      return z === zona ? [] : naZona(z, []);
-    }
+    if (est.estado === "pronta") return npc(def.npcEntrega ?? def.npc ?? "merchant");
     const o = def.objetivos[objetivoAtual(def, est.progresso)];
     if (!o) return [];
     if (o.tipo === "chegar") // todos os pontos que faltam: o jogador escolhe a ordem

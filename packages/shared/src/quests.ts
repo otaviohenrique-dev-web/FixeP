@@ -42,7 +42,7 @@ export interface QuestDef {
   nivelMin: number;
   npc: string | null; // quem dá e recebe a quest (id do NPC da zona); null = sem NPC
   preRequisitos: string[]; // ids de quests que precisam estar entregues antes
-  npcEntrega?: string; // quem recebe, quando não é quem dá. A trilha não aponta o lugar exato (é preciso procurar)
+  npcEntrega?: string; // quem recebe, quando não é quem dá
   objetivos: Objetivo[];
   recompensa: RecompensaQuest;
   repetivel?: boolean; // contrato: depois de entregue pode ser aceito de novo
