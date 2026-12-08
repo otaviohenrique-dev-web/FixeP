@@ -71,17 +71,9 @@ export const ZONE_NPCS: Record<number, NpcDef[]> = {
 export const zoneNpcs = (zoneId: number): NpcDef[] => ZONE_NPCS[zoneId] ?? [];
 
 // ------------------------------------------------------------ comerciante
-/** O que o comerciante vende a uma classe: poção e o equipamento dela só COMUM.
- *  o dev mudou a regra (design definitivo): o comerciante NÃO vende mais verdes (incomum); verdes saem de drops, quests e craft, e raros para cima de drops/chefes/craft. */
-export const SHOP_MAX_RARITY: Rarity = "common";
-export function shopStock(cls: CharClass): string[] {
-  const out = ["pocao_de_vida"];
-  const cap = rarityIndex(SHOP_MAX_RARITY);
-  const order: ItemKind[] = ["weapon", "offhand", "helmet", "armor", "boots", "cape"];
-  const items = Object.values(ITEMS).filter((i) => i.cls === cls && i.rarity !== "junk" && rarityIndex(i.rarity) <= cap); // Lixo só cai de inimigo
-  items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rarityIndex(a.rarity) - rarityIndex(b.rarity) || a.name.localeCompare(b.name, "pt"));
-  for (const i of items) out.push(i.id);
-  return out;
+/** O que o comerciante vende: só poção. Equipamento (até o comum) se coleta e fabrica, ou vem de drops, quests e chefes. */
+export function shopStock(_cls: CharClass): string[] {
+  return ["pocao_de_vida"];
 }
 
 // ------------------------------------------------------------ ferreira: fusão

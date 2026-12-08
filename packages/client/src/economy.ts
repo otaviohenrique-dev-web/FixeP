@@ -294,7 +294,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
         }
         list.append(row);
       }
-      card.append(list, el("p", "ec-note", `O comerciante só vende o equipamento da sua classe (${CLASS_DEFS[opts.getClass()].name}) até a raridade ${RARITY_NAME.rare.toLowerCase()}. O resto vem dos chefes e da forja.`));
+      card.append(list, el("p", "ec-note", `O comerciante só vende poções. Equipamento se coleta e fabrica com a Brasa, ou vem de inimigos e chefes.`));
     } else {
       let any = false;
       snap.inv.forEach((st, i) => {
