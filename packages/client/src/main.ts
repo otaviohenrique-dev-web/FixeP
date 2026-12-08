@@ -1026,6 +1026,9 @@ class WorldScene extends Phaser.Scene {
     return best;
   }
 
+  /** monstros que morreram e ainda não voltaram, e os que estão surgindo (chave -> início do aparecimento) */
+  private mortos = new Set<string>();
+  private nascendo = new Map<string, number>();
   private autoAndar = false;
   private autoAndarAt = 0;
 
@@ -1155,6 +1158,7 @@ class WorldScene extends Phaser.Scene {
 
   private dropSprite(key: string) {
     this.aneis?.remover(key);
+    this.mortos.delete(key); this.nascendo.delete(key);
     this.sprites.get(key)?.destroy();
     this.sprites.delete(key);
     this.labels.get(key)?.destroy();
@@ -2127,8 +2131,10 @@ class WorldScene extends Phaser.Scene {
       s.setVisible(!hidden && !SEM_SPRITES); // Teste B: some com os sprites (nomes e placas continuam)
       this.labels.get(key)?.setVisible(!hidden && config().nomes); // Configurações > Interface: nomes sobre personagens
       this.levelTags.get(key)?.setVisible(!hidden);
+      if (o.hideWhenDead && o.dead) this.mortos.add(key);
       if (hidden) return;
       const { sx, sy } = toScreen(x, y);
+      if (!o.dead && this.mortos.delete(key)) { s.setPosition(sx, sy); this.nascendo.set(key, time); } // renasceu: já no ponto dele, sem deslizar de onde morreu
       if (Math.hypot(sx - s.x, sy - s.y) > 1.5) v.markMoving(time); // ainda chegando na posição do servidor = andando
       if (Math.hypot(sx - s.x, sy - s.y) > 500) { // teleporte (renascer): sem deslizar pelo mapa
         s.setPosition(sx, sy);
@@ -2138,7 +2144,12 @@ class WorldScene extends Phaser.Scene {
         s.y += (sy - s.y) * 0.35;
       }
       if (s.x < wv.x - 140 || s.x > wv.right + 140 || s.y < wv.y - 160 || s.y > wv.bottom + 160) { this.labels.get(key)?.setVisible(false); this.levelTags.get(key)?.setVisible(false); return; }
-      s.setDepth(s.y + altura(x, y)).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : 1);
+      const t0 = this.nascendo.get(key);
+      const surgindo = t0 === undefined ? 1 : Math.min(1, (time - t0) / 1200);
+      if (surgindo >= 1) this.nascendo.delete(key);
+      this.labels.get(key)?.setAlpha(surgindo);
+      this.levelTags.get(key)?.setAlpha(surgindo);
+      s.setDepth(s.y + altura(x, y)).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : surgindo);
       if (v.isSprite && !SEM_DESENHOS) timed("sombras", () => this.shadows.fillStyle(0x000000, 0.32).fillEllipse(s.x, s.y, 28 * v.escalaMundo, chaoH(24) * v.escalaMundo));
       // placa: nome, barra de vida e selo de nível (as bordas do selo mudam a cada 10 níveis)
       count("placas");

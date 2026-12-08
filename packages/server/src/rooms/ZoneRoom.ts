@@ -156,6 +156,9 @@ export function cleanChat(raw: string): string {
 // última denúncia de cada conta (ms): limite de 1 por minuto, válido entre as zonas
 const ultimaDenuncia = new Map<string, number>();
 
+/** distância (tiles) do ponto de nascimento dentro da qual um monstro comum não renasce */
+const RESPAWN_FOLGA = 7;
+
 export class ZoneRoom extends Room<ZoneState> {
   maxClients = MAX_CLIENTS_PER_ZONE;
   private userIds = new Map<string, string>(); // sessionId -> accountId
@@ -3064,7 +3067,9 @@ export class ZoneRoom extends Room<ZoneState> {
     e.st = "dead";
     // RESPAWN_TEST_S (só testes): suíte de combate mata vários esqueletos seguidos e não pode esperar o tempo do jogo
     const respawnTeste = process.env.NODE_ENV !== "production" ? Number(process.env.RESPAWN_TEST_S) || 0 : 0;
-    e.respawnAt = this.t + (respawnTeste && !enemyKind(e.kind).boss ? respawnTeste : enemyKind(e.kind).respawnS);
+    // monstro comum volta cada um no seu tempo (±35%): um grupo limpo de uma vez não renasce todo junto
+    const variacao = enemyKind(e.kind).boss ? 1 : 0.65 + Math.random() * 0.7;
+    e.respawnAt = this.t + (respawnTeste && !enemyKind(e.kind).boss ? respawnTeste : enemyKind(e.kind).respawnS * variacao);
     e.targetId = "";
     this.broadcast(Evt.Died, { k: "e", id: eid });
     if (e.dono) { e.contrib.clear(); return; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)
@@ -3078,6 +3083,12 @@ export class ZoneRoom extends Room<ZoneState> {
     this.rewardKill(e, K.boss ? K.name : "", els);
     e.contrib.clear();
     e.fightStart = 0;
+  }
+
+  /** há jogador vivo (visível) a até `raio` tiles do ponto? */
+  private alguemPerto(x: number, y: number, raio: number): boolean {
+    for (const p of this.state.players.values() as Iterable<Player>) if (!p.dead && !p.traveling && !(p.gm && p.gmInvis) && dist(p.x, p.y, x, y) <= raio) return true;
+    return false;
   }
 
   /**
@@ -3449,6 +3460,8 @@ export class ZoneRoom extends Room<ZoneState> {
       e.burning = false; // morto: a queimadura apaga (ela não renova depois da morte)
       e.burnUntil = 0;
       if (this.t >= e.respawnAt) {
+        // não brota em cima de ninguém: com jogador perto do ponto, espera ele sair
+        if (!enemyKind(e.kind).boss && this.alguemPerto(e.sx, e.sy, RESPAWN_FOLGA)) { e.respawnAt = this.t + 3 + Math.random() * 3; return; }
         e.hp = e.maxHp;
         e.x = e.sx;
         e.y = e.sy;
