@@ -1,4 +1,4 @@
-"""Relevo das zonas: platôs com barranco, subidos por uma rampa. O combate continua plano no servidor; ele só recebe a colisão do barranco.
+"""Relevo das zonas: platôs com barranco, subidos por uma ou mais rampas. O combate continua plano no servidor; ele só recebe a colisão do barranco.
 Grava a camada "altura" (em pixels de tela, por tile) no .tmj e bloqueia a beirada. Uso: python tools/relevo.py   (idempotente)."""
 import json, math
 from pathlib import Path
@@ -7,10 +7,11 @@ W = H = 240
 ALTO, PASSO = 60, 6  # altura do platô e quanto a rampa desce por tile
 RAIZ = Path(__file__).resolve().parent.parent
 
-# zona -> platôs (cx, cy, raio x, raio y, lado da rampa: "x" desce para baixo-direita, "y" para baixo-esquerda, "-x", "-y")
+# zona -> platôs (cx, cy, raio x, raio y, lados com rampa separados por espaço: "x" desce para baixo-direita, "y" para baixo-esquerda, "-x", "-y")
+# A câmera só mostra os degraus de "x" e "y": todo platô começa por um deles; "-x" e "-y" são passagens extras pelos fundos.
 PLATOS = {
-    "orla_de_cinzas": [(150, 214, 13, 10, "-x"), (168, 188, 14, 11, "-x"), (148, 90, 12, 10, "-x"), (176, 92, 13, 13, "y"),
-                       (146, 34, 12, 9, "-x"), (97, 214, 8, 9, "x"), (96, 62, 12, 14, "x"), (180, 168, 12, 10, "-x")],
+    "orla_de_cinzas": [(150, 214, 13, 10, "y x"), (168, 188, 14, 11, "y x -x"), (148, 90, 12, 10, "y x"), (176, 92, 13, 13, "y x -y"),
+                       (146, 34, 12, 9, "y x"), (97, 214, 8, 9, "x y"), (96, 62, 12, 14, "x y -x"), (180, 168, 12, 10, "y x")],
 }
 
 # onde o relevo não entra (x, y, raio): a chegada e os grupos de inimigos de packages/shared/src/zones.ts (sem desvio automático, o barranco prende)
@@ -19,7 +20,7 @@ PROTEGIDOS = {
                        (165, 125, 15), (198, 150, 11), (85, 70, 13), (50, 60, 9), (200, 70, 11), (130, 40, 13)],
 }
 
-def gerar_alturas(platos, livre_de):
+def gerar_alturas(platos, livre_de, pes=None):
     alt = [0] * (W * H)
     for cx, cy, rx, ry, lado in platos:
         topo = set()
@@ -28,26 +29,34 @@ def gerar_alturas(platos, livre_de):
                 a = math.atan2(y - cy, x - cx)
                 ondula = 1 + 0.12 * math.sin(a * 3 + cx) + 0.07 * math.sin(a * 7 + cy)
                 if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= ondula ** 2 and not livre_de(x, y): topo.add((x, y))
-        dx, dy = {"x": (1, 0), "-x": (-1, 0), "y": (0, 1), "-y": (0, -1)}[lado]
-        # as 5 fileiras da rampa começam na mesma linha: a ponta mais saliente do platô nessa faixa
-        faixa = [(cx + abs(dy) * k, cy + abs(dx) * k) for k in range(-2, 3)]
-        def sai(x, y):
-            n = 0
-            while (x + dx * (n + 1), y + dy * (n + 1)) in topo: n += 1
-            return n
-        borda = max(sai(x, y) for x, y in faixa)
-        for x, y in faixa:
-            for n in range(borda + 1): topo.add((x + dx * n, y + dy * n))
-        # só a parte ligada à rampa (recortes por estrada ou praia podem soltar pedaços)
-        liga = {faixa[2]} & topo; fila = list(liga)
+        rampas = []
+        for nome in lado.split():
+            dx, dy = {"x": (1, 0), "-x": (-1, 0), "y": (0, 1), "-y": (0, -1)}[nome]
+            # as 5 fileiras da rampa começam na mesma linha: a ponta mais saliente do platô nessa faixa
+            faixa = [(cx + abs(dy) * k, cy + abs(dx) * k) for k in range(-2, 3)]
+            def sai(x, y):
+                n = 0
+                while (x + dx * (n + 1), y + dy * (n + 1)) in topo: n += 1
+                return n
+            borda = max(sai(x, y) for x, y in faixa)
+            for x, y in faixa:
+                for n in range(borda + 1): topo.add((x + dx * n, y + dy * n))
+            rampas.append((dx, dy, faixa, borda))
+        # só a parte ligada ao centro (recortes por estrada ou praia podem soltar pedaços)
+        liga = {(cx, cy)} & topo; fila = list(liga)
         for x, y in fila:
             for v in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
                 if v in topo and v not in liga: liga.add(v); fila.append(v)
         for x, y in liga: alt[y * W + x] = ALTO
-        for x, y in faixa:
-            for n, h in enumerate(range(ALTO - PASSO, 0, -PASSO), 1):
-                i = (y + dy * (borda + n)) * W + x + dx * (borda + n)
-                alt[i] = max(alt[i], h)
+        for dx, dy, faixa, borda in rampas:
+            for x, y in faixa:
+                for n, h in enumerate(range(ALTO - PASSO, 0, -PASSO), 1):
+                    i = (y + dy * (borda + n)) * W + x + dx * (borda + n)
+                    alt[i] = max(alt[i], h)
+            if pes is not None:  # o tile do chão logo depois da rampa
+                x, y = faixa[2]; n = borda + ALTO // PASSO
+                torto = len(liga) < 0.75 * math.pi * rx * ry  # recortado demais (sobra passarela fina até a rampa): recusado
+                pes.append(-1 if torto else (y + dy * n) * W + x + dx * n)
     return alt
 
 def beiradas(alt):
@@ -84,7 +93,7 @@ def aplicar(mapa, platos, protegidos=()):
         return v
     inicio = alcance(col)
     alt = [0] * (W * H)
-    def serve(novo):  # a rampa e o platô não cobrem nada proibido, não encostam em outro platô e nenhum ponto fica bloqueado ou isolado
+    def serve(novo, pes):  # a rampa e o platô não cobrem nada proibido, não encostam em outro platô e nenhum ponto fica bloqueado ou isolado
         tiles = [i for i, h in enumerate(novo) if h]
         if sum(1 for i in tiles if novo[i] == ALTO) < 80: return False
         if any(livre_de(i % W, i // W) or alt[i + d] for i in tiles for d in (0, -2, 2, -2 * W, 2 * W)): return False
@@ -92,15 +101,19 @@ def aplicar(mapa, platos, protegidos=()):
         c = list(col)
         for i in beiradas(junto): c[i] = 1
         chega = alcance(c)
-        return all(i in chega for i in pontos if i in inicio) and len(inicio - chega - {i for i in range(W * H) if c[i] == 1}) < 80
+        return all(i in chega for i in pes) and all(i in chega for i in pontos if i in inicio) and len(inicio - chega - {i for i in range(W * H) if c[i] == 1}) < 80
     desvios = sorted(((dx, dy) for dx in range(-30, 31, 2) for dy in range(-30, 31, 2)), key=lambda d: math.hypot(*d))
     for cx, cy, rx, ry, lado in platos:
         achou = None
-        for menos in (0, 2, 4):
-            for dx, dy in desvios:
-                if not (30 <= cx + dx < W - 30 and 26 <= cy + dy < H - 26): continue
-                novo = gerar_alturas([(cx + dx, cy + dy, rx - menos, ry - menos, lado)], livre_de)
-                if serve(novo): achou = novo; break
+        lados = lado.split()
+        for n in range(len(lados), 0, -1):  # sem espaço para todas as rampas, tenta com menos antes de desistir do platô
+            for menos in (0, 2, 4):
+                for dx, dy in desvios:
+                    if not (30 <= cx + dx < W - 30 and 26 <= cy + dy < H - 26): continue
+                    pes = []
+                    novo = gerar_alturas([(cx + dx, cy + dy, rx - menos, ry - menos, " ".join(lados[:n]))], livre_de, pes)
+                    if serve(novo, pes): achou = novo; print("plato", (cx + dx, cy + dy), "entradas:", n); break
+                if achou: break
             if achou: break
         if achou: alt = [max(a, b) for a, b in zip(alt, achou)]
         else: print("sem lugar para o platô", cx, cy)
