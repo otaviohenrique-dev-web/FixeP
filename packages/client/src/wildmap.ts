@@ -57,8 +57,6 @@ function faces(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, c
   }
 }
 
-/** Como o terreno da frente cobre o personagem: translúcido (como as casas) ou sólido com a silhueta por cima. */
-export type ModoRelevo = "silhueta" | "translucido";
 const RECORTE = 192; // lado do recorte de terreno redesenhado por cima do personagem
 
 type Layers = { chao: number[]; decoracao: number[]; altura?: number[] };
@@ -146,10 +144,10 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
   const tela = scene.textures.createCanvas(chave, RECORTE, RECORTE)!;
   const frente = scene.add.image(0, 0, chave).setVisible(false);
   let ultimo = "";
-  const cobrir = (x: number, y: number, modo: ModoRelevo): boolean => {
+  const cobrir = (x: number, y: number) => {
     const p = toScreen(x, y);
-    const marca = `${Math.round(p.sx)},${Math.round(p.sy)},${modo}`;
-    if (marca === ultimo) return frente.visible;
+    const marca = `${Math.round(p.sx)},${Math.round(p.sy)}`;
+    if (marca === ultimo) return;
     ultimo = marca;
     const left = Math.round(p.sx) - RECORTE / 2, top = Math.round(p.sy) - RECORTE * 0.7;
     const ctx = tela.getContext();
@@ -185,8 +183,7 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
       ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = g; ctx.fillRect(0, 0, RECORTE, RECORTE);
       tela.refresh();
     }
-    frente.setOrigin(0, 0).setPosition(left, top).setDepth((x + y) * HY + 0.6).setAlpha(modo === "translucido" ? 0.6 : 1).setVisible(cobre);
-    return cobre;
+    frente.setOrigin(0, 0).setPosition(left, top).setDepth((x + y) * HY + 0.6).setAlpha(0.6).setVisible(cobre);
   };
   return {
     cobrir,

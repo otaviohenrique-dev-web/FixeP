@@ -41,7 +41,7 @@ import { drawPlate, type PlateKind } from "./plate";
 import { GateLayer, gateAxis } from "./gate";
 import { drawCityWall } from "./gatehouse";
 import { PortalPreview } from "./portalprev";
-import { createWildMap, loadWildMap, type ModoRelevo } from "./wildmap";
+import { createWildMap, loadWildMap } from "./wildmap";
 import { mountAvisoRisco } from "./risco";
 import { createGathering } from "./gathering";
 import { drawShieldBubble } from "./shield";
@@ -1029,22 +1029,6 @@ class WorldScene extends Phaser.Scene {
       if (d < bd) { bd = d; best = { id, p }; }
     });
     return best;
-  }
-
-  private vulto: Phaser.GameObjects.Sprite | null = null; // silhueta do personagem escondido atrás do relevo
-
-  /** relevo na frente do personagem local (modo em avaliação: localStorage "frixep.relevo") */
-  private cobrirComRelevo() {
-    const v = this.room ? this.sprites.get(`p:${this.room.sessionId}`) : undefined;
-    const me = this.me();
-    const modo = (localStorage.getItem("frixep.relevo") ?? "translucido") as ModoRelevo;
-    let coberto = false;
-    if (v && me && this.wild) coberto = this.wild.cobrir(me.x, me.y, modo);
-    const s = v?.obj;
-    if (!coberto || modo !== "silhueta" || !(s instanceof Phaser.GameObjects.Sprite)) { this.vulto?.setVisible(false); return; }
-    if (!this.vulto?.active) this.vulto = this.add.sprite(0, 0, s.texture.key);
-    this.vulto.setTexture(s.texture.key, s.frame.name).setOrigin(s.originX, s.originY).setScale(s.scaleX, s.scaleY).setFlipX(s.flipX)
-      .setPosition(s.x, s.y).setDepth(s.depth + 1).setTintFill(0x9fd0ff).setAlpha(0.45).setVisible(true);
   }
 
   private autoAndar = false;
@@ -2242,7 +2226,8 @@ class WorldScene extends Phaser.Scene {
       }
       place(`p:${id}`, p.x, p.y, p.face, p.hp, p.maxHp, { shield, dead: p.dead, ember: p.ember, reflect: !!p.reflect, stun: !!p.stunned, root: !!p.rooted, level: Number(p.level) || 1, kind: id === this.room.sessionId ? (p.pvp ? "pvp" : "me") : mateOf(p, id) ? "party" : p.pvp ? "pvp" : "ally" });
     });
-    this.cobrirComRelevo();
+    const eu = this.me();
+    if (eu) this.wild?.cobrir(eu.x, eu.y); // relevo mais alto na frente: cobre o personagem, translúcido como as casas
     st.enemies.forEach((e: any, id: string) => {
       const key = `e:${id}`;
       if(id.startsWith("training_")) {
