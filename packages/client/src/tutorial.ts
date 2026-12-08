@@ -92,18 +92,20 @@ export function mountTutorial(opts: { scene?: Phaser.Scene; toScreen: ToScreen; 
   // a cena é refeita a cada travessia de zona: remove a bandeira e o estilo da montagem anterior
   document.querySelectorAll("style[data-tut]").forEach((e) => e.remove());
 
-  // bandeira no chão (desenhada por código, como os portões): mastro, pano que tremula e anel pulsante
-  const flag = opts.scene?.add.container(0, 0).setDepth(0.3).setVisible(false);
-  if (flag && opts.scene) {
-    const g = opts.scene.add.graphics();
+  // bandeiras no chão (desenhadas por código, como os portões): mastro, pano que tremula e anel pulsante
+  const flags: Phaser.GameObjects.Container[] = [];
+  const bandeira = (scene: Phaser.Scene) => {
+    const flag = scene.add.container(0, 0).setDepth(0.3);
+    const g = scene.add.graphics();
     g.fillStyle(0x000000, 0.35).fillEllipse(0, 2, 26, 9);
     g.lineStyle(2, 0xffe2a8, 0.9).strokeEllipse(0, 2, 30, 11);
     g.fillStyle(0x4a2e18, 1).fillRect(-1.5, -40, 3, 42);
     g.fillStyle(0xd8462c, 1).fillTriangle(1.5, -40, 1.5, -22, 24, -31);
     g.fillStyle(0xffd27a, 1).fillCircle(0, -41, 2.5);
     flag.add(g);
-    opts.scene.tweens.add({ targets: flag, alpha: { from: 0.75, to: 1 }, duration: 700, yoyo: true, repeat: -1 });
-  }
+    scene.tweens.add({ targets: flag, alpha: { from: 0.75, to: 1 }, duration: 700, yoyo: true, repeat: -1 });
+    return flag;
+  };
 
   let defs = new Map<string, QuestDef>();
   let estados = new Map<string, QuestEstado>();
@@ -138,25 +140,22 @@ export function mountTutorial(opts: { scene?: Phaser.Scene; toScreen: ToScreen; 
     opts.scene.events.once("shutdown", () => opts.scene?.events.off("update", onUpdate));
   }
 
-  /** a bandeira aparece só no passo "chegar" ativo, na zona onde o ponto está */
+  /** uma bandeira em cada ponto "chegar" que falta no passo ativo, na zona atual */
   function atualizar() {
     destinos = destinoTrilha(defs, estados, opts.getZone());
-    const passos = passosTutorial(defs.values());
-    const pendente = passos.find((d) => estados.get(d.id)?.estado !== "entregue");
-    if (!pendente) {
-      flag?.setVisible(false);
-      return;
-    }
-    const est = estados.get(pendente.id)?.estado;
-    const obj = pendente.objetivos.find((o) => o.tipo === "chegar");
-    const indice = pendente.objetivos.findIndex((o) => o.tipo === "chegar");
-    const progresso = estados.get(pendente.id)?.progresso[indice] ?? 0;
-    if (flag && opts.scene && obj?.tipo === "chegar" && est === "ativa" && progresso < 1 && obj.zona === opts.getZone()) {
-      const { sx, sy } = opts.toScreen(obj.x, obj.y);
+    const pendente = passosTutorial(defs.values()).find((d) => estados.get(d.id)?.estado !== "entregue");
+    const est = pendente ? estados.get(pendente.id) : undefined;
+    const pontos = pendente && est?.estado === "ativa"
+      ? pendente.objetivos.flatMap((o, i) => (o.tipo === "chegar" && (est.progresso[i] ?? 0) < 1 && o.zona === opts.getZone() ? [o] : []))
+      : [];
+    if (!opts.scene) return;
+    while (flags.length < pontos.length) flags.push(bandeira(opts.scene));
+    flags.forEach((flag, i) => {
+      const o = pontos[i];
+      if (!o) { flag.setVisible(false); return; }
+      const { sx, sy } = opts.toScreen(o.x, o.y);
       flag.setPosition(sx, sy).setVisible(true);
-    } else {
-      flag?.setVisible(false);
-    }
+    });
   }
 
   return {

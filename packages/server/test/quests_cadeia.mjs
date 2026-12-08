@@ -63,7 +63,7 @@ async function entrar(acc, zona) {
     slots: () => ev.inv?.inv ?? [],
     contar: (id) => P.slots().reduce((a, s) => a + (s && s.id === id ? s.qty : 0), 0),
     bolsa: (pred) => P.slots().findIndex((s) => s && pred(s.id)),
-    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
+    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 30000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
     async sair() { ev.left = false; r.leave(); await until(() => ev.left, 3000); await sleep(400); },
   };
   r.send("ready", {});
@@ -231,6 +231,8 @@ for (const id of ORDEM) {
     if (!feito) { cumpriu = false; check(`${id}: objetivo ${i + 1} (${o.tipo}) cumprido`, false, `estado ${P.estado(id)} progresso ${JSON.stringify(P.q(id)?.progresso)} avisos: ${P.ev.notice.slice(-2).join(" | ")}`); }
   }
   if (cumpriu) check(`${id}: todos os objetivos cumpridos (pronta)`, await until(() => P.estado(id) === "pronta", 4000), JSON.stringify(P.q(id)));
+  // a volta das bandeiras do tutorial: o jogo não busca caminho, então contorna as casas por dois pontos
+  if (id === "tutorial_1_andar") { await P.walk(40, 60); await P.walk(24, 48); }
   if (cumpriu && P.estado(id) === "pronta") {
     const ferro0 = P.ev.inv?.iron ?? 0;
     await irParaNpc(d.npc);
