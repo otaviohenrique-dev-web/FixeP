@@ -265,7 +265,7 @@ export const BOSS_GROUP_MIN = 3; // tanque + curandeiro + dano
 export const BOSS_ENRAGE_S = 150; // depois de 150 s de luta o chefe enfurece (dano cresce +50% a cada 30 s, até x4)
 export const BOSS_COUNT_RADIUS = 24; // jogadores elegíveis vivos a até 24 tiles do chefe contam para o tamanho do grupo
 /** Multiplicador do dano do chefe (golpe, pancada e pulso) pelo nº de jogadores elegíveis: solo x2,5, dupla x1,75, trio ou mais x1. */
-export const bossDmgMult = (n: number) => 1 + 0.75 * Math.max(0, BOSS_GROUP_MIN - Math.max(1, n));
+export const bossDmgMult = (n: number, min = BOSS_GROUP_MIN) => 1 + 0.75 * Math.max(0, min - Math.max(1, n));
 /** Fúria por tempo de luta (s): x1 até BOSS_ENRAGE_S, depois +0,5 a cada 30 s, teto x4. */
 export const bossEnrageMult = (fightS: number) => Math.min(4, 1 + 0.5 * Math.max(0, (fightS - BOSS_ENRAGE_S) / 30));
 
@@ -671,6 +671,7 @@ export * from "./refino";
 export * from "./desmontar";
 export * from "./engaste";
 export * from "./retorno";
+export * from "./tiers";
 export * from "./refino_stats";
 export * from "./durabilidade";
 export * from "./modo_deus";

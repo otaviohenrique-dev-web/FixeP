@@ -10,6 +10,7 @@ import { isTypingTarget } from "./keys";
 import { atalhoAndar, atalhoRetorno, bate } from "./preferencias";
 import { mountRetornoHud, type RetornoUi } from "./retornoHud";
 import Phaser from "phaser";
+import { AneisDeTier } from "./tier-fx";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   RISCOS, type RiscoEvent,
@@ -183,6 +184,7 @@ class WorldScene extends Phaser.Scene {
   private lowHp!: LowHp; // moldura vermelha de vida baixa
   private shieldEnd = 0; // fim da bolha de chegada (relógio do navegador); 0 = sem contagem (carregando ou sem bolha)
   private ground!: GroundLayer;
+  private aneis!: AneisDeTier; // anel no chão dos sub-chefes
   private npcs!: NpcLayer;
   private town: TownLayer | null = null;
   private tmjFloorReady: Promise<boolean> | null = null;
@@ -328,6 +330,7 @@ class WorldScene extends Phaser.Scene {
     this.loader.progress(0.8);
     this.makeEffects();
     this.ground = new GroundLayer(this, toScreen);
+    this.aneis = new AneisDeTier(this);
     this.npcs = new NpcLayer(this, toScreen, zoneNpcs(this.zoneId), this.atlases);
     this.marcarEntregas(); // a camada de NPCs é refeita a cada zona: reaplica as marcas
     this.tutorial = mountTutorial({ scene: this, toScreen, getZone: () => this.zoneId, getPlayer: () => { const m = this.me(); return m ? { x: Number(m.x), y: Number(m.y) } : null; } }); // bandeira e trilha no chão do tutorial (C1.4)
@@ -372,6 +375,7 @@ class WorldScene extends Phaser.Scene {
     this.tweens.killAll();
     this.time.removeAllEvents();
     for (const o of [...this.children.list]) o.destroy(); // destroy() de cada um (removeAll(true) deixa as texturas dos textos no cache)
+    this.aneis?.limpar();
     this.sprites.clear(); this.labels.clear(); this.levelTags.clear(); this.bubbles.clear(); this.prevSt.clear(); this.pvpTag.clear();
     this.projs.clear(); this.traps.clear(); this.floatFree.clear(); this.floatUsed = 0;
     this.town = null;
@@ -1145,6 +1149,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   private dropSprite(key: string) {
+    this.aneis?.remover(key);
     this.sprites.get(key)?.destroy();
     this.sprites.delete(key);
     this.labels.get(key)?.destroy();
@@ -2218,6 +2223,8 @@ class WorldScene extends Phaser.Scene {
       // o golpe cai quando o aviso (windup) termina: dispara a animação de ataque nessa virada
       if (this.prevSt.get(key) === "windup" && e.st === "recover") this.sprites.get(key)?.trigger("attack", time);
       this.prevSt.set(key, e.st);
+      const corpo = this.sprites.get(key)?.obj;
+      if (corpo) this.aneis.atualizar(key, Number(e.tier) || 0, e.st !== "dead", corpo, time);
       place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: id.startsWith("training_")&&Number(id.slice(9))>=3?"ally":"enemy" });
     });
 
