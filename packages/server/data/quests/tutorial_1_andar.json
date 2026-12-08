@@ -1,11 +1,11 @@
 {
   "id": "tutorial_1_andar",
   "nome": "Primeiros Passos",
-  "texto": "Bem-vindo a Brasalume. Ande até a bandeira, perto do comerciante, e volte para ele.",
+  "texto": "Bem-vindo a Brasalume. Ande até a bandeira, na rua ao sul da praça, e volte ao comerciante.",
   "nivelMin": 1,
   "npc": "merchant",
   "objetivos": [
-    { "tipo": "chegar", "zona": 4, "x": 24, "y": 22, "raio": 2.5 }
+    { "tipo": "chegar", "zona": 4, "x": 24, "y": 48, "raio": 2.5 }
   ],
   "recompensa": { "xp": 160, "ferro": 10, "itens": [{ "id": "mat_ferro_bruto", "qtd": 2 }] },
   "dica": { "toque": "Toque no chão para andar até a bandeira.", "teclado": "Clique no chão para andar até a bandeira." }
