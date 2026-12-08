@@ -268,6 +268,14 @@ export interface NpcPanel { pick: HTMLElement; bench: HTMLElement; act: HTMLElem
 
 let styled = false;
 
+export const ABA_MISSOES = { id: "quest", label: "Missões", icon: "/assets/items/item_mat_essencia_arcana.png" };
+const voltaMissoes = new WeakMap<HTMLElement, () => void>();
+
+/** NPC com missão: a loja dele (neste `card`) ganha a aba "Missões" para voltar. Sem `abrir`, a aba some. */
+export function setVoltaMissoes(card: HTMLElement, abrir?: () => void) {
+  if (abrir) voltaMissoes.set(card, abrir); else voltaMissoes.delete(card);
+}
+
 /** Monta a janela dentro de `card` (substitui o conteúdo) e devolve as três áreas. Chame restoreScroll() depois de preencher. */
 export function mountNpcPanel(card: HTMLElement, cfg: NpcPanelConfig): NpcPanel {
   if (!styled) {
@@ -307,8 +315,9 @@ export function mountNpcPanel(card: HTMLElement, cfg: NpcPanelConfig): NpcPanel 
   const main = el("div", "np-main");
   const rail = el("div", "np-rail");
   rail.setAttribute("role", "tablist");
-  for (const s of cfg.services) {
-    const b = button("", "", () => cfg.onService(s.id));
+  const volta = voltaMissoes.get(card);
+  for (const s of volta ? [ABA_MISSOES, ...cfg.services] : cfg.services) {
+    const b = button("", "", () => (volta && s === ABA_MISSOES ? volta() : cfg.onService(s.id)));
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", String(s.id === cfg.current));
     b.append(img(s.icon), el("span", "", s.label));
