@@ -1,7 +1,7 @@
 // Cargas, recarga e lugar dos nós de coleta. O ponto é do MUNDO (um por zona e nó): todos os jogadores veem o mesmo
 // nó no mesmo lugar e dividem as cargas dele; esgotado, muda de lugar para todos ao mesmo tempo.
 // Fica em memória, fora das salas: sobrevive à sala vazia ser descartada e zera quando o servidor reinicia.
-import { ITEMS, COLETA_ROTACAO_S, GRAUS, PROFISSOES, RECURSOS_COLETA, isTileBloqueado, nivelProfissao, tempoComFerramenta, tituloProfissao, type XpProfissoes, type MapaParseadoFrixeP, type DefinicaoRecurso, type TipoFerramenta } from "@frixep/shared";
+import { ITEMS, COLETA_ROTACAO_S, GRAUS, PROFISSOES, RECURSOS_COLETA, passoLivre, nivelProfissao, tempoComFerramenta, tituloProfissao, type XpProfissoes, type MapaParseadoFrixeP, type DefinicaoRecurso, type TipoFerramenta } from "@frixep/shared";
 import type { Inventory } from "./inventory.js";
 
 /** `marco`: início da recarga da próxima carga. `geracao`: quantas vezes o nó já mudou de lugar. `mudaEm`: virada marcada (0 = nenhuma). */
@@ -82,7 +82,7 @@ function pontosLivres(mapa: MapaParseadoFrixeP, entrada: { x: number; y: number 
   for (let i = 0; i < fila.length; i++) {
     const x = fila[i] % w, y = Math.floor(fila[i] / w);
     for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      if (nx < 0 || ny < 0 || nx >= w || ny >= h || visto[ny * w + nx] || isTileBloqueado(mapa, nx, ny)) continue;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h || visto[ny * w + nx] || !passoLivre(mapa, x, y, nx, ny)) continue;
       visto[ny * w + nx] = 1; fila.push(ny * w + nx);
     }
   }

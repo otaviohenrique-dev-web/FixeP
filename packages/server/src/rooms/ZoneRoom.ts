@@ -14,7 +14,7 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, pontoAndavel, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, passoLivre, pontoAndavel, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
 import { marcarRecargaRetorno, recargaRetornoRestanteS } from "../game/retorno.js";
@@ -3617,7 +3617,7 @@ export class ZoneRoom extends Room<ZoneState> {
       const total = dist(e.x, e.y, destino.x, destino.y);
       for (let andado = 0; andado < total; andado += 0.25) {
         const x = e.x + ((destino.x - e.x) / (total - andado)) * 0.25, y = e.y + ((destino.y - e.y) / (total - andado)) * 0.25;
-        if (this.mapaCidade && isTileBloqueado(this.mapaCidade, Math.floor(x + 0.5), Math.floor(y + 0.5))) break;
+        if (this.mapaCidade && !passoLivre(this.mapaCidade, e.x, e.y, x, y)) break;
         e.x = x; e.y = y;
       }
     }
@@ -3631,9 +3631,9 @@ export class ZoneRoom extends Room<ZoneState> {
     const step = Math.min(d, speed * (this.t < e.slowUntil ? 1 - e.slowPct : 1) * dt);
     let nx = e.x + (dx / d) * step, ny = e.y + (dy / d) * step;
     const m = this.mapaCidade; // mapas .tmj: inimigo não atravessa árvore, água nem parede (desliza pelo eixo livre; sem eixo livre, para)
-    if (m && isTileBloqueado(m, Math.floor(nx + 0.5), Math.floor(ny + 0.5))) {
-      if (!isTileBloqueado(m, Math.floor(nx + 0.5), Math.floor(e.y + 0.5))) ny = e.y;
-      else if (!isTileBloqueado(m, Math.floor(e.x + 0.5), Math.floor(ny + 0.5))) nx = e.x;
+    if (m && !passoLivre(m, e.x, e.y, nx, ny)) {
+      if (passoLivre(m, e.x, e.y, nx, e.y)) ny = e.y;
+      else if (passoLivre(m, e.x, e.y, e.x, ny)) nx = e.x;
       else { e.face = Math.atan2(dy, dx); return; }
     }
     e.x = nx;

@@ -92,6 +92,7 @@ export interface MapaParseadoFrixeP {
   tileWidth: number;
   tileHeight: number;
   gridColisao: Uint8Array; // 0 = livre, 1 = bloqueado (tile inteiro), 2 = tronco (só um círculo pequeno no centro do tile bloqueia: árvores)
+  alturas?: number[]; // relevo: altura de cada tile em pixels (camada "altura"); ausente = mapa plano
   nosColeta: NoColetaSpawn[];
   portais: PortalMapa[];
   spawns: Record<string, SpawnJogadorMapa>;
@@ -220,6 +221,7 @@ export function parsearMapaTmj(tmj: TiledMapJSON): MapaParseadoFrixeP {
   }
 
   return {
+    alturas: layers.find((l) => l.name === "altura")?.data,
     largura: width,
     altura: height,
     tileWidth: tilewidth,
@@ -240,16 +242,27 @@ export function isTileBloqueado(mapa: MapaParseadoFrixeP, tileX: number, tileY: 
   return mapa.gridColisao[tileY * mapa.largura + tileX] > 0;
 }
 
+/** Maior desnível que se vence andando (rampas descem 6 por tile). Acima disso é barranco: parede na linha entre os dois tiles. */
+export const DEGRAU_MAX = 12;
+const alturaDe = (m: MapaParseadoFrixeP, tx: number, ty: number) => m.alturas?.[ty * m.largura + tx] ?? 0;
+
+/** Dá para ir de (x0, y0) a (x1, y1), pontos próximos: destino sem parede e sem barranco no caminho. */
+export function passoLivre(mapa: MapaParseadoFrixeP, x0: number, y0: number, x1: number, y1: number): boolean {
+  const ax = Math.floor(x0 + 0.5), ay = Math.floor(y0 + 0.5), bx = Math.floor(x1 + 0.5), by = Math.floor(y1 + 0.5);
+  return !isTileBloqueado(mapa, bx, by) && Math.abs(alturaDe(mapa, ax, ay) - alturaDe(mapa, bx, by)) <= DEGRAU_MAX;
+}
+
 /** Raio do tronco (tile de valor 2 na colisão): árvores bloqueiam só este círculo, não o tile inteiro. */
 export const TRONCO_RAIO = 0.2;
 
 /** Um círculo de `raio` centrado em (x, y) cabe aqui? Paredes e água (valor 1) bloqueiam os tiles que o círculo toca; troncos (valor 2), só o círculo pequeno do centro. */
 export function pontoAndavel(mapa: MapaParseadoFrixeP, x: number, y: number, raio: number): boolean {
+  const base = alturaDe(mapa, Math.floor(x + 0.5), Math.floor(y + 0.5));
   for (let tx = Math.floor(x - raio + 0.5); tx <= Math.floor(x + raio + 0.5); tx++) {
     for (let ty = Math.floor(y - raio + 0.5); ty <= Math.floor(y + raio + 0.5); ty++) {
       if (tx < 0 || ty < 0 || tx >= mapa.largura || ty >= mapa.altura) return false;
       const v = mapa.gridColisao[ty * mapa.largura + tx];
-      if (v === 1) return false;
+      if (v === 1 || Math.abs(alturaDe(mapa, tx, ty) - base) > DEGRAU_MAX) return false; // barranco: o círculo não passa da beirada
       if (v === 2 && Math.hypot(x - tx, y - ty) < TRONCO_RAIO + raio) return false;
     }
   }
