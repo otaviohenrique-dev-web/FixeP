@@ -57,6 +57,8 @@ function faces(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, c
   }
 }
 
+const RECORTE = 192; // lado do recorte de terreno redesenhado por cima do personagem
+
 type Layers = { chao: number[]; decoracao: number[]; altura?: number[] };
 type Wild = { nos: NoMapa[]; layers: Layers; w: number; h: number; tiles: HTMLImageElement };
 
@@ -136,7 +138,55 @@ export function createWildMap(scene: Phaser.Scene, map: Awaited<ReturnType<typeo
     objects.push(scene.add.image(o.sx - ox, (x0 + y0) * HY - HY - FOLGA, key).setOrigin(0, 0).setDepth(-10 + (cx + cy) / 1000)); // o bloco da frente cobre o de trás
     live.set(`${cx},${cy}`, { key, objects });
   };
+  // terreno mais alto que está NA FRENTE do personagem: o chão em blocos fica sempre atrás, então redesenhamos só esse pedaço por cima
+  const chave = "wild_frente";
+  if (scene.textures.exists(chave)) scene.textures.remove(chave);
+  const tela = scene.textures.createCanvas(chave, RECORTE, RECORTE)!;
+  const frente = scene.add.image(0, 0, chave).setVisible(false);
+  let ultimo = "";
+  const cobrir = (x: number, y: number) => {
+    const p = toScreen(x, y);
+    const marca = `${Math.round(p.sx)},${Math.round(p.sy)}`;
+    if (marca === ultimo) return;
+    ultimo = marca;
+    const left = Math.round(p.sx) - RECORTE / 2, top = Math.round(p.sy) - RECORTE * 0.7;
+    const ctx = tela.getContext();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, RECORTE, RECORTE);
+    ctx.imageSmoothingEnabled = false;
+    const chaoDele = (x + y) * HY - p.sy; // altura do chão sob os pés
+    let cobre = false;
+    const tx = Math.floor(x), ty = Math.floor(y);
+    for (let j = Math.max(0, ty - 3); j < Math.min(h, ty + 8); j++) for (let i = Math.max(0, tx - 3); i < Math.min(w, tx + 8); i++) {
+      const alto = alturaTile(i, j);
+      if (alto - chaoDele <= 12 || i + j + 1 <= x + y) continue; // não é mais alto ou não está na frente
+      const cx = (i - j) * HX, cy = (i + j) * HY + HY - alto; // centro do topo
+      if (Math.abs(cx - p.sx) < HX + 14 && cy - HY < p.sy + 2 && cy + HY + alto > p.sy - 56) cobre = true;
+      const px = cx - HX - left, py = cy - HY - top;
+      const gid = layers.chao[j * w + i] ?? 0;
+      if (gid) ctx.drawImage(tiles, ((gid - 1) % 4) * TW, Math.floor((gid - 1) / 4) * TH, TW, TH, px, py, TW, TH);
+      ctx.fillStyle = `rgba(255,236,200,${(alto / 450).toFixed(3)})`;
+      ctx.beginPath(); ctx.moveTo(px + HX, py); ctx.lineTo(px + TW, py + HY); ctx.lineTo(px + HX, py + TH); ctx.lineTo(px, py + HY); ctx.closePath(); ctx.fill();
+      faces(ctx, i, j, alto, px + HX, py + HY);
+      // borda de trás do platô: sem ela o topo se confunde com o chão e não dá para ver que há algo na frente
+      ctx.strokeStyle = "rgba(255,240,210,.7)"; ctx.lineWidth = 2;
+      if (alto - alturaTile(i - 1, j) > 12) { ctx.beginPath(); ctx.moveTo(px, py + HY); ctx.lineTo(px + HX, py); ctx.stroke(); }
+      if (alto - alturaTile(i, j - 1) > 12) { ctx.beginPath(); ctx.moveTo(px + HX, py); ctx.lineTo(px + TW, py + HY); ctx.stroke(); }
+    }
+    if (cobre) {
+      if (sombra) { ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = sombra.veu; ctx.fillRect(0, 0, RECORTE, RECORTE); }
+      ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "rgba(20,14,10,.35)"; ctx.fillRect(0, 0, RECORTE, RECORTE); // um tom abaixo: dá para ver o que está cobrindo
+      // bordas suaves: sem isso o recorte aparece como um retângulo escuro em volta do personagem
+      const mx = p.sx - left, my = p.sy - top - 20;
+      const g = ctx.createRadialGradient(mx, my, 40, mx, my, 92);
+      g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = g; ctx.fillRect(0, 0, RECORTE, RECORTE);
+      tela.refresh();
+    }
+    frente.setOrigin(0, 0).setPosition(left, top).setDepth((x + y) * HY + 0.6).setAlpha(0.6).setVisible(cobre);
+  };
   return {
+    cobrir,
     update(cam: Phaser.Cameras.Scene2D.Camera) {
       const v = cam.worldView, m = 220;
       const meio = cam.midPoint; // a câmera acompanha o personagem

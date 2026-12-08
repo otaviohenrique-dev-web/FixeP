@@ -39,6 +39,7 @@ import { mountJoystick } from "./touch";
 import { setMobileUi } from "./mobile";
 import { drawPlate, type PlateKind } from "./plate";
 import { GateLayer, gateAxis } from "./gate";
+import { drawCityWall } from "./gatehouse";
 import { PortalPreview } from "./portalprev";
 import { createWildMap, loadWildMap } from "./wildmap";
 import { mountAvisoRisco } from "./risco";
@@ -174,7 +175,8 @@ class WorldScene extends Phaser.Scene {
   private avisoRisco!: ReturnType<typeof mountAvisoRisco>;
   private wild: ReturnType<typeof createWildMap> | null = null; // chão em blocos das zonas .tmj
   private gathering: ReturnType<typeof createGathering> | null = null; // nós de coleta da zona
-  private gates: GateLayer | null = null; // portões da zona (estruturas de pedra no lugar dos antigos anéis)
+  private gates: GateLayer | null = null; // saídas entre zonas (luz no chão)
+  private muralha: ReturnType<typeof drawCityWall> | null = null; // muralha e portão da cidade, vistos de fora
   private lowHp!: LowHp; // moldura vermelha de vida baixa
   private shieldEnd = 0; // fim da bolha de chegada (relógio do navegador); 0 = sem contagem (carregando ou sem bolha)
   private ground!: GroundLayer;
@@ -379,6 +381,7 @@ class WorldScene extends Phaser.Scene {
     this.avisoRisco?.close();
     this.gathering = null;
     this.gates = null;
+    this.muralha = null;
     this.shieldEnd = 0;
     this.worldMap?.close();
     this.hitstopUntil = 0;
@@ -749,8 +752,10 @@ class WorldScene extends Phaser.Scene {
     this.portalPrev?.destroy();
     this.portalPrev = new PortalPreview(this, toScreen, zone, this.touchMode);
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
-    // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
-    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: nomeMapa(ZONES[p.to]), axis: gateAxis(zone, p), stone: zone.theme, glow: corDoPortal(ZONES[p.to]) })));
+    // a saída para a cidade é a muralha com o portão e os guardas; as outras são só um caminho de luz no chão
+    const paraCidade = zone.map ? zone.portals.find((p) => ZONES[p.to].safe) : undefined;
+    this.muralha = paraCidade ? drawCityWall(this, (x, y) => { const p = toScreen(x, y); return [p.sx, p.sy]; }, paraCidade, zone.w) : null;
+    this.gates = new GateLayer(this, toScreen, zone.portals.filter((p) => p !== paraCidade).map((p) => ({ x: p.x, y: p.y, r: p.r, axis: gateAxis(zone, p), glow: corDoPortal(ZONES[p.to]) })));
   }
 
   /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
@@ -2102,7 +2107,7 @@ class WorldScene extends Phaser.Scene {
     timed("marcas", () => this.drawMarks(time));
     this.wild?.update(this.cameras.main);
     this.gathering?.update(this.time.now, this.me());
-    timed("portais", () => this.gates?.update(time));
+    timed("portais", () => { this.gates?.update(time); this.muralha?.update(time, this.me() ?? null); });
     const frozen = time < this.hitstopUntil; // hitstop: congela a interpolação por instantes
     this.bars.clear();
 
@@ -2232,6 +2237,8 @@ class WorldScene extends Phaser.Scene {
       }
       place(`p:${id}`, p.x, p.y, p.face, p.hp, p.maxHp, { shield, dead: p.dead, ember: p.ember, reflect: !!p.reflect, stun: !!p.stunned, root: !!p.rooted, level: Number(p.level) || 1, kind: id === this.room.sessionId ? (p.pvp ? "pvp" : "me") : mateOf(p, id) ? "party" : p.pvp ? "pvp" : "ally" });
     });
+    const eu = this.me();
+    if (eu) this.wild?.cobrir(eu.x, eu.y); // relevo mais alto na frente: cobre o personagem, translúcido como as casas
     st.enemies.forEach((e: any, id: string) => {
       const key = `e:${id}`;
       if(id.startsWith("training_")) {
