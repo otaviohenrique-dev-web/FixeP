@@ -79,6 +79,10 @@ body.mob .ec-near{left:${SAFE_L};transform:none;bottom:calc(${SAFE_B} + 196px);m
   body.mob .ec-near{bottom:calc(${SAFE_B} + 112px);left:calc(max(8px,env(safe-area-inset-left)) + 44px*var(--hs));max-width:34vw}
   body.mob .hd.touch .hd-chan{bottom:calc(${SAFE_B} + 20px);left:50%}
 }
+/* celular deitado: as métricas ficam embaixo do minimapa; à direita elas cobriam o botão Cidade */
+@media (orientation:landscape) and (max-height:520px){
+  body.mob .st{top:calc(max(6px,env(safe-area-inset-top)) + 118px);right:calc(max(14px,env(safe-area-inset-right)) + 66px)}
+}
 `;
 
 /**

@@ -19,6 +19,8 @@ export interface Minimapa {
 export const NIVEIS_ZOOM = [20, 34, 52, 80] as const;
 const ZOOM_PADRAO = 1;
 const ZOOM_CHAVE = "frixep.minimapa.zoom";
+const OCULTO_CHAVE = "frixep.minimapa.oculto";
+const OLHO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>`;
 const lerZoom = () => { try { const bruto = localStorage.getItem(ZOOM_CHAVE), n = bruto === null ? NaN : Number(bruto); return Number.isInteger(n) && n >= 0 && n < NIVEIS_ZOOM.length ? n : ZOOM_PADRAO; } catch { return ZOOM_PADRAO; } };
 const gravarZoom = (n: number) => { try { localStorage.setItem(ZOOM_CHAVE, String(n)); } catch { /* sem armazenamento: vale só nesta sessão */ } };
 
@@ -215,18 +217,22 @@ const REGIOES: { nome: string; zona?: number; x: number; y: number; w: number; h
 ];
 
 const CSS = `
-.mm-i{opacity:.55}.mm{position:fixed;z-index:15;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 128px);width:156px;font-family:"Cinzel",Georgia,serif}
+.mm-i{opacity:.55}.mm{position:fixed;z-index:15;right:max(14px,env(safe-area-inset-right));top:max(calc(max(14px,env(safe-area-inset-top)) + 128px),calc(var(--st-fim,0px) + 6px));width:156px;font-family:"Cinzel",Georgia,serif}
 .mm-w{position:relative}
 .mm-c{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
 .mm-c canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%}
 .mm-c:focus-visible canvas{outline:2px solid #ffd08a}
-.mm-zb{position:absolute;left:-26px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #8a6a45;background:rgba(30,22,16,.85);color:#f1e6c4;font:700 16px/20px Georgia,serif;cursor:pointer}
-.mm-zb.mais{top:calc(50% - 27px)}.mm-zb.menos{top:calc(50% + 3px)}
+.mm-olho{position:absolute;left:-44px;top:0;width:44px;height:44px;padding:0;border:0;background:none;color:#f1e6c4;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.mm-olho svg{width:30px;height:30px;padding:4px;box-sizing:border-box;border-radius:50%;border:1px solid #8a6a45;background:rgba(30,22,16,.85)}
+.mm.oculto .mm-olho{left:auto;right:0}
+.mm.oculto :is(.mm-c,.mm-zb,.mm-i){display:none}
+.mm-zb{position:absolute;left:-34px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #8a6a45;background:rgba(30,22,16,.85);color:#f1e6c4;font:700 16px/20px Georgia,serif;cursor:pointer}
+.mm-zb.mais{top:48px}.mm-zb.menos{top:76px}
 .mm-zb:disabled{opacity:.35;cursor:default}
 .mm-i{margin-top:2px;text-align:center;font-size:11px;line-height:1.3;color:#f1e6c4;text-shadow:0 1px 2px #000,0 0 5px #000;pointer-events:none}
 .mm-g{font-weight:700;white-space:nowrap}
-@media (orientation:portrait) and (max-width:700px){.mm{width:96px;right:34px;top:calc(max(8px,env(safe-area-inset-top)) + 132px)}.mm-i{font-size:8px}}
-@media (orientation:landscape) and (max-height:520px){.mm{width:92px;right:calc(max(14px,env(safe-area-inset-right)) + 66px);top:max(6px,env(safe-area-inset-top))}.mm-i{font-size:8px;line-height:1.1;margin-top:0}}
+@media (orientation:portrait) and (max-width:700px){.mm{width:96px;right:34px;top:max(calc(max(8px,env(safe-area-inset-top)) + 132px),calc(var(--st-fim,0px) + 6px))}.mm-i{font-size:8px}}
+@media (orientation:landscape) and (max-height:520px){body.mob .mm{width:92px;right:calc(max(14px,env(safe-area-inset-right)) + 66px);top:max(6px,env(safe-area-inset-top))}body.mob .mm-i{font-size:8px;line-height:1.1;margin-top:0}}
 .mw,.mz{position:fixed;inset:0;z-index:62;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;background:rgba(6,4,10,.86);font-family:"Cinzel",Georgia,serif;color:#f1e6c4}
 .mw.open,.mz.open{display:flex}
 .mw-top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:min(1100px,100%);font-size:13px}
@@ -265,11 +271,28 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   canvas.width = canvas.height = 312;
   botao.append(canvas);
   const mais = botaoTxt("+", "mm-zb mais", "Aproximar o minimapa"), menos = botaoTxt("−", "mm-zb menos", "Afastar o minimapa");
-  env.append(botao, mais, menos);
+  const olho = botaoTxt("", "mm-olho");
+  env.append(botao, mais, menos, olho);
   const info = mk("div", "mm-i");
   const infoGrau = mk("div", "mm-g"), infoJog = mk("div");
   info.append(infoGrau, infoJog);
   raiz.append(env, info);
+  // olhinho: esconde/mostra o minimapa; o botão continua na tela e a escolha fica salva
+  const mostrarOculto = (oculto: boolean) => {
+    raiz.classList.toggle("oculto", oculto);
+    olho.innerHTML = OLHO + (oculto ? '<path d="M4 4l16 16"/></svg>' : "</svg>");
+    olho.title = oculto ? "Mostrar o minimapa" : "Esconder o minimapa";
+    olho.setAttribute("aria-label", olho.title);
+  };
+  let oculto = false;
+  try { oculto = localStorage.getItem(OCULTO_CHAVE) === "1"; } catch { /* ignore */ }
+  mostrarOculto(oculto);
+  olho.addEventListener("click", () => {
+    olho.blur();
+    oculto = !oculto;
+    try { localStorage.setItem(OCULTO_CHAVE, oculto ? "1" : "0"); } catch { /* ignore */ }
+    mostrarOculto(oculto);
+  });
 
   // ---- mapa da zona (grande)
   const zonaEl = mk("div", "mz");
