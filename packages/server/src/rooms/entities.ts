@@ -131,6 +131,7 @@ export class Enemy extends Schema {
   @type("boolean") shredded = false; // armadura quebrada: recebe mais dano (o cliente mostra um escudo rachado)
   @type("boolean") slowed = false; // lento (o cliente mostra um floco de gelo)
   @type("boolean") burning = false; // queimadura ativa (Mago): dano ao longo do tempo (o cliente mostra chamas)
+  @type("uint8") tier = 0; // sub-chefe de mundo aberto (1 a 4; 0 = inimigo comum): o cliente desenha o anel no chão
 
   // --- só no servidor ---
   burnUntil = 0; // queimadura: dano por segundo até burnUntil (renova; não acumula)

@@ -9,6 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gerar_mapa_orla import (ROCK, BURNT, STONE, VOID, OBSID, CRISTAL, ASH, ruido, var, W, H)
 
+from limpar_estruturas import limpar
+
 RAIZ = Path(__file__).resolve().parent.parent
 TMJ = RAIZ / "packages/server/data/mapas/fenda_do_eclipse.tmj"
 
@@ -132,6 +134,7 @@ AREAS = {  # ilha de cada profissão (retângulo da ilha)
 
 def main():
     chao, deco, col = gerar()
+    limpar(chao, col, var)
     antigo = json.loads(TMJ.read_text(encoding="utf8"))
     base = [o for o in antigo["layers"][3]["objects"] if o["type"] != "coleta"]
     objs = list(base); nid = max(o["id"] for o in base) + 1

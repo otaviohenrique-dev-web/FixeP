@@ -9,7 +9,7 @@ import {
   LOOT_LOCK_S, CHEST_LOCK_S, GROUND_TTL_S, PICKUP_AUTO, PICKUP_REACH, GROUND_MAX, type Rarity,
   COIN_OBOL, isCoinItem, mobIron, bossIron, zoneNpcs, NPC_REACH,
   ELIGIBLE_DMG_PCT, PLAYER_REGEN_DELAY_S, PLAYER_REGEN_PCT_S, ENEMY_REGEN, BOSS_RESET_GRACE_S, BOSS_GROUP_MIN, BOSS_COUNT_RADIUS, bossDmgMult, bossEnrageMult,
-  MOB_BASICO, bonusPorNivel, escolherGolpe, golpeAcerta, UIVO, CHEFES, type Golpe, mobsEspalhados,
+  MOB_BASICO, bonusPorNivel, tierDe, sortearLocal, sortearTier, TIER_LOCAL, TIER_SORTEIO, escolherGolpe, golpeAcerta, UIVO, CHEFES, type Golpe, mobsEspalhados,
   START_ZONE, HUB_ZONE, TRAVEL_COMBAT_LOCK_S, TRAVEL_COOLDOWN_S, ARRIVAL_SHIELD_CD_S, PORTAL_TRIGGER_RADIUS, ARRIVAL_SHIELD_S, ARRIVAL_SHIELD_WAIT_S, expandSpawns, mulGrupo, mulXp, mulTostoes, VAULT_REACH, TRADE_INVITE_S, TRADE_RANGE, MARKET_MAX_OPEN, type MarketMineEvent, type MarketDoneEvent, type NpcKind, type TradeEvent, type TradeOfferSide,
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
@@ -278,7 +278,11 @@ export class ZoneRoom extends Room<ZoneState> {
       } else if (process.env.CHEFE_PERTO_TEST === "1" && process.env.NODE_ENV !== "production") { // só nos testes: chefe com vida cheia, perto do nascimento (evita caminhar centenas de tiles)
         const [tx, ty] = tileLivrePerto(this.mapaCidade, this.zone.spawn.x - 22, this.zone.spawn.y - 12); boss.x = boss.sx = tx; boss.y = boss.sy = ty;
       }
-      this.state.enemies.set("boss", boss);
+      boss.tier = 3;
+      // sub-chefes de mundo aberto: há vagas na zona, e cada uma sorteia se tem chefe, de que tier e onde. As suítes (variáveis de teste) mantêm só o fixo.
+      const fixo = ["SEM_ESPALHADOS_TEST", "BOSS_TEST", "CHEFE_PERTO_TEST"].some((v) => process.env[v] === "1") && process.env.NODE_ENV !== "production";
+      if (fixo) this.state.enemies.set("boss", boss);
+      else for (let i = 0; i < TIER_SORTEIO.vagas; i++) this.sortearVaga(`boss${i + 1}`);
     }
 
     this.onMessage("duel_invite",(c,q)=>this.duelInvite(c,q));
@@ -3064,6 +3068,10 @@ export class ZoneRoom extends Room<ZoneState> {
     if (e.dono) { e.contrib.clear(); return; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)
     const K = enemyKind(e.kind);
     if (K.boss) this.limparChefe(eid, e);
+    if (e.tier && eid !== "boss") { // sub-chefe sorteado: o corpo some e a vaga é sorteada de novo mais tarde
+      e.respawnAt = Infinity;
+      this.pending.push({ at: this.t + 4, run: () => { this.state.enemies.delete(eid); this.agendarVaga(eid); } });
+    }
     const els = this.eligible(e);
     this.rewardKill(e, K.boss ? K.name : "", els);
     e.contrib.clear();
@@ -3103,11 +3111,12 @@ export class ZoneRoom extends Room<ZoneState> {
     const K = enemyKind(e.kind);
     const units = new Map<string, [string, Player][]>(); // grupo (ou a sessão, se solo) -> membros elegíveis
     for (const m of els) { const k = m[1].party || `solo:${m[0]}`; units.set(k, [...(units.get(k) ?? []), m]); }
-    const baseXp = enemyXp(e.level) * (K.boss?.xpMul ?? 1) * mulXp(e.kind); // balanceamento: XP do tipo x geral (1 = padrão)
+    const premio = e.tier ? tierDe(e.tier).premio : 1;
+    const baseXp = enemyXp(e.level) * (K.boss?.xpMul ?? 1) * mulXp(e.kind) * premio; // balanceamento: XP do tipo x geral (1 = padrão)
     for (const members of units.values()) {
       const n = members.length;
       const xpEach = Math.round((baseXp * partyXpMult(n)) / n);
-      const ironEach = Math.max(1, Math.round(((K.boss ? bossIron(e.level) : mobIron(e.level)) * mulTostoes(e.kind)) / n));
+      const ironEach = Math.max(1, Math.round(((K.boss ? bossIron(e.level) : mobIron(e.level)) * mulTostoes(e.kind) * premio) / n));
       for (const [pid, pl] of members) {
         const xpMine = Math.round(xpEach * (1 + pl.gear.af.xpPct / 100)); // Sabedoria (afixo)
         const ironMine = Math.max(1, Math.round(ironEach * (1 + pl.gear.af.goldPct / 100))); // Mão Gananciosa (afixo)
@@ -3137,7 +3146,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.broadcast(Evt.Notice, { text: `${name} foi derrotado!` });
     let best: Rarity = "common";
     for (const [pid, pl] of els) {
-      const drops = rollChestLoot(this.zone, Math.random, pl.cls as CharClass);
+      const drops = rollChestLoot(this.zone, Math.random, pl.cls as CharClass, e.tier || 3);
       for (const d of drops) if (ITEMS[d.id] && rarityIndex(ITEMS[d.id].rarity) > rarityIndex(best)) best = ITEMS[d.id].rarity;
       this.spawnGround(drops, e.x, e.y, pid, this.lockSeconds(CHEST_LOCK_S), false);
     }
@@ -3237,6 +3246,37 @@ export class ZoneRoom extends Room<ZoneState> {
     return process.env.NODE_ENV !== "production" && Number.isFinite(o) && o > 0 ? o : K.leash;
   }
 
+  private agendarVaga(id: string) {
+    const espera = (this.zone.boss?.respawnS ?? 300) * (0.5 + Math.random());
+    this.pending.push({ at: this.t + espera, run: () => this.sortearVaga(id) });
+  }
+
+  /** Uma vaga de sub-chefe: pode ficar vazia (e tentar de novo depois) ou ganhar um chefe de tier sorteado, num canto sorteado. */
+  private sortearVaga(id: string) {
+    const b = this.zone.boss;
+    if (!b) return;
+    const tier = sortearTier();
+    if (!tier) return this.agendarVaga(id);
+    const e = new Enemy();
+    const [x, y] = tileLivrePerto(this.mapaCidade, b.x, b.y); // reserva, caso o mapa não tenha outro lugar
+    e.kind = b.kind; e.level = b.level; e.tier = tier; e.nextSlam = this.t + 6;
+    e.x = e.sx = x; e.y = e.sy = y;
+    e.maxHp = e.hp = Math.round(enemyHp(b.level, b.kind) * tierDe(tier).vida);
+    this.mudarDeLugar(e);
+    this.state.enemies.set(id, e);
+    if (tier >= 3 && this.t > 0) this.broadcast(Evt.Notice, { text: `${enemyKind(b.kind).name} despertou!` });
+  }
+
+  /** Sorteia um novo canto do mapa para o sub-chefe (longe da chegada, dos portais e dos outros sub-chefes). */
+  private mudarDeLugar(e: Enemy) {
+    const mapa = this.mapaCidade;
+    if (!mapa) return;
+    const evitar = [{ ...this.zone.spawn, r: TIER_LOCAL.daChegada }, ...this.zone.portals.map((p) => ({ x: p.x, y: p.y, r: TIER_LOCAL.dePortal }))];
+    this.state.enemies.forEach((o: Enemy) => { if (o.tier && o !== e) evitar.push({ x: o.sx, y: o.sy, r: TIER_LOCAL.entreChefes }); });
+    const local = sortearLocal(mapa.largura, mapa.altura, (x, y) => isTileBloqueado(mapa, x, y), this.zone.spawn, evitar);
+    if (local) { [e.x, e.y] = local; [e.sx, e.sy] = local; }
+  }
+
   /** Regeneração do inimigo: só sem apanhar há ENEMY_REGEN.delayS (o chefe é mais lento). Ao encher, esquece quem lutou. */
   private regenEnemy(e: Enemy, boss: boolean, dt: number) {
     if (e.hp >= e.maxHp) return;
@@ -3271,7 +3311,8 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** multiplicador total do dano do chefe agora: tamanho do grupo x fúria por tempo de luta */
   private bossMult(e: Enemy): number {
-    return bossDmgMult(this.bossGroupSize(e)) * bossEnrageMult(e.fightStart ? this.t - e.fightStart : 0);
+    const T = tierDe(e.tier);
+    return T.dano * bossDmgMult(this.bossGroupSize(e), T.grupo) * bossEnrageMult(e.fightStart ? this.t - e.fightStart : 0);
   }
 
   /** Pulso Sombrio do chefe: telégrafo de 1,5 s e depois dano a todos no raio (ignora esquiva): sem curandeiro e tanque não se sobrevive. */
@@ -3460,8 +3501,8 @@ export class ZoneRoom extends Room<ZoneState> {
     // histerese: passou da coleira OU perdeu o alvo no meio da luta -> evade (volta inteiro para casa antes de agir de novo)
     if ((away || (!target && (e.st === "chase" || e.st === "recover"))) && e.st !== "windup") return this.startEvade(e);
 
-    if (K.boss && e.fightStart && this.t >= e.nextPulse && e.st !== "idle") this.bossPulse(_id, e, K.boss);
-    if (K.boss && e.fightStart && e.st !== "idle" && !(process.env.COMBATE_CLASSICO_TEST === "1" && process.env.NODE_ENV !== "production")) this.mecanicaDoChefe(_id, e);
+    if (K.boss && tierDe(e.tier).mecanicas && e.fightStart && this.t >= e.nextPulse && e.st !== "idle") this.bossPulse(_id, e, K.boss);
+    if (K.boss && tierDe(e.tier).mecanicas && e.fightStart && e.st !== "idle" && !(process.env.COMBATE_CLASSICO_TEST === "1" && process.env.NODE_ENV !== "production")) this.mecanicaDoChefe(_id, e);
 
     switch (e.st) {
       case "idle":

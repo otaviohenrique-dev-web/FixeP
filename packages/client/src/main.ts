@@ -10,6 +10,7 @@ import { isTypingTarget } from "./keys";
 import { atalhoAndar, atalhoRetorno, bate } from "./preferencias";
 import { mountRetornoHud, type RetornoUi } from "./retornoHud";
 import Phaser from "phaser";
+import { AneisDeTier } from "./tier-fx";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
   RISCOS, type RiscoEvent,
@@ -73,16 +74,10 @@ import { checkGpu } from "./gpucheck";
 import { mountDurabilidadeHud } from "./durabilidadeHud";
 
 import { loadAtlases, ActorView, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
-import { TILE_W, TILE_H, chaoH } from "./iso";
+import { TILE_W, TILE_H, chaoH, toScreen, toGrid, altura, setAlturas } from "./iso";
 
 const AIM_DEAD_PX = 24; // arrasto menor que isso mantém a mira automática no alvo travado
 const AIM_FULL_PX = 110; // arrasto que chega ao alcance máximo
-// projeção iso: grade (x,y) -> tela, e inversa
-const toScreen = (x: number, y: number) => ({ sx: (x - y) * (TILE_W / 2), sy: (x + y) * (TILE_H / 2) });
-const toGrid = (sx: number, sy: number) => ({
-  x: (sx / (TILE_W / 2) + sy / (TILE_H / 2)) / 2,
-  y: (sy / (TILE_H / 2) - sx / (TILE_W / 2)) / 2,
-});
 /** alcance máximo (tiles) para manter o foco e a seleção: mais longe que isso, o alvo se solta */
 const TARGET_RANGE = 14;
 /** prioridade do alvo sem foco: "low" = menos vida em % (padrão); "near" = mais próximo. Fica salva neste navegador */
@@ -183,6 +178,7 @@ class WorldScene extends Phaser.Scene {
   private lowHp!: LowHp; // moldura vermelha de vida baixa
   private shieldEnd = 0; // fim da bolha de chegada (relógio do navegador); 0 = sem contagem (carregando ou sem bolha)
   private ground!: GroundLayer;
+  private aneis!: AneisDeTier; // anel no chão dos sub-chefes
   private npcs!: NpcLayer;
   private town: TownLayer | null = null;
   private tmjFloorReady: Promise<boolean> | null = null;
@@ -328,6 +324,7 @@ class WorldScene extends Phaser.Scene {
     this.loader.progress(0.8);
     this.makeEffects();
     this.ground = new GroundLayer(this, toScreen);
+    this.aneis = new AneisDeTier(this);
     this.npcs = new NpcLayer(this, toScreen, zoneNpcs(this.zoneId), this.atlases);
     this.marcarEntregas(); // a camada de NPCs é refeita a cada zona: reaplica as marcas
     this.tutorial = mountTutorial({ scene: this, toScreen, getZone: () => this.zoneId }); // bandeiras do tutorial e pontos de missão (C1.4)
@@ -372,10 +369,12 @@ class WorldScene extends Phaser.Scene {
     this.tweens.killAll();
     this.time.removeAllEvents();
     for (const o of [...this.children.list]) o.destroy(); // destroy() de cada um (removeAll(true) deixa as texturas dos textos no cache)
+    this.aneis?.limpar();
     this.sprites.clear(); this.labels.clear(); this.levelTags.clear(); this.bubbles.clear(); this.prevSt.clear(); this.pvpTag.clear();
     this.projs.clear(); this.traps.clear(); this.floatFree.clear(); this.floatUsed = 0;
     this.town = null;
     this.wild = null;
+    setAlturas(undefined);
     this.avisoRisco?.close();
     this.gathering = null;
     this.gates = null;
@@ -975,7 +974,6 @@ class WorldScene extends Phaser.Scene {
       const grupo = !!me.party && p.party === me.party;
       pontos.push({ x: p.x, y: p.y, tipo: grupo ? "grupo" : p.pvp ? "hostil" : "outro" });
     });
-    this.state.enemies.forEach((e: any) => { if (e.st !== "dead" && enemyKind(String(e.kind)).boss) pontos.push({ x: e.x, y: e.y, tipo: "chefe" }); });
     for (const d of this.tutorial.destinos()) pontos.push({ x: d.x, y: d.y, tipo: "missao" });
     this.minimapa.atualizar(this.zoneId, { x: me.x, y: me.y, face: Number(me.face) || 0 }, pontos, this.state.players.size);
   }
@@ -1147,6 +1145,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   private dropSprite(key: string) {
+    this.aneis?.remover(key);
     this.sprites.get(key)?.destroy();
     this.sprites.delete(key);
     this.labels.get(key)?.destroy();
@@ -2127,7 +2126,7 @@ class WorldScene extends Phaser.Scene {
         s.y += (sy - s.y) * 0.35;
       }
       if (s.x < wv.x - 140 || s.x > wv.right + 140 || s.y < wv.y - 160 || s.y > wv.bottom + 160) { this.labels.get(key)?.setVisible(false); this.levelTags.get(key)?.setVisible(false); return; }
-      s.setDepth(s.y).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : 1);
+      s.setDepth(s.y + altura(x, y)).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : 1);
       if (v.isSprite && !SEM_DESENHOS) timed("sombras", () => this.shadows.fillStyle(0x000000, 0.32).fillEllipse(s.x, s.y, 28 * v.escalaMundo, chaoH(24) * v.escalaMundo));
       // placa: nome, barra de vida e selo de nível (as bordas do selo mudam a cada 10 níveis)
       count("placas");
@@ -2220,6 +2219,8 @@ class WorldScene extends Phaser.Scene {
       // o golpe cai quando o aviso (windup) termina: dispara a animação de ataque nessa virada
       if (this.prevSt.get(key) === "windup" && e.st === "recover") this.sprites.get(key)?.trigger("attack", time);
       this.prevSt.set(key, e.st);
+      const corpo = this.sprites.get(key)?.obj;
+      if (corpo) this.aneis.atualizar(key, Number(e.tier) || 0, e.st !== "dead", corpo, time);
       place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: id.startsWith("training_")&&Number(id.slice(9))>=3?"ally":"enemy" });
     });
 

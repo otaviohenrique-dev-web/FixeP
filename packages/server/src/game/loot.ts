@@ -1,4 +1,4 @@
-import { ITEMS, RARITIES, GEAR_CLASSES, COIN_IRON, COIN_OBOL, coinZone, mobIron, bossIron, sortearAfixos, rarityLiberada, mulDrop, mulTostoes, tabelaDrops, type CharClass, type Rarity, type ZoneDef, type ItemKind, type MaterialId } from "@frixep/shared";
+import { ITEMS, RARITIES, GEAR_CLASSES, COIN_IRON, COIN_OBOL, coinZone, mobIron, bossIron, sortearAfixos, rarityLiberada, mulDrop, mulTostoes, tabelaDrops, tierDe, type CharClass, type Rarity, type ZoneDef, type ItemKind, type MaterialId } from "@frixep/shared";
 
 export interface Drop { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; du?: number } // af: afixos; rf e gm: refino e gemas de item que já existia (solto ou caído da mochila)
 export type Rng = () => number;
@@ -79,12 +79,13 @@ export function rollMobLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClas
 }
 
 /** Baú do chefe: `count` equipamentos; o primeiro é no mínimo da raridade `min`. Só aqui saem as raridades mais altas da zona. */
-export function rollChestLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClass = "warrior"): Drop[] {
+export function rollChestLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClass = "warrior", tier = 3): Drop[] {
   if (!zone.boss) return []; // a cidade segura não tem chefe
-  const c = zone.boss.chest;
+  const T = tierDe(tier), base = zone.boss.chest;
+  const c = { weights: base.weights, count: Math.max(1, base.count + T.itens), min: T.minimoIncomum ? "uncommon" as Rarity : base.min };
   if (testMode()) return [{ id: `${cls}_helmet_${c.min}`, qty: 1 }, { id: "pocao_de_vida", qty: 2 }, ...(econTest() ? [{ id: COIN_OBOL.id, qty: 1 }] : [])];
-  const out: Drop[] = [{ id: COIN_IRON.id, qty: Math.round(bossIron(zone.boss.level, rng) * (1.5 + rng()) * mulTostoes(zone.boss.kind)) }]; // sacola grande do chefe
-  if (rng() < coinZone(zone.id).bossObol) out.push({ id: COIN_OBOL.id, qty: 1 });
+  const out: Drop[] = [{ id: COIN_IRON.id, qty: Math.round(bossIron(zone.boss.level, rng) * (1.5 + rng()) * mulTostoes(zone.boss.kind) * T.premio) }]; // sacola grande do chefe
+  if (rng() < coinZone(zone.id).bossObol * T.premio) out.push({ id: COIN_OBOL.id, qty: 1 });
   for (let i = 0; i < c.count; i++) {
     let rar = pickRarity(c.weights, rng, { chefe: zone.boss.level });
     if (i === 0 && RARITIES.indexOf(rar) < RARITIES.indexOf(c.min)) rar = c.min;
