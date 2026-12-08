@@ -570,6 +570,8 @@ export class ZoneRoom extends Room<ZoneState> {
         const pl = this.state.players.get(client.sessionId);
         if (pl && typeof p?.kind === "string" && typeof p?.zona === "number") this.questAbate(client.sessionId, pl, p.kind, p.zona);
       });
+      // entrega sem conferir a distância: quem recebe pode estar escondido em outra zona (a travessia a pé é longa demais para o CI)
+      this.onMessage("quest_teste_entregar", (client, p: { id?: unknown }) => this.questEntregar(client.sessionId, p?.id, true));
     }
     this.onMessage(Msg.InvSync, (client) => {
       if (!this.allow(client)) return;
@@ -2115,7 +2117,7 @@ export class ZoneRoom extends Room<ZoneState> {
    * Enquanto isso o jogador fica travado (marketBusy), então nada mexe na mochila por outro caminho.
    * Mochila cheia = recusa antes de gravar: nada se perde.
    */
-  private questEntregar(sid: string, id: unknown) {
+  private questEntregar(sid: string, id: unknown, semDistancia = false) {
     const p = this.state.players.get(sid);
     if (!p || p.dead) return;
     if (typeof id !== "string") return this.notify(sid, "Missão inválida.");
@@ -2125,7 +2127,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (rt.estado === "entregue") return this.notify(sid, "Você já entregou essa missão.");
     if (p.trading || p.marketBusy) return this.notify(sid, "Espere a operação em andamento terminar.");
     const quem = def.npcEntrega ?? def.npc;
-    if (quem && !this.npcPerto(p, quem)) return this.notify(sid, "Chegue mais perto de quem recebe essa missão.");
+    if (quem && !semDistancia && !this.npcPerto(p, quem)) return this.notify(sid, "Chegue mais perto de quem recebe essa missão.");
     this.questsDaMochila(sid, p); // confere o estado com a mochila de agora
     if (rt.estado !== "pronta") return this.notify(sid, "Essa missão ainda não está pronta.");
     p.marketBusy = true;
