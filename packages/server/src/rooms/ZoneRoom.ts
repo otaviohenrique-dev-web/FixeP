@@ -9,7 +9,7 @@ import {
   LOOT_LOCK_S, CHEST_LOCK_S, GROUND_TTL_S, PICKUP_AUTO, PICKUP_REACH, GROUND_MAX, type Rarity,
   COIN_OBOL, isCoinItem, mobIron, bossIron, zoneNpcs, NPC_REACH,
   ELIGIBLE_DMG_PCT, PLAYER_REGEN_DELAY_S, PLAYER_REGEN_PCT_S, ENEMY_REGEN, BOSS_RESET_GRACE_S, BOSS_GROUP_MIN, BOSS_COUNT_RADIUS, bossDmgMult, bossEnrageMult,
-  MOB_BASICO, bonusPorNivel, tierDe, sortearLocal, TIER_LOCAL, type TierChefe, escolherGolpe, golpeAcerta, UIVO, CHEFES, type Golpe, mobsEspalhados,
+  MOB_BASICO, bonusPorNivel, tierDe, sortearLocal, sortearTier, TIER_LOCAL, TIER_SORTEIO, escolherGolpe, golpeAcerta, UIVO, CHEFES, type Golpe, mobsEspalhados,
   START_ZONE, HUB_ZONE, TRAVEL_COMBAT_LOCK_S, TRAVEL_COOLDOWN_S, ARRIVAL_SHIELD_CD_S, PORTAL_TRIGGER_RADIUS, ARRIVAL_SHIELD_S, ARRIVAL_SHIELD_WAIT_S, expandSpawns, mulGrupo, mulXp, mulTostoes, VAULT_REACH, TRADE_INVITE_S, TRADE_RANGE, MARKET_MAX_OPEN, type MarketMineEvent, type MarketDoneEvent, type NpcKind, type TradeEvent, type TradeOfferSide,
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
@@ -279,19 +279,10 @@ export class ZoneRoom extends Room<ZoneState> {
         const [tx, ty] = tileLivrePerto(this.mapaCidade, this.zone.spawn.x - 22, this.zone.spawn.y - 12); boss.x = boss.sx = tx; boss.y = boss.sy = ty;
       }
       boss.tier = 3;
-      this.state.enemies.set("boss", boss);
-      // sub-chefes de mundo aberto: o mesmo chefe nos outros tiers, e todos em lugares sorteados. As suítes (variáveis de teste) mantêm só o fixo.
+      // sub-chefes de mundo aberto: há vagas na zona, e cada uma sorteia se tem chefe, de que tier e onde. As suítes (variáveis de teste) mantêm só o fixo.
       const fixo = ["SEM_ESPALHADOS_TEST", "BOSS_TEST", "CHEFE_PERTO_TEST"].some((v) => process.env[v] === "1") && process.env.NODE_ENV !== "production";
-      if (!fixo) {
-        for (const tier of [1, 2, 4] as TierChefe[]) {
-          const e = new Enemy();
-          e.kind = b.kind; e.level = b.level; e.tier = tier; e.nextSlam = 6;
-          e.x = e.sx = boss.x; e.y = e.sy = boss.y;
-          e.maxHp = e.hp = Math.round(enemyHp(b.level, b.kind) * tierDe(tier).vida);
-          this.state.enemies.set(`boss${tier}`, e);
-        }
-        this.state.enemies.forEach((e: Enemy) => { if (e.tier) this.mudarDeLugar(e); });
-      }
+      if (fixo) this.state.enemies.set("boss", boss);
+      else for (let i = 0; i < TIER_SORTEIO.vagas; i++) this.sortearVaga(`boss${i + 1}`);
     }
 
     this.onMessage("duel_invite",(c,q)=>this.duelInvite(c,q));
@@ -3069,6 +3060,10 @@ export class ZoneRoom extends Room<ZoneState> {
     if (e.dono) { e.contrib.clear(); return; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)
     const K = enemyKind(e.kind);
     if (K.boss) this.limparChefe(eid, e);
+    if (e.tier && eid !== "boss") { // sub-chefe sorteado: o corpo some e a vaga é sorteada de novo mais tarde
+      e.respawnAt = Infinity;
+      this.pending.push({ at: this.t + 4, run: () => { this.state.enemies.delete(eid); this.agendarVaga(eid); } });
+    }
     const els = this.eligible(e);
     this.rewardKill(e, K.boss ? K.name : "", els);
     e.contrib.clear();
@@ -3241,6 +3236,27 @@ export class ZoneRoom extends Room<ZoneState> {
   private leashOf(K: ReturnType<typeof enemyKind>): number {
     const o = Number(process.env.ENEMY_LEASH_TEST);
     return process.env.NODE_ENV !== "production" && Number.isFinite(o) && o > 0 ? o : K.leash;
+  }
+
+  private agendarVaga(id: string) {
+    const espera = (this.zone.boss?.respawnS ?? 300) * (0.5 + Math.random());
+    this.pending.push({ at: this.t + espera, run: () => this.sortearVaga(id) });
+  }
+
+  /** Uma vaga de sub-chefe: pode ficar vazia (e tentar de novo depois) ou ganhar um chefe de tier sorteado, num canto sorteado. */
+  private sortearVaga(id: string) {
+    const b = this.zone.boss;
+    if (!b) return;
+    const tier = sortearTier();
+    if (!tier) return this.agendarVaga(id);
+    const e = new Enemy();
+    const [x, y] = tileLivrePerto(this.mapaCidade, b.x, b.y); // reserva, caso o mapa não tenha outro lugar
+    e.kind = b.kind; e.level = b.level; e.tier = tier; e.nextSlam = this.t + 6;
+    e.x = e.sx = x; e.y = e.sy = y;
+    e.maxHp = e.hp = Math.round(enemyHp(b.level, b.kind) * tierDe(tier).vida);
+    this.mudarDeLugar(e);
+    this.state.enemies.set(id, e);
+    if (tier >= 3 && this.t > 0) this.broadcast(Evt.Notice, { text: `${enemyKind(b.kind).name} despertou!` });
   }
 
   /** Sorteia um novo canto do mapa para o sub-chefe (longe da chegada, dos portais e dos outros sub-chefes). */
@@ -3423,7 +3439,6 @@ export class ZoneRoom extends Room<ZoneState> {
       e.burning = false; // morto: a queimadura apaga (ela não renova depois da morte)
       e.burnUntil = 0;
       if (this.t >= e.respawnAt) {
-        if (e.tier && this.state.enemies.has("boss1")) this.mudarDeLugar(e); // volta em outro canto
         e.hp = e.maxHp;
         e.x = e.sx;
         e.y = e.sy;

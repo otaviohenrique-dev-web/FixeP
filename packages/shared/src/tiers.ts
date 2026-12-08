@@ -24,6 +24,18 @@ export const TIERS: Record<TierChefe, TierDef> = {
 
 export const tierDe = (t: number): TierDef => TIERS[t as TierChefe] ?? TIERS[3];
 
+/**
+ * Frequência: cada zona tem `vagas` de sub-chefe, e cada vaga sorteia o que aparece (peso; 0 = ninguém).
+ * Azul e verde são comuns, amarelo é raro e vermelho muito raro. Depois de morto (ou vazia), a vaga espera de 0,5 a 1,5 x o tempo do chefe da zona.
+ */
+export const TIER_SORTEIO = { vagas: 4, pesos: [35, 30, 22, 9, 4] };
+
+export function sortearTier(rng: () => number = Math.random): TierChefe | 0 {
+  let r = rng() * TIER_SORTEIO.pesos.reduce((a, b) => a + b, 0);
+  const i = TIER_SORTEIO.pesos.findIndex((p) => (r -= p) < 0);
+  return (i < 0 ? 0 : i) as TierChefe | 0;
+}
+
 /** Distâncias mínimas (em tiles) para um sub-chefe nascer. */
 export const TIER_LOCAL = { daChegada: 45, dePortal: 30, entreChefes: 35, folga: 3 };
 
