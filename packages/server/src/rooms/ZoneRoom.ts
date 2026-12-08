@@ -3062,7 +3062,9 @@ export class ZoneRoom extends Room<ZoneState> {
     this.broadcast(Evt.Hit, { k: "e", id: eid, dmg, crit, x: e.x, y: e.y, by, refl: refl || undefined });
     if (e.hp > 0) return;
     e.st = "dead";
-    e.respawnAt = this.t + enemyKind(e.kind).respawnS;
+    // RESPAWN_TEST_S (só testes): suíte de combate mata vários esqueletos seguidos e não pode esperar o tempo do jogo
+    const respawnTeste = process.env.NODE_ENV !== "production" ? Number(process.env.RESPAWN_TEST_S) || 0 : 0;
+    e.respawnAt = this.t + (respawnTeste && !enemyKind(e.kind).boss ? respawnTeste : enemyKind(e.kind).respawnS);
     e.targetId = "";
     this.broadcast(Evt.Died, { k: "e", id: eid });
     if (e.dono) { e.contrib.clear(); return; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)

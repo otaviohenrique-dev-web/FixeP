@@ -93,7 +93,7 @@ config_suite() {
       echo "ADMIN_TEST_FIRST_GUEST=1 API_RATE_MULT=100 TEST_START_ZONE=6 PAINEL_CODIGO_ARQUIVO=$PAINEL_ARQ|PAINEL_CODIGO_FILE=$PAINEL_ARQ MODO_FASE=2" ;;
     # Quests (C1.1) e quest de abate REAL (PD-07).
     test/quests.mjs) echo "QUEST_TEST=1 QUEST_FIXTURE=1 API_RATE_MULT=100|" ;;
-    test/quests_combate.mjs) echo "QUEST_TEST=1 QUEST_FIXTURE=1 LOOT_TEST=1 API_RATE_MULT=100|" ;;
+    test/quests_combate.mjs) echo "QUEST_TEST=1 QUEST_FIXTURE=1 LOOT_TEST=1 RESPAWN_TEST_S=8 API_RATE_MULT=100|" ;;
     # Tutorial (C1.4) e dicas (C1.6).
     test/tutorial.mjs) echo "QUEST_TEST=1 API_RATE_MULT=100|" ;;
     test/dicas.mjs|test/pvp.mjs) echo "API_RATE_MULT=100|" ;;
