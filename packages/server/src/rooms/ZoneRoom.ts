@@ -2124,7 +2124,8 @@ export class ZoneRoom extends Room<ZoneState> {
     if (!def || !rt) return this.notify(sid, "Você não aceitou essa missão.");
     if (rt.estado === "entregue") return this.notify(sid, "Você já entregou essa missão.");
     if (p.trading || p.marketBusy) return this.notify(sid, "Espere a operação em andamento terminar.");
-    if (def.npc && !this.npcPerto(p, def.npc)) return this.notify(sid, "Chegue mais perto de quem dá essa missão.");
+    const quem = def.npcEntrega ?? def.npc;
+    if (quem && !this.npcPerto(p, quem)) return this.notify(sid, "Chegue mais perto de quem recebe essa missão.");
     this.questsDaMochila(sid, p); // confere o estado com a mochila de agora
     if (rt.estado !== "pronta") return this.notify(sid, "Essa missão ainda não está pronta.");
     p.marketBusy = true;

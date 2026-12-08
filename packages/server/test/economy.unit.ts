@@ -216,7 +216,7 @@ console.log("\n== NPCs ==");
   const hub = ZONES[HUB_ZONE];
   const inHub = zoneNpcs(HUB_ZONE);
   check("a cidade tem comerciante e ferreira, dentro do mapa", inHub.some((x) => x.kind === "merchant") && inHub.some((x) => x.kind === "smith") && inHub.every((x) => x.x >= 0 && x.y >= 0 && x.x < hub.w && x.y < hub.h));
-  check("NENHUMA outra zona tem NPC de ofício (só a cidade)", Object.values(ZONES).filter((z) => z.id !== HUB_ZONE).every((z) => zoneNpcs(z.id).length === 0));
+  check("NENHUMA outra zona tem NPC de ofício (só a cidade)", Object.values(ZONES).filter((z) => z.id !== HUB_ZONE).every((z) => zoneNpcs(z.id).every((n) => n.kind === "ferido")));
   check("a ferreira da cidade funde até o teto do mundo (a cidade não tem drops próprios)", zoneRarityCap(HUB_ZONE) === zoneRarityCap(8));
   check("o alcance de conversa é de alguns tiles", NPC_REACH >= 2 && NPC_REACH <= 6);
 }

@@ -55,7 +55,7 @@ export const ZONE_COINS: Record<number, { bag: number; obol: number; bossObol: n
 export const coinZone = (zoneId: number) => ZONE_COINS[zoneId] ?? ZONE_COINS[6];
 
 // ------------------------------------------------------------ NPCs
-export type NpcKind = "merchant" | "smith" | "auctioneer";
+export type NpcKind = "merchant" | "smith" | "auctioneer" | "ferido";
 export interface NpcDef { id: string; kind: NpcKind; name: string; title: string; x: number; y: number }
 /** Distância (tiles) até o NPC para conversar, comprar, vender e fundir. O servidor valida a cada pedido. */
 export const NPC_REACH = 3.5;
@@ -67,6 +67,8 @@ const npcPair = (mx: number, my: number, sx: number, sy: number, ax: number, ay:
 /** Os NPCs de ofício ficam só na cidade segura (zona 4), na praça: comerciante à esquerda da fonte, ferreira à direita. */
 export const ZONE_NPCS: Record<number, NpcDef[]> = {
   4: npcPair(18, 18, 34, 20, 18, 13),
+  // Orla de Cinzas: batedor ferido, escondido entre as árvores a leste da entrada (missão "Socorro nas Cinzas")
+  6: [{ id: "ferido", kind: "ferido", name: "Aldric", title: "Batedor ferido", x: 191, y: 227 }],
 };
 export const zoneNpcs = (zoneId: number): NpcDef[] => ZONE_NPCS[zoneId] ?? [];
 

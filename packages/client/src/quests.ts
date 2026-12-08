@@ -1,5 +1,5 @@
 import {
-  ITEMS, ENEMY_KINDS, COIN_IRON, ZONE_NPCS, nomeNpcPorId, type NpcDef, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent, type Objetivo,
+  ITEMS, nomeRecompensaDeClasse, ENEMY_KINDS, COIN_IRON, ZONE_NPCS, nomeNpcPorId, type NpcDef, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent, type Objetivo,
 } from "@frixep/shared";
 
 /**
@@ -116,7 +116,7 @@ export function mountQuests(opts: {
   const entregue = (qid: string) => estados.get(qid)?.estado === "entregue";
   const liberada = (d: QuestDef) => d.preRequisitos.every(entregue);
   const todasDoNpc = (id: string) => {
-    const todas = [...defs.values()].filter((d) => d.npc === id);
+    const todas = [...defs.values()].filter((d) => d.npc === id || (d.npcEntrega === id && ["ativa", "pronta"].includes(estados.get(d.id)?.estado ?? "")));
     return [...todas.filter((d) => d.id.startsWith("tutorial_")), ...todas.filter((d) => !d.id.startsWith("tutorial_"))];
   };
   const nomeQuest = (qid: string) => defs.get(qid)?.nome ?? qid;
@@ -159,7 +159,7 @@ export function mountQuests(opts: {
     const shop = el("button", "qst-btn", npc.kind === "smith" ? "Ferraria" : npc.kind === "auctioneer" ? "Leilão" : "Comércio");
     shop.type = "button";
     shop.onclick = () => { const n = npc!; close(); opts.onTrade(n); };
-    foot.append(shop);
+    if (npc.kind !== "ferido") foot.append(shop);
     const fechar = el("button", "qst-btn", "Fechar");
     fechar.type = "button";
     fechar.onclick = close;
@@ -185,7 +185,7 @@ export function mountQuests(opts: {
     blk.append(ul);
     if (!estado && opts.getLevel() < d.nivelMin) blk.append(el("p", "qst-rew", `Requer nível ${d.nivelMin} (você é nível ${opts.getLevel()}).`));
     const r = d.recompensa;
-    const itens = r.itens.map((it) => `${ITEMS[it.id]?.name ?? it.id} ×${it.qtd}`);
+    const itens = r.itens.map((it) => `${nomeRecompensaDeClasse(it.id) ?? ITEMS[it.id]?.name ?? it.id} ×${it.qtd}`);
     const partes = [`${r.xp} XP`, `${r.ferro} ${COIN_IRON.name.toLowerCase()}`, ...itens];
     blk.append(el("p", "qst-rew", `Recompensa: ${partes.join(" · ")}`));
 
@@ -211,7 +211,7 @@ export function mountQuests(opts: {
       b.disabled = opts.getLevel() < d.nivelMin;
       b.onclick = () => { msg = { text: "", ok: true }; opts.send("quest_aceitar", { id: d.id }); };
       act.append(b);
-    } else if (estado === "pronta") {
+    } else if (estado === "pronta" && (d.npcEntrega ?? d.npc) === npc?.id) {
       const b = el("button", "qst-btn primary", "Entregar");
       b.type = "button";
       b.onclick = () => { msg = { text: "", ok: true }; opts.send("quest_entregar", { id: d.id }); };

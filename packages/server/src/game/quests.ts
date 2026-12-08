@@ -55,6 +55,7 @@ export function carregarQuests(dir: string = QUESTS_DIR): Map<string, QuestDef> 
 function conferirContraJogo(def: QuestDef, arq: string): void {
   const npcs = new Set(Object.keys(ZONES).flatMap((z) => zoneNpcs(Number(z))).map((n) => n.id));
   if (def.npc !== null && !npcs.has(def.npc)) throw new Error(`quest "${arq}": npc "${def.npc}" não existe no jogo`);
+  if (def.npcEntrega !== undefined && !npcs.has(def.npcEntrega)) throw new Error(`quest "${arq}": npcEntrega "${def.npcEntrega}" não existe no jogo`);
   def.objetivos.forEach((o: Objetivo, i) => {
     const onde = `objetivos[${i}]`;
     if (o.tipo === "abater") {

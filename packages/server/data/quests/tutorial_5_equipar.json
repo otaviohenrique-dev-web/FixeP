@@ -1,7 +1,7 @@
 {
   "id": "tutorial_5_equipar",
   "nome": "Vestindo-se",
-  "texto": "Equipe a armadura que Garrick lhe deu. Armadura equipada protege no combate.",
+  "texto": "Equipe a armadura que o Aldric lhe deu. Armadura equipada protege no combate.",
   "nivelMin": 1,
   "npc": "merchant",
   "preRequisitos": ["tutorial_4_pocao"],
