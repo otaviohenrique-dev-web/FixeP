@@ -54,7 +54,6 @@ async function entrar(acc) {
 // o Garrick da cidade (ver packages/shared/src/economy.ts): perto dele aceita e entrega
 const GARRICK = { x: 19, y: 21 };
 const BANDEIRAS = [[24, 48], [60, 90], [60, 33], [74, 47]];
-const VOLTA = [[40, 60], [24, 48]]; // o jogo não busca caminho: contorna as casas na volta
 
 async function rodar(cls) {
   console.log(`\n== Tutorial: ${cls} ==`);
@@ -75,10 +74,11 @@ async function rodar(cls) {
   check(`${pre} a quest 2 não abre antes da 1 entregue`, P.estado(T[1]) === "nenhuma" && P.said("Antes, conclua"));
   P.r.send("quest_aceitar", { id: T[0] });
   check(`${pre} perto do Garrick, a quest 1 é aceita`, await until(() => P.estado(T[0]) === "ativa"), JSON.stringify(P.q(T[0])));
-  for (const [x, y] of BANDEIRAS) await P.walk(x, y);
+  // vai a cada bandeira pelo teleporte de teste (a chegada é conferida pelo servidor a cada 0,5 s)
+  for (const [i, [x, y]] of BANDEIRAS.entries()) { P.r.send("quest_teste_ir", { x, y }); await until(() => P.q(T[0])?.progresso[i] >= 1); }
   check(`${pre} chegar à bandeira completa o objetivo (pronta)`, await until(() => P.estado(T[0]) === "pronta"), JSON.stringify(P.q(T[0])));
-  for (const [x, y] of VOLTA) await P.walk(x, y);
-  await P.walk(GARRICK.x, GARRICK.y);
+  P.r.send("quest_teste_ir", GARRICK);
+  await until(() => Math.hypot(P.me().x - GARRICK.x, P.me().y - GARRICK.y) < 0.2);
   const xp0 = P.me().xp ?? 0, lv0 = P.me().level ?? 1;
   P.r.send("quest_entregar", { id: T[0] });
   check(`${pre} entregar a 1 (no Garrick) a marca como entregue`, await until(() => P.estado(T[0]) === "entregue"), JSON.stringify(P.q(T[0])));

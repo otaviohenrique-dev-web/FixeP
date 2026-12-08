@@ -570,6 +570,11 @@ export class ZoneRoom extends Room<ZoneState> {
         const pl = this.state.players.get(client.sessionId);
         if (pl && typeof p?.kind === "string" && typeof p?.zona === "number") this.questAbate(client.sessionId, pl, p.kind, p.zona);
       });
+      // teleporte: as bandeiras do tutorial ficam longe e o CI corta cada suíte em 5 minutos
+      this.onMessage("quest_teste_ir", (client, p: { x?: unknown; y?: unknown }) => {
+        const pl = this.state.players.get(client.sessionId);
+        if (pl && typeof p?.x === "number" && typeof p?.y === "number") { pl.x = pl.tx = p.x; pl.y = pl.ty = p.y; }
+      });
       // entrega sem conferir a distância: quem recebe pode estar escondido em outra zona (a travessia a pé é longa demais para o CI)
       this.onMessage("quest_teste_entregar", (client, p: { id?: unknown }) => this.questEntregar(client.sessionId, p?.id, true));
     }
