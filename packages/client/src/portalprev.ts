@@ -1,5 +1,4 @@
 import Phaser from "phaser";
-import { HX, HY } from "./iso";
 import type { ZoneDef } from "@frixep/shared";
 import { ZONES } from "@frixep/shared";
 import { grauDaZona, nomeMapa } from "./minimapa";
@@ -9,39 +8,51 @@ import { grauDaZona, nomeMapa } from "./minimapa";
  * no celular, sozinha quando o personagem chega perto. Lê só `ZONES[zona].portals[].to`: o nome do mapa e o círculo do grau vêm de `grauDaZona`.
  */
 const ALCANCE_TOQUE = 6; // tiles do portal em que a prévia aparece sozinha no celular
-type Item = { x: number; y: number; r: number; txt: Phaser.GameObjects.Text; bg: Phaser.GameObjects.Graphics; disco?: Phaser.GameObjects.Graphics };
+type Item = { x: number; y: number; r: number; card: HTMLDivElement };
+
+const BIOMA: Record<string, string> = { town: "Cidade", ash: "Cinzas", frost: "Gelo", crypt: "Fenda sombria" };
+
+/** de que lado do mapa a saída fica, como o jogador vê na bússola */
+function lado(z: ZoneDef, p: { x: number; y: number }): string {
+  const dx = p.x / z.w - 0.5, dy = p.y / z.h - 0.5;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "Saída sudeste para" : "Saída noroeste para";
+  return dy > 0 ? "Saída sudoeste para" : "Saída nordeste para";
+}
 
 export class PortalPreview {
   private itens: Item[] = [];
-  constructor(private scene: Phaser.Scene, toScreen: (x: number, y: number) => { sx: number; sy: number }, zona: ZoneDef, private toque: boolean) {
-    zona.portals.forEach((p, i) => {
+  constructor(private scene: Phaser.Scene, toScreen: (x: number, y: number) => { sx: number; sy: number }, private zona: ZoneDef, private toque: boolean) {
+    for (const p of zona.portals) {
       const dest = ZONES[p.to];
-      if (!dest) return;
-      const { sx, sy } = toScreen(p.x, p.y);
+      if (!dest) continue;
       const gr = grauDaZona(dest);
-      const txt = scene.add.text(sx, sy - 74, `${gr.simbolo} ${nomeMapa(dest)}`, { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "11px", color: "#f4ecd2", padding: { x: 6, y: 2 }, stroke: "#000", strokeThickness: 1 }).setOrigin(0.5).setDepth(1e5).setAlpha(0.6).setVisible(false);
-      const bg = scene.add.graphics().setDepth(1e5 - 1).setVisible(false);
-      // PROVISÓRIO (portal da Arena): disco rúnico no chão, já que a cidade só tem arco para o portão norte. Remover junto com o portal.
-      const disco = zona.safe && i > 0 ? scene.add.graphics().setDepth(sy - 1) : undefined;
-      this.itens.push({ x: p.x, y: p.y, r: p.r, txt, bg, disco });
-    });
+      const card = document.createElement("div");
+      card.className = "portal-card";
+      card.style.cssText = "position:fixed;z-index:5;pointer-events:none;display:none;min-width:190px;padding:8px 10px;background:rgba(18,14,10,.9);border:1px solid #8a6d3f;border-radius:6px;color:#f4ecd2;font:12px Georgia,serif;transform:translate(-50%,-100%)";
+      const linha = (a: string, b: string, cor = "#f4ecd2") => `<div style="display:flex;justify-content:space-between;gap:14px;border-top:1px solid rgba(138,109,63,.35);padding-top:3px;margin-top:3px"><span style="opacity:.65">${a}</span><span style="color:${cor}">${b}</span></div>`;
+      card.innerHTML = `<div style="opacity:.65;font-size:11px">${lado(zona, p)}</div><div style="font:bold 14px Cinzel,Georgia,serif;margin-bottom:2px">${nomeMapa(dest)}</div>${linha("Bioma", BIOMA[dest.theme] ?? "")}${linha("Tipo da zona", `${gr.simbolo} ${gr.nome}`, gr.cor)}`;
+      document.body.appendChild(card);
+      this.itens.push({ x: p.x, y: p.y, r: p.r, card });
+    }
     this.toScreen = toScreen;
   }
   private toScreen: (x: number, y: number) => { sx: number; sy: number };
 
-  update(time: number, ponteiro: { x: number; y: number } | null, eu: { x: number; y: number } | null) {
+  update(_time: number, ponteiro: { x: number; y: number } | null, eu: { x: number; y: number } | null) {
+    let emCima = false;
+    const cam = this.scene.cameras.main, canvas = this.scene.game.canvas.getBoundingClientRect(), escala = canvas.width / this.scene.scale.width;
     for (const it of this.itens) {
       const perto = this.toque ? !!eu && Math.hypot(eu.x - it.x, eu.y - it.y) <= it.r + ALCANCE_TOQUE : !!ponteiro && Math.hypot(ponteiro.x - it.x, ponteiro.y - it.y) <= it.r + 1.4;
-      it.txt.setVisible(perto); it.bg.setVisible(perto);
-      if (it.disco) {
-        const { sx, sy } = this.toScreen(it.x, it.y), pulso = 0.5 + 0.5 * Math.sin(time / 420), w = it.r * 2 * HX * 1.1, h = it.r * 2 * HY * 1.1;
-        it.disco.clear();
-        it.disco.fillStyle(0xff5a3c, 0.16 + 0.12 * pulso).fillEllipse(sx, sy, w, h);
-        it.disco.lineStyle(3, 0xffb08a, 0.7 + 0.3 * pulso).strokeEllipse(sx, sy, w, h);
-        it.disco.lineStyle(2, 0xff5a3c, 0.8).strokeEllipse(sx, sy, w * 0.6, h * 0.6);
-      }
+      it.card.style.display = perto ? "block" : "none";
+      if (!perto) continue;
+      emCima = true;
+      const { sx, sy } = this.toScreen(it.x, it.y);
+      const x = canvas.left + (sx - cam.worldView.x) * cam.zoom * escala, y = canvas.top + (sy - 130 - cam.worldView.y) * cam.zoom * escala;
+      it.card.style.left = `${Math.min(window.innerWidth - 110, Math.max(110, x))}px`; // nunca sai da tela
+      it.card.style.top = `${Math.max(100, y)}px`;
     }
+    if (!this.toque) this.scene.game.canvas.style.cursor = emCima ? "pointer" : "";
   }
 
-  destroy() { for (const it of this.itens) { it.txt.destroy(); it.bg.destroy(); it.disco?.destroy(); } this.itens = []; }
+  destroy() { for (const it of this.itens) it.card.remove(); this.itens = []; this.scene.game.canvas.style.cursor = ""; }
 }

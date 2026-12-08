@@ -132,23 +132,13 @@ export class GateLayer {
     pillar(gBack, back);
     const gFront = mkG(front[1] + 0.5);
     pillar(gFront, front);
-    // viga e arco (na frente): a viga liga os dois capitéis; o arco é o contorno do vão
-    const span = off * 2 + PILLAR + 0.45;
-    prism(gFront, cx, cy - GATE_H + 12, u, v, span, 1.35, 22, shade(col.base, 1.05));
+    // arco de madeira e pedra, vazado: dá para ver o caminho através dele
     const hw = s.r + 0.05, h0 = GATE_H - 40;
-    const arch = archPoints(cx, cy, u, hw, h0, ARCH * 0.6).map((p) => new Phaser.Math.Vector2(p[0], p[1]));
-    gFront.lineStyle(7, shade(col.base, 0.55), 1).strokePoints(arch, false);
-    gFront.lineStyle(4, shade(col.cap, 1.0), 1).strokePoints(arch, false);
-    // pedra-chave no topo do arco
-    const kx = cx, ky = cy - h0 - ARCH * 0.6;
-    gFront.fillStyle(shade(col.cap, 1.1), 1).fillPoints([new Phaser.Math.Vector2(kx - 7, ky - 2), new Phaser.Math.Vector2(kx + 7, ky - 2), new Phaser.Math.Vector2(kx + 4, ky + 11), new Phaser.Math.Vector2(kx - 4, ky + 11)], true);
-    gFront.lineStyle(1, 0x000000, 0.6).strokePoints([new Phaser.Math.Vector2(kx - 7, ky - 2), new Phaser.Math.Vector2(kx + 7, ky - 2), new Phaser.Math.Vector2(kx + 4, ky + 11), new Phaser.Math.Vector2(kx - 4, ky + 11)], true);
-    if (s.stone === "frost") { // neve acumulada nas bordas
-      for (const p of [back, front]) gFront.fillStyle(0xf2f9ff, 0.9).fillEllipse(p[0], p[1] - GATE_H + 4, 44, 12);
-      gFront.fillStyle(0xf2f9ff, 0.85).fillEllipse(cx, cy - GATE_H + 2, span * 40, 12);
-    }
+    const arch = archPoints(cx, cy, u, hw + 0.35, h0 - 4, ARCH).slice(1, -1).map((p) => new Phaser.Math.Vector2(p[0], p[1]));
+    gFront.lineStyle(12, 0x3a2a1c, 1).strokePoints(arch, false);
+    gFront.lineStyle(6, 0x7a5a38, 1).strokePoints(arch, false);
     // véu e efeitos animados
-    const veilG = mkG(cy - 1);
+    const veilG = mkG(-1); // no chão, sob todo mundo
     const fxG = mkG(front[1] + 1);
     // tochas (chama no topo de cada pilar) e runas (na face do pilar voltada para o vão)
     const flameA: Pt = [back[0], back[1] - GATE_H - 8], flameB: Pt = [front[0], front[1] - GATE_H - 8];
@@ -157,36 +147,28 @@ export class GateLayer {
   }
 
   update(time: number) {
+    const pulso = 0.5 + 0.5 * Math.sin(time / 900);
     for (const b of this.built) {
       const col = STONE[b.spec.stone];
-      b.veilG.clear();
-      drawVeil(b.veilG, b.cx, b.cy, b.u, b.hw, GATE_H - 40, ARCH * 0.6, time, b.spec.glow);
-      const g = b.fxG;
-      g.clear();
-      // tochas: chama que dança + brilho aditivo
+      const g = b.veilG.clear();
+      // caminho de luz atravessando o vão: mostra onde pisar sem cobrir nada
+      for (let k = 0; k < 4; k++) {
+        const w = b.hw * (1 - k * 0.2), d = 2.6 - k * 0.5;
+        const canto = (i: number, j: number) => new Phaser.Math.Vector2(b.cx + b.u[0] * w * i + b.v[0] * d * j, b.cy + b.u[1] * w * i + b.v[1] * d * j);
+        g.fillStyle(0xffe2a0, 0.05 + 0.025 * pulso).fillPoints([canto(-1, -1), canto(1, -1), canto(1, 1), canto(-1, 1)], true);
+      }
+      const fx = b.fxG.clear();
+      // uma lanterna pequena em cada pilar
       for (const [i, f] of [b.flameA, b.flameB].entries()) {
-        const fl = 0.8 + 0.2 * Math.sin(time / 90 + i * 2.1) + 0.1 * Math.sin(time / 37 + i);
-        g.fillStyle(0x2b2118, 1).fillRect(f[0] - 10, f[1] - 2, 20, 8); // braseiro
-        g.fillStyle(0x4a3a28, 1).fillRect(f[0] - 12, f[1] - 4, 24, 3);
-        g.fillStyle(col.flame, 0.2).fillCircle(f[0], f[1] - 12, 34 * fl);
-        g.fillStyle(col.flame, 0.95).fillTriangle(f[0] - 10, f[1] - 3, f[0] + 10, f[1] - 3, f[0] + Math.sin(time / 130 + i) * 3.5, f[1] - 30 * fl);
-        g.fillStyle(col.core, 0.95).fillTriangle(f[0] - 5, f[1] - 3, f[0] + 5, f[1] - 3, f[0] + Math.sin(time / 110 + i) * 2, f[1] - 17 * fl);
+        const y = f[1] + 30, fl = 0.9 + 0.1 * Math.sin(time / 160 + i * 2);
+        fx.fillStyle(col.flame, 0.14).fillCircle(f[0], y, 18 * fl);
+        fx.fillStyle(col.core, 0.95).fillRect(f[0] - 3, y - 5, 6, 9);
+        fx.lineStyle(2, 0x2b2118, 1).strokeRect(f[0] - 4, y - 6, 8, 11);
       }
-      // runas nos pilares: pequenos glifos que acendem em sequência
-      const glyphs = [b.runeA, b.runeB];
-      for (const [i, r] of glyphs.entries()) {
-        for (let k = 0; k < 3; k++) {
-          const a = 0.25 + 0.65 * Math.max(0, Math.sin(time / 700 - (i * 3 + k) * 0.9));
-          const y = r.p[1] + k * 17 - 14, x = r.p[0] + (i === 0 ? 1 : -1) * 0;
-          g.lineStyle(2, b.spec.glow, a);
-          g.strokeRect(x - 4, y - 4, 8, 8);
-          g.lineBetween(x - 4, y, x + 4, y).lineBetween(x, y - 4, x, y + 4);
-        }
-      }
-      // brasas que sobem das tochas
-      for (let i = 0; i < 8; i++) {
-        const f = i % 2 ? b.flameA : b.flameB, t = ((time / 1800) + i * 0.173) % 1;
-        g.fillStyle(col.flame, 0.8 * (1 - t)).fillCircle(f[0] + Math.sin(i * 7.7 + t * 6) * 7, f[1] - 10 - t * 36, 1.5);
+      // poucas partículas subindo, na cor do risco do destino
+      for (let i = 0; i < 5; i++) {
+        const t = (time / 3200 + i * 0.2) % 1, o = Math.sin(i * 12.9898) * b.hw * 0.8;
+        fx.fillStyle(b.spec.glow, 0.6 * (1 - t)).fillCircle(b.cx + b.u[0] * o, b.cy + b.u[1] * o - t * 46, 1.5);
       }
     }
   }
