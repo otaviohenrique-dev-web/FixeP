@@ -567,7 +567,7 @@ export const SKELETON = {
   strikeRadius: 1.3,
   dmg: 14,
   recoverS: 1.0,
-  respawnS: 8,
+  respawnS: 45, // monstros comuns (chefes têm o próprio tempo); ajustável no painel de balanceamento
   radius: 0.45,
 };
 
