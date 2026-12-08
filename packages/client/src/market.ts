@@ -4,6 +4,7 @@ import {
   type InventorySnapshot, type ItemDef, type NpcDef, type MarketPage, type MarketMineEvent, type MarketDoneEvent, type MarketFilter, type MarketPricesEvent, type MyListing, type MarketCurrency, type CharClass, type ItemKind, type Rarity,
 } from "@frixep/shared";
 import { bindItemTip, openItemTip, hideItemTip, type ItemTipData } from "./itemtip";
+import { button, el, empty, grid, itemCard, list, money, mountNpcPanel, num, preview, row, title, type NpcPanel } from "./npcpanel";
 
 /**
  * Janela do leiloeiro (mercado dos jogadores), em DOM. O servidor decide tudo (taxa, custódia, limites, quem comprou primeiro):
@@ -21,64 +22,24 @@ export interface MarketUi {
 }
 
 const CSS = `
-.mk-card{width:min(720px,100%);height:min(640px,calc(100vh - 24px))}
-.mk-filters{flex:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 14px 8px}
-.mk-filters input,.mk-filters select{min-width:0;min-height:34px;box-sizing:border-box;padding:0 8px;border-radius:5px;border:1px solid rgba(160,200,240,.3);background:rgba(6,12,20,.9);color:#e6eef9;font:600 12px/1 Georgia,serif}
-.mk-filters select{flex:1 1 118px}
-.mk-filters .p{flex:1 1 84px;width:84px}
-.mk-search{flex:2 1 180px;display:flex;min-width:0}
-.mk-search input{flex:1 1 auto;width:100%;border-radius:5px 0 0 5px}
-.mk-search button{flex:none;width:36px;min-height:34px;display:grid;place-items:center;padding:0;box-sizing:border-box;border:1px solid rgba(160,200,240,.3);border-left:0;border-radius:0 5px 5px 0;background:rgba(20,32,48,.95);color:#ffd2a3;cursor:pointer}
-.mk-filters input:focus-visible,.mk-filters select:focus-visible,.mk-search button:focus-visible,.mk-head button:focus-visible{outline:2px solid #ffd2a3}
-.mk-head{flex:none;display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:4px 14px 4px;border-bottom:1px solid rgba(160,200,240,.2)}
-.mk-head button{min-height:26px;padding:0 8px;border:0;background:none;color:#9fc0e0;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
-.mk-head button.on{color:#ffd2a3}
-.mk-head .pr{justify-self:end}
-.mk-card .ec-list{flex:1 1 auto;min-height:0}
-.mk-row{flex:none;display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;background:linear-gradient(90deg,rgba(6,12,20,.85),rgba(14,22,34,.7));border:1px solid rgba(160,200,240,.18);position:relative;overflow:hidden}
-.mk-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--rc,#445)}
-.mk-row.mine{border-color:rgba(255,170,90,.4)}
-.mk-ic{position:relative;width:44px;height:44px;border-radius:5px;display:grid;place-items:center;border:1.5px solid var(--rc,#445);background:radial-gradient(circle at 50% 35%,rgba(26,38,56,.9),rgba(5,9,15,.95));box-shadow:0 0 8px var(--rc,transparent)}
-.mk-ic img{width:36px;height:36px;image-rendering:pixelated}
-.mk-ic i{position:absolute;right:2px;bottom:0;font:700 10px/1 "Cinzel",Georgia,serif;font-style:normal;text-shadow:0 1px 3px #000;color:#fff}
-.mk-info b{display:block;font:700 12px/1.25 "Cinzel",Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mk-info small{display:block;font:400 11px/1.3 Georgia,serif;color:#9fc0e0}
-.mk-act{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.mk-pr{display:flex;align-items:center;gap:4px;font:700 12px/1 "Cinzel",Georgia,serif;color:#e6eef9;white-space:nowrap}
-.mk-pr img{width:16px;height:16px;image-rendering:pixelated}
-.mk-pr.bad{color:#ff9d8a}
-.mk-pr.ob{color:#ff8a7a}
-.mk-pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 14px 2px;font:700 12px/1 "Cinzel",Georgia,serif;color:#9fc0e0}
-.mk-form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border-radius:5px;background:rgba(255,150,70,.07);border:1px solid rgba(255,150,70,.3)}
-.mk-form label{display:flex;align-items:center;gap:5px;font:700 11px/1 "Cinzel",Georgia,serif;color:#cfe0f3}
-.mk-form input{width:104px;min-height:32px;box-sizing:border-box;padding:0 6px;border-radius:5px;border:1px solid rgba(160,200,240,.3);background:rgba(6,12,20,.9);color:#fff;font:700 12px/1 "Cinzel",Georgia,serif}
-.mk-form input.q{width:64px}
-.mk-form .sum{flex:1;min-width:150px;font:400 12px/1.4 Georgia,serif;color:#9fc0e0}
-.mk-form .sum b{color:#ffd08a}
-.mk-chip{display:inline-block;padding:2px 7px;border-radius:9px;font:700 10px/1.3 "Cinzel",Georgia,serif;letter-spacing:.06em}
-.mk-chip.act{background:rgba(125,214,138,.15);color:#9fe0a8}.mk-chip.sold{background:rgba(255,200,90,.15);color:#ffd08a}.mk-chip.exp{background:rgba(255,110,90,.15);color:#ffb3a6}
-.mk-hint{margin:0;padding:0 14px 8px;font:400 12px/1.45 Georgia,serif;color:#9fc0e0}@media (max-width:620px){.mk-row{grid-template-columns:40px 1fr}.mk-act{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.mk-ic{width:40px;height:40px}}
-.mk-prices{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:5px;background:rgba(6,12,20,.7);border:1px solid rgba(160,200,240,.2)}
-.mk-ph{font:700 12px/1.35 "Cinzel",Georgia,serif;color:#ffd08a}
-.mk-pl{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
-.mk-pline{display:grid;grid-template-columns:40px 1fr auto;gap:6px;align-items:center;min-height:30px;padding:3px 6px;border-radius:4px;border:1px solid rgba(160,200,240,.15);background:rgba(14,22,34,.6);color:#e6eef9;font:400 12px/1.2 Georgia,serif;text-align:left;cursor:pointer}
-.mk-pline:hover,.mk-pline:focus-visible{border-color:#ffd2a3;outline:none}
-.mk-pline.mine{border-color:rgba(255,170,90,.45)}
+.np-fields>.mk-search{flex:2 1 100%;display:flex;gap:4px}
+.mk-search input{flex:1;width:100%}
+.mk-search button{flex:none;width:52px}
+.mk-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px}
+.mk-pager button{flex:none;width:52px}
+.mk-prices{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.mk-ph{font:700 12px/1.35 "Cinzel",Georgia,serif}
+.mk-pl{display:flex;flex-direction:column;gap:3px}
+.mk-pline{display:grid;grid-template-columns:36px 1fr auto;gap:6px;align-items:center;min-height:44px;padding:3px 6px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--tx);font-size:12px;text-align:left}
+.mk-pline.mine{border-color:var(--ac)}
 .mk-pline span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-pline .mk-pu{font:700 12px/1 "Cinzel",Georgia,serif;color:#9fe0a8}
-.mk-pnote{font:400 11px/1.3 Georgia,serif;color:#9fc0e0}
-@media (max-width:620px){.mk-pline{grid-template-columns:34px 1fr auto}}
+.mk-pline .mk-pu{font-weight:700;color:var(--ok)}
+.mk-pnote{font-size:11px;color:var(--mut)}
 `;
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-};
-const num = (n: number) => n.toLocaleString("pt-BR");
-const img = (id: string) => { const i = el("img"); i.src = `/assets/items/item_${id}.png`; i.alt = ""; i.draggable = false; i.onerror = () => { i.style.visibility = "hidden"; }; return i; };
-const priceEl = (n: number, bad = false, cur: MarketCurrency = "iron") => { const p = el("span", "mk-pr" + (bad ? " bad" : "") + (cur === "obols" ? " ob" : "")); p.append(img(cur === "obols" ? COIN_OBOL.id : COIN_IRON.id), document.createTextNode(num(n))); return p; };
+const icon = (id: string) => `/assets/items/item_${id}.png`;
+const coinIcon = (cur: MarketCurrency) => icon(cur === "obols" ? COIN_OBOL.id : COIN_IRON.id);
+const color = (id: string) => (ITEMS[id] ? RARITY_COLOR[ITEMS[id].rarity] : "#8a6a3c");
 
 function brief(d: ItemDef): string {
   const o: string[] = [];
@@ -99,25 +60,15 @@ function timeLeft(ms: number): string {
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : m ? `${m}min` : `${s}s`;
 }
-function iconBox(id: string, qty: number): HTMLElement {
-  const d = ITEMS[id];
-  const b = el("div", "mk-ic");
-  b.style.setProperty("--rc", d ? RARITY_COLOR[d.rarity] : "#445");
-  b.append(img(id));
-  if (qty > 1) b.append(el("i", "", String(qty)));
-  return b;
-}
-
 export function mountMarket(opts: { send(type: string, payload: unknown): void; toast(text: string, color?: string): void; getClass(): CharClass }): MarketUi {
   const style = el("style");
   style.textContent = CSS;
   document.head.append(style);
 
   const back = el("div", "ec-back");
-  const card = el("div", "ec-card mk-card");
+  const card = el("div");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-modal", "true");
-  card.setAttribute("aria-label", "Mercado");
   back.append(card);
   document.body.append(back);
 
@@ -127,7 +78,9 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   let filter: Required<Pick<MarketFilter, "q" | "cls" | "kind" | "rarity" | "currency" | "sort" | "page">> & { minPrice: number; maxPrice: number } = { q: "", cls: "all", kind: "all", rarity: "all", currency: "all", sort: "price_asc", page: 0, minPrice: 0, maxPrice: MARKET_MAX_PRICE };
   let page: MarketPage | null = null;
   let mine: MarketMineEvent | null = null;
-  let listSlot = -1; // aba Vender: espaço com o formulário aberto
+  let listSlot = -1; // aba Vender: espaço escolhido
+  let pickedId: unknown = null; // abas Comprar e Vendas: listagem aberta na bancada
+  let draft: { slot: number; id: string; qty: number; cur: MarketCurrency; price: number } | null = null; // sobrevive ao redesenho
   let busy = false; // esperando a resposta do servidor a uma ação (evita clique duplo)
   let tick: ReturnType<typeof setInterval> | undefined;
   let browseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -144,7 +97,8 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   const equippedOf = (kind: string): ItemDef | null => { const id = (snap.equip as Record<string, string | null>)[kind]; return id ? ITEMS[id] ?? null : null; };
 
   function open(n: NpcDef) {
-    npc = n; tab = "buy"; listSlot = -1; busy = false; page = null; mine = null;
+    npc = n; tab = "buy"; listSlot = -1; pickedId = null; draft = null; busy = false; page = null; mine = null;
+    delete card.dataset.service;
     back.classList.add("open");
     browse(); askMine();
     clearInterval(tick);
@@ -155,15 +109,17 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   }
   back.onclick = (e) => { if (e.target === back) close(); };
 
-  /** ficha completa do item no ícone e no nome, nas 3 abas: passar o mouse mostra, clicar fixa; no celular, segurar o dedo */
-  function fichaEm(ic: HTMLElement, info: HTMLElement, tipData: () => ItemTipData) {
-    for (const alvo of [ic, info]) {
-      bindItemTip(alvo, tipData);
-      alvo.style.cursor = "help";
-      // clique do mouse (não toque: o toque curto não abre, o segurar já faz isso) fixa a ficha acima do item
-      // (pelo tipo do ponteiro, não por COARSE: notebook com tela de toque também tem mouse)
-      alvo.addEventListener("click", (e) => { if ((e as PointerEvent).pointerType !== "touch") openItemTip(alvo, tipData()); });
-    }
+  /** ficha completa do item na prévia: passar o mouse mostra, clicar fixa; no celular, segurar o dedo */
+  function show(bench: HTMLElement, id: string, name: string, lines: string[], extra: Pick<ItemTipData, "af" | "rf" | "gm">) {
+    const d = ITEMS[id];
+    const p = preview(icon(id), name, lines, color(id));
+    bench.append(p);
+    if (!d) return;
+    const tipData = (): ItemTipData => ({ def: d, af: extra.af, rf: extra.rf, gm: extra.gm, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null });
+    bindItemTip(p, tipData);
+    p.style.cursor = "help";
+    // clique do mouse (não toque: o toque curto não abre, o segurar já faz isso) fixa a ficha
+    p.addEventListener("click", (e) => { if ((e as PointerEvent).pointerType !== "touch") openItemTip(p, tipData()); });
   }
 
   // ---------------------------------------------------------------- estrutura
@@ -174,27 +130,19 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
     // não refaz a tela enquanto o jogador digita num campo (perderia o foco)
     const ae = document.activeElement as HTMLInputElement | null;
     const keep = ae && card.contains(ae) && ae.dataset.k ? { k: ae.dataset.k, at: ae.selectionStart } : null;
-    card.replaceChildren();
-    const h = el("div", "ec-head");
-    const t = el("h2", "ec-title", `${npc.name} · ${npc.title}`);
-    t.append(el("small", "", `Compre dos outros jogadores ou venda os seus itens. Taxa de listagem: ${MARKET_FEE_PCT}% na moeda do preço (não volta). Sem taxa sobre a venda.`));
-    const x = el("button", "ec-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = close;
-    h.append(t, x);
-    const bal = el("div", "ec-bal");
-    const a = el("span"); a.append(img(COIN_IRON.id), document.createTextNode(`${num(snap.iron)} ${COIN_IRON.short}`)); (a.firstChild as HTMLElement).className = "ec-coin";
-    const ob = el("span"); ob.style.color = COIN_OBOL.color; ob.append(img(COIN_OBOL.id), document.createTextNode(`${num(snap.obols)} ${COIN_OBOL.short}`)); (ob.firstChild as HTMLElement).className = "ec-coin";
-    bal.append(a, ob);
-    const tabs = el("div", "ec-tabs");
-    tabs.setAttribute("role", "tablist");
     const pending = mine ? mine.listings.filter((l) => l.status !== "active").length : 0;
-    for (const [k, label] of [["buy", "Comprar"], ["sell", "Vender"], ["mine", `Minhas vendas${pending ? ` (${pending})` : ""}`]] as const) {
-      const b = el("button", "ec-tab", label);
-      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tab === k));
-      b.onclick = () => { tab = k; listSlot = -1; if (k === "mine") askMine(); if (k === "buy") browse(); render(); };
-      tabs.append(b);
-    }
-    card.append(h, bal, tabs);
-    if (tab === "buy") renderBuy(); else if (tab === "sell") renderSell(); else renderMine();
+    const panel = mountNpcPanel(card, {
+      name: `${npc.name}, o ${npc.title}`,
+      say: tab === "buy" ? "Compre dos outros jogadores. Sem taxa sobre a venda." : tab === "sell" ? `Taxa de listagem: ${MARKET_FEE_PCT}% na moeda do preço, e ela não volta.` : "O dinheiro das vendas fica guardado até você recolher.",
+      portrait: "/assets/placeholder/npc_auctioneer.png",
+      services: [{ id: "buy", label: "Comprar", icon: icon(COIN_IRON.id) }, { id: "sell", label: "Vender", icon: icon("coin_bag") }, { id: "mine", label: pending ? `Vendas (${pending})` : "Vendas", icon: icon("mat_couro_curtido") }],
+      current: tab,
+      coins: [{ icon: icon(COIN_IRON.id), value: num(snap.iron), label: COIN_IRON.name }, { icon: icon(COIN_OBOL.id), value: num(snap.obols), label: COIN_OBOL.name }],
+      onService: (k) => { tab = k as typeof tab; listSlot = -1; pickedId = null; draft = null; if (k === "mine") askMine(); if (k === "buy") browse(); render(); },
+      onClose: close,
+    });
+    if (tab === "buy") renderBuy(panel); else if (tab === "sell") renderSell(panel); else renderMine(panel);
+    panel.restoreScroll();
     if (keep) {
       const inp = card.querySelector<HTMLInputElement>(`[data-k="${keep.k}"]`);
       if (inp) { inp.focus(); try { inp.setSelectionRange(keep.at, keep.at); } catch { /* number */ } }
@@ -218,15 +166,15 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
     return i;
   }
 
-  function renderBuy() {
-    const f = el("div", "mk-filters");
+  function renderBuy({ pick, bench, act }: NpcPanel) {
+    const f = el("div", "np-fields");
     const setF = (patch: Partial<typeof filter>) => { filter = { ...filter, ...patch, page: patch.page ?? 0 }; browseSoon(); };
     // linha 1: busca por nome (com lupa) + dropdowns compactos; quebram para a linha de baixo no celular
     const search = el("div", "mk-search");
     const q = input("q", "Procurar pelo nome", "q", "text", filter.q, "Procurar…", (v) => setF({ q: v.slice(0, 30) }));
     q.enterKeyHint = "search";
     q.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(browseTimer); browse(); } };
-    const lupa = el("button", "", "");
+    const lupa = el("button", "np-go alt");
     lupa.type = "button"; lupa.setAttribute("aria-label", "Buscar");
     lupa.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
     lupa.onclick = () => { clearTimeout(browseTimer); browse(); };
@@ -240,185 +188,133 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
       input("min", "Preço mínimo", "p", "number", filter.minPrice ? String(filter.minPrice) : "", "Preço mín.", (v) => setF({ minPrice: Math.max(0, Math.floor(Number(v) || 0)) })),
       input("max", "Preço máximo", "p", "number", filter.maxPrice < MARKET_MAX_PRICE ? String(filter.maxPrice) : "", "Preço máx.", (v) => setF({ maxPrice: v === "" ? MARKET_MAX_PRICE : Math.max(0, Math.floor(Number(v) || 0)) })),
     );
-    // linha 2: cabeçalho de colunas clicável. Preço alterna mais barato/mais caro; Item ordena por raridade (o servidor não ordena por nome).
-    const head = el("div", "mk-head");
-    const hItem = el("button", "", "Item");
-    hItem.type = "button";
-    hItem.classList.toggle("on", filter.sort === "rarity");
-    hItem.setAttribute("aria-label", "Ordenar por raridade");
-    hItem.onclick = () => { filter = { ...filter, sort: "rarity", page: 0 }; render(); browse(); };
-    const hPrice = el("button", "pr", "Preço");
-    hPrice.type = "button";
-    const asc = filter.sort === "price_asc";
-    const desc = filter.sort === "price_desc";
-    hPrice.classList.toggle("on", asc || desc);
-    hPrice.textContent = `Preço ${asc ? "▲" : desc ? "▼" : "↕"}`;
-    hPrice.setAttribute("aria-label", asc ? "Preço: do menor para o maior. Clique para inverter" : desc ? "Preço: do maior para o menor. Clique para inverter" : "Ordenar por preço (menor primeiro)");
-    hPrice.onclick = () => { filter = { ...filter, sort: asc ? "price_desc" : "price_asc", page: 0 }; render(); browse(); };
-    head.append(el("span"), hItem, hPrice);
-    const list = el("div", "ec-list");
-    if (!page) list.append(el("div", "ec-empty", "Consultando o mercado…"));
-    else if (!page.items.length) list.append(el("div", "ec-empty", "Nenhuma listagem com esses filtros."));
-    for (const l of page?.items ?? []) {
-      const d = ITEMS[l.itemId];
-      if (!d) continue;
-      const poor = (l.currency === "obols" ? snap.obols : snap.iron) < l.price;
-      const row = el("div", "mk-row" + (l.mine ? " mine" : ""));
-      row.style.setProperty("--rc", RARITY_COLOR[d.rarity]);
-      const info = el("div", "mk-info");
-      const nm = el("b", "", d.name + (l.qty > 1 ? ` ×${l.qty}` : ""));
-      nm.style.color = RARITY_COLOR[d.rarity];
-      info.append(nm, el("small", "", brief(d)), el("small", "", `${l.mine ? "Sua venda · " : ""}expira em ${timeLeft(l.expiresAt)}`));
-      const act = el("div", "mk-act");
-      const ref = suggestedPrice(l.itemId, l.qty);
-      const pr = priceEl(l.price, !l.mine && poor, l.currency);
-      pr.title = l.currency === "iron" ? `Valor médio de referência: ${num(ref)} Tostões` : "Preço em Óbolos de Sangue";
-      const b = el("button", "ec-btn go", l.mine ? "Sua listagem" : "Comprar");
-      b.type = "button";
-      b.disabled = l.mine || poor || busy;
-      b.onclick = () => { busy = true; send(Msg.MarketBuy, { id: l.id }); render(); };
-      act.append(pr, b);
-      // ficha completa do item (atributos, classe, nível) antes de comprar; compara com o equipado do mesmo tipo
-      const ic = iconBox(l.itemId, l.qty);
-      fichaEm(ic, info, () => ({ def: d, af: l.af, rf: l.rf, gm: l.gm, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null }));
-      row.append(ic, info, act);
-      list.append(row);
+    const order = el("div", "np-chips");
+    for (const [v, label] of [["price_asc", "Mais barato"], ["price_desc", "Mais caro"], ["rarity", "Raridade"]] as const) {
+      const b = button("", label, () => { filter = { ...filter, sort: v, page: 0 }; render(); browse(); });
+      b.setAttribute("aria-pressed", String(filter.sort === v));
+      order.append(b);
     }
-    card.append(f, head, list);
+    pick.append(f, order);
+    if (!page) pick.append(empty("Consultando o mercado…"));
+    else if (!page.items.length) pick.append(empty("Nenhuma listagem com esses filtros."));
+    pick.append(list((page?.items ?? []).filter((l) => ITEMS[l.itemId]).map((l) => {
+      const poor = (l.currency === "obols" ? snap.obols : snap.iron) < l.price;
+      return row({
+        icon: icon(l.itemId), name: ITEMS[l.itemId].name + (l.qty > 1 ? ` ×${l.qty}` : ""), color: color(l.itemId),
+        lines: [`${l.mine ? "Sua venda · " : ""}expira em ${timeLeft(l.expiresAt)}`], end: money(coinIcon(l.currency), l.price, !l.mine && poor),
+        selected: l.id === pickedId, onClick: () => { pickedId = l.id; render(); },
+      });
+    })));
     if (page && page.pages > 1) {
       const pg = el("div", "mk-pager");
-      const prev = el("button", "ec-btn", "‹"); prev.type = "button"; prev.disabled = page.page <= 0; prev.setAttribute("aria-label", "Página anterior");
-      const next = el("button", "ec-btn", "›"); next.type = "button"; next.disabled = page.page >= page.pages - 1; next.setAttribute("aria-label", "Próxima página");
-      prev.onclick = () => { filter = { ...filter, page: page!.page - 1 }; browse(); };
-      next.onclick = () => { filter = { ...filter, page: page!.page + 1 }; browse(); };
-      pg.append(prev, el("span", "", `Página ${page.page + 1} de ${page.pages} · ${num(page.total)} listagens`), next);
-      card.append(pg);
+      const prev = button("np-go alt", "‹", () => { filter = { ...filter, page: page!.page - 1 }; browse(); }, page.page > 0);
+      prev.setAttribute("aria-label", "Página anterior");
+      const next = button("np-go alt", "›", () => { filter = { ...filter, page: page!.page + 1 }; browse(); }, page.page < page.pages - 1);
+      next.setAttribute("aria-label", "Próxima página");
+      pg.append(prev, el("span", "", `Página ${page.page + 1} de ${page.pages} · ${num(page.total)}`), next);
+      pick.append(pg);
     }
-    card.append(el("p", "ec-note", "O preço é o total da listagem (pilhas incluem todas as unidades). Passe o mouse no preço para ver o valor médio de referência."));
+    // sem escolha automática: depois de uma compra, um segundo toque não pode levar o item seguinte
+    const l = page?.items.find((x) => x.id === pickedId);
+    const d = l ? ITEMS[l.itemId] : null;
+    if (!l || !d) { bench.append(empty("Escolha uma listagem para ver o item.")); return; }
+    const poor = (l.currency === "obols" ? snap.obols : snap.iron) < l.price;
+    show(bench, l.itemId, d.name + (l.qty > 1 ? ` ×${l.qty}` : ""), [brief(d), `Expira em ${timeLeft(l.expiresAt)}`], l);
+    bench.append(title("Preço total"), el("p", "np-box", `${num(l.price)} ${MARKET_CURRENCY_NAME[l.currency]}`));
+    if (l.currency === "iron") bench.append(el("p", "np-text", `Valor médio de referência: ${num(suggestedPrice(l.itemId, l.qty))} Tostões.`));
+    if (!l.mine && poor) act.append(el("p", "bad", `${MARKET_CURRENCY_NAME[l.currency]} insuficientes.`));
+    act.append(button("np-go", l.mine ? "Sua listagem" : `Comprar · ${num(l.price)}`, () => { busy = true; send(Msg.MarketBuy, { id: l.id }); render(); }, !(l.mine || poor || busy)));
   }
 
   // ---------------------------------------------------------------- vender
-  function renderSell() {
+  function renderSell({ pick, bench, act }: NpcPanel) {
     formCtx = null;
-    card.append(el("p", "mk-hint", `Escolha um item da mochila e defina o preço total em Tostões ou em Óbolos de Sangue (a moeda rara: boa para itens míticos e lendários). Ele sai da mochila e fica guardado até vender, vencer (${MARKET_DAYS} dias) ou você cancelar. Máx. ${MARKET_MAX_ACTIVE} listagens ativas.`));
-    const list = el("div", "ec-list");
-    let any = false;
+    if (!snap.inv[listSlot]) { listSlot = -1; draft = null; }
+    const cards: HTMLElement[] = [];
     snap.inv.forEach((st, i) => {
       if (!st || !ITEMS[st.id]) return;
-      any = true;
-      const d = ITEMS[st.id];
-      const row = el("div", "mk-row");
-      row.style.setProperty("--rc", RARITY_COLOR[d.rarity]);
-      const info = el("div", "mk-info");
-      const nm = el("b", "", d.name + (st.qty > 1 ? ` ×${st.qty}` : ""));
-      nm.style.color = RARITY_COLOR[d.rarity];
-      info.append(nm, el("small", "", brief(d)));
-      const act = el("div", "mk-act");
-      const b = el("button", "ec-btn", listSlot === i ? "Fechar" : "Vender");
-      b.type = "button";
-      b.onclick = () => { listSlot = listSlot === i ? -1 : i; render(); };
-      act.append(b);
-      // ficha completa (afixos, refino, gemas): passar o mouse, clicar, ou segurar o dedo no celular
-      const ic = iconBox(st.id, st.qty);
-      fichaEm(ic, info, () => ({ def: d, af: st.af, rf: st.rf, gm: st.gm, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null }));
-      row.append(ic, info, act);
-      if (listSlot === i) row.append(listForm(i, st.id, st.qty));
-      list.append(row);
+      cards.push(itemCard({
+        icon: icon(st.id), name: ITEMS[st.id].name, color: color(st.id), tag: st.qty > 1 ? `×${st.qty}` : undefined,
+        selected: i === listSlot, onClick: () => { listSlot = i; draft = null; render(); },
+      }));
     });
-    if (!any) list.append(el("div", "ec-empty", "Sua mochila está vazia."));
-    card.append(list, el("p", "ec-note", "Só o que está na mochila pode ser vendido (equipado, não)."));
+    pick.append(title("Sua mochila"), cards.length ? grid(cards) : empty("Sua mochila está vazia."));
+    pick.append(el("p", "np-text", `O item sai da mochila e fica guardado até vender, vencer (${MARKET_DAYS} dias) ou você cancelar. Máx. ${MARKET_MAX_ACTIVE} listagens ativas. Equipado não se vende.`));
+    const st = snap.inv[listSlot];
+    if (!st || !ITEMS[st.id]) { bench.append(empty("Escolha um item para definir o preço.")); return; }
+    show(bench, st.id, ITEMS[st.id].name + (st.qty > 1 ? ` ×${st.qty}` : ""), [brief(ITEMS[st.id])], st);
+    listForm(listSlot, st.id, st.qty, bench, act);
   }
 
-  function listForm(slot: number, id: string, max: number): HTMLElement {
-    const form = el("div", "mk-form");
-    let qty = max;
-    let cur: MarketCurrency = "iron";
-    let price = suggestedPrice(id, max);
-    const sum = el("div", "sum");
-    const go = el("button", "ec-btn go", "Pôr à venda"); go.type = "button";
+  function listForm(slot: number, id: string, max: number, bench: HTMLElement, act: HTMLElement) {
+    if (!draft || draft.slot !== slot || draft.id !== id) draft = { slot, id, qty: max, cur: "iron", price: suggestedPrice(id, max) };
+    const df = draft;
+    df.qty = Math.min(df.qty, max);
+    const form = el("div", "np-fields");
+    form.style.marginTop = "8px";
+    const sum = el("p");
+    const go = button("np-go", "Pôr à venda", () => { busy = true; send(Msg.MarketList, { slot, qty: df.qty, price: df.price, currency: df.cur }); paint(); });
     const pricePanel = el("div", "mk-prices");
     pricePanel.setAttribute("aria-live", "polite");
     pricePanel.append(el("div", "mk-ph", "Consultando preços…"));
     let askTimer: ReturnType<typeof setTimeout> | undefined;
     const askSoon = () => { clearTimeout(askTimer); askTimer = setTimeout(askPrices, 300); };
-    const paint = () => {
-      const lim = MARKET_PRICE[cur], cn = MARKET_CURRENCY_NAME[cur];
-      const have = cur === "obols" ? snap.obols : snap.iron;
-      const minP = Math.max(lim.min, minListingPrice(id, qty, cur));
-      const low = Number.isInteger(price) && price < minP;
-      const bad = !(Number.isInteger(price) && price >= minP && price <= lim.max) || qty < 1 || qty > max;
-      const fee = bad ? 0 : listingFee(price);
-      sum.replaceChildren(document.createTextNode(bad ? (low ? `Preço mínimo para este item: ${num(minP)} ${cn}.` : `Preço de ${num(minP)} a ${num(lim.max)} ${cn}.`) : `Taxa de listagem: `), ...(bad ? [] : [Object.assign(el("b"), { textContent: `${num(fee)} ${cn}` }), document.createTextNode(` · você recebe `), Object.assign(el("b"), { textContent: `${num(price)}` }), document.createTextNode(` (o preço inteiro) quando vender.${cur === "iron" ? ` Valor médio: ${num(itemValue(id) * qty)}.` : ""}`)]));
+    function paint() {
+      const lim = MARKET_PRICE[df.cur], cn = MARKET_CURRENCY_NAME[df.cur];
+      const have = df.cur === "obols" ? snap.obols : snap.iron;
+      const minP = Math.max(lim.min, minListingPrice(id, df.qty, df.cur));
+      const low = Number.isInteger(df.price) && df.price < minP;
+      const bad = !(Number.isInteger(df.price) && df.price >= minP && df.price <= lim.max) || df.qty < 1 || df.qty > max;
+      const fee = bad ? 0 : listingFee(df.price);
+      sum.className = bad || have < fee ? "bad" : "";
+      sum.textContent = bad ? (low ? `Preço mínimo para este item: ${num(minP)} ${cn}.` : `Preço de ${num(minP)} a ${num(lim.max)} ${cn}.`)
+        : `Taxa de listagem: ${num(fee)} ${cn} · você recebe ${num(df.price)} (o preço inteiro) quando vender.${df.cur === "iron" ? ` Valor médio: ${num(itemValue(id) * df.qty)}.` : ""}${have < fee ? ` ${cn} insuficientes para a taxa.` : ""}`;
       go.disabled = bad || have < fee || busy;
-      if (!bad && have < fee) sum.append(document.createTextNode(` ${cn} insuficientes para a taxa.`));
-    };
-    if (max > 1) {
-      const lq = el("label", "", "Qtd.");
-      const iq = el("input", "q"); iq.type = "number"; iq.min = "1"; iq.max = String(max); iq.value = String(max); iq.dataset.k = "lq";
-      iq.oninput = () => { qty = Math.max(1, Math.min(max, Math.floor(Number(iq.value) || 1))); paint(); askSoon(); };
-      lq.append(iq);
-      form.append(lq);
     }
-    const lc = el("label", "", "Moeda");
+    const field = (label: string, control: HTMLElement) => { const l = el("label", "", label); l.append(control); form.append(l); };
+    if (max > 1) {
+      const iq = el("input"); iq.type = "number"; iq.min = "1"; iq.max = String(max); iq.value = String(df.qty); iq.dataset.k = "lq";
+      iq.oninput = () => { df.qty = Math.max(1, Math.min(max, Math.floor(Number(iq.value) || 1))); paint(); askSoon(); };
+      field("Quantidade", iq);
+    }
     const sc = el("select"); sc.dataset.k = "lc"; sc.setAttribute("aria-label", "Moeda do preço");
-    for (const [v, t] of [["iron", "Tostões"], ["obols", "Óbolos de Sangue"]] as const) { const o = el("option", "", t); o.value = v; sc.append(o); }
-    lc.append(sc);
-    const lp = el("label", "", "Preço");
-    const ip = el("input"); ip.type = "number"; ip.min = String(MARKET_PRICE.iron.min); ip.max = String(MARKET_PRICE.iron.max); ip.value = String(price); ip.dataset.k = "lp"; ip.inputMode = "numeric";
-    ip.oninput = () => { price = Math.floor(Number(ip.value)); paint(); };
-    sc.onchange = () => { cur = sc.value as MarketCurrency; price = cur === "obols" ? 1 : suggestedPrice(id, qty); ip.value = String(price); ip.min = String(MARKET_PRICE[cur].min); ip.max = String(MARKET_PRICE[cur].max); paint(); askPrices(); };
-    lp.append(ip);
-    form.append(lc, lp, sum, go, pricePanel);
-    go.onclick = () => { if (go.disabled) return; busy = true; send(Msg.MarketList, { slot, qty, price, currency: cur }); paint(); };
+    for (const [v, t] of [["iron", "Tostões"], ["obols", "Óbolos de Sangue"]] as const) { const o = el("option", "", t); o.value = v; o.selected = v === df.cur; sc.append(o); }
+    field("Moeda", sc);
+    const ip = el("input"); ip.type = "number"; ip.min = String(MARKET_PRICE[df.cur].min); ip.max = String(MARKET_PRICE[df.cur].max); ip.value = String(df.price); ip.dataset.k = "lp"; ip.inputMode = "numeric";
+    ip.oninput = () => { df.price = Math.floor(Number(ip.value)); paint(); };
+    sc.onchange = () => { df.cur = sc.value as MarketCurrency; df.price = df.cur === "obols" ? 1 : suggestedPrice(id, df.qty); ip.value = String(df.price); ip.min = String(MARKET_PRICE[df.cur].min); ip.max = String(MARKET_PRICE[df.cur].max); paint(); askPrices(); };
+    field("Preço total", ip);
+    bench.append(form, pricePanel);
+    act.append(sum, go);
     // tocar numa linha da janela: preço = preço por unidade x quantidade escolhida (o servidor confere o resto)
-    formCtx = { itemId: id, cur: () => cur, qty: () => qty, panel: pricePanel, fill: (unit) => { price = Math.max(0, Math.round(unit * qty)); ip.value = String(price); paint(); } };
+    formCtx = { itemId: id, cur: () => df.cur, qty: () => df.qty, panel: pricePanel, fill: (unit) => { df.price = Math.max(0, Math.round(unit * df.qty)); ip.value = String(df.price); paint(); } };
     paint();
     askPrices();
-    return form;
   }
 
   // ---------------------------------------------------------------- minhas vendas
-  function renderMine() {
-    const list = el("div", "ec-list");
-    const ls = mine?.listings ?? [];
-    card.append(el("p", "mk-hint", `Listagens abertas: ${mine ? mine.open : 0} de ${mine?.max ?? 40}. O dinheiro das vendas fica guardado aqui até você recolher (mesmo se estiver desconectado).`));
-    if (!mine) list.append(el("div", "ec-empty", "Carregando…"));
-    else if (!ls.length) list.append(el("div", "ec-empty", "Você não tem listagens. Use a aba Vender."));
-    for (const l of ls) list.append(mineRow(l));
-    card.append(list);
-    const ready = ls.filter((l) => l.status !== "active");
-    const foot = el("div", "ec-foot");
-    const note = el("p", "ec-note", ready.length ? `${ready.length} pronta(s) para recolher.` : "Nada a recolher no momento.");
-    const all = el("button", "ec-btn go", "Recolher tudo"); all.type = "button";
-    all.disabled = !ready.length || busy;
-    all.onclick = () => { busy = true; send(Msg.MarketClaim, { id: "all" }); render(); };
-    foot.append(note, all);
-    card.append(foot);
-  }
+  const status = (l: MyListing) => (l.status === "active" ? `À venda · ${timeLeft(l.expiresAt)}` : l.status === "sold" ? `Vendido${l.buyer ? " para " + l.buyer : ""}` : "Vencida");
 
-  function mineRow(l: MyListing): HTMLElement {
-    const d = ITEMS[l.itemId];
-    const row = el("div", "mk-row");
-    row.style.setProperty("--rc", d ? RARITY_COLOR[d.rarity] : "#445");
-    const info = el("div", "mk-info");
-    const nm = el("b", "", (d?.name ?? l.itemId) + (l.qty > 1 ? ` ×${l.qty}` : ""));
-    if (d) nm.style.color = RARITY_COLOR[d.rarity];
-    const chip = el("span", "mk-chip " + (l.status === "active" ? "act" : l.status === "sold" ? "sold" : "exp"), l.status === "active" ? `À venda · ${timeLeft(l.expiresAt)}` : l.status === "sold" ? `Vendido${l.buyer ? " para " + l.buyer : ""}` : "Vencida");
-    const sub = el("small");
-    sub.append(chip);
-    info.append(nm, sub);
-    const act = el("div", "mk-act");
-    act.append(priceEl(l.price, false, l.currency));
-    const b = el("button", "ec-btn" + (l.status === "active" ? " danger" : " go"), l.status === "active" ? "Cancelar" : l.status === "sold" ? "Recolher" : "Devolver");
-    b.type = "button";
-    b.disabled = busy;
-    b.title = l.status === "active" ? "O item volta para a mochila; a taxa de listagem não é devolvida." : l.status === "sold" ? "Receber os tostões da venda." : "Receber o item de volta.";
-    b.onclick = () => { busy = true; send(l.status === "sold" ? Msg.MarketClaim : Msg.MarketCancel, { id: l.id }); render(); };
-    act.append(b);
-    const ic = iconBox(l.itemId, l.qty);
-    if (d) fichaEm(ic, info, () => ({ def: d, af: l.af, rf: l.rf, gm: l.gm, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null }));
-    row.append(ic, info, act);
-    return row;
+  function renderMine({ pick, bench, act }: NpcPanel) {
+    const ls = mine?.listings ?? [];
+    pick.append(title(`Listagens abertas: ${mine ? mine.open : 0} de ${mine?.max ?? 40}`));
+    if (!mine) pick.append(empty("Carregando…"));
+    else if (!ls.length) pick.append(empty("Você não tem listagens. Use a aba Vender."));
+    pick.append(list(ls.map((l) => row({
+      icon: icon(l.itemId), name: (ITEMS[l.itemId]?.name ?? l.itemId) + (l.qty > 1 ? ` ×${l.qty}` : ""), lines: [status(l)],
+      color: l.status === "active" ? "#2f6b24" : l.status === "sold" ? "#c9a45c" : "#a32414", end: money(coinIcon(l.currency), l.price),
+      selected: l.id === pickedId, onClick: () => { pickedId = l.id; render(); },
+    }))));
+    const l = ls.find((x) => x.id === pickedId);
+    if (l) {
+      const d = ITEMS[l.itemId];
+      show(bench, l.itemId, (d?.name ?? l.itemId) + (l.qty > 1 ? ` ×${l.qty}` : ""), [d ? brief(d) : "", status(l)], l);
+      bench.append(el("p", "np-text", l.status === "active" ? "Cancelar devolve o item à mochila; a taxa de listagem não volta." : l.status === "sold" ? "Recolha para receber o dinheiro da venda." : "Receba o item de volta."));
+      act.append(button("np-go", l.status === "active" ? "Cancelar venda" : l.status === "sold" ? "Recolher" : "Devolver", () => { busy = true; send(l.status === "sold" ? Msg.MarketClaim : Msg.MarketCancel, { id: l.id }); render(); }, !busy));
+    } else bench.append(empty("Escolha uma listagem."));
+    const ready = ls.filter((x) => x.status !== "active");
+    act.append(el("p", "", ready.length ? `${ready.length} pronta(s) para recolher.` : "Nada a recolher no momento."));
+    act.append(button("np-go alt", "Recolher tudo", () => { busy = true; send(Msg.MarketClaim, { id: "all" }); render(); }, !!ready.length && !busy));
   }
 
   window.addEventListener("keydown", (e) => {

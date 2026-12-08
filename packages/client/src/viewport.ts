@@ -15,7 +15,6 @@ html,body{position:fixed;inset:0;width:100%;height:var(--vh);margin:0;overflow:h
 .vt-back,.ec-back,.iv-back,.gm-back{inset:auto!important;top:0!important;left:0!important;width:100%!important;height:var(--vh)!important;box-sizing:border-box;
   padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;overscroll-behavior:contain}
 .vt-card,.ec-card,.iv-card,.gm-card{max-height:100%!important;min-height:0;box-sizing:border-box}
-.mk-card{height:min(640px,100%)!important}
 .vt-card,.ec-card,.iv-card{display:flex!important;flex-direction:column;overflow:hidden!important}
 .vt-head,.ec-head,.iv-head{flex:none;position:relative;z-index:2}
 .iv-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}

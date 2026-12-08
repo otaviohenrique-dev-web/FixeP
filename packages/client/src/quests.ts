@@ -1,6 +1,7 @@
 import {
   ITEMS, nomeRecompensaDeClasse, ENEMY_KINDS, COIN_IRON, ZONE_NPCS, nomeNpcPorId, type NpcDef, type QuestDef, type QuestEstado, type QuestEvent, type QuestDefsEvent, type Objetivo,
 } from "@frixep/shared";
+import { button, list, mountNpcPanel, row, title } from "./npcpanel";
 
 /**
  * Caixa de quest do NPC (C1.2): mostra a oferta, o progresso, "pronta para entregar" ou "já entregue", com Aceitar,
@@ -61,6 +62,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
   if (text) e.textContent = text;
   return e;
 };
+
+const RETRATO: Partial<Record<NpcDef["kind"], string>> = { merchant: "npc_merchant", smith: "npc_smith", auctioneer: "npc_auctioneer" };
+const SAUDACAO: Record<NpcDef["kind"], string> = { merchant: "Tenho serviço para quem não tem medo de sujar as botas.", smith: "Antes do martelo, um favor.", auctioneer: "Há trabalho que não se leiloa.", ferido: "Você... me ajude." };
+const ROTULO = { disponivel: ["Disponível", "#c9a45c"], ativa: ["Em andamento", "#b7791f"], pronta: ["Pronta para entregar", "#2f6b24"], entregue: ["Já entregue", "#6f5331"] } as const;
 
 const SLOT_HABILIDADE: Record<string, string> = { skill1: "1 (Q)", skill2: "2 (W)", skill3: "3 (E)", ultimate: "final (R)" };
 const SLOT_NOME: Record<string, string> = { weapon: "uma arma", armor: "uma armadura", helmet: "um elmo", boots: "botas", cape: "uma capa" };
@@ -123,109 +128,94 @@ export function mountQuests(opts: {
   // conversa das missões de conversar: em que fala o jogador está e quais conversas ele já ouviu até o fim
   const falaPos = new Map<string, number>();
   const falaLida = new Set<string>();
+  let escolhida = ""; // missão aberta na bancada
   const temConversa = (d: QuestDef) => !!d.fala?.length && !!npc && d.objetivos.some((o) => o.tipo === "falar" && o.npc === npc!.id);
+
+  /** undefined = ainda não aceitou (contrato entregue volta a ficar disponível) */
+  const estadoDe = (d: QuestDef) => { const q = estados.get(d.id); return d.repetivel && q?.estado === "entregue" ? undefined : q?.estado; };
+  const nomeNpc = (id: string) => nomeNpcPorId(id, Object.values(ZONE_NPCS).flat());
 
   function render() {
     if (!npc || !back.classList.contains("open")) return;
-    card.replaceChildren();
-    const head = el("div", "qst-head");
-    const t = el("h2", "qst-title", `${npc.name} · ${npc.title}`);
-    t.append(el("small", "", "Missões"));
-    const x = el("button", "qst-x", "×");
-    x.type = "button";
-    x.setAttribute("aria-label", "Fechar");
-    x.onclick = close;
-    head.append(t, x);
-    card.append(head);
-
-    const body = el("div", "qst-body");
+    const n = npc;
     // as concluídas saem daqui (ficam no Diário, em Entregues); a próxima só aparece depois da anterior
-    const pendentes = todasDoNpc(npc.id).filter((d) => !entregue(d.id) || d.repetivel);
+    const pendentes = todasDoNpc(n.id).filter((d) => !entregue(d.id) || d.repetivel);
     const liberadas = pendentes.filter(liberada);
     const bloqueada = pendentes.find((d) => !liberada(d));
-    for (const d of liberadas) body.append(questBlock(d));
+    // sem escolha: a que está pronta para entregar vem primeiro
+    const d = liberadas.find((q) => q.id === escolhida) ?? liberadas.find((q) => estadoDe(q) === "pronta") ?? liberadas[0];
+    escolhida = d?.id ?? "";
+
+    const loja = n.kind === "smith" ? { label: "Ferraria", icon: "espada_de_ferro" } : n.kind === "auctioneer" ? { label: "Leilão", icon: "coin_bag" } : { label: "Comércio", icon: COIN_IRON.id };
+    const servicos = [{ id: "quest", label: "Missões", icon: "/assets/items/item_mat_essencia_arcana.png" }];
+    if (n.kind !== "ferido") servicos.push({ id: "loja", label: loja.label, icon: `/assets/items/item_${loja.icon}.png` });
+    const panel = mountNpcPanel(card, {
+      name: `${n.name} · ${n.title}`,
+      say: SAUDACAO[n.kind],
+      portrait: RETRATO[n.kind] ? `/assets/placeholder/${RETRATO[n.kind]}.png` : undefined,
+      services: servicos,
+      current: "quest",
+      coins: [],
+      onService: (id) => { if (id === "loja") { close(); opts.onTrade(n); } },
+      onClose: close,
+    });
+
+    panel.pick.append(title("Missões"));
+    panel.pick.append(list(liberadas.map((q) => {
+      const [rotulo, cor] = ROTULO[estadoDe(q) ?? "disponivel"];
+      return row({ name: q.nome, lines: [rotulo], color: cor, selected: q.id === escolhida, onClick: () => { escolhida = q.id; msg = { text: "", ok: true }; render(); } });
+    })));
     if (bloqueada) {
       const falta = bloqueada.preRequisitos.find((p) => !entregue(p)) ?? "";
       const dono = defs.get(falta)?.npc; // diz com quem a missão que falta é pega
-      const quem = dono && dono !== npc.id ? ` (fale com ${nomeNpcPorId(dono, Object.values(ZONE_NPCS).flat())})` : "";
-      body.append(el("p", "qst-aviso", `Complete a missão «${nomeQuest(falta)}» primeiro${quem}.`));
+      const quem = dono && dono !== n.id ? ` (fale com ${nomeNpc(dono)})` : "";
+      panel.pick.append(el("p", "np-box", `Complete a missão «${nomeQuest(falta)}» primeiro${quem}.`));
     }
-    if (!liberadas.length && !bloqueada) body.append(el("p", "qst-q", todasDoNpc(npc.id).length ? "Você concluiu as missões deste NPC. Veja no Diário, em Entregues." : "Nenhuma missão por aqui."));
-    card.append(body);
+    if (!liberadas.length && !bloqueada) panel.pick.append(el("p", "np-empty", todasDoNpc(n.id).length ? "Você concluiu as missões deste NPC. Veja no Diário, em Entregues." : "Nenhuma missão por aqui."));
 
-    if (msg.text) card.append(el("p", "qst-msg" + (msg.ok ? " ok" : " bad"), msg.text));
-
-    const foot = el("div", "qst-foot");
-    const shop = el("button", "qst-btn", npc.kind === "smith" ? "Ferraria" : npc.kind === "auctioneer" ? "Leilão" : "Comércio");
-    shop.type = "button";
-    shop.onclick = () => { const n = npc!; close(); opts.onTrade(n); };
-    if (npc.kind !== "ferido") foot.append(shop);
-    const fechar = el("button", "qst-btn", "Fechar");
-    fechar.type = "button";
-    fechar.onclick = close;
-    foot.append(fechar);
-    card.append(foot);
-    (card.querySelector(".qst-btn.primary, .qst-btn:not(:disabled)") as HTMLElement | null)?.focus({ preventScroll: true });
+    if (d) detalhe(d, panel.bench, panel.act);
+    if (msg.text) panel.act.prepend(el("p", msg.ok ? "ok" : "bad", msg.text));
+    panel.restoreScroll();
+    (card.querySelector(".np-act .np-go:not(:disabled)") as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
-  function questBlock(d: QuestDef): HTMLElement {
+  function detalhe(d: QuestDef, bench: HTMLElement, act: HTMLElement) {
     const q = estados.get(d.id);
-    // undefined = ainda não aceitou (contrato entregue volta a ficar disponível)
-    const estado = d.repetivel && q?.estado === "entregue" ? undefined : q?.estado;
-    const blk = el("div", "qst-q");
-    blk.append(el("h3", "", d.nome));
-    let rotulo = "Disponível", cls = "";
-    if (estado === "ativa") { rotulo = "Em andamento"; cls = "go"; }
-    if (estado === "pronta") { rotulo = "Pronta para entregar"; cls = "go"; }
-    if (estado === "entregue") { rotulo = "Já entregue"; cls = "ok"; }
-    blk.append(el("span", "qst-st " + cls, rotulo));
-    blk.append(el("p", "", d.texto));
-    const ul = el("ul");
-    d.objetivos.forEach((o, i) => ul.append(el("li", "", linhaObjetivo(o, estado ? q?.progresso[i] ?? 0 : 0))));
-    blk.append(ul);
-    if (!estado && opts.getLevel() < d.nivelMin) blk.append(el("p", "qst-rew", `Requer nível ${d.nivelMin} (você é nível ${opts.getLevel()}).`));
+    const estado = estadoDe(d);
+    bench.append(title(d.nome), el("p", "np-text", d.texto));
+    const objetivos = el("div", "np-box");
+    objetivos.append(el("b", "", "Objetivos"), ...d.objetivos.map((o, i) => el("div", "np-src", linhaObjetivo(o, estado ? q?.progresso[i] ?? 0 : 0))));
+    bench.append(objetivos);
     const r = d.recompensa;
     const itens = r.itens.map((it) => `${nomeRecompensaDeClasse(it.id) ?? ITEMS[it.id]?.name ?? it.id} ×${it.qtd}`);
-    const partes = [`${r.xp} XP`, `${r.ferro} ${COIN_IRON.name.toLowerCase()}`, ...itens];
-    blk.append(el("p", "qst-rew", `Recompensa: ${partes.join(" · ")}`));
+    bench.append(title("Recompensa"), el("p", "np-box", [`${r.xp} XP`, `${r.ferro} ${COIN_IRON.name.toLowerCase()}`, ...itens].join(" · ")));
+    const baixo = !estado && opts.getLevel() < d.nivelMin;
+    if (baixo) act.append(el("p", "bad", `Requer nível ${d.nivelMin} (você é nível ${opts.getLevel()}).`));
 
-    const act = el("div", "qst-act");
     // missão de conversar: depois de aceitar, o NPC fala (uma fala por vez); só no fim aparece "Entregar"
     if ((estado === "ativa" || estado === "pronta") && temConversa(d) && !falaLida.has(d.id)) {
       const falas = d.fala!;
       const i = Math.min(falaPos.get(d.id) ?? 0, falas.length - 1);
-      const box = el("div", "qst-fala");
-      box.append(el("b", "", npc!.name), el("p", "", `“${falas[i]}”`), el("small", "", `${i + 1}/${falas.length}`));
-      blk.append(box);
+      const box = el("div", "np-box");
+      box.append(el("b", "", `${npc!.name} · ${i + 1}/${falas.length}`), el("p", "np-text", `“${falas[i]}”`));
+      bench.prepend(box);
       const ultima = i >= falas.length - 1;
-      const b = el("button", "qst-btn primary", ultima ? "Encerrar conversa" : "Continuar");
-      b.type = "button";
-      b.onclick = () => { if (ultima) falaLida.add(d.id); else falaPos.set(d.id, i + 1); render(); };
-      act.append(b);
-      blk.append(act);
-      return blk;
+      act.append(button("np-go", ultima ? "Encerrar conversa" : "Continuar", () => { if (ultima) falaLida.add(d.id); else falaPos.set(d.id, i + 1); render(); }));
+      return;
     }
-    if (!estado) {
-      const b = el("button", "qst-btn primary", "Aceitar");
-      b.type = "button";
-      b.disabled = opts.getLevel() < d.nivelMin;
-      b.onclick = () => { msg = { text: "", ok: true }; opts.send("quest_aceitar", { id: d.id }); };
-      act.append(b);
-    } else if (estado === "pronta" && (d.npcEntrega ?? d.npc) === npc?.id) {
-      const b = el("button", "qst-btn primary", "Entregar");
-      b.type = "button";
-      b.onclick = () => { msg = { text: "", ok: true }; opts.send("quest_entregar", { id: d.id }); };
-      act.append(b);
-    }
-    if (act.childElementCount) blk.append(act);
-    return blk;
+    const entregaA = d.npcEntrega ?? d.npc!;
+    if (!estado) act.append(button("np-go", "Aceitar", () => { msg = { text: "", ok: true }; opts.send("quest_aceitar", { id: d.id }); }, !baixo));
+    else if (estado === "pronta" && entregaA === npc?.id) act.append(button("np-go", "Entregar", () => { msg = { text: "", ok: true }; opts.send("quest_entregar", { id: d.id }); }));
+    else act.append(el("p", "", estado === "pronta" ? `Entregue a ${nomeNpc(entregaA)}.` : "Cumpra os objetivos e volte aqui."));
   }
 
   return {
     open(n: NpcDef) {
       if (!todasDoNpc(n.id).length) return false;
       npc = n;
+      escolhida = "";
       msg = { text: "", ok: true };
+      delete card.dataset.service;
       back.classList.add("open");
       render();
       return true;
