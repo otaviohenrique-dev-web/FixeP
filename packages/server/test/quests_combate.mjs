@@ -2,7 +2,7 @@
 // atravessa o portão até as Cinzas, mata os 3 esqueletos em combate de verdade (ataque, sem atalho "quest_teste_abate"),
 // volta à cidade, entrega e recebe a recompensa (60 de XP, 40 de ferro, 2 poções). Confere o progresso a cada abate,
 // a conclusão ("pronta"), a entrega e a persistência depois de reconectar.
-// Servidor de teste: QUEST_TEST=1 QUEST_FIXTURE=1 LOOT_TEST=1 API_RATE_MULT=100 (sem TEST_START_ZONE: nasce na cidade).
+// Servidor de teste: QUEST_TEST=1 QUEST_FIXTURE=1 LOOT_TEST=1 RESPAWN_TEST_S=8 API_RATE_MULT=100 (sem TEST_START_ZONE: nasce na cidade).
 // QUEST_TEST só libera o atalho, que este teste NÃO usa. Uso: SERVER=http://localhost:2998 node test/quests_combate.mjs
 import { Client } from "colyseus.js";
 

@@ -10,6 +10,6 @@
     { "tipo": "chegar", "zona": 4, "x": 60, "y": 33, "raio": 2.5 },
     { "tipo": "chegar", "zona": 4, "x": 74, "y": 47, "raio": 2.5 }
   ],
-  "recompensa": { "xp": 160, "ferro": 10, "itens": [{ "id": "mat_ferro_bruto", "qtd": 2 }] },
+  "recompensa": { "xp": 40, "ferro": 10, "itens": [{ "id": "mat_ferro_bruto", "qtd": 2 }] },
   "dica": { "toque": "Toque no chão para ir até cada bandeira (marcadas com ! no minimapa).", "teclado": "Clique no chão para ir até cada bandeira (marcadas com ! no minimapa)." }
 }

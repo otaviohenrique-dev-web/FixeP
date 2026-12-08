@@ -51,7 +51,7 @@ console.log("\n== 1. Regeneração de vida (fora de combate) ==");
   await until(() => Math.hypot(W.me().x - sk.x, W.me().y - sk.y) < 3.2, 15000); // atacar antes de chegar interrompe a caminhada
   const t00 = Date.now();
   while (sk.st !== "dead" && Date.now() - t00 < 40000 && !W.me().dead) { W.act("attack", sk.x, sk.y); await sleep(550); }
-  W.go(122, 224); // sai do alcance (o esqueleto renasce em 8 s)
+  W.go(122, 224); // sai do alcance (o esqueleto renasce em 45 s)
   const apanhou = W.me().hp < W.me().maxHp;
   check("o Guerreiro luta e termina ferido (vida abaixo do máximo)", apanhou && !W.me().dead, `hp ${W.me().hp}/${W.me().maxHp}`);
   lastCombat = Math.max(lastCombat, Date.now() - 100);

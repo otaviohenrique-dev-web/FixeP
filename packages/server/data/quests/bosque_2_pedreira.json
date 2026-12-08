@@ -6,5 +6,5 @@
   "npc": "merchant",
   "preRequisitos": ["bosque_1_couro_da_mata"],
   "objetivos": [{ "tipo": "abater", "kind": "skeleton", "qtd": 6, "zona": 7 }],
-  "recompensa": { "xp": 600, "ferro": 40, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_essencia_arcana", "qtd": 1 }] }
+  "recompensa": { "xp": 150, "ferro": 40, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_essencia_arcana", "qtd": 1 }] }
 }
