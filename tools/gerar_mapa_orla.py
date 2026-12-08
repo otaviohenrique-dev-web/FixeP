@@ -103,9 +103,13 @@ def estrada(y):
     return 120 + 9 * math.sin((y - 120) / 38.0) * k
 
 # peças grandes: (código na camada de decoração, x, y, meia largura e meia altura da base bloqueada, em pixels da tela)
+# aldeia de pescadores queimada: 10 casa, 11 cabana, 12 cais (na beira da água), 13 barco virado
+ALDEIA = [(10, 80, 198, 105, 60), (11, 88, 207, 85, 50), (10, 77, 209, 105, 60), (11, 63, 190, 85, 50), (11, 85, 216, 85, 50),
+          *[(c, int(costa(y)) + d, y, 80, 40) for c, y, d in ((12, 198, 2), (13, 212, 4), (13, 106, 4), (13, 141, 4))]]
+
 def marcos(deco, col):
     for codigo, cx, cy, a, b in ((6, int(costa(121)) + 5, 122, 140, 62), (7, int(costa(52)) + 5, 52, 75, 50),
-                                 (8, 194, 51, 100, 55), (9, 163, 131, 95, 48)):
+                                 (8, 194, 51, 100, 55), (9, 163, 131, 95, 48), *ALDEIA):
         for dy in range(-7, 8):
             for dx in range(-7, 8):
                 sx, sy = (dx - dy) * 32, (dx + dy) * 23
