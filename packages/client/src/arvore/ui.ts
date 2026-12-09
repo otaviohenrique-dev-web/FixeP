@@ -1,6 +1,7 @@
 // ÁRVORE DO DESTINO · tela. DOM + SVG leve; toda a lógica de dados está em modelo.ts / combate.ts (puros).
 // Layout radial com zoom (roda do mouse / pinça) e arrastar; centro = personagem; ramos em volta.
-// Clicar num nó abre o painel de detalhes (requisitos, bônus, desbloqueios, recompensas por nível). Tecla K ou o botão
+// Visual limpo (estilo Albion): escudos com contador, raízes cinza (bloqueado) ou douradas (em evolução); clicar num nó abre
+// um tooltip curto (nome, nível, próximo marco). Tecla K ou o botão
 // "Destino" do menu abrem; Esc fecha. O cliente só mostra: o servidor decide XP, nível e a escolha de skills.
 import type { ProficienciaEvent, ProfissoesEvent } from "@frixep/shared";
 import { isTypingTarget } from "./../keys";
@@ -9,7 +10,7 @@ import {
   type ContextoArvore, type NoDef, type Vista, type Pos, type RamoDef,
 } from "./modelo";
 import { RAMOS } from "./ramos";
-import { ID_RESUMO, construirResumo, marcosNovos } from "./resumo";
+import { ID_RESUMO, construirResumo, marcosNovos, proximoMarco } from "./resumo";
 
 export interface ArvoreUi {
   open(): void;
@@ -46,112 +47,86 @@ const ICONES: Record<string, string> = {
 };
 const CLASSE_NOME: Record<string, string> = { warrior: "Guerreiro", archer: "Arqueiro", cleric: "Clérigo", mage: "Mago" };
 const ESTADO_TXT: Record<string, string> = { bloqueado: "Bloqueado", disponivel: "Disponível", progresso: "Em progresso", completo: "Completo" };
+const escudo = (r: number) => `M0 ${-r * 1.1}L${r} ${-r * 0.6}L${r * 0.85} ${r * 0.3}L0 ${r * 1.15}L${-r * 0.85} ${r * 0.3}L${-r} ${-r * 0.6}Z`;
 
 const CSS = `
-.ad-back{position:fixed;inset:0;z-index:75;display:none;background:rgba(3,6,12,.82);align-items:stretch;justify-content:center}
+.ad-back{position:fixed;inset:0;z-index:75;display:none;background:rgba(5,8,13,.86);align-items:stretch;justify-content:center}
 .ad-back.open{display:flex}
-.ad-card{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:1500px;background:radial-gradient(circle at 50% 45%,#10192a 0,#080d17 75%);color:#e9dcc0;font-family:Georgia,serif;overflow:hidden}
-.ad-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,150,70,.35);background:rgba(8,13,22,.92);z-index:3}
-.ad-title{margin:0;font:700 15px/1 "Cinzel",Georgia,serif;letter-spacing:.16em;color:#ffb072;white-space:nowrap}
-.ad-busca{flex:1 1 150px;min-width:110px;max-width:280px;min-height:36px;padding:4px 10px;border-radius:6px;background:rgba(8,14,24,.85);color:#f0dfb8;border:1px solid rgba(160,200,240,.3);font:400 13px Georgia,serif}
-.ad-busca:focus{outline:none;border-color:#ffb072}
-.ad-chk{display:flex;align-items:center;gap:6px;font:400 12px Georgia,serif;color:#c6d8ea;cursor:pointer;min-height:36px}
-.ad-chk input{width:16px;height:16px;accent-color:#ffb072}
-.ad-bt{flex:none;min-width:40px;min-height:40px;padding:0 10px;border-radius:6px;cursor:pointer;background:#1b2436;color:#ffe9b0;border:1px solid rgba(201,176,122,.55);font:700 14px "Cinzel",Georgia,serif;touch-action:manipulation}
-.ad-bt:hover,.ad-bt:focus-visible{border-color:#ffd27a;outline:none}
-.ad-bt.ac{margin-left:auto;font-size:12px}
-.ad-main{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) 330px}
-.ad-lista{overflow-y:auto;overscroll-behavior:contain;padding:8px;border-right:1px solid rgba(255,150,70,.22);background:rgba(8,13,22,.7);display:flex;flex-direction:column;gap:4px}
-.ad-lh{margin:6px 2px 2px;font:700 11px "Cinzel",Georgia,serif;letter-spacing:.1em;color:#c9b07a;text-transform:uppercase}
-.ad-li{display:flex;flex-direction:column;gap:3px;text-align:left;min-height:44px;padding:5px 8px;border-radius:6px;cursor:pointer;background:rgba(18,27,42,.8);color:#e9dcc0;border:1px solid rgba(160,200,240,.2);font:400 12px Georgia,serif;touch-action:manipulation}
-.ad-li:hover,.ad-li:focus-visible,.ad-li.on{border-color:#ffb072;outline:none}
-.ad-li.blq{opacity:.55}
-.ad-li b{font:700 12px "Cinzel",Georgia,serif;color:#f0dfb8;display:flex;justify-content:space-between;gap:6px}
-.ad-li i{font-style:normal;color:#f3d77a}
-.ad-bar{height:5px;border-radius:3px;background:rgba(160,200,240,.16);overflow:hidden}
-.ad-bar>span{display:block;height:100%;background:linear-gradient(90deg,#c9702c,#ffd27a)}
-.ad-tela{position:relative;min-width:0;min-height:0;overflow:hidden;cursor:grab}
+.ad-card{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:1500px;background:radial-gradient(circle at 50% 50%,#2a3340 0,#1a212b 55%,#10151c 100%);color:#e6e1d3;font-family:Georgia,serif;overflow:hidden}
+.ad-head{position:absolute;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(180deg,rgba(10,14,20,.92),rgba(10,14,20,0));pointer-events:none}
+.ad-head>*{pointer-events:auto}
+.ad-title{margin:0;font:700 13px/1 "Cinzel",Georgia,serif;letter-spacing:.14em;color:#d6b46a;white-space:nowrap;text-transform:uppercase}
+.ad-busca{flex:0 1 190px;min-width:90px;min-height:34px;margin-left:auto;padding:4px 12px;border-radius:17px;background:rgba(12,17,24,.8);color:#e6e1d3;border:1px solid rgba(214,180,106,.35);font:400 13px Georgia,serif}
+.ad-busca:focus{outline:none;border-color:#d6b46a}
+.ad-bt{flex:none;min-width:38px;min-height:38px;padding:0 10px;border-radius:50%;cursor:pointer;background:rgba(12,17,24,.8);color:#d6b46a;border:1px solid rgba(214,180,106,.45);font:700 15px "Cinzel",Georgia,serif;touch-action:manipulation}
+.ad-bt:hover,.ad-bt:focus-visible{border-color:#f0cf86;color:#f0cf86;outline:none}
+.ad-bt.on{background:#d6b46a;color:#1a1408}
+.ad-bt.ac{border-radius:19px;font-size:13px}
+.ad-main{position:relative;flex:1;min-height:0}
+.ad-tela{position:absolute;inset:0;overflow:hidden;cursor:grab}
 .ad-tela.arr{cursor:grabbing}
 .ad-svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
-.ad-svg:focus-visible{box-shadow:inset 0 0 0 2px rgba(255,176,114,.6)}
-.ad-aresta{fill:none;stroke-width:3;stroke-linecap:round;opacity:.6}
-.ad-aresta.blq{stroke-dasharray:3 7;opacity:.35}
-.ad-aresta.dim,.ad-no.dim{opacity:.18}
+.ad-raiz .cx{fill:none;stroke:#0d1218;stroke-width:9;stroke-linecap:round;opacity:.75}
+.ad-raiz .mi{fill:none;stroke:#6a7280;stroke-width:5;stroke-linecap:round}
+.ad-raiz .nu{fill:none;stroke:#3b424e;stroke-width:2;stroke-linecap:round}
+.ad-raiz.dp .mi{stroke:#8a93a3}
+.ad-raiz.dp .nu{stroke:#5a6372}
+.ad-raiz.on .mi{stroke:#8a6420}
+.ad-raiz.on .nu{stroke:#f2b84b}
+.ad-raiz.dim,.ad-no.dim{opacity:.2}
 .ad-no{cursor:pointer;outline:none}
-.ad-no .base{fill:#101a2a;stroke-width:3}
-.ad-no.blq .base{fill:#141922;stroke:#4a5666!important;stroke-dasharray:4 4}
-.ad-no.completo .base{fill:#2a2210;stroke:#f3d77a!important}
-.ad-no .anel{fill:none;stroke-width:4;stroke-linecap:round;transform:rotate(-90deg)}
-.ad-no .ic{fill:none;stroke:#e9dcc0;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ad-no.blq .ic{stroke:#6b7787}
-.ad-no .rot{fill:#f0dfb8;font:700 12px "Cinzel",Georgia,serif;text-anchor:middle;paint-order:stroke;stroke:#05080f;stroke-width:3px;pointer-events:none}
-.ad-no .niv{fill:#ffd27a;font:700 11px Georgia,serif;text-anchor:middle;paint-order:stroke;stroke:#05080f;stroke-width:3px;pointer-events:none}
-.ad-no .eq{fill:none;stroke:#f3d77a;stroke-width:2;filter:drop-shadow(0 0 5px #f3d77a)}
+.ad-no .base{fill:#232a35;stroke:#d6b46a;stroke-width:3;stroke-linejoin:round}
+.ad-no.disponivel .base{stroke:#9aa5b6}
+.ad-no.blq .base{fill:#1b2029;stroke:#4d5562}
+.ad-no.completo .base{fill:#3a2d12;stroke:#f2cf74}
+.ad-no .ic{fill:none;stroke:#e6e1d3;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ad-no.blq .ic{stroke:#5d6572}
+.ad-no .tag{fill:#0b0f15;stroke:rgba(214,180,106,.5);stroke-width:1}
+.ad-no.blq .tag{stroke:#3b424e}
+.ad-no .cnt{fill:#f1e6c4;font:700 10px Georgia,serif;text-anchor:middle;pointer-events:none}
+.ad-no.blq .cnt{fill:#7d8593}
+.ad-no .eq{fill:none;stroke:#f2cf74;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 0 6px #f2cf74)}
 .ad-no .sel{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:5 4}
-.ad-no:hover .base,.ad-no:focus-visible .base{stroke:#fff!important}
-.ad-no.ach .base{stroke:#7dff9a!important}
-.ad-svg.peq .rot,.ad-svg.peq .niv{display:none}
-.ad-svg.peq .ad-no.sel-on .rot,.ad-svg.peq .ad-no:hover .rot{display:block}
-.ad-centro circle{fill:#1a1408;stroke:#f3d77a;stroke-width:3}
-.ad-centro .ic{fill:none;stroke:#f3d77a;stroke-width:2;stroke-linecap:round}
-.ad-centro text{fill:#f3d77a;font:700 12px "Cinzel",Georgia,serif;text-anchor:middle;paint-order:stroke;stroke:#05080f;stroke-width:3px}
-.ad-det{overflow-y:auto;overscroll-behavior:contain;padding:14px;border-left:2px solid #8a6a38;background:linear-gradient(180deg,#2b2417,#1c180f);color:#eadfc4}
-.ad-det h3{margin:0 0 2px;font:700 17px/1.2 "Cinzel",Georgia,serif;color:#f3d77a}
-.ad-det .sub{margin:0 0 8px;font:italic 12px Georgia,serif;color:#b9a77c}
-.ad-det h4{margin:12px 0 4px;font:700 11px "Cinzel",Georgia,serif;letter-spacing:.12em;color:#ffb072;text-transform:uppercase;border-bottom:1px solid rgba(255,176,114,.3);padding-bottom:2px}
-.ad-det p,.ad-det li{font:400 12.5px/1.4 Georgia,serif;color:#e3d6b6}
-.ad-det ul{margin:0;padding-left:16px}
-.ad-det .vazio{color:#8d8266}
-.ad-nv{display:flex;justify-content:space-between;align-items:baseline;font:700 13px "Cinzel",Georgia,serif;color:#f3d77a;margin-top:6px}
-.ad-det .ad-bar{height:9px;margin:4px 0}
-.ad-xp{font:400 11px Georgia,serif;color:#b9a77c}
-.ad-chip{display:inline-block;padding:1px 8px;border-radius:10px;font:700 10px "Cinzel",Georgia,serif;letter-spacing:.06em;border:1px solid #8a6a38;color:#e3d6b6}
-.ad-chip.eq{color:#2a1f10;background:#f3d77a;border-color:#f3d77a;margin-left:4px}
-.ad-rec{list-style:none;padding:0!important}
-.ad-rec li{display:flex;gap:8px;padding:3px 0;border-bottom:1px dotted rgba(138,106,56,.45)}
-.ad-rec li.ok{color:#f3d77a}
-.ad-rec b{flex:none;min-width:48px;font:700 11px "Cinzel",Georgia,serif}
-.ad-op{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.ad-op button{min-height:44px;padding:6px 10px;border-radius:6px;cursor:pointer;text-align:left;background:#2a1f10;color:#ffe9b0;border:1px solid rgba(255,176,114,.5);font:700 12px "Cinzel",Georgia,serif;touch-action:manipulation}
-.ad-op button[aria-pressed=true]{border-color:#f3d77a;background:#4a3818;box-shadow:inset 0 0 0 1px rgba(243,215,122,.5)}
-.ad-op button:hover,.ad-op button:focus-visible{border-color:#ffd27a;outline:none}
-.ad-op button:disabled{opacity:.5;cursor:default;border-color:rgba(160,200,240,.3)}
-.ad-mot{margin:-2px 2px 2px;font:italic 11px/1.3 Georgia,serif;color:#ffb072}
-.ad-dx{display:none}
-.ad-bt.on{background:#4a3818;border-color:#f3d77a}
+.ad-no:hover .base,.ad-no:focus-visible .base{stroke:#fff}
+.ad-no.ach .base{stroke:#7dff9a}
 .ad-no .hit{fill:transparent;stroke:none}
-.ad-no .selo{fill:#f3d77a;stroke:#05080f;stroke-width:2}
-.ad-no .selo-t{fill:#2a1f10;font:700 12px Georgia,serif;text-anchor:middle;pointer-events:none}
+.ad-no .selo{fill:#f2b84b;stroke:#0b0f15;stroke-width:2}
+.ad-no .selo-t{fill:#1a1408;font:700 11px Georgia,serif;text-anchor:middle;pointer-events:none}
 .ad-no.subiu .base{animation:ad-sobe .9s ease-out 2}
-@keyframes ad-sobe{0%{filter:drop-shadow(0 0 0 #f3d77a)}40%{filter:drop-shadow(0 0 14px #f3d77a)}100%{filter:drop-shadow(0 0 0 #f3d77a)}}
+@keyframes ad-sobe{0%{filter:drop-shadow(0 0 0 #f2cf74)}40%{filter:drop-shadow(0 0 14px #f2cf74)}100%{filter:drop-shadow(0 0 0 #f2cf74)}}
 .ad-centro{cursor:pointer;outline:none}
+.ad-centro circle{fill:#2b2112;stroke:#f2cf74;stroke-width:3}
+.ad-centro .ic{fill:none;stroke:#f2cf74;stroke-width:2;stroke-linecap:round}
+.ad-centro text{fill:#d6b46a;font:700 11px "Cinzel",Georgia,serif;text-anchor:middle;paint-order:stroke;stroke:#0b0f15;stroke-width:3px}
 .ad-centro:hover circle,.ad-centro:focus-visible circle{stroke:#fff}
-.ad-dica{position:absolute;z-index:6;left:50%;top:10px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));padding:10px 38px 10px 12px;border-radius:8px;background:rgba(30,24,12,.96);border:1px solid #f3d77a;color:#f4e6b8;font:400 12.5px/1.45 Georgia,serif;box-shadow:0 6px 20px rgba(0,0,0,.6)}
-.ad-dica b{display:block;font:700 11px "Cinzel",Georgia,serif;letter-spacing:.12em;color:#ffb072;margin-bottom:3px}
-.ad-dica button{position:absolute;top:2px;right:2px;min-width:44px;min-height:44px;border:0;background:transparent;color:#f3d77a;font:700 18px Georgia,serif;cursor:pointer}
-.ad-acao{margin:6px 0;padding:6px 10px;border-radius:6px;background:rgba(243,215,122,.14);border:1px solid rgba(243,215,122,.5);color:#f3d77a;font:700 12px "Cinzel",Georgia,serif}
-@media (prefers-reduced-motion:reduce){.ad-no.subiu .base{animation:none;filter:drop-shadow(0 0 8px #f3d77a)}.ad-lista,.ad-det{transition:none!important}}
-.ad-vazio{padding:20px;text-align:center;color:#8d8266;font:italic 13px Georgia,serif}
+.ad-tip{display:none;position:absolute;z-index:5;width:260px;padding:10px 12px 12px;border-radius:8px;background:rgba(11,15,21,.96);border:1px solid rgba(214,180,106,.6);box-shadow:0 6px 20px rgba(0,0,0,.6);color:#e6e1d3}
+.ad-card.det .ad-tip{display:block}
+.ad-tip h3{margin:0 28px 4px 0;font:700 15px/1.2 "Cinzel",Georgia,serif;color:#f0cf86}
+.ad-tip p{margin:3px 0;font:400 12px/1.35 Georgia,serif;color:#cfc8b6}
+.ad-tip .lv{display:flex;justify-content:space-between;font:700 12px Georgia,serif;color:#f1e6c4}
+.ad-tip .est{color:#8d94a1;font-style:italic}
+.ad-tip .ac{color:#f2b84b}
+.ad-bar{height:5px;border-radius:3px;margin:4px 0;background:#2a313c;overflow:hidden}
+.ad-bar>span{display:block;height:100%;background:linear-gradient(90deg,#b8791f,#f2cf74)}
+.ad-tx{position:absolute;top:2px;right:2px;min-width:36px;min-height:36px;border:0;background:transparent;color:#d6b46a;font:700 18px Georgia,serif;cursor:pointer}
+.ad-op{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+.ad-op button{min-height:38px;padding:4px 8px;border-radius:6px;cursor:pointer;text-align:left;background:#232a35;color:#f1e6c4;border:1px solid rgba(214,180,106,.4);font:700 12px "Cinzel",Georgia,serif;touch-action:manipulation}
+.ad-op button[aria-pressed=true]{border-color:#f2cf74;background:#3a2d12}
+.ad-op button:hover,.ad-op button:focus-visible{border-color:#f2cf74;outline:none}
+.ad-op button:disabled{opacity:.5;cursor:default}
+.ad-mot{font:italic 11px/1.3 Georgia,serif;color:#f2b84b}
+.ad-dica{position:absolute;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);width:min(380px,calc(100% - 24px));padding:8px 40px 8px 12px;border-radius:8px;background:rgba(11,15,21,.94);border:1px solid rgba(214,180,106,.6);color:#e6e1d3;font:400 12px/1.4 Georgia,serif}
+.ad-dica button{position:absolute;top:0;right:0;min-width:44px;min-height:44px;border:0;background:transparent;color:#d6b46a;font:700 18px Georgia,serif;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ad-no.subiu .base{animation:none;filter:drop-shadow(0 0 8px #f2cf74)}}
+.ad-vazio{padding:20px;text-align:center;color:#8d94a1;font:italic 13px Georgia,serif}
 @media (max-width:820px){
-  .ad-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-  .ad-lista{position:absolute;z-index:4;left:0;top:0;bottom:0;width:min(78vw,300px);transform:translateX(-102%);transition:transform .2s;background:rgba(8,13,22,.97)}
-  .ad-card.lista .ad-lista{transform:none}
-  .ad-det{position:absolute;z-index:5;left:0;right:0;bottom:0;max-height:52%;border-left:0;border-top:2px solid #8a6a38;transform:translateY(105%);transition:transform .2s;padding:10px 14px 14px}
-  .ad-card.det .ad-det{transform:none}
-  .ad-dx{display:block;position:sticky;top:-10px;float:right;margin:-4px -6px 0 6px;min-width:44px;min-height:44px}
-  .ad-title{font-size:13px;letter-spacing:.08em;flex:1 1 auto}
-  .ad-head{gap:6px;padding:6px 8px}
+  .ad-title{display:none}
+  .ad-busca{margin-left:0;flex:1 1 60px;min-width:0}
   .ad-bt.zm{display:none}
-  .ad-bt,.ad-busca,.ad-chk{min-height:44px}
-  .ad-bt{min-width:44px}
-  .ad-chk input{width:22px;height:22px}
-  .ad-bt.fx{order:1}
-  .ad-busca{order:4;flex:1 1 140px}
-  .ad-chk{order:5;font-size:11px}
-  .ad-bt.ac{margin-left:0;order:3}
-  .ad-busca{max-width:none}
+  .ad-head{gap:6px;padding:6px 8px}
+  .ad-bt{min-width:44px;min-height:44px}
+  .ad-tip{left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto!important;max-height:45%;overflow-y:auto}
 }
-@media (max-width:820px) and (max-height:500px){.ad-det{max-height:70%}}
 `;
 
 const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, cls = ""): SVGElementTagNameMap[K] => {
@@ -186,30 +161,21 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
 
   // --- cabeçalho
   const head = el("div", "ad-head");
-  const btLista = el("button", "ad-bt", "☰ Lista");
-  btLista.type = "button";
-  btLista.setAttribute("aria-label", "Mostrar ou ocultar a lista de nós");
   const titulo = el("h2", "ad-title", "Árvore do Destino");
   const busca = el("input", "ad-busca");
   busca.type = "search";
   busca.placeholder = "Procurar…";
   busca.setAttribute("aria-label", "Procurar nó pelo nome");
-  const chkL = el("label", "ad-chk");
-  const chk = el("input");
-  chk.type = "checkbox";
-  chk.checked = true;
-  chkL.append(chk, document.createTextNode("Mostrar bloqueados"));
   const mk = (t: string, rot: string, cls = "") => { const b = el("button", "ad-bt " + cls, t); b.type = "button"; b.setAttribute("aria-label", rot); b.title = rot; return b; };
   const btMenos = mk("−", "Afastar (zoom −)", "zm"), btMais = mk("+", "Aproximar (zoom +)", "zm"), btCentro = mk("◎", "Centralizar no personagem"), btX = mk("×", "Fechar");
-  const btAcao = mk("Evoluir agora", "Mostrar só o que dá para evoluir agora", "ac");
+  const btBloq = mk("🔒", "Mostrar bloqueados", "on");
+  btBloq.setAttribute("aria-pressed", "true");
+  const btAcao = mk("!", "Mostrar só o que dá para evoluir agora", "ac");
   btAcao.setAttribute("aria-pressed", "false");
-  head.append(btLista, titulo, busca, chkL, btAcao, btMenos, btMais, btCentro, btX);
-  btX.classList.add("fx");
+  head.append(titulo, busca, btBloq, btAcao, btMenos, btMais, btCentro, btX);
 
   // --- corpo
   const main = el("div", "ad-main");
-  const lista = el("aside", "ad-lista");
-  lista.setAttribute("aria-label", "Lista de nós");
   const tela = el("div", "ad-tela");
   const svg = svgEl("svg", { tabindex: 0, role: "application", "aria-label": "Árvore do Destino: arraste para mover, roda do mouse ou pinça para ampliar. Tab percorre os nós." }, "ad-svg");
   const gVista = svgEl("g");
@@ -217,9 +183,10 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   gVista.append(gArestas, gCentro, gNos);
   svg.append(gVista);
   tela.append(svg);
-  const det = el("aside", "ad-det");
+  const det = el("aside", "ad-tip");
   det.setAttribute("aria-live", "polite");
-  main.append(lista, tela, det);
+  tela.append(det);
+  main.append(tela);
   card.append(head, main);
 
   // --- estado
@@ -236,19 +203,31 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   const lerVisto = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(LS_MARCOS) ?? "{}") ?? {}; } catch { return {}; } };
   const gravarVisto = (id: string, m: number) => { try { const v = lerVisto(); v[id] = m; localStorage.setItem(LS_MARCOS, JSON.stringify(v)); } catch { /* sem armazenamento: o selo só reaparece */ } };
   const elHits: { c: SVGCircleElement; raio: number }[] = [];
-  const elNos = new Map<string, SVGGElement>(), elArestas: { a: string; b: string; e: SVGPathElement }[] = [];
+  const elNos = new Map<string, SVGGElement>(), elArestas: { a: string; b: string; e: SVGGElement }[] = [];
   let arrastou = false;
 
   const tamanho = () => ({ w: tela.clientWidth || 800, h: tela.clientHeight || 600 });
   const aplicarVista = () => {
     gVista.setAttribute("transform", `translate(${vista.x} ${vista.y}) scale(${vista.k})`);
-    svg.classList.toggle("peq", vista.k < 0.6);
+    posTip();
     if (!dados) return;
     const vis = visiveis(dados.layout.pos, vista, tamanho());
     for (const [id, g] of elNos) g.style.display = vis.has(id) ? "" : "none"; // culling: nó fora da tela não pesa
     // alvo de toque: ao afastar o zoom o círculo invisível cresce até ~44px de tela (limitado para não cobrir o vizinho)
     for (const h of elHits) h.c.setAttribute("r", String(Math.min(32, Math.max(h.raio, 22 / vista.k))));
     for (const a of elArestas) a.e.style.display = vis.has(a.a) || vis.has(a.b) ? "" : "none";
+  };
+  // o tooltip acompanha o nó selecionado (no celular o CSS o prende embaixo)
+  const posTip = () => {
+    if (!sel || !dados) return;
+    const p = sel === ID_RESUMO ? { x: 0, y: 0 } : dados.layout.pos.get(sel);
+    if (!p) return;
+    const t = tamanho(), w = Math.min(260, t.w - 16), h = det.offsetHeight;
+    const sx = vista.x + p.x * vista.k, sy = vista.y + p.y * vista.k, off = 30 * vista.k + 12;
+    const left = sx + off + w > t.w - 8 ? sx - off - w : sx + off;
+    det.style.width = `${w}px`;
+    det.style.left = `${Math.max(8, Math.min(t.w - w - 8, left))}px`;
+    det.style.top = `${Math.max(48, Math.min(t.h - h - 8, sy - 36))}px`;
   };
   const ajustar = (v: Vista) => { vista = dados ? limitarVista(v, dados.layout.limites, tamanho()) : v; aplicarVista(); };
   let raf = 0;
@@ -265,15 +244,14 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     gArestas.replaceChildren(); gNos.replaceChildren(); gCentro.replaceChildren(); elNos.clear(); elArestas.length = 0; elHits.length = 0;
     if (!ctx) { det.replaceChildren(el("p", "ad-vazio", "Entre no jogo para ver a árvore.")); return; }
     dados = montarArvore(RAMOS, ctx);
-    const { nos, ramos, layout } = dados;
+    const { nos, layout } = dados;
     novos = marcosNovos(nos, lerVisto());
     const subiram = new Set<string>();
     for (const n of nos) { const a = niveisAntes.get(n.id); if (a !== undefined && n.nivel !== undefined && !n.rank && n.nivel > a) subiram.add(n.id); if (n.nivel !== undefined) niveisAntes.set(n.id, n.nivel); }
     const nAcoes = nos.filter((n) => n.acao && !n.grupo).length + nos.filter((n) => n.acao && n.grupo).length;
-    btAcao.textContent = nAcoes ? `Evoluir agora (${nAcoes})` : "Evoluir agora";
+    btAcao.textContent = nAcoes ? `! ${nAcoes}` : "!";
     btAcao.classList.toggle("on", filtro.soAcao);
     btAcao.setAttribute("aria-pressed", String(filtro.soAcao));
-    const corDe = new Map<string, RamoDef>(ramos.map((r) => [r.id, r]));
     const f = filtrarNos(nos, filtro);
     const porId = new Map(nos.map((n) => [n.id, n]));
     const buscando = normalizar(filtro.busca) !== "";
@@ -285,24 +263,22 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     gCentro.onclick = () => { if (!arrastou) selecionar(ID_RESUMO, false); };
     gCentro.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); selecionar(ID_RESUMO, false); } };
     const tn = svgEl("text", { y: 54 }); tn.textContent = `${ctx.nome} · Nv ${ctx.nivel}`; gCentro.append(tn);
-    const tc = svgEl("text", { y: 68, style: "font-size:10px;fill:#c9b07a" }); tc.textContent = CLASSE_NOME[ctx.cls] ?? ctx.cls; gCentro.append(tc);
 
-    // arestas
+    // raízes: cinza e apagada = bloqueado; dourada = em evolução (leitura só pelo visual)
     for (const n of nos) {
       if (!f.visiveis.has(n.id)) continue;
       const p = layout.pos.get(n.id)!, q = n.pai ? layout.pos.get(n.pai) : { x: 0, y: 0 };
       if (!q) continue;
-      const cor = corDe.get(n.ramo)?.cor ?? "#888";
-      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
-      const e = svgEl("path", { d: `M${q.x} ${q.y}Q${mx + (p.y - q.y) * 0.08} ${my - (p.x - q.x) * 0.08} ${p.x} ${p.y}`, stroke: cor }, "ad-aresta" + (n.estado === "bloqueado" ? " blq" : "") + (buscando && !f.achados.has(n.id) ? " dim" : ""));
+      const d = `M${q.x} ${q.y}L${p.x} ${p.y}`;
+      const e = svgEl("g", {}, "ad-raiz" + (n.estado === "bloqueado" ? "" : n.estado === "disponivel" ? " dp" : " on") + (buscando && !f.achados.has(n.id) ? " dim" : ""));
+      e.append(svgEl("path", { d }, "cx"), svgEl("path", { d }, "mi"), svgEl("path", { d }, "nu"));
       gArestas.append(e);
       elArestas.push({ a: n.id, b: n.pai ?? "", e });
     }
-    // nós
+    // nós: escudo com ícone e contador pequeno em cima
     for (const n of nos) {
       if (!f.visiveis.has(n.id)) continue;
       const p = layout.pos.get(n.id)!;
-      const cor = corDe.get(n.ramo)?.cor ?? "#888";
       const raio = n.pai === null ? RAIO_NO + 5 : n.grupo ? RAIO_NO - 5 : RAIO_NO;
       const g = svgEl("g", {
         transform: `translate(${p.x} ${p.y})`, tabindex: 0, role: "button",
@@ -310,85 +286,46 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       }, `ad-no ${n.estado === "bloqueado" ? "blq" : n.estado}${buscando && f.achados.has(n.id) ? " ach" : ""}${buscando && !f.achados.has(n.id) ? " dim" : ""}${n.id === sel ? " sel-on" : ""}${subiram.has(n.id) ? " subiu" : ""}`);
       g.dataset.id = n.id;
       const hit = svgEl("circle", { r: raio }, "hit"); g.append(hit); elHits.push({ c: hit, raio });
-      g.append(svgEl("circle", { r: raio, stroke: cor }, "base"));
-      if (n.max && n.estado !== "bloqueado") {
-        const rr = raio + 5, circ = 2 * Math.PI * rr;
-        g.append(svgEl("circle", { r: rr, stroke: cor, "stroke-dasharray": `${circ * progressoNo(n)} ${circ}`, opacity: n.estado === "completo" ? 0 : 0.95 }, "anel"));
-      }
+      if (n.equipado) g.append(svgEl("path", { d: escudo(raio + 5) }, "eq"));
+      g.append(svgEl("path", { d: escudo(raio) }, "base"));
       g.append(iconeSvg(n.estado === "bloqueado" && !n.emBreve ? "cadeado" : n.icone, "ic", raio > 20 ? 1 : 0.8));
-      if (n.equipado) g.append(svgEl("circle", { r: raio + 9 }, "eq"));
-      if (n.id === sel) g.append(svgEl("circle", { r: raio + 13 }, "sel"));
+      if (n.id === sel) g.append(svgEl("path", { d: escudo(raio + 9) }, "sel"));
+      if (n.nivel !== undefined) {
+        const txt = `${n.nivel}/${n.max ?? "?"}`, w = txt.length * 6 + 10;
+        g.append(svgEl("rect", { x: -w / 2, y: -raio - 22, width: w, height: 14, rx: 4 }, "tag"));
+        const c = svgEl("text", { y: -raio - 11 }, "cnt"); c.textContent = txt; g.append(c);
+      }
       if (n.acao || novos.has(n.id)) {
-        const sx = raio * 0.75; g.append(svgEl("circle", { cx: sx, cy: -sx, r: 9 }, "selo"));
+        const sx = raio * 0.8; g.append(svgEl("circle", { cx: sx, cy: -sx, r: 8 }, "selo"));
         const st = svgEl("text", { x: sx, y: -sx + 4 }, "selo-t"); st.textContent = n.acao ? "!" : "↑"; g.append(st);
       }
-      const rot = svgEl("text", { y: raio + 19 }, "rot"); rot.textContent = n.nome; g.append(rot);
-      if (n.nivel !== undefined && n.estado !== "bloqueado") { const nv = svgEl("text", { y: raio + 32 }, "niv"); nv.textContent = n.rank ? `${n.nivel}/${n.max}` : `Nv ${n.nivel}`; g.append(nv); }
       g.addEventListener("click", () => { if (!arrastou) selecionar(n.id, false); });
       g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); selecionar(n.id, false); } });
       gNos.append(g);
       elNos.set(n.id, g);
     }
-    renderLista(nos, f.visiveis, f.achados, buscando);
     renderDetalhe(sel === ID_RESUMO ? construirResumo(ctx, nos) : sel ? porId.get(sel) ?? null : null);
     aplicarVista();
-  }
-
-  function renderLista(nos: NoDef[], vis: Set<string>, achados: Set<string>, buscando: boolean) {
-    lista.replaceChildren();
-    const bres = el("button", "ad-li" + (sel === ID_RESUMO ? " on" : "")); bres.type = "button";
-    const tres = el("b", "", "Resumo do personagem"); bres.append(tres);
-    bres.addEventListener("click", () => { card.classList.remove("lista"); selecionar(ID_RESUMO, false); });
-    lista.append(bres);
-    let ramoAtual = "";
-    for (const n of nos) {
-      if (!vis.has(n.id) || (buscando && !achados.has(n.id))) continue;
-      if (n.grupo && n.pai !== null && n.nivel === undefined) continue; // só ramos e itens na lista
-      if (n.ramo !== ramoAtual) { ramoAtual = n.ramo; lista.append(el("p", "ad-lh", dados!.ramos.find((r) => r.id === n.ramo)?.nome ?? n.ramo)); }
-      const b = el("button", "ad-li" + (n.estado === "bloqueado" ? " blq" : "") + (n.id === sel ? " on" : ""));
-      b.type = "button";
-      const t = el("b"); t.append(document.createTextNode((n.equipado ? "★ " : "") + (n.acao ? "! " : "") + n.nome));
-      const i = el("i", "", n.nivel !== undefined ? (n.rank ? `${n.nivel}/${n.max}` : `Nv ${n.nivel}`) : n.emBreve ? "em breve" : "");
-      t.append(i);
-      b.append(t);
-      if (n.max) { const bar = el("div", "ad-bar"), s = el("span"); s.style.width = `${Math.round(progressoNo(n) * 100)}%`; bar.append(s); b.append(bar); }
-      b.addEventListener("click", () => { card.classList.remove("lista"); selecionar(n.id, true); });
-      lista.append(b);
-    }
-    if (lista.children.length <= 1) lista.append(el("p", "ad-vazio", filtro.soAcao && !buscando ? "Nada para evoluir agora. Jogue um pouco e volte aqui!" : "Nada encontrado. Tente outro nome."));
   }
 
   function renderDetalhe(n: NoDef | null) {
     det.replaceChildren();
     card.classList.toggle("det", !!n);
-    if (!n) { det.append(el("p", "ad-vazio", "Toque num nó da árvore para ver os requisitos, os bônus e o que ele desbloqueia. Toque no personagem, no centro, para ver o resumo.")); return; }
-    const fechar = el("button", "ad-bt ad-dx", "×"); fechar.type = "button"; fechar.setAttribute("aria-label", "Fechar detalhes");
+    if (!n) return;
+    const fechar = el("button", "ad-tx", "×"); fechar.type = "button"; fechar.setAttribute("aria-label", "Fechar detalhes");
     fechar.addEventListener("click", () => { sel = null; render(); });
     det.append(fechar, el("h3", "", n.nome));
-    const sub = el("p", "sub", n.subtitulo ?? "");
-    det.append(sub);
-    const chips = el("p"); chips.append(el("span", "ad-chip", ESTADO_TXT[n.estado]));
-    if (n.equipado) chips.append(el("span", "ad-chip eq", "Equipado"));
-    det.append(chips);
-    if (n.acao) det.append(el("div", "ad-acao", `Pronto: ${n.acao}`));
     if (n.max && n.nivel !== undefined) {
-      const nv = el("div", "ad-nv"); nv.append(el("span", "", `${n.rank ? "Rank" : "Nível"} ${n.nivel} / ${n.max}`));
-      det.append(nv);
+      const lv = el("div", "lv"); lv.append(el("span", "", `${n.rank ? "Rank" : "Nível"} ${n.nivel}/${n.max}`));
+      if (n.equipado) lv.append(el("span", "ac", "Equipado"));
       const bar = el("div", "ad-bar"), s = el("span"); s.style.width = `${Math.round(progressoNo(n) * 100)}%`; bar.append(s);
-      det.append(bar, n.rank ? el("div", "ad-xp", n.nivel >= n.max ? "Rank máximo" : "") : el("div", "ad-xp", n.xpProx ? `XP: ${n.xpNivel} / ${n.xpProx} para o nível ${n.nivel + 1}` : "Nível máximo"));
-    }
-    if (n.descricao) det.append(el("p", "", n.descricao));
-    const secao = (t: string, itens: string[], vazio = "") => {
-      if (!itens.length && !vazio) return;
-      det.append(el("h4", "", t));
-      if (!itens.length) { det.append(el("p", "vazio", vazio)); return; }
-      const ul = el("ul"); for (const x of itens) ul.append(el("li", "", x)); det.append(ul);
-    };
-    secao("Requisitos para o próximo nível", n.requisitos);
-    secao("Bônus", n.linhas);
-    secao("Desbloqueios", n.desbloqueios);
+      det.append(lv, bar);
+      const m = proximoMarco(n);
+      if (m) det.append(el("p", "", `Próximo marco: Nv ${m.nivel} · ${m.texto}`));
+    } else if (n.estado === "bloqueado") det.append(el("p", "est", n.emBreve ? "Em breve" : n.requisitos[0] ?? "Bloqueado"));
+    if (n.id === ID_RESUMO) for (const l of n.linhas.slice(0, 6)) det.append(el("p", "", l));
+    if (n.acao) det.append(el("p", "ac", `! ${n.acao}`));
     if (n.opcoes?.length) {
-      det.append(el("h4", "", n.opcoesTitulo ?? "Escolha"));
       const box = el("div", "ad-op");
       for (const o of n.opcoes) {
         const b = el("button", "", o.rotulo); b.type = "button"; b.setAttribute("aria-pressed", String(o.ativa)); if (o.dica || o.motivo) b.title = o.motivo ?? o.dica!;
@@ -399,12 +336,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       }
       det.append(box);
     }
-    if (n.recompensas.length) {
-      det.append(el("h4", "", "Recompensas por nível"));
-      const ul = el("ul", "ad-rec");
-      for (const r of n.recompensas) { const li = el("li", r.ok ? "ok" : ""); li.append(el("b", "", `${r.ok ? "✓ " : ""}Nv ${r.nivel}`), document.createTextNode(r.texto)); ul.append(li); }
-      det.append(ul);
-    }
+    posTip();
   }
 
   function selecionar(id: string, centrar: boolean) {
@@ -476,7 +408,6 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   btMais.addEventListener("click", () => { const t = tamanho(); ajustar(zoomEm(vista, 1.3, t.w / 2, t.h / 2)); });
   btMenos.addEventListener("click", () => { const t = tamanho(); ajustar(zoomEm(vista, 1 / 1.3, t.w / 2, t.h / 2)); });
   btX.addEventListener("click", close);
-  btLista.addEventListener("click", () => card.classList.toggle("lista"));
   busca.addEventListener("input", () => { filtro = { ...filtro, busca: busca.value }; render(); });
   busca.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !dados) return;
@@ -487,7 +418,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     if (prim) { e.preventDefault(); selecionar(prim.id, true); }
   });
   btAcao.addEventListener("click", () => { filtro = { ...filtro, soAcao: !filtro.soAcao }; render(); });
-  chk.addEventListener("change", () => { filtro = { ...filtro, mostrarBloqueados: chk.checked }; render(); });
+  btBloq.addEventListener("click", () => { filtro = { ...filtro, mostrarBloqueados: !filtro.mostrarBloqueados }; btBloq.classList.toggle("on", filtro.mostrarBloqueados); btBloq.setAttribute("aria-pressed", String(filtro.mostrarBloqueados)); render(); });
   back.addEventListener("pointerdown", (e) => { if (e.target === back) close(); });
   new ResizeObserver(() => { if (aberto) ajustar(vista); }).observe(tela);
 
@@ -495,9 +426,9 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     try { if (localStorage.getItem(LS_DICA)) return; localStorage.setItem(LS_DICA, "1"); } catch { return; }
     const d = el("div", "ad-dica"); d.setAttribute("role", "note");
     const touch = matchMedia("(pointer: coarse)").matches;
-    d.append(el("b", "", "Como usar a árvore"), document.createTextNode(touch
-      ? "Arraste para mover, use dois dedos para ampliar e toque num nó para ver os detalhes. Segure o dedo num nó para aproximar. ☰ Lista mostra tudo em texto; o ! dourado marca o que já dá para evoluir."
-      : "Arraste para mover e use a roda do mouse para ampliar. Clique num nó para ver os detalhes e no personagem, no centro, para o resumo. A tecla K abre e fecha a árvore; o ! dourado marca o que já dá para evoluir."));
+    d.append(document.createTextNode(touch
+      ? "Arraste, use dois dedos para ampliar, toque num nó. Raiz dourada = em evolução; cinza = bloqueado."
+      : "Arraste, use a roda para ampliar, clique num nó. Raiz dourada = em evolução; cinza = bloqueado. K fecha."));
     const x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Entendi, fechar a dica");
     x.addEventListener("click", () => d.remove());
     d.append(x); tela.append(d);
@@ -507,7 +438,6 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     if (aberto) return;
     aberto = true;
     back.classList.add("open");
-    card.classList.remove("lista");
     opts.pedirSync();
     render();
     const t = tamanho();
