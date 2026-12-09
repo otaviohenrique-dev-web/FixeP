@@ -1,6 +1,7 @@
 import type { SlotId } from "./slots";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
+import { SKILLS_GUERREIRO } from "./skillsGuerreiro";
 export * from "./quests";
 export * from "./diario";
 export * from "./dicas";
@@ -224,6 +225,8 @@ export interface MoveToPayload {
 
 export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge";
 export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+/** Chave de uma skill no pool da classe: as 6 de sempre (ActionId) ou uma skill nova da Fase 2B (EXTRA_SPECS, ids como "w_grito"). */
+export type SkillKey = ActionId | (string & {});
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
@@ -232,7 +235,7 @@ export interface ActPayload {
   ay: number;
 }
 
-export interface SwingEvent { id: string; a: ActionId; s?: SlotId; x: number; y: number; dir: number }
+export interface SwingEvent { id: string; a: SkillKey; s?: SlotId; x: number; y: number; dir: number }
 export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
 /** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
 export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
@@ -303,6 +306,8 @@ export type ActionKind =
   | "healAoe" // cura aliados em volta
   | "healFocus" // cura UM aliado (o mais próximo da mira, o selecionado ou o próprio)
   | "emberBuff" // aliados causam mais dano por um tempo
+  | "selfBuff" // reforço do próprio jogador: velocidade de ataque/movimento, dano extra (pode custar vida)
+  | "guardAoe" // aliados próximos (e o próprio) recebem menos dano por um tempo
   | "revive"; // levanta um aliado caído
 
 export interface ActionDef {
@@ -361,6 +366,14 @@ export interface ActionDef {
   burnPct?: number; // queimadura: % do dano base por segundo
   burnS?: number; // duração da queimadura (renova, não acumula)
   cleanse?: boolean; // purifica: remove atordoamento e enraizamento dos aliados curados
+  // Fase 2B (Guerreiro)
+  moveHastePct?: number; // +% de velocidade de movimento do próprio jogador por moveHasteS (kind "selfBuff")
+  moveHasteS?: number;
+  selfDmgPct?: number; // +% de dano causado pelo próprio jogador por selfDmgS (kind "selfBuff")
+  selfDmgS?: number;
+  hpCostPct?: number; // gasta esta % da vida máxima ao usar (nunca mata: recusa se a vida não cobrir)
+  twinCrit?: boolean; // dashHit: dá um 2º golpe logo depois, com crítico garantido
+  landing?: boolean; // dashHit: o dano vem no ponto de chegada (pulo), em área, e não ao longo do caminho
 }
 
 export interface ClassDef {
@@ -400,10 +413,16 @@ export type ActionEffect =
   | { t: "guard"; pct: number; s: number } // aliados curados recebem -pct% de dano por s
   | { t: "stacks"; max: number; pct: number; s: number } // cada uso no aliado soma 1 acúmulo (até max); cada acúmulo dá +pct% às curas do Clérigo nele por s desde o último uso
   | { t: "burn"; pct: number; s: number } // queimadura: pct% do dano base por segundo, por s (inimigos; renova, não acumula)
-  | { t: "cleanse" }; // purifica: remove atordoamento e enraizamento dos aliados curados
+  | { t: "cleanse" } // purifica: remove atordoamento e enraizamento dos aliados curados
+  | { t: "moveHaste"; pct: number; s: number } // +pct% de velocidade de movimento do dono por s
+  | { t: "selfDmg"; pct: number; s: number } // +pct% de dano do dono por s
+  | { t: "hpCost"; pct: number } // gasta pct% da vida máxima ao usar
+  | { t: "twin" } // dashHit: 2º golpe com crítico garantido
+  | { t: "landing" }; // dashHit: dano em área no ponto de chegada
 /** Campos da ActionDef que vêm dos efeitos (nunca são escritos direto na spec). */
 type EffectField = "dmg" | "heal" | "stunS" | "rootS" | "pullS" | "shredPct" | "shredS" | "slowPct" | "slowS" | "hasteAtkPct" | "hasteS"
-  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse";
+  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse"
+  | "moveHastePct" | "moveHasteS" | "selfDmgPct" | "selfDmgS" | "hpCostPct" | "twinCrit" | "landing";
 /** Forma declarativa de uma habilidade: os dados fixos da ação (tecla, recarga, custo, visual...) + a lista de efeitos. */
 export type ActionSpec = Omit<ActionDef, EffectField> & { effects?: ActionEffect[] };
 type NumericActionKey = { [K in keyof ActionDef]-?: NonNullable<ActionDef[K]> extends number ? K : never }[keyof ActionDef];
@@ -430,6 +449,11 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
     case "stacks": out.stackMax = e.max; out.stackPct = e.pct; out.stackS = e.s; break;
     case "burn": out.burnPct = e.pct; out.burnS = e.s; break;
     case "cleanse": out.cleanse = true; break;
+    case "moveHaste": out.moveHastePct = e.pct; out.moveHasteS = e.s; break;
+    case "selfDmg": out.selfDmgPct = e.pct; out.selfDmgS = e.s; break;
+    case "hpCost": out.hpCostPct = e.pct; break;
+    case "twin": out.twinCrit = true; break;
+    case "landing": out.landing = true; break;
   }
 };
 
@@ -503,13 +527,18 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
   },
 };
 
+/** Skills novas da Fase 2B por classe (arma/elmo/peitoral/botas), fora do pool fixo de 6. Cada classe mora no seu arquivo. */
+export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = {
+  warrior: SKILLS_GUERREIRO,
+};
+
 /**
  * Função pura: a ação EFETIVA de uma classe num slot. Aplica os efeitos da spec sobre os campos planos e depois
  * os modificadores (em ordem). Sem modificadores devolve exatamente os valores de sempre.
  */
-export function resolveAction(cls: CharClass, slot: ActionSlot, mods: readonly ActionModifier[] = []): ActionDef {
+export function resolveAction(cls: CharClass, slot: SkillKey, mods: readonly ActionModifier[] = []): ActionDef {
   const spec = CLASS_SPECS[cls] ?? CLASS_SPECS.warrior;
-  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as ActionId];
+  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as ActionId] ?? EXTRA_SPECS[cls]?.[slot];
   const { effects, ...fixed } = s;
   const out = { ...fixed } as ActionDef;
   for (const e of effects ?? []) applyEffect(out, e);
@@ -653,7 +682,7 @@ export interface TravelEvent { zone: number }
 export interface RiscoEvent { zone: number }
 
 /** A ação como a classe a tem agora: o Clérigo troca o Q conforme a escolha (0 = cura em área, 1 = cura focada). */
-export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
+export function classAction(cls: CharClass, a: SkillKey, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
   // a ação efetiva vem de resolveAction (servidor e cliente usam esta função; sem modificadores = valores de CLASS_DEFS)
   const alt = a === "skill1" && qMode === 1 && CLASS_SPECS[cls]?.skill1Alt;
   return resolveAction(cls, alt ? "skill1Alt" : a, mods);

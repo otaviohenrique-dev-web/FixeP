@@ -58,7 +58,7 @@ import { mountVariacoes, type VariacoesUi } from "./variacoes";
 import { mountTalentos, type TalentosUi } from "./talentos";
 import { mountBuilds, type BuildsUi } from "./builds";
 import { mountMedidor, type Medidor } from "./medidor";
-import { modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
+import { type SkillKey, modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
 import { limparTalentos, pontosLivres, podeSubirTalento, talentosDaClasse, VARIACAO_SLOTS, VARIACAO_NIVEL } from "@frixep/shared";
 import { mountTutorial, type TutorialUi } from "./tutorial";
 import { mountRastreador, type RastreadorUi } from "./rastreador";
@@ -123,7 +123,7 @@ const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do 
 const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open");
 
 /** qual animação do personagem corresponde a cada ação (as 3 habilidades usam a mesma, "skill") */
-const animFor = (a: ActionId): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
+const animFor = (a: SkillKey): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
 
 /** cronômetro das etapas da entrada/travessia: no modo dev imprime o tempo de cada etapa no console */
 function timeline(label: string) {
@@ -227,7 +227,7 @@ class WorldScene extends Phaser.Scene {
   private slotDef(a: SlotId, me: any = this.me()): ActionDef | null {
     return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.def ?? null;
   }
-  private slotKey(a: SlotId, me: any = this.me()): ActionId | null {
+  private slotKey(a: SlotId, me: any = this.me()): SkillKey | null {
     return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.key ?? null;
   }
   /** repassa à HUD as skills dos slots E, D, R, F (e o Q) e avisa a mochila */
@@ -1191,7 +1191,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** visual de uma ação, escolhido pelo TIPO da ação; `mine` = ação do próprio jogador (toca o som) */
-  private playSwing(cls: CharClass, a: ActionId, gx: number, gy: number, dir: number, mine: boolean, qMode = 0) {
+  private playSwing(cls: CharClass, a: SkillKey, gx: number, gy: number, dir: number, mine: boolean, qMode = 0) {
     const def = classAction(cls, a, qMode);
     const dx = Math.cos(dir), dy = Math.sin(dir);
     switch (def.kind) {
@@ -1223,6 +1223,15 @@ class WorldScene extends Phaser.Scene {
       case "healFocus": // o raio até o alvo vem no Evt.Heal
         this.ring(gx, gy, 1.2, 0xc8ffd4, 360, 0.4);
         if (mine) sfx.heal();
+        break;
+      case "selfBuff": // reforço próprio (Foco de Batalha, Passada Veloz, Fúria Sanguinária): anel curto no conjurador
+        this.ring(gx, gy, 1.4, def.selfDmgPct ? 0xff5a3d : def.moveHastePct ? 0xffd27a : 0x9fe6ff, 420, 0.4);
+        if (mine) sfx.shout();
+        break;
+      case "guardAoe": // Muralha Inabalável: anel azul-aço no alcance dos aliados
+        this.ring(gx, gy, def.radius ?? 5, 0x8fd0ff, 600, 0.2, false);
+        this.ring(gx, gy, 1.4, 0xcfeaff, 420, 0.3);
+        if (mine) sfx.shout();
         break;
       case "tauntBuff":
         this.ring(gx, gy, def.tauntRadius ?? 5, 0xff9a4d, 650, 0.2, false);

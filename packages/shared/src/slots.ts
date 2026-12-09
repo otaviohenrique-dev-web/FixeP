@@ -1,4 +1,4 @@
-import { classAction, type ActionDef, type ActionId, type ActionModifier, type CharClass } from "./index";
+import { classAction, type ActionDef, type ActionId, type SkillKey, type ActionModifier, type CharClass } from "./index";
 import { ITEMS, WEAPON_TYPES } from "./items";
 import { setDaPeca } from "./sets";
 
@@ -27,20 +27,20 @@ export const PECA_SLOT: Record<"helmet" | "armor" | "boots", SlotPeca> = { helme
 export const SLOT_PECA_NOME: Record<SlotPeca, string> = { d: "Elmo", r: "Peitoral", f: "Botas" };
 
 /** Slots com skill fixa por classe: a chave da ação no pool da classe. */
-export const SLOT_FIXO: Partial<Record<SlotId, ActionId>> = { attack: "attack", q: "skill1", w: "skill2", dodge: "dodge" };
+export const SLOT_FIXO: Partial<Record<SlotId, SkillKey>> = { attack: "attack", q: "skill1", w: "skill2", dodge: "dodge" };
 
 /** Segundos sem causar nem receber dano para poder trocar a escolha de uma peça (ajustável). O servidor valida. */
 export const SLOT_TROCA_FORA_COMBATE_S = 8;
 
-export interface SkillOpt { skill: ActionId; todo2b?: boolean }
+export interface SkillOpt { skill: SkillKey; todo2b?: boolean }
 
 /** Ultimate (E) de cada tipo de arma. TODO-2B: as marcadas com `todo2b` são provisórias (a 2B cria a skill própria da arma). */
 export const ARMA_E: Record<string, SkillOpt> = {
   // Guerreiro
   montante: { skill: "ultimate" }, // Queda do Colosso
-  espada_larga: { skill: "skill3", todo2b: true },
-  lamina_runica: { skill: "skill3", todo2b: true },
-  espada_1m: { skill: "skill3", todo2b: true },
+  espada_larga: { skill: "w_redemoinho" }, // Redemoinho de Lâminas
+  lamina_runica: { skill: "w_sentenca" }, // Sentença Rúnica
+  espada_1m: { skill: "w_cruzado" }, // Golpe Cruzado
   // Arqueiro
   arco_longo: { skill: "ultimate" }, // Salva Final
   arco_curto: { skill: "skill3" }, // Chuva
@@ -56,13 +56,13 @@ export const ARMA_E: Record<string, SkillOpt> = {
 };
 
 type TrioPeca = readonly [SkillOpt, SkillOpt, SkillOpt];
-const o = (skill: ActionId, todo2b = true): SkillOpt => ({ skill, todo2b });
+const o = (skill: SkillKey, todo2b = true): SkillOpt => ({ skill, todo2b });
 /**
  * Opções por classe e por slot de peça: 3 skills cada (a peça equipada mostra estas 3 e o jogador escolhe 1).
  * TODO-2B: só a primeira opção do R (a skill E de antes, redistribuída) é "real"; o resto é provisório.
  */
 export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
-  warrior: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
+  warrior: { d: [o("w_grito", false), o("w_olhar", false), o("w_foco", false)], r: [o("skill3", false), o("w_muralha", false), o("w_furia", false)], f: [o("w_salto", false), o("w_passada", false), o("w_pisao", false)] },
   archer: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
   cleric: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
   mage: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
@@ -109,7 +109,7 @@ export const opcoesDaPeca = (cls: CharClass, slot: SlotPeca): readonly SkillOpt[
  * A skill (chave no pool da classe) que o slot dispara AGORA, ou null se o slot está vazio
  * (sem a arma/peça equipada, ou peça de outra classe). Função pura: servidor decide, cliente só mostra.
  */
-export function skillDoSlot(cls: CharClass, slot: SlotId, equip: EquipSlots, esc: EscolhasPeca): ActionId | null {
+export function skillDoSlot(cls: CharClass, slot: SlotId, equip: EquipSlots, esc: EscolhasPeca): SkillKey | null {
   const fixo = SLOT_FIXO[slot];
   if (fixo) return fixo;
   if (slot === "e") { const w = armaDaClasse(equip.weapon, cls); return w ? ARMA_E[w]?.skill ?? null : null; }
@@ -128,7 +128,7 @@ export function slotProvisorio(cls: CharClass, slot: SlotId, equip: EquipSlots, 
 }
 
 /** A ação efetiva de um slot (skill resolvida + definição com variações), ou null se o slot está vazio. */
-export function slotAction(cls: CharClass, slot: SlotId, equip: EquipSlots, esc: EscolhasPeca, qMode = 0, mods: readonly ActionModifier[] = []): { key: ActionId; def: ActionDef } | null {
+export function slotAction(cls: CharClass, slot: SlotId, equip: EquipSlots, esc: EscolhasPeca, qMode = 0, mods: readonly ActionModifier[] = []): { key: SkillKey; def: ActionDef } | null {
   const key = skillDoSlot(cls, slot, equip, esc);
   return key ? { key, def: classAction(cls, key, qMode, mods) } : null;
 }

@@ -8,7 +8,7 @@ import {
 } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
-import { PECA_SLOT, SLOT_TECLA, ARMA_E, armaDaClasse, pecaValidaParaSlot, opcoesDaPeca, limparEscolhasPeca, type SlotPeca } from "@frixep/shared";
+import { classAction, PECA_SLOT, SLOT_TECLA, ARMA_E, armaDaClasse, pecaValidaParaSlot, opcoesDaPeca, limparEscolhasPeca, type SlotPeca } from "@frixep/shared";
 
 export interface InventoryUi {
   /** a escolha de skill das peças (ou a arma) mudou: redesenha o detalhe do item selecionado */
@@ -691,7 +691,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     const titulo = (t: string) => { const h = document.createElement("p"); h.className = "iv-skh"; h.textContent = t; return h; };
     if (s === "weapon") {
       const w = armaDaClasse(def.id, cls), op = w ? ARMA_E[w] : null;
-      if (op) { const p = document.createElement("p"); p.textContent = `Tecla E: ${CLASS_DEFS[cls].actions[op.skill].name}${op.todo2b ? " (provisória)" : ""}`; out.push(p); }
+      if (op) { const p = document.createElement("p"); p.textContent = `Tecla E: ${classAction(cls, op.skill).name}${op.todo2b ? " (provisória)" : ""}`; out.push(p); }
       return out;
     }
     if (s !== "helmet" && s !== "armor" && s !== "boots") return out;
@@ -706,7 +706,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.type = "button";
       b.className = "iv-act iv-sk" + (i === esc ? " on" : "");
       b.setAttribute("aria-pressed", String(i === esc));
-      b.textContent = `${CLASS_DEFS[cls].actions[o.skill].name}${o.todo2b ? " *" : ""}`;
+      b.textContent = `${classAction(cls, o.skill).name}${o.todo2b ? " *" : ""}`;
       b.title = o.todo2b ? "Skill provisória: a definitiva chega em breve." : "";
       b.onclick = () => opts.send(Msg.SlotEscolha, { slot, i });
       box.append(b);

@@ -1,7 +1,7 @@
 import { RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
-  Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
+  Msg, Evt, MoveToPayload, ActPayload, ActionId, type SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
   TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
   CLASS_DEFS, type ClassDef, type CharClass, MOVE_SPEED, RESPAWN_S, SHARE_RADIUS,
   PLAYER_RADIUS, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
@@ -1673,6 +1673,7 @@ export class ZoneRoom extends Room<ZoneState> {
       i.iron = 50000; i.obols = 2;
       for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
       addItem(i, "pocao_de_vida", 5);
+      for (const k of ["espada_larga_common", "lamina_runica_common", "warrior_boots_common"]) addItem(i, k, 1); // 2B (Guerreiro): armas e botas para testar os slots E e F
       if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS.filter((t) => ITEMS[t].tool!.tier === 1)) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta de grau 1
       if (process.env.CRAFT_TEST === "1") for (const m of ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"]) for (let k = 0; k < 2; k++) addItem(i, m, 50); // CRAFT_TEST=1 (só testes): ingredientes para o craft
       pl.invDirty = true;
@@ -1781,7 +1782,7 @@ export class ZoneRoom extends Room<ZoneState> {
       "x", "y", "face", "hp", "mana", "manaF", "pvp", "qMode", "level", "xp", "inv", "quests", "questDirty", "profXp", "prof", "proficienciaDirty", "vault", "dirty", "invDirty", "vaultDirty", "profDirty", "saveChain",
       "autoPotAt", "variacoes", "talentos", "talentosResets", "loadouts", "gm", "gmInvis", "gmInvuln", "gmVel", "gmUsado", "party", "cdUntil", "potionCdUntil", "combatAt", "hurtAt", "regenAcc",
       "stunUntil", "rootUntil", "pullUntil", "pullX", "pullY", "invulnUntil", "buffUntil", "buffRed", "reflectUntil", "reflectPct", "emberUntil", "emberPct", "ember", "reflect",
-      "healStackUntil", "healStackPct", "healStacks", "guardUntil", "provokeUntil", "hasteUntil", "hastePct", "travelOkAt", "dropAt",
+      "healStackUntil", "healStackPct", "healStacks", "guardUntil", "provokeUntil", "hasteUntil", "hastePct", "moveUntil", "movePct", "furiaUntil", "furiaPct", "travelOkAt", "dropAt",
     ] as const;
     for (const k of campos) (p as unknown as Record<string, unknown>)[k] = o[k];
     p.tx = p.x; p.ty = p.y;
@@ -2119,7 +2120,7 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Uma habilidade (skill1..3, ultimate) disparou: conta nas quests "usar" (C1.4). */
-  private questUso(sid: string, p: Player, a: ActionId) {
+  private questUso(sid: string, p: Player, a: SkillKey) {
     if (p.quests.size === 0 || !["skill1", "skill2", "skill3", "ultimate"].includes(a)) return;
     this.questsMudaram(sid, p, progredirUso(p.quests, DEFS, a as AcaoUsar).map((rt) => rt.id));
   }
@@ -2479,7 +2480,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (p.queued) { // comando guardado: sai quando o deslocamento acabou e a recarga está pronta; vence em meio segundo
       const q = p.queued;
       if (this.t > q.until) { p.queued = null; this.sendTo(id, Evt.ActDenied, { a: q.a }); }
-      else if (p.dashLeft <= 0 && this.t >= (p.cdUntil[q.key ?? this.skillDoSlotDe(p, q.a as SlotId) ?? q.a] ?? 0) - 0.05) { p.queued = null; this.doAction(id, p, q.a as SlotId, q.ax, q.ay, q.key as ActionId | undefined); }
+      else if (p.dashLeft <= 0 && this.t >= (p.cdUntil[q.key ?? this.skillDoSlotDe(p, q.a as SlotId) ?? q.a] ?? 0) - 0.05) { p.queued = null; this.doAction(id, p, q.a as SlotId, q.ax, q.ay, q.key as SkillKey | undefined); }
     }
     if (this.t < p.pullUntil) { // puxado pelo Compressor de Ar: vai até o ponto; depois fica atordoado
       const d = Math.hypot(p.pullX - p.x, p.pullY - p.y);
@@ -2515,7 +2516,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const alvo = this.zone.id === HUB_ZONE ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
     const dx = alvo.x - p.x, dy = alvo.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
-    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1)); // Modo Deus: velocidade ajustável (1 = normal)
+    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.moveUntil ? 1 + p.movePct : 1)); // Modo Deus: velocidade ajustável (1 = normal)
     if (this.mapaCidade) {
       const ox = p.x, oy = p.y;
       this.moveInTown(p, p.x + (dx / d) * step, p.y + (dy / d) * step);
@@ -2717,12 +2718,12 @@ export class ZoneRoom extends Room<ZoneState> {
     pl.saveChain = pl.saveChain.then(() => this.repo.setLoadouts(charId, json)).catch((err) => console.error("[db] falha ao gravar os builds:", (err as Error).message));
   }
 
-  private queueAct(p: Player, a: SlotId, key: ActionId | undefined, ax: number, ay: number) { p.queued = { a, key, ax, ay, until: this.t + 0.5 }; }
+  private queueAct(p: Player, a: SlotId, key: SkillKey | undefined, ax: number, ay: number) { p.queued = { a, key, ax, ay, until: this.t + 0.5 }; }
 
   private sendTo(id: string, evt: string, payload: unknown) { this.clients.getById(id)?.send(evt, payload); }
 
   /** Skill que o slot dispara agora (pelo equipamento ativo e pela escolha de cada peça), ou null se o slot está vazio. */
-  private skillDoSlotDe(p: Player, slot: SlotId): ActionId | null {
+  private skillDoSlotDe(p: Player, slot: SlotId): SkillKey | null {
     const eq = equipAtivo(p.inv);
     return skillDoSlot(p.cls as CharClass, slot, eq, limparEscolhasPeca(p.slotEsc));
   }
@@ -2742,10 +2743,10 @@ export class ZoneRoom extends Room<ZoneState> {
     const json = JSON.stringify(esc);
     p.slotEsc = json;
     if (p.charId) this.repo.setSlotsSkill(p.charId, json).catch((err) => console.error("[db] falha ao gravar a skill da peça:", (err as Error).message));
-    this.notifyOk(id, `${slot.toUpperCase()}: ${this.classOf(p).actions[opcoesDaPeca(cls, slot)[i].skill].name}`);
+    this.notifyOk(id, `${slot.toUpperCase()}: ${classAction(cls, opcoesDaPeca(cls, slot)[i].skill).name}`);
   }
 
-  private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: ActionId) {
+  private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: SkillKey) {
     const a = forcada ?? this.skillDoSlotDe(p, slot); // chave da skill no pool da classe (o cooldown e os kits de arma usam esta chave)
     if (!a) { // slot vazio: sem a arma ou a peça do conjunto equipada
       this.sendTo(id, Evt.ActDenied, { a: slot });
@@ -2768,6 +2769,10 @@ export class ZoneRoom extends Room<ZoneState> {
     const fallen = def.kind === "revive" ? this.nearestDead(id, p, def.radius ?? 0) : null;
     if (def.kind === "revive" && !fallen) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, "Ninguém caído por perto."); }
 
+    // custo de vida (Fúria Sanguinária): nunca mata; sem vida suficiente a ação NÃO acontece
+    const hpCusto = def.hpCostPct ? Math.ceil((p.maxHp * def.hpCostPct) / 100) : 0;
+    if (hpCusto > 0 && p.hp <= hpCusto) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, "Vida insuficiente."); }
+
     // custo do recurso: sem o suficiente a ação NÃO acontece e a recarga NÃO é gasta
     const cost = def.cost ?? 0;
     if (cost > 0) {
@@ -2775,6 +2780,7 @@ export class ZoneRoom extends Room<ZoneState> {
       p.manaF -= cost;
       p.mana = Math.floor(p.manaF);
     }
+    if (hpCusto > 0) p.hp -= hpCusto;
 
     this.interruptPvp(id, p, "act"); // agir cancela a canalização do PvP
     this.cancelarRetorno(id, p, "act");
@@ -2790,7 +2796,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.broadcast(Evt.Swing, { id, a, s: slot, x: p.x, y: p.y, dir: p.face });
 
     // poder = nível * arma * Brasa de um aliado (vale para dano e cura)
-    const power = dmgMult(p.level, p.gear.dmgPct) * (this.t < p.emberUntil ? 1 + p.emberPct / 100 : 1);
+    const power = dmgMult(p.level, p.gear.dmgPct) * (this.t < p.emberUntil ? 1 + p.emberPct / 100 : 1) * (this.t < p.furiaUntil ? 1 + p.furiaPct / 100 : 1);
     const dmg = (def.dmg ?? 0) * power;
     // ponto de colocação (armadilha/chuva): onde o jogador mira, limitado ao alcance
     const place = () => {
@@ -2802,7 +2808,11 @@ export class ZoneRoom extends Room<ZoneState> {
       case "melee":
       case "ring": {
         const cx = p.x + dx * (def.offset ?? 0), cy = p.y + dy * (def.offset ?? 0);
-        const n = this.hitEnemies(id, dmg, (e) => dist(e.x, e.y, cx, cy) <= (def.radius ?? 1) + enemyKind(e.kind).radius);
+        const n = this.hitEnemies(id, dmg, (e) => {
+          const hit = dist(e.x, e.y, cx, cy) <= (def.radius ?? 1) + enemyKind(e.kind).radius;
+          if (hit) this.controleEmInimigo(e, def);
+          return hit;
+        });
         if (n > 0 && def.hitHeal) this.healPlayer(id, p, Math.round(def.hitHeal * power)); // golpe que acerta cura um pouco (Guerreiro)
         this.hitPlayers(id, dmg, (o) => dist(o.x, o.y, cx, cy) <= (def.radius ?? 1) + PLAYER_RADIUS, def);
         break;
@@ -2810,12 +2820,27 @@ export class ZoneRoom extends Room<ZoneState> {
       case "dashHit": {
         const ex = p.x + dx * (def.dash ?? 0), ey = p.y + dy * (def.dash ?? 0);
         const sx = p.x, sy = p.y;
+        if (def.landing) { // pulo: o impacto vem na chegada, em área (Salto Sísmico)
+          const raio = def.radius ?? 1;
+          this.pending.push({ at: this.t + (def.dashTime ?? 0.25), run: () => {
+            this.hitEnemies(id, dmg, (e) => {
+              const hit = dist(e.x, e.y, ex, ey) <= raio + enemyKind(e.kind).radius;
+              if (hit) this.controleEmInimigo(e, def);
+              return hit;
+            });
+            this.hitPlayers(id, dmg, (o) => dist(o.x, o.y, ex, ey) <= raio + PLAYER_RADIUS, def);
+          } });
+          this.startDash(p, dx, dy, def);
+          break;
+        }
+        const noCaminho = (e: Enemy) => distToSegment(e.x, e.y, sx, sy, ex, ey) <= (def.radius ?? 1) + enemyKind(e.kind).radius;
         this.hitEnemies(id, dmg, (e) => {
-          const hit = distToSegment(e.x, e.y, sx, sy, ex, ey) <= (def.radius ?? 1) + enemyKind(e.kind).radius;
-          if (hit && def.stunS) this.stunEnemy(e, def.stunS);
+          const hit = noCaminho(e);
+          if (hit) this.controleEmInimigo(e, def);
           return hit;
         });
         this.hitPlayers(id, dmg, (o) => distToSegment(o.x, o.y, sx, sy, ex, ey) <= (def.radius ?? 1) + PLAYER_RADIUS, def);
+        if (def.twinCrit) this.pending.push({ at: this.t + 0.2, run: () => { this.hitEnemies(id, dmg, noCaminho, true); } }); // Golpe Cruzado: o 2º golpe é crítico garantido
         this.startDash(p, dx, dy, def);
         break;
       }
@@ -2874,6 +2899,7 @@ export class ZoneRoom extends Room<ZoneState> {
             if (hit && def.stunS) this.stunEnemy(e, def.stunS);
             if (hit && def.rootS) this.rootEnemy(e, def.rootS);
             if (hit && def.slowPct) this.slowEnemy(e, def.slowPct, def.slowS ?? 3);
+            if (hit && def.shredPct) this.shredEnemy(e, def.shredPct, def.shredS ?? 5);
             if (hit && def.burnPct) this.burnEnemy(e, id, Math.max(1, Math.round((dmg * def.burnPct) / 100)), def.burnS ?? 0);
             if (hit) hits++;
             return hit;
@@ -2937,6 +2963,19 @@ export class ZoneRoom extends Room<ZoneState> {
         if (def.stackMax) this.addHealStack(t, def.stackMax, def.stackPct ?? 0, def.stackS ?? 0); // e este uso soma mais um
         break;
       }
+      case "selfBuff": { // reforço do próprio jogador (Foco de Batalha, Passada Veloz, Fúria Sanguinária)
+        if (def.hasteAtkPct) { p.hasteUntil = this.t + (def.hasteS ?? 5); p.hastePct = def.hasteAtkPct / 100; }
+        if (def.moveHastePct) { p.moveUntil = this.t + (def.moveHasteS ?? 4); p.movePct = def.moveHastePct / 100; }
+        if (def.selfDmgPct) { p.furiaUntil = this.t + (def.selfDmgS ?? 6); p.furiaPct = def.selfDmgPct; }
+        break;
+      }
+      case "guardAoe": { // Muralha Inabalável: o próprio jogador e os aliados próximos recebem menos dano
+        this.state.players.forEach((o, oid) => {
+          if (o.dead || (oid !== id && (this.hostile(id, p, oid, o) || (this.duelFor(oid)?.[1].active))) || dist(o.x, o.y, p.x, p.y) > (def.radius ?? 0)) return;
+          this.grantGuard(o, def.guardPct ?? 0, def.guardS ?? 0);
+        });
+        break;
+      }
       case "emberBuff": {
         this.state.players.forEach((o, oid) => {
           if (!o.dead && !this.hostile(id, p, oid, o) && dist(o.x, o.y, p.x, p.y) <= (def.radius ?? 0)) {
@@ -2991,6 +3030,14 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Atordoa o inimigo (não age até acabar; cancela o golpe que preparava). Chefes resistem: a duração cai para BOSS_CC_RESIST. */
+  /** Controles de um golpe sobre um inimigo (atordoar, enraizar, lentidão, quebra de armadura), os que a ação tiver. */
+  private controleEmInimigo(e: Enemy, def: ActionDef) {
+    if (def.stunS) this.stunEnemy(e, def.stunS);
+    if (def.rootS) this.rootEnemy(e, def.rootS);
+    if (def.slowPct) this.slowEnemy(e, def.slowPct, def.slowS ?? 3);
+    if (def.shredPct) this.shredEnemy(e, def.shredPct, def.shredS ?? 5);
+  }
+
   private stunEnemy(e: Enemy, s: number) {
     if (e.st === "dead") return;
     const until = this.t + s * (enemyKind(e.kind).boss ? BOSS_CC_RESIST : 1);
@@ -3108,7 +3155,7 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   // ------------------------------------------------------------------ dano e recompensas
-  private damageEnemy(by: string, eid: string, e: Enemy, baseDmg: number, refl = false) {
+  private damageEnemy(by: string, eid: string, e: Enemy, baseDmg: number, refl = false, forceCrit = false) {
     if (e.st === "dead") return;
     const training=BRASALUME_DUMMIES.find(d=>d.id===eid);
     if(training?.heal)return;
@@ -3121,7 +3168,7 @@ export class ZoneRoom extends Room<ZoneState> {
     }
     if (e.kind === "bone_king" && this.temServo(eid)) baseDmg *= CHEFES.protecaoRei; // protegido pelos servos
     const fixo = danoFixo();
-    const crit = !refl && !fixo && Math.random() < this.critChance(by);
+    const crit = forceCrit || (!refl && !fixo && Math.random() < this.critChance(by));
     const variance = fixo ? 1 : 1 + (Math.random() * 2 - 1) * DAMAGE_VARIANCE;
     const dmg = Math.max(1, Math.round(baseDmg * variance * (crit ? CRIT.mult + (attG?.af.critDmg ?? 0) / 100 : 1)));
     if(training) {
@@ -3248,12 +3295,12 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Acerta os inimigos da área. Devolve quantos foram atingidos (o golpe que acerta pode curar o dono: hitHeal). */
-  private hitEnemies(by: string, baseDmg: number, inArea: (e: Enemy, eid: string) => boolean): number {
+  private hitEnemies(by: string, baseDmg: number, inArea: (e: Enemy, eid: string) => boolean, forceCrit = false): number {
     let n = 0;
     this.state.enemies.forEach((e, eid) => {
       if (e.st === "dead" || !inArea(e, eid)) return;
       n++;
-      this.damageEnemy(by, eid, e, baseDmg);
+      this.damageEnemy(by, eid, e, baseDmg, false, forceCrit);
     });
     return n;
   }
@@ -3308,6 +3355,8 @@ export class ZoneRoom extends Room<ZoneState> {
     if (this.t < p.reflectUntil) out.push({ id: "reflect", ate: left(p.reflectUntil) });
     if (this.t < p.guardUntil) out.push({ id: "guard", ate: left(p.guardUntil) });
     if (this.t < p.provokeUntil) out.push({ id: "provoke", ate: left(p.provokeUntil) });
+    if (this.t < p.moveUntil) out.push({ id: "swift", ate: left(p.moveUntil) });
+    if (this.t < p.furiaUntil) out.push({ id: "fury", ate: left(p.furiaUntil) });
     if (this.t < p.emberUntil) out.push({ id: "ember", ate: left(p.emberUntil) });
     return out;
   }

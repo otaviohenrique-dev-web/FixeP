@@ -8,6 +8,17 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Correntes": { desc: "Correntes brotam do chão: enraízam e deixam lentos os inimigos da área.", tip: "Prenda os alvos e deixe o grupo atacar à vontade; chefes resistem." },
   "Escudo de Aço": { desc: "Provoca os inimigos próximos (eles passam a atacar você) e reduz o dano que você recebe por alguns segundos.", tip: "Ative antes de puxar um grupo grande: você segura o aggro e o grupo não vai para cima dos aliados." },
   "Queda do Colosso": { desc: "Um colosso de aço desaba no local marcado: dano médio em área e atordoamento curto.", tip: "Controle de grupo, não dano: use sobre inimigos já presos pelas Correntes." },
+  "Redemoinho de Lâminas": { desc: "Gira a lâmina ao redor: dano em área e lentidão nos inimigos atingidos.", tip: "Use no meio do grupo cercado; a lentidão dá tempo de reposicionar." },
+  "Sentença Rúnica": { desc: "Um selo rúnico marca o chão e explode depois de um breve atraso: dano e quebra de armadura (alvo recebe mais dano).", tip: "Abra a luta com ela: todo o grupo aproveita o dano extra." },
+  "Golpe Cruzado": { desc: "Avanço curto com dois golpes seguidos; o segundo é crítico garantido.", tip: "Bom para fechar um alvo isolado ou entrar na luta." },
+  "Grito de Guerra": { desc: "Provoca os inimigos próximos: eles passam a atacar você.", tip: "Segure o aggro do grupo sem gastar a defesa." },
+  "Olhar Aterrador": { desc: "Um olhar de pavor deixa os inimigos ao redor lentos.", tip: "Para escapar ou para segurar um grupo perto dos aliados." },
+  "Foco de Batalha": { desc: "Seu ataque básico fica bem mais rápido por alguns segundos.", tip: "Use e siga com ataques básicos." },
+  "Muralha Inabalável": { desc: "Você e os aliados próximos recebem menos dano por alguns segundos.", tip: "Use antes de um golpe forte do chefe." },
+  "Fúria Sanguinária": { desc: "Você causa mais dano por alguns segundos, mas gasta parte da própria vida (nunca mata).", tip: "Só com vida de sobra; boa com cura por perto." },
+  "Salto Sísmico": { desc: "Pula até o ponto mirado e o impacto causa dano em área e atordoa por pouco.", tip: "Entre no meio dos inimigos ou fuja para longe." },
+  "Passada Veloz": { desc: "Você corre mais rápido por alguns segundos.", tip: "Para alcançar um alvo ou sair de uma área." },
+  "Pisão": { desc: "Pisa no chão: dano em área pequena e lentidão ao redor.", tip: "Barato e de recarga curta: ótimo para manter inimigos perto." },
   // Arqueiro
   "Flecha": { desc: "Dispara uma flecha em linha reta.", tip: "Mantenha distância e atire entre as habilidades." },
   "Perfurar": { desc: "Flecha veloz que atravessa os inimigos da linha e quebra a armadura deles: todo o grupo passa a causar mais dano neles.", tip: "Abra a luta com ela: aliados e você aproveitam o dano extra. Alinhe os inimigos para acertar vários." },
@@ -86,7 +97,7 @@ export const VARIACAO_TEXT: Record<string, string> = {
 const TYPE: Partial<Record<ActionKind, string>> = {
   melee: "Dano", ring: "Dano", dashHit: "Dano e controle", tauntBuff: "Defesa", reflectBuff: "Defesa e controle", dodge: "Movimento",
   projectile: "Dano", blast: "Dano em área", trap: "Dano e armadilha", rain: "Dano em área", pull: "Controle",
-  healAoe: "Cura", healFocus: "Cura", emberBuff: "Reforço", revive: "Ressurreição",
+  selfBuff: "Reforço", guardAoe: "Defesa", healAoe: "Cura", healFocus: "Cura", emberBuff: "Reforço", revive: "Ressurreição",
 };
 const f = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 
@@ -116,6 +127,10 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s`);
   if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 0)} s`);
   if (d.hasteAtkPct) s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
+  if (d.moveHastePct) s.push(`Velocidade de movimento: +${d.moveHastePct}% por ${f(d.moveHasteS ?? 0)} s`);
+  if (d.selfDmgPct) s.push(`Seu dano: +${d.selfDmgPct}% por ${f(d.selfDmgS ?? 0)} s`);
+  if (d.hpCostPct) s.push(`Custa ${d.hpCostPct}% da vida máxima`);
+  if (d.twinCrit) s.push("Dois golpes: o 2º é crítico garantido");
   if (d.selfHeal) s.push(`Cura ao usar: ${d.selfHeal}`);
   if (d.hitHeal) s.push(`Cura por golpe que acerta: ${d.hitHeal}`);
   if (d.manaGain) s.push(`Devolve ${d.manaGain} de ${resourceName} ao curar`);

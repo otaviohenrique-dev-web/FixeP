@@ -69,6 +69,10 @@ export class Player extends Schema {
   queued: { a: string; key?: string; ax: number; ay: number; until: number } | null = null;
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
+  moveUntil = 0; // Passada Veloz: bônus de velocidade de movimento
+  movePct = 0;
+  furiaUntil = 0; // Fúria Sanguinária: bônus de dano próprio
+  furiaPct = 0;
   atkSpeed = 1; // velocidade de ataque (1 = normal): o intervalo do ataque básico é cd / atkSpeed (itens e buffs futuros)
   dashVx = 0;
   dashVy = 0;
