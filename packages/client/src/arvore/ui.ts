@@ -9,6 +9,7 @@ import {
   type ContextoArvore, type NoDef, type Vista, type Pos, type RamoDef,
 } from "./modelo";
 import { RAMOS } from "./ramos";
+import { ID_RESUMO, construirResumo, marcosNovos } from "./resumo";
 
 export interface ArvoreUi {
   open(): void;
@@ -58,7 +59,7 @@ const CSS = `
 .ad-chk input{width:16px;height:16px;accent-color:#ffb072}
 .ad-bt{flex:none;min-width:40px;min-height:40px;padding:0 10px;border-radius:6px;cursor:pointer;background:#1b2436;color:#ffe9b0;border:1px solid rgba(201,176,122,.55);font:700 14px "Cinzel",Georgia,serif;touch-action:manipulation}
 .ad-bt:hover,.ad-bt:focus-visible{border-color:#ffd27a;outline:none}
-.ad-bt.sp{margin-left:auto}
+.ad-bt.ac{margin-left:auto;font-size:12px}
 .ad-main{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) 330px}
 .ad-lista{overflow-y:auto;overscroll-behavior:contain;padding:8px;border-right:1px solid rgba(255,150,70,.22);background:rgba(8,13,22,.7);display:flex;flex-direction:column;gap:4px}
 .ad-lh{margin:6px 2px 2px;font:700 11px "Cinzel",Georgia,serif;letter-spacing:.1em;color:#c9b07a;text-transform:uppercase}
@@ -117,6 +118,19 @@ const CSS = `
 .ad-op button:disabled{opacity:.5;cursor:default;border-color:rgba(160,200,240,.3)}
 .ad-mot{margin:-2px 2px 2px;font:italic 11px/1.3 Georgia,serif;color:#ffb072}
 .ad-dx{display:none}
+.ad-bt.on{background:#4a3818;border-color:#f3d77a}
+.ad-no .hit{fill:transparent;stroke:none}
+.ad-no .selo{fill:#f3d77a;stroke:#05080f;stroke-width:2}
+.ad-no .selo-t{fill:#2a1f10;font:700 12px Georgia,serif;text-anchor:middle;pointer-events:none}
+.ad-no.subiu .base{animation:ad-sobe .9s ease-out 2}
+@keyframes ad-sobe{0%{filter:drop-shadow(0 0 0 #f3d77a)}40%{filter:drop-shadow(0 0 14px #f3d77a)}100%{filter:drop-shadow(0 0 0 #f3d77a)}}
+.ad-centro{cursor:pointer;outline:none}
+.ad-centro:hover circle,.ad-centro:focus-visible circle{stroke:#fff}
+.ad-dica{position:absolute;z-index:6;left:50%;top:10px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));padding:10px 38px 10px 12px;border-radius:8px;background:rgba(30,24,12,.96);border:1px solid #f3d77a;color:#f4e6b8;font:400 12.5px/1.45 Georgia,serif;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.ad-dica b{display:block;font:700 11px "Cinzel",Georgia,serif;letter-spacing:.12em;color:#ffb072;margin-bottom:3px}
+.ad-dica button{position:absolute;top:2px;right:2px;min-width:44px;min-height:44px;border:0;background:transparent;color:#f3d77a;font:700 18px Georgia,serif;cursor:pointer}
+.ad-acao{margin:6px 0;padding:6px 10px;border-radius:6px;background:rgba(243,215,122,.14);border:1px solid rgba(243,215,122,.5);color:#f3d77a;font:700 12px "Cinzel",Georgia,serif}
+@media (prefers-reduced-motion:reduce){.ad-no.subiu .base{animation:none;filter:drop-shadow(0 0 8px #f3d77a)}.ad-lista,.ad-det{transition:none!important}}
 .ad-vazio{padding:20px;text-align:center;color:#8d8266;font:italic 13px Georgia,serif}
 @media (max-width:820px){
   .ad-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -128,10 +142,13 @@ const CSS = `
   .ad-title{font-size:13px;letter-spacing:.08em;flex:1 1 auto}
   .ad-head{gap:6px;padding:6px 8px}
   .ad-bt.zm{display:none}
-  .ad-bt.fx{order:3}
+  .ad-bt,.ad-busca,.ad-chk{min-height:44px}
+  .ad-bt{min-width:44px}
+  .ad-chk input{width:22px;height:22px}
+  .ad-bt.fx{order:1}
   .ad-busca{order:4;flex:1 1 140px}
   .ad-chk{order:5;font-size:11px}
-  .ad-bt.sp{margin-left:0}
+  .ad-bt.ac{margin-left:0;order:3}
   .ad-busca{max-width:none}
 }
 @media (max-width:820px) and (max-height:500px){.ad-det{max-height:70%}}
@@ -183,8 +200,10 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   chk.checked = true;
   chkL.append(chk, document.createTextNode("Mostrar bloqueados"));
   const mk = (t: string, rot: string, cls = "") => { const b = el("button", "ad-bt " + cls, t); b.type = "button"; b.setAttribute("aria-label", rot); b.title = rot; return b; };
-  const btMenos = mk("−", "Afastar (zoom −)", "sp zm"), btMais = mk("+", "Aproximar (zoom +)", "zm"), btCentro = mk("◎", "Centralizar no personagem"), btX = mk("×", "Fechar");
-  head.append(btLista, titulo, busca, chkL, btMenos, btMais, btCentro, btX);
+  const btMenos = mk("−", "Afastar (zoom −)", "zm"), btMais = mk("+", "Aproximar (zoom +)", "zm"), btCentro = mk("◎", "Centralizar no personagem"), btX = mk("×", "Fechar");
+  const btAcao = mk("Evoluir agora", "Mostrar só o que dá para evoluir agora", "ac");
+  btAcao.setAttribute("aria-pressed", "false");
+  head.append(btLista, titulo, busca, chkL, btAcao, btMenos, btMais, btCentro, btX);
   btX.classList.add("fx");
 
   // --- corpo
@@ -210,7 +229,13 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   let vista: Vista = { x: 0, y: 0, k: 1 };
   let sel: string | null = null;
   let dados: ReturnType<typeof montarArvore> | null = null;
-  let filtro = { busca: "", mostrarBloqueados: true };
+  let filtro: { busca: string; mostrarBloqueados: boolean; soAcao: boolean } = { busca: "", mostrarBloqueados: true, soAcao: false };
+  const niveisAntes = new Map<string, number>(); // para animar o nó que subiu de nível enquanto a árvore está aberta
+  let novos = new Set<string>(); // nós com marco novo ainda não visto
+  const LS_MARCOS = "frixep.arvore.marcos", LS_DICA = "frixep.arvore.dica";
+  const lerVisto = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(LS_MARCOS) ?? "{}") ?? {}; } catch { return {}; } };
+  const gravarVisto = (id: string, m: number) => { try { const v = lerVisto(); v[id] = m; localStorage.setItem(LS_MARCOS, JSON.stringify(v)); } catch { /* sem armazenamento: o selo só reaparece */ } };
+  const elHits: { c: SVGCircleElement; raio: number }[] = [];
   const elNos = new Map<string, SVGGElement>(), elArestas: { a: string; b: string; e: SVGPathElement }[] = [];
   let arrastou = false;
 
@@ -221,6 +246,8 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     if (!dados) return;
     const vis = visiveis(dados.layout.pos, vista, tamanho());
     for (const [id, g] of elNos) g.style.display = vis.has(id) ? "" : "none"; // culling: nó fora da tela não pesa
+    // alvo de toque: ao afastar o zoom o círculo invisível cresce até ~44px de tela (limitado para não cobrir o vizinho)
+    for (const h of elHits) h.c.setAttribute("r", String(Math.min(32, Math.max(h.raio, 22 / vista.k))));
     for (const a of elArestas) a.e.style.display = vis.has(a.a) || vis.has(a.b) ? "" : "none";
   };
   const ajustar = (v: Vista) => { vista = dados ? limitarVista(v, dados.layout.limites, tamanho()) : v; aplicarVista(); };
@@ -235,17 +262,28 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   // --- desenho
   function render() {
     const ctx = contexto();
-    gArestas.replaceChildren(); gNos.replaceChildren(); gCentro.replaceChildren(); elNos.clear(); elArestas.length = 0;
+    gArestas.replaceChildren(); gNos.replaceChildren(); gCentro.replaceChildren(); elNos.clear(); elArestas.length = 0; elHits.length = 0;
     if (!ctx) { det.replaceChildren(el("p", "ad-vazio", "Entre no jogo para ver a árvore.")); return; }
     dados = montarArvore(RAMOS, ctx);
     const { nos, ramos, layout } = dados;
+    novos = marcosNovos(nos, lerVisto());
+    const subiram = new Set<string>();
+    for (const n of nos) { const a = niveisAntes.get(n.id); if (a !== undefined && n.nivel !== undefined && !n.rank && n.nivel > a) subiram.add(n.id); if (n.nivel !== undefined) niveisAntes.set(n.id, n.nivel); }
+    const nAcoes = nos.filter((n) => n.acao && !n.grupo).length + nos.filter((n) => n.acao && n.grupo).length;
+    btAcao.textContent = nAcoes ? `Evoluir agora (${nAcoes})` : "Evoluir agora";
+    btAcao.classList.toggle("on", filtro.soAcao);
+    btAcao.setAttribute("aria-pressed", String(filtro.soAcao));
     const corDe = new Map<string, RamoDef>(ramos.map((r) => [r.id, r]));
     const f = filtrarNos(nos, filtro);
     const porId = new Map(nos.map((n) => [n.id, n]));
     const buscando = normalizar(filtro.busca) !== "";
 
     // centro: o personagem
+    gCentro.setAttribute("tabindex", "0"); gCentro.setAttribute("role", "button");
+    gCentro.setAttribute("aria-label", `${ctx.nome}: abrir o resumo do personagem`);
     gCentro.append(svgEl("circle", { r: 34 }), iconeSvg("pessoa", "ic", 1.5));
+    gCentro.onclick = () => { if (!arrastou) selecionar(ID_RESUMO, false); };
+    gCentro.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); selecionar(ID_RESUMO, false); } };
     const tn = svgEl("text", { y: 54 }); tn.textContent = `${ctx.nome} · Nv ${ctx.nivel}`; gCentro.append(tn);
     const tc = svgEl("text", { y: 68, style: "font-size:10px;fill:#c9b07a" }); tc.textContent = CLASSE_NOME[ctx.cls] ?? ctx.cls; gCentro.append(tc);
 
@@ -269,8 +307,9 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       const g = svgEl("g", {
         transform: `translate(${p.x} ${p.y})`, tabindex: 0, role: "button",
         "aria-label": `${n.nome}${n.nivel !== undefined ? `, ${n.rank ? "rank" : "nível"} ${n.nivel} de ${n.max}` : ""}, ${ESTADO_TXT[n.estado]}${n.equipado ? ", equipado" : ""}`,
-      }, `ad-no ${n.estado === "bloqueado" ? "blq" : n.estado}${buscando && f.achados.has(n.id) ? " ach" : ""}${buscando && !f.achados.has(n.id) ? " dim" : ""}${n.id === sel ? " sel-on" : ""}`);
+      }, `ad-no ${n.estado === "bloqueado" ? "blq" : n.estado}${buscando && f.achados.has(n.id) ? " ach" : ""}${buscando && !f.achados.has(n.id) ? " dim" : ""}${n.id === sel ? " sel-on" : ""}${subiram.has(n.id) ? " subiu" : ""}`);
       g.dataset.id = n.id;
+      const hit = svgEl("circle", { r: raio }, "hit"); g.append(hit); elHits.push({ c: hit, raio });
       g.append(svgEl("circle", { r: raio, stroke: cor }, "base"));
       if (n.max && n.estado !== "bloqueado") {
         const rr = raio + 5, circ = 2 * Math.PI * rr;
@@ -279,6 +318,10 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       g.append(iconeSvg(n.estado === "bloqueado" && !n.emBreve ? "cadeado" : n.icone, "ic", raio > 20 ? 1 : 0.8));
       if (n.equipado) g.append(svgEl("circle", { r: raio + 9 }, "eq"));
       if (n.id === sel) g.append(svgEl("circle", { r: raio + 13 }, "sel"));
+      if (n.acao || novos.has(n.id)) {
+        const sx = raio * 0.75; g.append(svgEl("circle", { cx: sx, cy: -sx, r: 9 }, "selo"));
+        const st = svgEl("text", { x: sx, y: -sx + 4 }, "selo-t"); st.textContent = n.acao ? "!" : "↑"; g.append(st);
+      }
       const rot = svgEl("text", { y: raio + 19 }, "rot"); rot.textContent = n.nome; g.append(rot);
       if (n.nivel !== undefined && n.estado !== "bloqueado") { const nv = svgEl("text", { y: raio + 32 }, "niv"); nv.textContent = n.rank ? `${n.nivel}/${n.max}` : `Nv ${n.nivel}`; g.append(nv); }
       g.addEventListener("click", () => { if (!arrastou) selecionar(n.id, false); });
@@ -287,12 +330,16 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       elNos.set(n.id, g);
     }
     renderLista(nos, f.visiveis, f.achados, buscando);
-    renderDetalhe(sel ? porId.get(sel) ?? null : null);
+    renderDetalhe(sel === ID_RESUMO ? construirResumo(ctx, nos) : sel ? porId.get(sel) ?? null : null);
     aplicarVista();
   }
 
   function renderLista(nos: NoDef[], vis: Set<string>, achados: Set<string>, buscando: boolean) {
     lista.replaceChildren();
+    const bres = el("button", "ad-li" + (sel === ID_RESUMO ? " on" : "")); bres.type = "button";
+    const tres = el("b", "", "Resumo do personagem"); bres.append(tres);
+    bres.addEventListener("click", () => { card.classList.remove("lista"); selecionar(ID_RESUMO, false); });
+    lista.append(bres);
     let ramoAtual = "";
     for (const n of nos) {
       if (!vis.has(n.id) || (buscando && !achados.has(n.id))) continue;
@@ -300,7 +347,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       if (n.ramo !== ramoAtual) { ramoAtual = n.ramo; lista.append(el("p", "ad-lh", dados!.ramos.find((r) => r.id === n.ramo)?.nome ?? n.ramo)); }
       const b = el("button", "ad-li" + (n.estado === "bloqueado" ? " blq" : "") + (n.id === sel ? " on" : ""));
       b.type = "button";
-      const t = el("b"); t.append(document.createTextNode((n.equipado ? "★ " : "") + n.nome));
+      const t = el("b"); t.append(document.createTextNode((n.equipado ? "★ " : "") + (n.acao ? "! " : "") + n.nome));
       const i = el("i", "", n.nivel !== undefined ? (n.rank ? `${n.nivel}/${n.max}` : `Nv ${n.nivel}`) : n.emBreve ? "em breve" : "");
       t.append(i);
       b.append(t);
@@ -308,13 +355,13 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       b.addEventListener("click", () => { card.classList.remove("lista"); selecionar(n.id, true); });
       lista.append(b);
     }
-    if (!lista.children.length) lista.append(el("p", "ad-vazio", "Nada encontrado."));
+    if (lista.children.length <= 1) lista.append(el("p", "ad-vazio", filtro.soAcao && !buscando ? "Nada para evoluir agora. Jogue um pouco e volte aqui!" : "Nada encontrado. Tente outro nome."));
   }
 
   function renderDetalhe(n: NoDef | null) {
     det.replaceChildren();
     card.classList.toggle("det", !!n);
-    if (!n) { det.append(el("p", "ad-vazio", "Toque num nó da árvore para ver os requisitos, os bônus e o que ele desbloqueia.")); return; }
+    if (!n) { det.append(el("p", "ad-vazio", "Toque num nó da árvore para ver os requisitos, os bônus e o que ele desbloqueia. Toque no personagem, no centro, para ver o resumo.")); return; }
     const fechar = el("button", "ad-bt ad-dx", "×"); fechar.type = "button"; fechar.setAttribute("aria-label", "Fechar detalhes");
     fechar.addEventListener("click", () => { sel = null; render(); });
     det.append(fechar, el("h3", "", n.nome));
@@ -323,6 +370,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     const chips = el("p"); chips.append(el("span", "ad-chip", ESTADO_TXT[n.estado]));
     if (n.equipado) chips.append(el("span", "ad-chip eq", "Equipado"));
     det.append(chips);
+    if (n.acao) det.append(el("div", "ad-acao", `Pronto: ${n.acao}`));
     if (n.max && n.nivel !== undefined) {
       const nv = el("div", "ad-nv"); nv.append(el("span", "", `${n.rank ? "Rank" : "Nível"} ${n.nivel} / ${n.max}`));
       det.append(nv);
@@ -361,6 +409,8 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
 
   function selecionar(id: string, centrar: boolean) {
     sel = id;
+    const vn = dados?.nos.find((x) => x.id === id);
+    if (vn) { const m = vn.recompensas.reduce((a, r) => (r.ok ? Math.max(a, r.nivel) : a), 0); if (m > 0) gravarVisto(id, m); } // ver o nó apaga o selo "novo"
     if (centrar && dados) { const p: Pos | undefined = dados.layout.pos.get(id); if (p) { const k = Math.max(vista.k, 0.8); ajustar(centrarEm(p.x, p.y, k, tamanho())); } }
     render();
   }
@@ -389,6 +439,18 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     ptrs.set(e.pointerId, p);
   });
   const soltar = (e: PointerEvent) => { ptrs.delete(e.pointerId); if (!ptrs.size) { tela.classList.remove("arr"); setTimeout(() => { arrastou = false; }, 0); } };
+  // toque longo num nó: aproxima e centraliza nele (útil no celular, onde o nó é pequeno)
+  let tLongo = 0;
+  const limparLongo = () => { clearTimeout(tLongo); tLongo = 0; };
+  svg.addEventListener("pointerdown", (e) => {
+    limparLongo();
+    const alvo = (e.target as Element | null)?.closest?.(".ad-no") as SVGGElement | null;
+    if (!alvo || ptrs.size > 1) return;
+    tLongo = window.setTimeout(() => { tLongo = 0; if (!arrastou && ptrs.size === 1) { arrastou = true; selecionar(alvo.dataset.id!, true); } }, 550);
+  });
+  svg.addEventListener("pointermove", () => { if (arrastou) limparLongo(); });
+  svg.addEventListener("pointerup", limparLongo);
+  svg.addEventListener("pointercancel", limparLongo);
   svg.addEventListener("pointerup", soltar);
   svg.addEventListener("pointercancel", soltar);
   svg.addEventListener("wheel", (e) => {
@@ -419,13 +481,28 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   busca.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !dados) return;
     const f = filtrarNos(dados.nos, filtro);
-    const prim = dados.nos.find((n) => f.achados.has(n.id) && !(n.grupo && n.pai !== null)) ?? dados.nos.find((n) => f.achados.has(n.id));
+    const q = normalizar(filtro.busca);
+    const achou = dados.nos.filter((n) => f.achados.has(n.id));
+    const prim = achou.find((n) => normalizar(n.nome).includes(q) && !(n.grupo && n.pai !== null)) ?? achou.find((n) => !(n.grupo && n.pai !== null)) ?? achou[0]; // prefere quem tem o termo no nome
     if (prim) { e.preventDefault(); selecionar(prim.id, true); }
   });
+  btAcao.addEventListener("click", () => { filtro = { ...filtro, soAcao: !filtro.soAcao }; render(); });
   chk.addEventListener("change", () => { filtro = { ...filtro, mostrarBloqueados: chk.checked }; render(); });
   back.addEventListener("pointerdown", (e) => { if (e.target === back) close(); });
   new ResizeObserver(() => { if (aberto) ajustar(vista); }).observe(tela);
 
+  function dicaPrimeira() {
+    try { if (localStorage.getItem(LS_DICA)) return; localStorage.setItem(LS_DICA, "1"); } catch { return; }
+    const d = el("div", "ad-dica"); d.setAttribute("role", "note");
+    const touch = matchMedia("(pointer: coarse)").matches;
+    d.append(el("b", "", "Como usar a árvore"), document.createTextNode(touch
+      ? "Arraste para mover, use dois dedos para ampliar e toque num nó para ver os detalhes. Segure o dedo num nó para aproximar. ☰ Lista mostra tudo em texto; o ! dourado marca o que já dá para evoluir."
+      : "Arraste para mover e use a roda do mouse para ampliar. Clique num nó para ver os detalhes e no personagem, no centro, para o resumo. A tecla K abre e fecha a árvore; o ! dourado marca o que já dá para evoluir."));
+    const x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Entendi, fechar a dica");
+    x.addEventListener("click", () => d.remove());
+    d.append(x); tela.append(d);
+    setTimeout(() => d.remove(), 20000);
+  }
   function open() {
     if (aberto) return;
     aberto = true;
@@ -437,6 +514,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     vista = centrarEm(0, 0, escalaInicial(t), t); // foco no personagem
     aplicarVista();
     svg.focus({ preventScroll: true });
+    dicaPrimeira();
   }
   function close() { if (!aberto) return; aberto = false; back.classList.remove("open"); }
 

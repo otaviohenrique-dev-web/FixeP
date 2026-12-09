@@ -39,6 +39,7 @@ export interface NoDef {
   linhas: string[]; // bônus atual e observações
   opcoes?: OpcaoNo[];
   opcoesTitulo?: string;
+  acao?: string; // há algo para fazer agora neste nó (ponto de talento, receita pronta...): vira o selo "!" e entra no filtro "o que posso evoluir"
 }
 
 /** Tudo que um provedor de ramo precisa para montar seus nós (estado do jogador, só leitura). */
@@ -55,6 +56,19 @@ export interface ContextoArvore {
   talentosJson?: string; // me.talentos
   talentosResets?: number;
   variacoesJson?: string; // me.variacoes
+  poder?: number; // poder total (me.poder, oficial do servidor)
+  inv?: InvArvore; // mochila e equipamento (Evt.Inv), para o ramo Craft
+  pertoFerreira?: boolean; // dentro do alcance da Brasa (NPC_REACH): libera o atalho "Abrir a Ferreira"
+}
+
+/** O que o ramo Craft lê do inventário: quantidades por item, moedas, refino/gemas/durabilidade do que está vestido. */
+export interface InvArvore {
+  itens: Record<string, number>;
+  tostoes: number;
+  obolos: number;
+  equipRf?: Record<string, number>;
+  equipGm?: Record<string, string[]>;
+  equipDu?: Record<string, number>;
 }
 
 export interface RamoProvedor {
@@ -156,7 +170,7 @@ export function zoomEm(v: Vista, fator: number, px: number, py: number): Vista {
 export const centrarEm = (wx: number, wy: number, k: number, tela: Tamanho): Vista => ({ k, x: tela.w / 2 - wx * k, y: tela.h / 2 - wy * k });
 
 /** Escala inicial: a árvore toda cabe se for pequena; no celular começa mais perto do personagem. */
-export const escalaInicial = (tela: Tamanho): number => Math.min(1.1, Math.max(0.45, Math.min(tela.w, tela.h) / 640));
+export const escalaInicial = (tela: Tamanho): number => { const menor = Math.min(tela.w, tela.h); return Math.min(1.1, Math.max(menor < 700 ? 0.7 : 0.45, menor / 640)); }; // celular: nunca menor que 0,7 para o nó ficar tocável
 
 /** Culling: ids dos nós cujo círculo (com margem) cruza a tela. */
 export function visiveis(pos: ReadonlyMap<string, Pos>, v: Vista, tela: Tamanho, margemMundo = RAIO_NO * 4): Set<string> {
@@ -171,7 +185,7 @@ export function visiveis(pos: ReadonlyMap<string, Pos>, v: Vista, tela: Tamanho,
 /** minúsculas e sem acento, para a busca "Procurar…". */
 export const normalizar = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-export interface Filtro { busca: string; mostrarBloqueados: boolean }
+export interface Filtro { busca: string; mostrarBloqueados: boolean; soAcao?: boolean }
 export interface FiltroResultado { visiveis: Set<string>; achados: Set<string> }
 
 /**
@@ -181,7 +195,7 @@ export interface FiltroResultado { visiveis: Set<string>; achados: Set<string> }
 export function filtrarNos(nos: readonly NoDef[], f: Filtro): FiltroResultado {
   const porId = new Map(nos.map((n) => [n.id, n]));
   const q = normalizar(f.busca);
-  const escondido = (n: NoDef) => !f.mostrarBloqueados && n.estado === "bloqueado";
+  const escondido = (n: NoDef) => (!f.mostrarBloqueados && n.estado === "bloqueado") || (!!f.soAcao && !n.acao);
   const achados = new Set<string>(), vis = new Set<string>();
   for (const n of nos) {
     if (escondido(n)) continue;
@@ -189,6 +203,7 @@ export function filtrarNos(nos: readonly NoDef[], f: Filtro): FiltroResultado {
     achados.add(n.id);
   }
   for (const id of achados) { let c: NoDef | undefined = porId.get(id); while (c && !vis.has(c.id)) { vis.add(c.id); c = c.pai ? porId.get(c.pai) : undefined; } }
+  // com "só o que dá para evoluir", os pais de um nó com ação ficam (mesmo sem ação) para a aresta continuar ligada
   // sem busca, nós ocultos também escondem seus filhos (a aresta não fica solta)
   if (!q) for (const id of [...vis]) { let c = porId.get(id); while (c?.pai) { if (!vis.has(c.pai)) { vis.delete(id); break; } c = porId.get(c.pai); } }
   return { visiveis: vis, achados: q ? achados : new Set() };

@@ -10,6 +10,7 @@ export const DICAS = [
   "item_no_chao",
   "mochila_cheia",
   "recurso_insuficiente",
+  "arvore_destino",
 ] as const;
 
 export type DicaId = (typeof DICAS)[number];

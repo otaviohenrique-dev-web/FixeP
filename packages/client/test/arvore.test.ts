@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 import { WEAPON_TYPES, ITEMS, profLinha, profXpAcumulado, type CharClass } from "@frixep/shared";
 import { layoutRadial, limitarVista, zoomEm, visiveis, filtrarNos, montarArvore, centrarEm, FOLGA, ZOOM_MAX, ZOOM_MIN, progressoNo, type ContextoArvore } from "../src/arvore/modelo";
-import { RAMOS } from "../src/arvore/ramos";
+import { RAMOS, ramoEmBreve } from "../src/arvore/ramos";
+import { construirCraft, ondeObter, situacaoReceita, custoTexto, OPCAO_FERREIRA } from "../src/arvore/craft";
+import { construirResumo, armaFavorita, marcosProximos, marcosNovos, proximoMarco } from "../src/arvore/resumo";
+import { escalaInicial } from "../src/arvore/modelo";
+import { receitaArma, familiasArma, MAT_FERRO, MAT_COURO, MAT_ESSENCIA, COIN_IRON, COIN_OBOL, ITEMS as ITEMS2 } from "@frixep/shared";
 import { construirProfissoes } from "../src/arvore/profissoes";
 import { construirTalentos, opcaoTalento, lerOpcaoTalento, OPCAO_TALENTO_RESET } from "../src/arvore/talentos";
 import { construirVariacoes, opcaoVariacao, lerOpcaoVariacao } from "../src/arvore/variacoes";
@@ -74,7 +78,8 @@ t("ramos futuros: o que falta é placeholder bloqueado e plugável", () => {
   const { nos, ramos } = montarArvore(RAMOS, ctxDe("warrior"));
   assert.equal(ramos[0].id, "combate"); assert.ok(ramos.length >= 5);
   assert.deepEqual(ramos.map((r) => r.id), ["combate", "profissoes", "talentos", "variacoes", "craft"]);
-  const craft = nos.find((x) => x.id === "craft")!; assert.equal(craft.estado, "bloqueado"); assert.equal(craft.emBreve, true);
+  assert.ok(!nos.some((x) => x.emBreve), "nenhum ramo em breve na 3C");
+  assert.ok(ramoEmBreve("x", "X", "#fff", "Fase 9", "d", "estrela").construir(ctxDe("warrior"))[0].emBreve); // o helper de placeholder continua disponível para ramos futuros
   // trocar um placeholder por um provedor real não exige mexer no layout
   const real = { ramo: { id: "talentos", nome: "Talentos", cor: "#fff" }, construir: () => [{ id: "talentos", ramo: "talentos", pai: null, nome: "T", icone: "estrela", estado: "disponivel" as const, requisitos: [], recompensas: [], desbloqueios: [], linhas: [] }, { id: "t1", ramo: "talentos", pai: "talentos", nome: "T1", icone: "estrela", estado: "disponivel" as const, requisitos: [], recompensas: [], desbloqueios: [], linhas: [] }] };
   const r2 = montarArvore(RAMOS.map((p) => (p.ramo.id === "talentos" ? real : p)), ctxDe("warrior"));
@@ -83,8 +88,8 @@ t("ramos futuros: o que falta é placeholder bloqueado e plugável", () => {
 t("filtro: bloqueados, busca sem acento e ancestrais", () => {
   const { nos } = montarArvore(RAMOS, ctxDe("warrior"));
   const sem = filtrarNos(nos, { busca: "", mostrarBloqueados: false });
-  assert.ok(!sem.visiveis.has("craft") && sem.visiveis.has("combate"));
-  assert.ok(filtrarNos(nos, { busca: "", mostrarBloqueados: true }).visiveis.has("craft"));
+  assert.ok(!sem.visiveis.has("var:ultimate") && sem.visiveis.has("combate"));
+  assert.ok(filtrarNos(nos, { busca: "", mostrarBloqueados: true }).visiveis.has("var:ultimate"));
   const b = filtrarNos(nos, { busca: "LAMINA runica", mostrarBloqueados: false });
   assert.ok(b.achados.has("combate:arma:lamina_runica") && b.visiveis.has("combate:armas") && b.visiveis.has("combate"));
   assert.equal(filtrarNos(nos, { busca: "zzzz", mostrarBloqueados: true }).achados.size, 0);
@@ -188,6 +193,90 @@ t("árvore completa: layout sem sobreposição com os 4 ramos ligados, ids únic
     for (const x of nos) if (x.pai) assert.ok(layout.pos.has(x.pai), `${x.id} sem pai`);
     const ps = [...layout.pos.values()];
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) >= 48, `${cls}: nós ${i}/${j} muito perto`);
+  }
+});
+
+// ---------------------------------------------------------------- 3C: craft, resumo, filtro de ação, celular
+const inv = (itens: Record<string, number> = {}, tostoes = 0, obolos = 0, extra: Record<string, unknown> = {}) => ({ itens, tostoes, obolos, ...extra });
+t("craft: nós por classe, ids únicos, todos ligados e estados por falta de nível/material", () => {
+  for (const cls of CLASSES) {
+    const nos = construirCraft(ctxDe(cls, { nivel: 1 }));
+    assert.equal(new Set(nos.map((x) => x.id)).size, nos.length);
+    assert.equal(nos[0].pai, null);
+    const ids = new Set(nos.map((x) => x.id));
+    for (const x of nos) if (x.pai) assert.ok(ids.has(x.pai), `${x.id} sem pai`);
+    assert.equal(nos.filter((x) => x.pai === "craft:armas").length, familiasArma(cls).length);
+    assert.equal(nos.filter((x) => x.pai === "craft:pecas" && x.id.startsWith("craft:set:")).length, 3);
+    assert.ok(nos.some((x) => x.id === "craft:refino") && nos.some((x) => x.id === "craft:engaste") && nos.some((x) => x.id === "craft:desmontar"));
+  }
+});
+t("craft: pronto só com nível, material e moeda; o texto diz o que falta (regras do shared)", () => {
+  const fam = familiasArma("warrior")[0], r = receitaArma(fam, "common")!;
+  const sem = construirCraft(ctxDe("warrior", { nivel: 50, inv: inv() })).find((x) => x.id === `craft:arma:${fam}`)!;
+  assert.equal(sem.nivel, 0); assert.equal(sem.acao, undefined); assert.ok(sem.linhas[0].startsWith("✗ Comum: falta"), sem.linhas[0]);
+  const com = construirCraft(ctxDe("warrior", { nivel: 50, inv: inv({ [MAT_FERRO]: r.mats[MAT_FERRO], [MAT_COURO]: r.mats[MAT_COURO], [MAT_ESSENCIA]: r.mats[MAT_ESSENCIA] }, r.tostoes) })).find((x) => x.id === `craft:arma:${fam}`)!;
+  assert.ok(com.nivel! >= 1); assert.ok(com.acao); assert.ok(com.linhas[0].startsWith("✓ Comum"), com.linhas[0]);
+  assert.equal(com.max, 6); assert.equal(com.rank, true);
+  const baixo = situacaoReceita({ ...r, minLevel: 40 }, 5, inv({ [MAT_FERRO]: 99, [MAT_COURO]: 99, [MAT_ESSENCIA]: 99 }, 9999));
+  assert.equal(baixo.ok, false); assert.ok(baixo.faltas[0].includes("nível 40"));
+  assert.ok(custoTexto(r).includes("Ferro Bruto"));
+});
+t("craft: atalho da Ferreira só habilita perto da Brasa e traz motivo quando longe", () => {
+  const longe = construirCraft(ctxDe("mage")).find((x) => x.id === "craft")!.opcoes![0];
+  assert.equal(longe.id, OPCAO_FERREIRA); assert.equal(longe.desativada, true); assert.ok(longe.motivo!.includes("Brasa"));
+  const perto = construirCraft(ctxDe("mage", { pertoFerreira: true })).find((x) => x.id === "craft")!.opcoes![0];
+  assert.equal(perto.desativada, false);
+});
+t("craft: refino, engaste e conserto leem o equipamento vestido; desmontar lista as raridades", () => {
+  const id = "montante_rare", def = ITEMS2[id];
+  const nos = construirCraft(ctxDe("warrior", { equip: { weapon: id }, inv: inv({ [MAT_FERRO]: 10 }, 5000, 3, { equipRf: { weapon: 2 }, equipGm: { weapon: ["forca"] }, equipDu: { weapon: 10 } }) }));
+  const ref = nos.find((x) => x.id === "craft:refino")!;
+  assert.equal(ref.nivel, 2); assert.equal(ref.max, 5); assert.ok(ref.linhas[0].includes(def.name)); assert.ok(ref.acao, "ferro e tostões bastam para o passo +3");
+  const eng = nos.find((x) => x.id === "craft:engaste")!; assert.ok(eng.nivel! === 1 && eng.max! >= 2, `${eng.nivel}/${eng.max}`);
+  const con = nos.find((x) => x.id === "craft:conserto")!; assert.ok(con.acao && con.linhas[0].includes("10%"));
+  assert.equal(nos.find((x) => x.id === "craft:desmontar")!.linhas.length, 9);
+  const vazio = construirCraft(ctxDe("warrior")).find((x) => x.id === "craft:refino")!; assert.equal(vazio.estado, "bloqueado"); assert.ok(vazio.linhas[0].includes("Nada equipado"));
+});
+t("craft: materiais mostram onde conseguir (coleta, drops, desmontar)", () => {
+  assert.ok(ondeObter(MAT_FERRO).some((x) => x.includes("Desmontar")));
+  assert.ok(ondeObter(COIN_IRON.id).length > 0 && ondeObter(COIN_OBOL.id).length > 0);
+  const nos = construirCraft(ctxDe("warrior", { inv: inv({ [MAT_FERRO]: 4 }) }));
+  const f = nos.find((x) => x.id === `craft:mat:${MAT_FERRO}`)!; assert.equal(f.estado, "progresso"); assert.ok(f.subtitulo!.includes("4"));
+});
+t("resumo: poder, arma favorita, próximos marcos e pendências", () => {
+  const ctx = ctxDe("warrior", { nivel: 20, poder: 1234, prof: [profLinha("arma:montante", profXpAcumulado(24) + 5), profLinha("arma:espada_larga", profXpAcumulado(10))], inv: inv() });
+  const { nos } = montarArvore(RAMOS, ctx);
+  assert.equal(armaFavorita(nos)!.id, "combate:arma:montante");
+  const prox = marcosProximos(nos); assert.ok(prox.length > 0 && prox[0].no.id === "combate:arma:montante" && prox[0].nivel === 25 && prox[0].faltam === 1);
+  const r = construirResumo(ctx, nos);
+  assert.ok(r.linhas[0].includes("1.234") && r.linhas[1].includes("Montante") || r.linhas[1].includes("favorita"));
+  assert.ok(r.linhas.some((l) => l.startsWith("O que dá para fazer")), "talento livre aparece como pendência");
+  assert.equal(proximoMarco({ recompensas: [], nivel: 3, estado: "progresso" }), null);
+  const vazio = construirResumo(ctxDe("mage"), montarArvore(RAMOS, ctxDe("mage")).nos); assert.ok(vazio.linhas[1].includes("ainda não"));
+});
+t("marcos novos: só aparecem acima do último visto", () => {
+  const ctx = ctxDe("warrior", { prof: [profLinha("arma:montante", profXpAcumulado(30))] });
+  const { nos } = montarArvore(RAMOS, ctx);
+  assert.ok(marcosNovos(nos, {}).has("combate:arma:montante"));
+  assert.ok(!marcosNovos(nos, { "combate:arma:montante": 25 }).has("combate:arma:montante"));
+  assert.ok(!marcosNovos(nos, {}).has("combate:arma:espada_larga"), "marco 1 não conta como novo");
+});
+t("filtro 'evoluir agora': só nós com ação e seus ancestrais", () => {
+  const { nos } = montarArvore(RAMOS, ctxDe("warrior", { nivel: 20, inv: inv() }));
+  const f = filtrarNos(nos, { busca: "", mostrarBloqueados: true, soAcao: true });
+  assert.ok(f.visiveis.has("talentos"), "talento livre"); assert.ok(f.visiveis.size < nos.length);
+  const comAcao = nos.filter((x) => x.acao); for (const x of comAcao) assert.ok(f.visiveis.has(x.id));
+  const nada = filtrarNos(montarArvore(RAMOS, ctxDe("warrior", { nivel: 1, inv: inv() })).nos.filter((x) => !x.acao), { busca: "", mostrarBloqueados: true, soAcao: true });
+  assert.equal(nada.visiveis.size, 0);
+});
+t("celular: escala inicial nunca abaixo de 0,7 em telas pequenas e árvore completa segue sem sobreposição", () => {
+  for (const [w, h] of [[375, 812], [412, 915], [812, 375], [640, 360]]) assert.ok(escalaInicial({ w, h }) >= 0.7, `${w}x${h}`);
+  assert.ok(escalaInicial({ w: 1280, h: 800 }) <= 1.1);
+  for (const cls of CLASSES) {
+    const { nos, layout } = montarArvore(RAMOS, ctxDe(cls, { nivel: 60, cidade: true, inv: inv() }));
+    assert.equal(layout.pos.size, nos.length);
+    const ps = [...layout.pos.values()];
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) >= 48, `${cls}: ${i}/${j}`);
   }
 });
 console.log(`${n} testes ok`);

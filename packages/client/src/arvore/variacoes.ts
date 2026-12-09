@@ -42,6 +42,7 @@ export function construirVariacoes(ctx: ContextoArvore): NoDef[] {
       estado: !livre ? "bloqueado" : atual ? "progresso" : "disponivel",
       subtitulo: livre ? (atual ? `Ativa: ${vars.find((v) => v.id === atual)?.nome}` : "Ativa: base") : `Libera no nível ${VARIACAO_NIVEL[s]}`,
       requisitos: livre ? [] : [`Nível ${VARIACAO_NIVEL[s]} do personagem (você: ${ctx.nivel}).`],
+      acao: livre && !atual ? "Habilidade liberada: escolha uma variação" : undefined,
       recompensas: [], desbloqueios: vars.map((v) => v.nome), linhas: motivo ? [motivo] : [],
       opcoesTitulo: `Variação da tecla ${TECLA[s]}`, opcoes: [op(null, "Base"), ...vars.map((v) => op(v.id, v.nome))],
     });
