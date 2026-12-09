@@ -29,6 +29,7 @@ export const TEXTO_DICA: Record<DicaId, { toque: string; teclado: string }> = {
   primeira_pocao: { toque: "Poção bebida. Ela tem recarga: use de novo quando ela voltar.", teclado: "Poção bebida. Ela tem recarga: aperte C de novo quando ela voltar." },
   item_no_chao: { toque: "Itens no chão: chegue perto e toque no item para pegar.", teclado: "Itens no chão: chegue perto e clique no item para pegar." },
   mochila_cheia: { toque: "Mochila cheia: venda, use ou guarde itens no baú da cidade.", teclado: "Mochila cheia: venda, use ou guarde itens no baú da cidade." },
+  arvore_destino: { toque: "Abra o menu e toque em Destino para ver sua evolução: armas, profissões, talentos e craft. O ! dourado marca o que já dá para evoluir.", teclado: "Aperte K para abrir a Árvore do Destino: sua evolução de armas, profissões, talentos e craft. O ! dourado marca o que já dá para evoluir." },
   recurso_insuficiente: { toque: "Falta recurso para essa habilidade. Ele volta com o tempo; use o ataque básico.", teclado: "Falta recurso para essa habilidade. Ele volta com o tempo; use o ataque básico." },
 };
 

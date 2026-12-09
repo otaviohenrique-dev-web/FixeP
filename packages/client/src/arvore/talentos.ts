@@ -23,6 +23,7 @@ export function construirTalentos(ctx: ContextoArvore): NoDef[] {
   nos.push({
     id: "talentos", ramo: "talentos", pai: null, nome: "Talentos", icone: "estrela", grupo: true,
     estado: ctx.nivel < TALENTO_NIVEL_INICIAL ? "bloqueado" : gastos > 0 || livres > 0 ? "progresso" : "disponivel",
+    acao: livres > 0 && ctx.nivel >= TALENTO_NIVEL_INICIAL ? `${livres} ponto${livres === 1 ? "" : "s"} de talento para gastar` : undefined,
     subtitulo: livres > 0 ? `${livres} ponto${livres === 1 ? "" : "s"} livre${livres === 1 ? "" : "s"}` : "Sem pontos livres",
     descricao: "Um ponto por nível a partir do nível 6. Três ramos por classe; talentos de nível 2 exigem 3 pontos no ramo e os de nível 3 exigem 6.",
     requisitos: ctx.nivel < TALENTO_NIVEL_INICIAL ? [`Chegue ao nível ${TALENTO_NIVEL_INICIAL} (você: ${ctx.nivel}).`] : [],
@@ -54,7 +55,7 @@ export function construirTalentos(ctx: ContextoArvore): NoDef[] {
           ...(falta > 0 ? [`Gaste ${TALENTO_PORTA[t.tier]} pontos neste ramo (faltam ${falta}).`] : []),
           `Cada rank custa ${t.custo} ponto${t.custo > 1 ? "s" : ""} (livres: ${livres}).`,
         ],
-        recompensas: [], desbloqueios: [],
+        recompensas: [], desbloqueios: [], acao: pode.ok ? "Você pode investir um ponto" : undefined,
         linhas: [talentoEfeitoTexto(t), `Rank atual: ${rank} de ${t.max}`],
         opcoesTitulo: "Investir",
         opcoes: [{ id: opcaoTalento(t.id), rotulo: maximo ? "No máximo" : `Investir 1 ponto (${t.custo} pt)`, ativa: false, desativada: !pode.ok, motivo: pode.ok ? undefined : pode.error }],

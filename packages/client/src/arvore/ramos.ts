@@ -1,11 +1,12 @@
 // Registro dos ramos da Árvore do Destino, na ordem em que aparecem em volta do personagem (o primeiro fica no topo).
-// COMO PLUGAR UM RAMO NOVO (fase 3C): crie um RamoProvedor ({ ramo, construir(ctx) → NoDef[] }) e troque o
+// COMO PLUGAR UM RAMO NOVO (ver docs/ARVORE_DO_DESTINO.md): crie um RamoProvedor ({ ramo, construir(ctx) → NoDef[] }) e troque o
 // placeholder de mesmo id nesta lista. Nada no layout, na tela ou nos testes precisa mudar.
 import type { RamoProvedor, NoDef } from "./modelo";
 import { PROVEDOR_COMBATE } from "./combate";
 import { PROVEDOR_PROFISSOES } from "./profissoes";
 import { PROVEDOR_TALENTOS } from "./talentos";
 import { PROVEDOR_VARIACOES } from "./variacoes";
+import { PROVEDOR_CRAFT } from "./craft";
 
 /** Ramo ainda sem conteúdo: um único nó bloqueado "em breve". */
 export function ramoEmBreve(id: string, nome: string, cor: string, fase: string, desc: string, icone: string): RamoProvedor {
@@ -23,5 +24,5 @@ export const RAMOS: RamoProvedor[] = [
   PROVEDOR_PROFISSOES,
   PROVEDOR_TALENTOS,
   PROVEDOR_VARIACOES,
-  ramoEmBreve("craft", "Craft e Produção", "#e0b04a", "Fase 3C", "Receitas, refino e produção de equipamento.", "martelo"),
+  PROVEDOR_CRAFT,
 ];
