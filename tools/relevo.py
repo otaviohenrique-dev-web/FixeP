@@ -135,6 +135,38 @@ def aplicar(mapa, platos, protegidos=()):
                            "x": 0, "y": 0, "opacity": 1, "visible": False, "data": alt, "bloqueadas": novas})
     return alt, novas
 
+# Fenda: ilhas inteiras em alturas diferentes, subindo para o norte, com a rampa ao longo das pontes.
+# A borda das ilhas já é abismo, então não nasce barranco no meio de área de luta.
+ALTURA_ILHAS = {"sul": 0, "so": 12, "se": 12, "o": 24, "l": 24, "altar": 42, "no": 42, "ne": 42, "norte": 60}
+
+def fenda():
+    from gerar_mapa_fenda import ILHAS, PONTES, VOID
+    p = RAIZ / "packages/server/data/mapas/fenda_do_eclipse.tmj"
+    txt = p.read_text(encoding="utf8"); mapa = json.loads(txt)
+    mapa["layers"] = [c for c in mapa["layers"] if c["name"] != "altura"]
+    chao = mapa["layers"][0]["data"]
+    borda = {n: r * 1.14 + 1 for n, (_, _, r) in ILHAS.items()}  # raio máximo do contorno irregular
+    alt = [0] * (W * H)
+    for i, g in enumerate(chao):
+        if VOID <= g < VOID + 4: continue
+        x, y = i % W, i // W
+        ilha = next((n for n, (cx, cy, _) in ILHAS.items() if math.hypot(x - cx, y - cy) <= borda[n]), None)
+        if ilha: alt[i] = ALTURA_ILHAS[ilha]; continue
+        melhor = (1e9, 0)  # (distância até a ponte, altura naquele ponto dela)
+        for a, b in PONTES:
+            (x0, y0, _), (x1, y1, _) = ILHAS[a], ILHAS[b]
+            comp = math.hypot(x1 - x0, y1 - y0)
+            s = max(0.0, min(comp, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / comp))
+            d = math.hypot(x - x0 - (x1 - x0) * s / comp, y - y0 - (y1 - y0) * s / comp)
+            t = max(0.0, min(1.0, (s - borda[a]) / (comp - borda[a] - borda[b])))
+            if d < melhor[0]: melhor = (d, round(ALTURA_ILHAS[a] + (ALTURA_ILHAS[b] - ALTURA_ILHAS[a]) * t))
+        alt[i] = melhor[1]
+    mapa["layers"].append({"id": max(c.get("id", 0) for c in mapa["layers"]) + 1, "name": "altura", "type": "tilelayer", "width": W, "height": H,
+                           "x": 0, "y": 0, "opacity": 1, "visible": False, "data": alt, "bloqueadas": []})
+    p.write_text(json.dumps(mapa, ensure_ascii=False, separators=(",", ":")) + ("\n" if txt.endswith("\n") else ""), encoding="utf8", newline="\n")
+    col = mapa["layers"][2]["data"]
+    print("fenda_do_eclipse | altos:", sum(1 for h in alt if h), "| tiles que deixaram de ser alcançáveis:", len(alcance(col, [0] * (W * H)) - alcance(col, alt)))
+
 def main():
     for nome, platos in PLATOS.items():
         p = RAIZ / f"packages/server/data/mapas/{nome}.tmj"
@@ -151,3 +183,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    fenda()
