@@ -1,4 +1,5 @@
 import type { SlotId } from "./slots";
+import { CLERIC_EXTRA } from "./skills-cleric";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
@@ -226,6 +227,8 @@ export interface MoveToPayload {
 export type ExtraActionId = `x_${string}`;
 export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge" | ExtraActionId;
 export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+/** Chave de uma skill no pool da classe: as 6 de sempre (ActionId) ou uma skill nova da Fase 2B (ex.: "cl_bencao"; ver skills-cleric.ts). */
+export type SkillKey = ActionId | (string & {});
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
@@ -234,7 +237,7 @@ export interface ActPayload {
   ay: number;
 }
 
-export interface SwingEvent { id: string; a: ActionId; s?: SlotId; x: number; y: number; dir: number }
+export interface SwingEvent { id: string; a: SkillKey; s?: SlotId; x: number; y: number; dir: number }
 export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
 /** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
 export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
@@ -306,7 +309,9 @@ export type ActionKind =
   | "healFocus" // cura UM aliado (o mais próximo da mira, o selecionado ou o próprio)
   | "selfBuff" // reforço só em si mesmo (aceleração de ataque, crítico e alcance temporários)
   | "emberBuff" // aliados causam mais dano por um tempo
-  | "revive"; // levanta um aliado caído
+  | "revive" // levanta um aliado caído
+  | "support" // reforço em volta (aliados): escudo, purificação, dano, velocidade, imunidade a controle, mana (Clérigo, 2B)
+  | "dashAlly"; // avanço até um aliado (Passo Sagrado)
 
 export interface ActionDef {
   kind: ActionKind;
@@ -348,6 +353,10 @@ export interface ActionDef {
   heal?: number;
   dmgPct?: number; // bônus de dano da Brasa (%)
   hpPct?: number; // vida com que o aliado volta
+  allyHealPct?: number; // cura os aliados na área por esta % do dano causado (Martelo Sagrado)
+  speedPct?: number; // +% de velocidade de movimento dos aliados na área por speedS (Pés Alados)
+  speedS?: number;
+  ccImmuneS?: number; // imune a atordoamento, raiz e puxada por este tempo (Âncora Santa)
   // controle e reflexão (inimigos; os chefes resistem: BOSS_CC_RESIST)
   rootS?: number; // enraíza (não anda, mas ainda ataca de perto)
   reflect?: number; // fração do dano recebido de inimigos que volta a eles (kind "reflectBuff")
@@ -443,6 +452,9 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
   }
 };
 
+/** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
+const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA };
+
 const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
 
 interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<ActionId, ActionSpec>; skill1Alt?: ActionSpec }
@@ -528,9 +540,9 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
  * Função pura: a ação EFETIVA de uma classe num slot. Aplica os efeitos da spec sobre os campos planos e depois
  * os modificadores (em ordem). Sem modificadores devolve exatamente os valores de sempre.
  */
-export function resolveAction(cls: CharClass, slot: ActionSlot, mods: readonly ActionModifier[] = []): ActionDef {
+export function resolveAction(cls: CharClass, slot: ActionSlot | SkillKey, mods: readonly ActionModifier[] = []): ActionDef {
   const spec = CLASS_SPECS[cls] ?? CLASS_SPECS.warrior;
-  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as ActionId];
+  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? EXTRA_SPECS[cls]?.[slot] ?? spec.actions[slot as ActionId];
   const { effects, ...fixed } = s;
   const out = { ...fixed } as ActionDef;
   for (const e of effects ?? []) applyEffect(out, e);
@@ -674,7 +686,7 @@ export interface TravelEvent { zone: number }
 export interface RiscoEvent { zone: number }
 
 /** A ação como a classe a tem agora: o Clérigo troca o Q conforme a escolha (0 = cura em área, 1 = cura focada). */
-export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
+export function classAction(cls: CharClass, a: SkillKey, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
   // a ação efetiva vem de resolveAction (servidor e cliente usam esta função; sem modificadores = valores de CLASS_DEFS)
   const alt = a === "skill1" && qMode === 1 && CLASS_SPECS[cls]?.skill1Alt;
   return resolveAction(cls, alt ? "skill1Alt" : a, mods);
@@ -682,6 +694,7 @@ export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readon
 
 export * from "./items";
 export * from "./slots";
+export * from "./skills-cleric";
 export * from "./afixos";
 export * from "./balance";
 export * from "./economy";

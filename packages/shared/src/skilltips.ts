@@ -30,6 +30,16 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Cura Focada": { desc: "Cura UM aliado. Cada uso nele soma um acúmulo (até 3, por 8 s): cada acúmulo aumenta as suas curas nesse aliado.", tip: "Repita no mesmo aliado para acumular; cada cura seguinte fica mais forte enquanto dura." },
   "Compressor de Ar": { desc: "Puxa os inimigos da área para o centro e os atordoa.", tip: "Puxe os inimigos e depois use Julgamento para acertar todos juntos." },
   "Julgamento": { desc: "Luz sagrada cai na área marcada, depois de um breve atraso.", tip: "Combine com o Compressor de Ar para acertar o grupo inteiro." },
+  "Martelo Sagrado": { desc: "Um martelo de luz cai na área marcada: dano em área, e os aliados próximos recebem parte do dano causado como cura.", tip: "Use no meio do grupo: causa dano e cura ao mesmo tempo." },
+  "Bênção": { desc: "Aliados próximos recebem menos dano por um tempo.", tip: "Use antes de um pulso ou de uma pancada em área." },
+  "Foco Divino": { desc: "Concentra a fé e devolve Mana ao Clérigo.", tip: "Barata e com ganho líquido: use quando a Mana estiver baixa." },
+  "Aura de Coragem": { desc: "Aliados próximos causam mais dano por um tempo.", tip: "Abra o combate com ela quando o grupo for atacar junto." },
+  "Purificar": { desc: "Remove atordoamento e raízes dos aliados próximos e cura um pouco.", tip: "Guarde para quando o grupo for controlado." },
+  "Escudo da Fé": { desc: "Uma barreira protege UM aliado (o selecionado ou o mais próximo da mira).", tip: "Ótimo no tanque antes de um golpe forte." },
+  "Prece Rápida": { desc: "Cura focada instantânea em UM aliado, com recarga curta.", tip: "Para emergências em um só alvo." },
+  "Passo Sagrado": { desc: "Avança rapidamente até o aliado mais perto da mira.", tip: "Chegue a quem precisa de cura sem perder tempo." },
+  "Pés Alados": { desc: "Aliados próximos andam mais rápido por um tempo.", tip: "Para reposicionar o grupo ou fugir junto." },
+  "Âncora Santa": { desc: "O Clérigo fica imune a atordoamento, raiz e puxada por um instante.", tip: "Use quando o inimigo for prender você." },
   "Luz Divina": { desc: "Grande cura em todos os aliados num raio amplo, com escudo curto e purificação (sai de atordoamento e raízes).", tip: "Reserve para momentos críticos, como o pulso sombrio dos chefes." },
   // Mago
   "Dardo Arcano": { desc: "Dardo arcano em linha reta.", tip: "Ataque básico: regenere mana com ele entre as magias." },
@@ -96,7 +106,7 @@ export const VARIACAO_TEXT: Record<string, string> = {
 const TYPE: Partial<Record<ActionKind, string>> = {
   melee: "Dano", ring: "Dano", dashHit: "Dano e controle", tauntBuff: "Defesa", reflectBuff: "Defesa e controle", dodge: "Movimento", selfBuff: "Reforço",
   projectile: "Dano", blast: "Dano em área", trap: "Dano e armadilha", rain: "Dano em área", pull: "Controle",
-  healAoe: "Cura", healFocus: "Cura", emberBuff: "Reforço", revive: "Ressurreição",
+  healAoe: "Cura", healFocus: "Cura", emberBuff: "Reforço", revive: "Ressurreição", support: "Suporte", dashAlly: "Movimento",
 };
 const f = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 
@@ -131,6 +141,11 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.manaGain) s.push(`Devolve ${d.manaGain} de ${resourceName} ao curar`);
   if (d.guardPct) s.push(`Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
   if (d.stackMax) s.push(`Acúmulos no aliado: até ${d.stackMax}, +${d.stackPct ?? 0}% nas curas do Clérigo cada, por ${f(d.stackS ?? 0)} s`);
+  if (d.allyHealPct) s.push(`Cura os aliados na área por ${d.allyHealPct}% do dano causado`);
+  if (d.dmgPct && d.kind === "support") s.push(`Aliados: +${d.dmgPct}% de dano por ${f(d.buffS ?? 0)} s`);
+  if (d.speedPct) s.push(`Aliados: +${d.speedPct}% de velocidade por ${f(d.speedS ?? 0)} s`);
+  if (d.ccImmuneS) s.push(`Imune a controle por ${f(d.ccImmuneS)} s`);
+  if (d.cleanse) s.push("Purifica: tira atordoamento e raízes dos aliados curados");
   if (d.cleanse) s.push(d.kind === "healAoe" ? "Purifica: tira atordoamento e raízes dos aliados curados" : "Purifica: livra você das raízes");
   if (d.critPct) s.push(`Crítico: +${d.critPct}% por ${f(d.critS ?? 0)} s`);
   if (d.rangePct) s.push(`Alcance do ataque básico: +${d.rangePct}%`);

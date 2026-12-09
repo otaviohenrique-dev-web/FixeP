@@ -123,7 +123,7 @@ const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do 
 const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open");
 
 /** qual animação do personagem corresponde a cada ação (as 3 habilidades usam a mesma, "skill") */
-const animFor = (a: ActionId): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
+const animFor = (a: string): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
 
 /** cronômetro das etapas da entrada/travessia: no modo dev imprime o tempo de cada etapa no console */
 function timeline(label: string) {
@@ -227,7 +227,7 @@ class WorldScene extends Phaser.Scene {
   private slotDef(a: SlotId, me: any = this.me()): ActionDef | null {
     return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.def ?? null;
   }
-  private slotKey(a: SlotId, me: any = this.me()): ActionId | null {
+  private slotKey(a: SlotId, me: any = this.me()): string | null {
     return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.key ?? null;
   }
   /** repassa à HUD as skills dos slots E, D, R, F (e o Q) e avisa a mochila */
@@ -1191,7 +1191,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** visual de uma ação, escolhido pelo TIPO da ação; `mine` = ação do próprio jogador (toca o som) */
-  private playSwing(cls: CharClass, a: ActionId, gx: number, gy: number, dir: number, mine: boolean, qMode = 0) {
+  private playSwing(cls: CharClass, a: string, gx: number, gy: number, dir: number, mine: boolean, qMode = 0) {
     const def = classAction(cls, a, qMode);
     const dx = Math.cos(dir), dy = Math.sin(dir);
     switch (def.kind) {
@@ -1270,6 +1270,21 @@ class WorldScene extends Phaser.Scene {
         this.ring(gx, gy, def.radius ?? 5, 0xffb347, 600, 0.2, false);
         this.ring(gx, gy, 1.4, 0xffd08a, 420, 0.4);
         if (mine) sfx.ember();
+        break;
+      case "support": { // Clérigo (2B): anel na cor do efeito (escudo azul, dano laranja, velocidade ciano, mana azul-claro, purificação branca)
+        const cor = def.dmgPct ? 0xffb347 : def.speedPct ? 0x9fe3ff : def.cleanse ? 0xffffff : def.manaGain ? 0x4aa8ff : 0x8fd3ff;
+        this.ring(gx, gy, Math.max(def.radius ?? 1, 1.2), cor, 520, 0.2, false);
+        this.ring(gx, gy, 1.2, 0xfff2c8, 380, 0.4);
+        if (mine) sfx.heal();
+        break;
+      }
+      case "dashAlly":
+        for (let i = 0; i <= 6; i++) {
+          const k = (i / 6) * (def.dash ?? 0);
+          const { sx, sy } = toScreen(gx + dx * k, gy + dy * k);
+          this.emitters.gold.explode(3, sx, sy);
+        }
+        if (mine) sfx.dash();
         break;
       case "revive":
         this.ring(gx, gy, 1.6, 0xfff2a8, 500, 0.3);
