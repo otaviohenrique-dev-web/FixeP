@@ -76,13 +76,17 @@ await until(() => e1.st === "dead", 30000, 300).then(async (dead) => {
 });
 check("o Arqueiro derruba o esqueleto só com ataques à distância", e1.st === "dead", `${dano}+ acertos | e1 ${e1.st} hp ${e1.hp} a ${Math.hypot(e1.x - A.me().x, e1.y - A.me().y).toFixed(1)} | A morto=${A.me().dead} hp ${A.me().hp}`);
 await sleep(500);
-// os itens caem no chão: anda até cada um (andar até o item pega sozinho)
+// os itens caem no chão: pede para pegar tudo o que está ao alcance e anda até o que faltar.
+// Só andar não basta: o movimento é em linha reta e um obstáculo do mapa pode prender o personagem antes de chegar ao item.
 async function collect(P, ms = 9000) {
   const t = Date.now();
   while (P.room.state.items.size > 0 && Date.now() - t < ms) {
-    let g = null;
-    P.room.state.items.forEach((x) => { g ??= x; });
-    P.room.send("move_to", { x: g.x, y: g.y });
+    let alvo = null;
+    P.room.state.items.forEach((g, id) => {
+      if (Math.hypot(g.x - P.me().x, g.y - P.me().y) <= 2.5) P.room.send("pickup", { id });
+      else alvo ??= g;
+    });
+    if (alvo) P.room.send("move_to", { x: alvo.x, y: alvo.y });
     await sleep(300);
   }
 }
