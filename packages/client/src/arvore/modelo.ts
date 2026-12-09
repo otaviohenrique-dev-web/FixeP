@@ -14,7 +14,7 @@ export interface RamoDef {
 
 export interface Recompensa { nivel: number; texto: string; ok: boolean }
 /** Botão de ação no painel do nó (ex.: escolher a skill da peça). `id` é opaco: quem monta a árvore decide o que ele faz. */
-export interface OpcaoNo { id: string; rotulo: string; ativa: boolean; dica?: string }
+export interface OpcaoNo { id: string; rotulo: string; ativa: boolean; dica?: string; desativada?: boolean; motivo?: string } // desativada = botão travado; `motivo` aparece sob o botão
 
 export interface NoDef {
   id: string;
@@ -27,6 +27,7 @@ export interface NoDef {
   max?: number;
   xpNivel?: number; // XP dentro do nível atual
   xpProx?: number; // XP necessário para o próximo nível (0 = nível máximo)
+  rank?: boolean; // nível é um "rank" de talento (sem XP): mostra n/max e a barra é n/max
   equipado?: boolean; // destaque: o item está equipado agora
   grupo?: boolean; // nó de agrupamento (sem nível próprio)
   emBreve?: boolean;
@@ -49,6 +50,11 @@ export interface ContextoArvore {
   slotEsc: string; // JSON das escolhas das peças (me.slotEsc)
   prof: { chave: string; xp: number; nivel: number; proximo: number; grauMin: number; marcos: number[] }[];
   emCombate?: boolean;
+  cidade?: boolean; // zona segura (troca de variação e reset de talento só aqui)
+  profissoesXp?: Record<string, number>; // XP de coleta por profissão (Evt.Profissoes)
+  talentosJson?: string; // me.talentos
+  talentosResets?: number;
+  variacoesJson?: string; // me.variacoes
 }
 
 export interface RamoProvedor {

@@ -59,6 +59,8 @@ import { mountTalentos, type TalentosUi } from "./talentos";
 import { mountBuilds, type BuildsUi } from "./builds";
 import { mountArvore, type ArvoreUi } from "./arvore/ui";
 import { lerOpcaoSlot } from "./arvore/combate";
+import { lerOpcaoTalento, OPCAO_TALENTO_RESET } from "./arvore/talentos";
+import { lerOpcaoVariacao } from "./arvore/variacoes";
 import { mountMedidor, type Medidor } from "./medidor";
 import { modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
 import type { ProficienciaEvent } from "@frixep/shared";
@@ -437,9 +439,16 @@ class WorldScene extends Phaser.Scene {
       resetar: () => this.room?.send(Msg.TalentoResetar, {}),
     });
     this.arvore = mountArvore({ // Árvore do Destino (Fase 3A): só mostra o que o servidor manda; a escolha de skill de peça reaproveita Msg.SlotEscolha
-      contexto: () => { const me = this.me(); return me ? { cls: this.cls, nivel: Number(me.level) || 1, nome: this.meuNome || "Portador", equip: this.lastEquip as any, slotEsc: String(me.slotEsc ?? "{}") } : null; },
+      contexto: () => { const me = this.me(); return me ? { cls: this.cls, nivel: Number(me.level) || 1, nome: this.meuNome || "Portador", equip: this.lastEquip as any, slotEsc: String(me.slotEsc ?? "{}"), cidade: !!ZONES[this.zoneId]?.safe, talentosJson: String(me.talentos ?? "{}"), talentosResets: Number(me.talentosResets) || 0, variacoesJson: String(me.variacoes ?? "{}") } : null; },
       pedirSync: () => this.room?.send(Msg.ProficienciaSync, {}),
-      opcao: (id) => { const o = lerOpcaoSlot(id); if (o) this.room?.send(Msg.SlotEscolha, o); },
+      opcao: (id) => { // mesmas mensagens dos painéis antigos; o servidor confere tudo de novo
+        const o = lerOpcaoSlot(id), t = lerOpcaoTalento(id), v = lerOpcaoVariacao(id);
+        if (o) this.room?.send(Msg.SlotEscolha, o);
+        else if (t) this.room?.send(Msg.Talento, { id: t });
+        else if (id === OPCAO_TALENTO_RESET) this.room?.send(Msg.TalentoResetar, {});
+        else if (v) this.room?.send(Msg.Variacao, v);
+        else if (id.startsWith("abrir:")) { const p = ({ profissoes: this.profissoes, talentos: this.talentos, variacoes: this.variacoes } as unknown as Record<string, { open(): void } | undefined>)[id.slice(6)]; if (p) { this.arvore.close(); p.open(); } }
+      },
     });
     this.builds = mountBuilds({ // builds (C2.4): o servidor valida e grava; o painel só mostra e pede
       cls: this.cls,
@@ -613,10 +622,10 @@ class WorldScene extends Phaser.Scene {
         stopPanelSync.forEach((stop) => stop());
         const player = $(p);
         stopPanelSync = [
-          player.listen("level", () => { this.talentos.refresh(); this.variacoes.refresh(); }),
-          player.listen("talentos", () => this.talentos.refresh()),
-          player.listen("talentosResets", () => this.talentos.refresh()),
-          player.listen("variacoes", () => this.variacoes.refresh()),
+          player.listen("level", () => { this.talentos.refresh(); this.variacoes.refresh(); this.arvore.refresh(); }),
+          player.listen("talentos", () => { this.talentos.refresh(); this.arvore.refresh(); }),
+          player.listen("talentosResets", () => { this.talentos.refresh(); this.arvore.refresh(); }),
+          player.listen("variacoes", () => { this.variacoes.refresh(); this.arvore.refresh(); }),
           player.listen("slotEsc", () => this.arvore.refresh()),
         ];
         this.talentos.refresh();
@@ -718,7 +727,7 @@ class WorldScene extends Phaser.Scene {
       if (rarityIndex(d.rarity) >= rarityIndex("rare")) revealItem(d); // raro ou melhor: animação no centro da tela, proporcional à raridade
     });
     room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
-    room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => this.profissoes.onEvent(m));
+    room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => { this.profissoes.onEvent(m); this.arvore.onProfissoes(m); });
     room.onMessage(Evt.Proficiencia, (m: ProficienciaEvent) => this.arvore.onProficiencia(m));
     room.send(Msg.ProfSync, {});
     this.gathering?.sync();

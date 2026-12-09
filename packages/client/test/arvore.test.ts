@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { WEAPON_TYPES, ITEMS, profLinha, profXpAcumulado, type CharClass } from "@frixep/shared";
 import { layoutRadial, limitarVista, zoomEm, visiveis, filtrarNos, montarArvore, centrarEm, FOLGA, ZOOM_MAX, ZOOM_MIN, progressoNo, type ContextoArvore } from "../src/arvore/modelo";
 import { RAMOS } from "../src/arvore/ramos";
+import { construirProfissoes } from "../src/arvore/profissoes";
+import { construirTalentos, opcaoTalento, lerOpcaoTalento, OPCAO_TALENTO_RESET } from "../src/arvore/talentos";
+import { construirVariacoes, opcaoVariacao, lerOpcaoVariacao } from "../src/arvore/variacoes";
 import { construirCombate, lerOpcaoSlot, opcaoSlot } from "../src/arvore/combate";
 
 let n = 0;
@@ -67,10 +70,11 @@ t("combate: nível 100 = completo, sem requisito de grau", () => {
   const no = construirCombate(ctxDe("archer", { prof: [profLinha("arma:arco_longo", profXpAcumulado(100))] })).find((x) => x.id === "combate:arma:arco_longo")!;
   assert.equal(no.estado, "completo"); assert.equal(no.xpProx, 0); assert.equal(progressoNo(no), 1); assert.ok(no.requisitos[0].includes("máximo"));
 });
-t("ramos futuros: placeholders bloqueados e plugáveis", () => {
+t("ramos futuros: o que falta é placeholder bloqueado e plugável", () => {
   const { nos, ramos } = montarArvore(RAMOS, ctxDe("warrior"));
   assert.equal(ramos[0].id, "combate"); assert.ok(ramos.length >= 5);
-  for (const r of ramos.slice(1)) { const n = nos.find((x) => x.id === r.id)!; assert.equal(n.estado, "bloqueado"); assert.equal(n.emBreve, true); }
+  assert.deepEqual(ramos.map((r) => r.id), ["combate", "profissoes", "talentos", "variacoes", "craft"]);
+  const craft = nos.find((x) => x.id === "craft")!; assert.equal(craft.estado, "bloqueado"); assert.equal(craft.emBreve, true);
   // trocar um placeholder por um provedor real não exige mexer no layout
   const real = { ramo: { id: "talentos", nome: "Talentos", cor: "#fff" }, construir: () => [{ id: "talentos", ramo: "talentos", pai: null, nome: "T", icone: "estrela", estado: "disponivel" as const, requisitos: [], recompensas: [], desbloqueios: [], linhas: [] }, { id: "t1", ramo: "talentos", pai: "talentos", nome: "T1", icone: "estrela", estado: "disponivel" as const, requisitos: [], recompensas: [], desbloqueios: [], linhas: [] }] };
   const r2 = montarArvore(RAMOS.map((p) => (p.ramo.id === "talentos" ? real : p)), ctxDe("warrior"));
@@ -98,5 +102,92 @@ t("zoom/pan: limites de escala, ancoragem no cursor e culling", () => {
   assert.ok(c.x <= layout.limites.maxX + 1e-6 && c.y >= layout.limites.minY - 1e-6);
   const perto = visiveis(layout.pos, centrarEm(0, 0, 2.5, tela), tela), todos = visiveis(layout.pos, centrarEm(0, 0, 0.3, tela), tela);
   assert.ok(perto.size < todos.size && todos.size === layout.pos.size);
+});
+
+// ---------------------------------------------------------------- Fase 3B: Profissões, Talentos e Variações
+t("profissões: nível, XP, marcos e graus liberados vêm do XP do servidor", () => {
+  const nos = construirProfissoes(ctxDe("warrior", { profissoesXp: { mineracao: 300 + 50 } }));
+  assert.equal(nos.filter((x) => x.pai === "profissoes").length, 4);
+  const m = nos.find((x) => x.id === "prof:mineracao")!;
+  assert.equal(m.nivel, 2); assert.equal(m.max, 3); assert.equal(m.estado, "progresso"); assert.equal(m.xpNivel, 50); assert.equal(m.xpProx, 1500);
+  assert.deepEqual(m.recompensas.map((r) => r.ok), [true, true, false]);
+  assert.ok(m.requisitos[0].includes("1800"));
+  assert.deepEqual(nos.filter((x) => x.pai === "prof:mineracao").map((x) => x.estado), ["completo", "completo", "bloqueado"]);
+  assert.ok(nos.find((x) => x.id === "prof:mineracao:g3")!.requisitos[0].includes("nível 3"));
+  const vazio = construirProfissoes(ctxDe("warrior")).find((x) => x.id === "prof:herborismo")!;
+  assert.equal(vazio.nivel, 1); assert.equal(vazio.estado, "disponivel");
+  assert.equal(construirProfissoes(ctxDe("warrior", { profissoesXp: { lenhador: 1800 } })).find((x) => x.id === "prof:lenhador")!.estado, "completo");
+});
+t("talentos: 12 talentos por classe, estados e botão de investir seguem as regras do shared", () => {
+  for (const cls of CLASSES) {
+    const nos = construirTalentos(ctxDe(cls, { nivel: 6, cidade: true }));
+    assert.equal(nos.filter((x) => x.rank).length, 12);
+    assert.equal(nos.filter((x) => x.pai === "talentos").length, 3);
+    assert.equal(new Set(nos.map((x) => x.id)).size, nos.length);
+  }
+  const base = construirTalentos(ctxDe("warrior", { nivel: 6 }));
+  const t1 = base.find((x) => x.id === opcaoTalento("g_cou_vida"))!, t2 = base.find((x) => x.id === opcaoTalento("g_cou_cura"))!;
+  assert.equal(t1.estado, "disponivel"); assert.equal(t1.opcoes![0].desativada, false);
+  assert.equal(t2.estado, "bloqueado"); assert.equal(t2.opcoes![0].desativada, true); assert.ok(t2.opcoes![0].motivo!.includes("Faltam 3"));
+  assert.ok(base.find((x) => x.id === "talentos")!.subtitulo!.startsWith("1 ponto livre"));
+  // sem ponto livre: tudo travado com motivo; nível baixo: raiz bloqueada
+  const gasto = construirTalentos(ctxDe("warrior", { nivel: 6, talentosJson: JSON.stringify({ g_cou_vida: 1 }) }));
+  const g1 = gasto.find((x) => x.id === opcaoTalento("g_cou_vida"))!;
+  assert.equal(g1.nivel, 1); assert.equal(g1.estado, "progresso"); assert.equal(g1.opcoes![0].desativada, true); assert.ok(g1.opcoes![0].motivo!.includes("Sem pontos"));
+  assert.equal(construirTalentos(ctxDe("warrior", { nivel: 3 })).find((x) => x.id === "talentos")!.estado, "bloqueado");
+  // porta aberta: nível 2 do ramo libera com 3 pontos gastos
+  const porta = construirTalentos(ctxDe("warrior", { nivel: 12, talentosJson: JSON.stringify({ g_cou_vida: 3 }) }));
+  assert.equal(porta.find((x) => x.id === opcaoTalento("g_cou_cura"))!.opcoes![0].desativada, false);
+  // máximo
+  const max = construirTalentos(ctxDe("warrior", { nivel: 30, talentosJson: JSON.stringify({ g_cou_vida: 5 }) })).find((x) => x.id === opcaoTalento("g_cou_vida"))!;
+  assert.equal(max.estado, "completo"); assert.equal(max.opcoes![0].desativada, true);
+});
+t("talentos: reset só na cidade, só com pontos gastos, custo cresce a cada reset", () => {
+  const reset = (extra: Partial<ContextoArvore>) => construirTalentos(ctxDe("mage", { nivel: 10, ...extra })).find((x) => x.id === "talentos")!.opcoes!.find((o) => o.id === OPCAO_TALENTO_RESET)!;
+  const gasto = JSON.stringify({ m_arc_dano: 2 });
+  assert.equal(reset({ cidade: false, talentosJson: gasto }).desativada, true); assert.ok(reset({ cidade: false, talentosJson: gasto }).motivo!.includes("cidade"));
+  assert.equal(reset({ cidade: true }).desativada, true);
+  assert.equal(reset({ cidade: true, talentosJson: gasto }).desativada, false);
+  assert.ok(reset({ cidade: true, talentosJson: gasto, talentosResets: 2 }).rotulo.includes("150"));
+  assert.equal(lerOpcaoTalento(opcaoTalento("m_arc_dano")), "m_arc_dano"); assert.equal(lerOpcaoTalento("slot:d:1"), null);
+});
+t("variações: 4 habilidades × 3 variações, bloqueio por nível e por cidade com motivo", () => {
+  for (const cls of CLASSES) {
+    const nos = construirVariacoes(ctxDe(cls, { nivel: 40, cidade: true }));
+    assert.equal(nos.filter((x) => x.pai === "variacoes").length, 4);
+    assert.equal(nos.filter((x) => x.pai?.startsWith("var:") && x.pai !== "variacoes").length, 12);
+    assert.equal(new Set(nos.map((x) => x.id)).size, nos.length);
+  }
+  const baixo = construirVariacoes(ctxDe("warrior", { nivel: 15, cidade: true }));
+  assert.equal(baixo.find((x) => x.id === "var:skill1")!.estado, "disponivel"); assert.equal(baixo.find((x) => x.id === "var:skill2")!.estado, "bloqueado");
+  const trava = baixo.find((x) => x.id === "var:skill2:w_cor_gelo")!;
+  assert.equal(trava.estado, "bloqueado"); assert.equal(trava.opcoes![0].desativada, true); assert.ok(trava.opcoes![0].motivo!.includes("nível 20"));
+  const fora = construirVariacoes(ctxDe("warrior", { nivel: 15, cidade: false })).find((x) => x.id === "var:skill1:w_inv_pesada")!;
+  assert.equal(fora.opcoes![0].desativada, true); assert.ok(fora.opcoes![0].motivo!.includes("cidade"));
+  assert.equal(construirVariacoes(ctxDe("warrior", { nivel: 5 })).find((x) => x.id === "variacoes")!.estado, "bloqueado");
+});
+t("variações: a ativa fica marcada e a troca usa o id de mensagem do painel antigo", () => {
+  const nos = construirVariacoes(ctxDe("archer", { nivel: 25, cidade: true, variacoesJson: JSON.stringify({ skill1: "a_per_pesada", skill3: "a_chu_densa" }) }));
+  const ativa = nos.find((x) => x.id === "var:skill1:a_per_pesada")!;
+  assert.equal(ativa.equipado, true); assert.equal(ativa.opcoes![0].desativada, true); assert.equal(ativa.opcoes![0].ativa, true);
+  assert.ok(nos.find((x) => x.id === "var:skill1")!.subtitulo!.includes("Flecha Pesada"));
+  const outra = nos.find((x) => x.id === "var:skill1:a_per_gelada")!;
+  assert.equal(outra.equipado, false); assert.equal(outra.opcoes![0].desativada, false);
+  assert.equal(nos.find((x) => x.id === "var:skill3")!.estado, "bloqueado"); // E só no nível 30: a escolha guardada não vale
+  const base = nos.find((x) => x.id === "var:skill1")!.opcoes!.find((o) => o.id === "var:skill1:base")!;
+  assert.equal(base.ativa, false);
+  assert.deepEqual(lerOpcaoVariacao(opcaoVariacao("skill2", null)), { slot: "skill2", id: null });
+  assert.deepEqual(lerOpcaoVariacao(opcaoVariacao("ultimate", "a_sal_pesada")), { slot: "ultimate", id: "a_sal_pesada" });
+  assert.equal(lerOpcaoVariacao("var:xx:base"), null);
+});
+t("árvore completa: layout sem sobreposição com os 4 ramos ligados, ids únicos e provedores sem ctx extra", () => {
+  for (const cls of CLASSES) {
+    const { nos, layout } = montarArvore(RAMOS, ctxDe(cls, { nivel: 50, cidade: true, profissoesXp: { mineracao: 100 } }));
+    assert.equal(new Set(nos.map((x) => x.id)).size, nos.length);
+    assert.equal(layout.pos.size, nos.length);
+    for (const x of nos) if (x.pai) assert.ok(layout.pos.has(x.pai), `${x.id} sem pai`);
+    const ps = [...layout.pos.values()];
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) >= 48, `${cls}: nós ${i}/${j} muito perto`);
+  }
 });
 console.log(`${n} testes ok`);
