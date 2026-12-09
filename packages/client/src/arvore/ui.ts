@@ -2,7 +2,7 @@
 // Layout radial com zoom (roda do mouse / pinça) e arrastar; centro = personagem; ramos em volta.
 // Clicar num nó abre o painel de detalhes (requisitos, bônus, desbloqueios, recompensas por nível). Tecla K ou o botão
 // "Destino" do menu abrem; Esc fecha. O cliente só mostra: o servidor decide XP, nível e a escolha de skills.
-import type { ProficienciaEvent } from "@frixep/shared";
+import type { ProficienciaEvent, ProfissoesEvent } from "@frixep/shared";
 import { isTypingTarget } from "./../keys";
 import {
   montarArvore, filtrarNos, visiveis, zoomEm, limitarVista, centrarEm, escalaInicial, progressoNo, normalizar, RAIO_NO,
@@ -17,10 +17,11 @@ export interface ArvoreUi {
   isOpen(): boolean;
   refresh(): void;
   onProficiencia(m: ProficienciaEvent): void;
+  onProfissoes(m: ProfissoesEvent): void;
 }
 export interface ArvoreOpts {
   /** estado do personagem (sem a proficiência, que o módulo guarda); null enquanto não entrou */
-  contexto(): Omit<ContextoArvore, "prof"> | null;
+  contexto(): Omit<ContextoArvore, "prof" | "profissoesXp"> | null;
   /** pede ao servidor o estado das proficiências (Msg.ProficienciaSync) */
   pedirSync(): void;
   /** o jogador clicou numa opção do painel (id opaco do NoDef.opcoes) */
@@ -113,6 +114,8 @@ const CSS = `
 .ad-op button{min-height:44px;padding:6px 10px;border-radius:6px;cursor:pointer;text-align:left;background:#2a1f10;color:#ffe9b0;border:1px solid rgba(255,176,114,.5);font:700 12px "Cinzel",Georgia,serif;touch-action:manipulation}
 .ad-op button[aria-pressed=true]{border-color:#f3d77a;background:#4a3818;box-shadow:inset 0 0 0 1px rgba(243,215,122,.5)}
 .ad-op button:hover,.ad-op button:focus-visible{border-color:#ffd27a;outline:none}
+.ad-op button:disabled{opacity:.5;cursor:default;border-color:rgba(160,200,240,.3)}
+.ad-mot{margin:-2px 2px 2px;font:italic 11px/1.3 Georgia,serif;color:#ffb072}
 .ad-dx{display:none}
 .ad-vazio{padding:20px;text-align:center;color:#8d8266;font:italic 13px Georgia,serif}
 @media (max-width:820px){
@@ -203,6 +206,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   // --- estado
   let aberto = false;
   let linhas: ContextoArvore["prof"] = [];
+  let profXp: Record<string, number> = {};
   let vista: Vista = { x: 0, y: 0, k: 1 };
   let sel: string | null = null;
   let dados: ReturnType<typeof montarArvore> | null = null;
@@ -225,7 +229,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
 
   function contexto(): ContextoArvore | null {
     const c = opts.contexto();
-    return c ? { ...c, prof: linhas } : null;
+    return c ? { ...c, prof: linhas, profissoesXp: profXp } : null;
   }
 
   // --- desenho
@@ -264,7 +268,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       const raio = n.pai === null ? RAIO_NO + 5 : n.grupo ? RAIO_NO - 5 : RAIO_NO;
       const g = svgEl("g", {
         transform: `translate(${p.x} ${p.y})`, tabindex: 0, role: "button",
-        "aria-label": `${n.nome}${n.nivel !== undefined ? `, nível ${n.nivel} de ${n.max}` : ""}, ${ESTADO_TXT[n.estado]}${n.equipado ? ", equipado" : ""}`,
+        "aria-label": `${n.nome}${n.nivel !== undefined ? `, ${n.rank ? "rank" : "nível"} ${n.nivel} de ${n.max}` : ""}, ${ESTADO_TXT[n.estado]}${n.equipado ? ", equipado" : ""}`,
       }, `ad-no ${n.estado === "bloqueado" ? "blq" : n.estado}${buscando && f.achados.has(n.id) ? " ach" : ""}${buscando && !f.achados.has(n.id) ? " dim" : ""}${n.id === sel ? " sel-on" : ""}`);
       g.dataset.id = n.id;
       g.append(svgEl("circle", { r: raio, stroke: cor }, "base"));
@@ -276,7 +280,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       if (n.equipado) g.append(svgEl("circle", { r: raio + 9 }, "eq"));
       if (n.id === sel) g.append(svgEl("circle", { r: raio + 13 }, "sel"));
       const rot = svgEl("text", { y: raio + 19 }, "rot"); rot.textContent = n.nome; g.append(rot);
-      if (n.nivel !== undefined && n.estado !== "bloqueado") { const nv = svgEl("text", { y: raio + 32 }, "niv"); nv.textContent = `Nv ${n.nivel}`; g.append(nv); }
+      if (n.nivel !== undefined && n.estado !== "bloqueado") { const nv = svgEl("text", { y: raio + 32 }, "niv"); nv.textContent = n.rank ? `${n.nivel}/${n.max}` : `Nv ${n.nivel}`; g.append(nv); }
       g.addEventListener("click", () => { if (!arrastou) selecionar(n.id, false); });
       g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); selecionar(n.id, false); } });
       gNos.append(g);
@@ -297,7 +301,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       const b = el("button", "ad-li" + (n.estado === "bloqueado" ? " blq" : "") + (n.id === sel ? " on" : ""));
       b.type = "button";
       const t = el("b"); t.append(document.createTextNode((n.equipado ? "★ " : "") + n.nome));
-      const i = el("i", "", n.nivel !== undefined ? `Nv ${n.nivel}` : n.emBreve ? "em breve" : "");
+      const i = el("i", "", n.nivel !== undefined ? (n.rank ? `${n.nivel}/${n.max}` : `Nv ${n.nivel}`) : n.emBreve ? "em breve" : "");
       t.append(i);
       b.append(t);
       if (n.max) { const bar = el("div", "ad-bar"), s = el("span"); s.style.width = `${Math.round(progressoNo(n) * 100)}%`; bar.append(s); b.append(bar); }
@@ -320,10 +324,10 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
     if (n.equipado) chips.append(el("span", "ad-chip eq", "Equipado"));
     det.append(chips);
     if (n.max && n.nivel !== undefined) {
-      const nv = el("div", "ad-nv"); nv.append(el("span", "", `Nível ${n.nivel} / ${n.max}`));
+      const nv = el("div", "ad-nv"); nv.append(el("span", "", `${n.rank ? "Rank" : "Nível"} ${n.nivel} / ${n.max}`));
       det.append(nv);
       const bar = el("div", "ad-bar"), s = el("span"); s.style.width = `${Math.round(progressoNo(n) * 100)}%`; bar.append(s);
-      det.append(bar, el("div", "ad-xp", n.xpProx ? `XP: ${n.xpNivel} / ${n.xpProx} para o nível ${n.nivel + 1}` : "Nível máximo"));
+      det.append(bar, n.rank ? el("div", "ad-xp", n.nivel >= n.max ? "Rank máximo" : "") : el("div", "ad-xp", n.xpProx ? `XP: ${n.xpNivel} / ${n.xpProx} para o nível ${n.nivel + 1}` : "Nível máximo"));
     }
     if (n.descricao) det.append(el("p", "", n.descricao));
     const secao = (t: string, itens: string[], vazio = "") => {
@@ -339,9 +343,11 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       det.append(el("h4", "", n.opcoesTitulo ?? "Escolha"));
       const box = el("div", "ad-op");
       for (const o of n.opcoes) {
-        const b = el("button", "", o.rotulo); b.type = "button"; b.setAttribute("aria-pressed", String(o.ativa)); if (o.dica) b.title = o.dica;
+        const b = el("button", "", o.rotulo); b.type = "button"; b.setAttribute("aria-pressed", String(o.ativa)); if (o.dica || o.motivo) b.title = o.motivo ?? o.dica!;
+        b.disabled = !!o.desativada;
         b.addEventListener("click", () => opts.opcao(o.id));
         box.append(b);
+        if (o.desativada && o.motivo) box.append(el("small", "ad-mot", o.motivo));
       }
       det.append(box);
     }
@@ -443,6 +449,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
   return {
     open, close, toggle: () => (aberto ? close() : open()), isOpen: () => aberto,
     refresh: () => { if (aberto) render(); },
+    onProfissoes: (m) => { profXp = { ...(m?.xp ?? {}) } as Record<string, number>; if (aberto) render(); },
     onProficiencia: (m) => { linhas = m.itens.map((l) => ({ chave: l.chave, xp: l.xp, nivel: l.nivel, proximo: l.proximo, grauMin: l.grauMin, marcos: l.marcos })); if (aberto) render(); },
   };
 }
