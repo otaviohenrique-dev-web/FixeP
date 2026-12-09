@@ -1,6 +1,6 @@
 import type { TipoFerramenta } from "./coleta";
 import { GRAUS, type Grau, PROFISSOES_LISTA } from "./profissoes";
-import type { ActionDef, ActionId, CharClass } from "./index";
+import type { ActionDef, ActionId, CharClass, SkillKey } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
 import { duValido } from "./durabilidade"; // módulo folha
@@ -319,8 +319,8 @@ export function gearBonuses(equip: Record<EquipSlot, string | null>, cls: CharCl
 }
 
 /** A ação como o personagem a executa de fato: o kit da arma e a redução de recarga ajustam a definição da classe. */
-export function effectiveAction(def: ActionDef, a: ActionId, kit: WeaponKit, cdr = 0): ActionDef {
-  const m = (k: keyof ActionMod) => (kit[k] ?? 1) * (kit.act?.[a]?.[k] ?? 1);
+export function effectiveAction(def: ActionDef, a: SkillKey, kit: WeaponKit, cdr = 0): ActionDef {
+  const m = (k: keyof ActionMod) => (kit[k] ?? 1) * (kit.act?.[a as ActionId]?.[k] ?? 1);
   const out: ActionDef = { ...def, cd: def.cd * m("cd") * (1 - cdr / 100) };
   if (def.cost) out.cost = Math.round(def.cost * m("cost"));
   if (def.dmg) out.dmg = def.dmg * m("dmg");
@@ -342,7 +342,7 @@ export function kitLines(k: WeaponKit): string[] {
   for (const [f, name] of labels) if (k[f] && k[f] !== 1) out.push(`${name} ${pct(k[f]!)}`);
   if (k.crit) out.push(`Crítico +${k.crit}%`);
   for (const [a, mod] of Object.entries(k.act ?? {})) {
-    out.push(`${ACTION_LABEL[a as ActionId] ?? a}: ${Object.entries(mod).map(([f, v]) => `${FIELD_LABEL[f] ?? f} ${pct(v as number)}`).join(", ")}`);
+    out.push(`${ACTION_LABEL[a as ActionId] ?? a}: ${Object.entries(mod ?? {}).map(([f, v]) => `${FIELD_LABEL[f] ?? f} ${pct(v as number)}`).join(", ")}`);
   }
   return out;
 }

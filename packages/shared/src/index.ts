@@ -1,4 +1,5 @@
 import type { SlotId } from "./slots";
+import { CLERIC_EXTRA } from "./skills-cleric";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
@@ -222,8 +223,12 @@ export interface MoveToPayload {
   y: number;
 }
 
-export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge";
+/** Skills extras da Fase 2B (Elmo/Peitoral/Botas/arma): chaves `x_...` no pool da classe, além das 6 de sempre. */
+export type ExtraActionId = `x_${string}`;
+export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge" | ExtraActionId;
 export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+/** Chave de uma skill no pool da classe: as 6 de sempre (ActionId) ou uma skill nova da Fase 2B (ex.: "cl_bencao"; ver skills-cleric.ts). */
+export type SkillKey = ActionId | (string & {});
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
@@ -232,7 +237,7 @@ export interface ActPayload {
   ay: number;
 }
 
-export interface SwingEvent { id: string; a: ActionId; s?: SlotId; x: number; y: number; dir: number }
+export interface SwingEvent { id: string; a: SkillKey; s?: SlotId; x: number; y: number; dir: number }
 export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
 /** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
 export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
@@ -302,8 +307,11 @@ export type ActionKind =
   | "pull" // puxa os inimigos de uma área para o centro (controle)
   | "healAoe" // cura aliados em volta
   | "healFocus" // cura UM aliado (o mais próximo da mira, o selecionado ou o próprio)
+  | "selfBuff" // reforço só em si mesmo (aceleração de ataque, crítico e alcance temporários)
   | "emberBuff" // aliados causam mais dano por um tempo
-  | "revive"; // levanta um aliado caído
+  | "revive" // levanta um aliado caído
+  | "support" // reforço em volta (aliados): escudo, purificação, dano, velocidade, imunidade a controle, mana (Clérigo, 2B)
+  | "dashAlly"; // avanço até um aliado (Passo Sagrado)
 
 export interface ActionDef {
   kind: ActionKind;
@@ -345,6 +353,10 @@ export interface ActionDef {
   heal?: number;
   dmgPct?: number; // bônus de dano da Brasa (%)
   hpPct?: number; // vida com que o aliado volta
+  allyHealPct?: number; // cura os aliados na área por esta % do dano causado (Martelo Sagrado)
+  speedPct?: number; // +% de velocidade de movimento dos aliados na área por speedS (Pés Alados)
+  speedS?: number;
+  ccImmuneS?: number; // imune a atordoamento, raiz e puxada por este tempo (Âncora Santa)
   // controle e reflexão (inimigos; os chefes resistem: BOSS_CC_RESIST)
   rootS?: number; // enraíza (não anda, mas ainda ataca de perto)
   reflect?: number; // fração do dano recebido de inimigos que volta a eles (kind "reflectBuff")
@@ -360,7 +372,10 @@ export interface ActionDef {
   stackS?: number; // duração dos acúmulos, renovada a cada uso
   burnPct?: number; // queimadura: % do dano base por segundo
   burnS?: number; // duração da queimadura (renova, não acumula)
-  cleanse?: boolean; // purifica: remove atordoamento e enraizamento dos aliados curados
+  cleanse?: boolean; // purifica: remove atordoamento e enraizamento dos aliados curados (e, em avanço/esquiva, as raízes de quem usa)
+  critPct?: number; // selfBuff: +pontos de chance de crítico por critS (Olhar de Águia)
+  critS?: number;
+  rangePct?: number; // selfBuff: +% de alcance do ataque básico durante critS
 }
 
 export interface ClassDef {
@@ -400,10 +415,12 @@ export type ActionEffect =
   | { t: "guard"; pct: number; s: number } // aliados curados recebem -pct% de dano por s
   | { t: "stacks"; max: number; pct: number; s: number } // cada uso no aliado soma 1 acúmulo (até max); cada acúmulo dá +pct% às curas do Clérigo nele por s desde o último uso
   | { t: "burn"; pct: number; s: number } // queimadura: pct% do dano base por segundo, por s (inimigos; renova, não acumula)
+  | { t: "crit"; pct: number; s: number } // selfBuff: +pct pontos de crítico por s
+  | { t: "range"; pct: number } // selfBuff: +pct% de alcance do ataque básico (dura o mesmo que o crit)
   | { t: "cleanse" }; // purifica: remove atordoamento e enraizamento dos aliados curados
 /** Campos da ActionDef que vêm dos efeitos (nunca são escritos direto na spec). */
 type EffectField = "dmg" | "heal" | "stunS" | "rootS" | "pullS" | "shredPct" | "shredS" | "slowPct" | "slowS" | "hasteAtkPct" | "hasteS"
-  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse";
+  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse" | "critPct" | "critS" | "rangePct";
 /** Forma declarativa de uma habilidade: os dados fixos da ação (tecla, recarga, custo, visual...) + a lista de efeitos. */
 export type ActionSpec = Omit<ActionDef, EffectField> & { effects?: ActionEffect[] };
 type NumericActionKey = { [K in keyof ActionDef]-?: NonNullable<ActionDef[K]> extends number ? K : never }[keyof ActionDef];
@@ -430,8 +447,13 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
     case "stacks": out.stackMax = e.max; out.stackPct = e.pct; out.stackS = e.s; break;
     case "burn": out.burnPct = e.pct; out.burnS = e.s; break;
     case "cleanse": out.cleanse = true; break;
+    case "crit": out.critPct = e.pct; out.critS = e.s; break;
+    case "range": out.rangePct = e.pct; break;
   }
 };
+
+/** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
+const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA };
 
 const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
 
@@ -466,6 +488,17 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       skill3: { kind: "rain", name: "Chuva", key: "E", cd: 10, cost: 35, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 17 }, { t: "hasteAttack", pct: 60, s: 5 }] },
       ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 26 }] },
       dodge: dodge(5, 1.6), // rolamento longo
+      // ---- Fase 2B: skills de arma (E) e de peça (D/R/F) do Arqueiro (chaves x_*; ver OPCOES_PECA e ARMA_E em slots.ts)
+      x_virote: { kind: "blast", name: "Virote Explosivo", key: "E", cd: 38, cost: 70, speed: 16, range: 11, radius: 0.5, blast: 2.6, icon: "bolt", effects: [{ t: "damage", amount: 48 }] },
+      x_olhar_aguia: { kind: "selfBuff", name: "Olhar de Águia", key: "D", cd: 22, cost: 25, icon: "eye", effects: [{ t: "crit", pct: 20, s: 5 }, { t: "range", pct: 30 }] },
+      x_marca: { kind: "projectile", name: "Marca do Caçador", key: "D", cd: 14, cost: 20, speed: 20, range: 12, radius: 0.5, icon: "eye", effects: [{ t: "damage", amount: 6 }, { t: "shred", pct: 15, s: 6 }] },
+      x_aviso: { kind: "rain", name: "Disparo de Aviso", key: "D", cd: 12, cost: 20, radius: 1.3, placeRange: 9, delayS: 0.3, fx: "arrows", icon: "bolt", effects: [{ t: "damage", amount: 8 }, { t: "stun", s: 0.8 }] },
+      x_tiro_certeiro: { kind: "projectile", name: "Tiro Certeiro", key: "R", cd: 18, cost: 40, speed: 26, range: 13, radius: 0.4, icon: "bolt", effects: [{ t: "damage", amount: 70 }] },
+      x_rajada: { kind: "selfBuff", name: "Rajada Rápida", key: "R", cd: 20, cost: 30, icon: "bolt", effects: [{ t: "hasteAttack", pct: 80, s: 4 }] },
+      x_camuflagem: { kind: "tauntBuff", name: "Camuflagem", key: "R", cd: 25, cost: 30, buffS: 3, reduction: 0.4, icon: "shield" },
+      x_rolamento: { kind: "dodge", name: "Rolamento Longo", key: "F", cd: 12, cost: 20, dash: 7.5, dashTime: 0.3, invulnS: 0.4 },
+      x_passo: { kind: "dodge", name: "Passo Fantasma", key: "F", cd: 14, cost: 20, dash: 5, dashTime: 0.25, invulnS: 0.3, effects: [{ t: "cleanse" }] },
+      x_armadilha: { kind: "trap", name: "Armadilha Veloz", key: "F", cd: 10, cost: 25, radius: 1.6, placeRange: 0, armS: 0, lifeS: 12, maxActive: 3, effects: [{ t: "damage", amount: 12 }, { t: "slow", pct: 50, s: 4 }] },
     },
   },
   cleric: {
@@ -507,9 +540,9 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
  * Função pura: a ação EFETIVA de uma classe num slot. Aplica os efeitos da spec sobre os campos planos e depois
  * os modificadores (em ordem). Sem modificadores devolve exatamente os valores de sempre.
  */
-export function resolveAction(cls: CharClass, slot: ActionSlot, mods: readonly ActionModifier[] = []): ActionDef {
+export function resolveAction(cls: CharClass, slot: ActionSlot | SkillKey, mods: readonly ActionModifier[] = []): ActionDef {
   const spec = CLASS_SPECS[cls] ?? CLASS_SPECS.warrior;
-  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as ActionId];
+  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? EXTRA_SPECS[cls]?.[slot] ?? spec.actions[slot as ActionId];
   const { effects, ...fixed } = s;
   const out = { ...fixed } as ActionDef;
   for (const e of effects ?? []) applyEffect(out, e);
@@ -653,7 +686,7 @@ export interface TravelEvent { zone: number }
 export interface RiscoEvent { zone: number }
 
 /** A ação como a classe a tem agora: o Clérigo troca o Q conforme a escolha (0 = cura em área, 1 = cura focada). */
-export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
+export function classAction(cls: CharClass, a: SkillKey, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
   // a ação efetiva vem de resolveAction (servidor e cliente usam esta função; sem modificadores = valores de CLASS_DEFS)
   const alt = a === "skill1" && qMode === 1 && CLASS_SPECS[cls]?.skill1Alt;
   return resolveAction(cls, alt ? "skill1Alt" : a, mods);
@@ -661,6 +694,7 @@ export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readon
 
 export * from "./items";
 export * from "./slots";
+export * from "./skills-cleric";
 export * from "./afixos";
 export * from "./balance";
 export * from "./economy";
