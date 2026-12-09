@@ -19,6 +19,7 @@ const CSS = `
 .js-rest{position:fixed;z-index:13;left:calc(max(16px,env(safe-area-inset-left)) + 18px);bottom:calc(max(28px,env(safe-area-inset-bottom)) + 18px);width:84px;height:84px;border-radius:50%;pointer-events:none;display:none;
   border:2px dashed rgba(201,164,92,.22)}
 .js-rest.on{display:block}
+@media (max-width:420px){.js-zone{left:max(8px,env(safe-area-inset-left));width:108px;height:108px}.js-rest{left:calc(max(8px,env(safe-area-inset-left)) + 12px)}}
 `;
 
 export function mountJoystick(): Joystick & { setEnabled(on: boolean): void } {

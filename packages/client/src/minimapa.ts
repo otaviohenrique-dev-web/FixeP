@@ -265,8 +265,8 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   const env = mk("div", "mm-w");
   const botao = mk("button", "mm-c");
   botao.type = "button";
-  botao.setAttribute("aria-label", "Minimapa: abrir o mapa da zona (L)");
-  botao.title = "Mapa da zona (L)";
+  botao.setAttribute("aria-label", "Minimapa: abrir o mapa da zona (N)");
+  botao.title = "Mapa da zona (N)";
   const canvas = mk("canvas");
   canvas.width = canvas.height = 312;
   botao.append(canvas);
