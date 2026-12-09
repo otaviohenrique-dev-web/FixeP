@@ -1,12 +1,11 @@
 import {
   ITEMS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, BREAK_CONFIRM_FROM, rarityIndex, itemValue, buyPrice, sellPrice, shopStock,
-  type CharClass, type InventorySnapshot, type ItemDef, type NpcDef,
-} from "@frixep/shared";
+  type CharClass, type InventorySnapshot, type ItemDef, type NpcDef, arteDoItem } from "@frixep/shared";
 import { bindItemTip, hideItemTip } from "./itemtip";
 import { button, el, empty, grid, itemCard, matTile, mats, mountNpcPanel, num, preview, title } from "./npcpanel";
 
 /** Loja do comerciante, na moldura dos NPCs. Só apresentação: preços e regras são os do servidor. */
-const icon = (id: string) => `/assets/items/item_${id}.png`;
+const icon = (id: string) => `/assets/items/item_${arteDoItem(id)}.png`;
 
 /** resumo curto dos atributos de um item */
 export function brief(d: ItemDef): string {

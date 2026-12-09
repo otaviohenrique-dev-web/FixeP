@@ -17,7 +17,7 @@ ok(profXpDoAbate(profXpAcumulado(100), 99, true) === 0, "nível 100 não ganha")
 const montante = chaveProficiencia("montante_epic")!, larga = chaveProficiencia("espada_larga_rare")!;
 ok(montante.chave === "arma:montante" && montante.grupo === larga.grupo && montante.chave !== larga.chave, "armas da mesma classe dividem grupo");
 ok(chaveProficiencia("escudo_guerra_legendary")!.chave === "sec:escudo_guerra", "chave da secundária sem raridade");
-ok(chaveProficiencia("warrior_armor_epic")!.chave === "peca:warrior_armor" && chaveProficiencia("pocao_de_vida") === null && chaveProficiencia("warrior_cape_epic") === null, "peça sim; poção e capa não");
+ok(chaveProficiencia("warrior_armor_epic")!.chave === "peca:warrior_armor" && chaveProficiencia("pocao_de_vida") === null && chaveProficiencia("cape_sobrevivente_epic") === null, "peça sim; poção e capa não");
 ok(Object.keys(WEAPON_TYPES).every((t) => CHAVES_PROFICIENCIA.has(`arma:${t}`)), "todo tipo de arma tem chave");
 ok(chaveProficiencia("arco_longo_epic")!.grupo !== montante.grupo, "grupos separados por classe");
 
