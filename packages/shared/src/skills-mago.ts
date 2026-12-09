@@ -15,7 +15,7 @@ export const MAGO_SKILL_IDS: readonly MagoSkillId[] = ["mg_chain", "mg_focus", "
 
 export const MAGO_SPECS: Record<MagoSkillId, ActionSpec> = {
   // Raio que salta entre até 3 inimigos (o primeiro é o mais perto da mira)
-  mg_chain: { kind: "chain", name: "Raio em Cadeia", key: "E", cd: 36, cost: 65, range: 9, radius: 4, chainJumps: 3, fx: "lightning", icon: "lightning", effects: [{ t: "damage", amount: 58 }] },
+  mg_chain: { kind: "chain", name: "Raio em Cadeia", key: "E", cd: 36, cost: 60, range: 9, radius: 4, chainJumps: 3, fx: "lightning", icon: "lightning", effects: [{ t: "damage", amount: 58 }] },
   // Concentração: a mana volta bem mais rápido por 6 s
   mg_focus: { kind: "selfBuff", name: "Concentração", key: "D", cd: 24, cost: 20, buffS: 6, manaRegenPct: 100, icon: "mana" },
   // Barreira Arcana: -30% de dano recebido por 4 s
