@@ -1,5 +1,5 @@
 /**
- * Janela de Configurações (estilo MMORPG): abas Gráficos, Interface, Som e Controles.
+ * Configurações: o conteúdo das abas Gráficos, Interface, Som e Controles, mostrado dentro do menu do jogo (menu.ts).
  * O rascunho só vai para o jogo ao clicar em "Aplicar" (ou "Restaurar padrão", que aplica o padrão na hora).
  * O que é salvo e aplicado vem de config.ts; o modo de teste A/B (quality.ts) continua funcionando e recarrega a página.
  */
@@ -7,74 +7,56 @@ import { atalhoAndar, gravarAtalhoAndar, atalhoRetorno, gravarAtalhoRetorno, nom
 import { ESCALAS_UI, PADRAO, PRESETS, type Config, type Efeitos, type EscalaUi, type Qualidade, config, salvarConfig } from "./config";
 import { type Modo, modoQualidade, NOME_MODO, setModo } from "./quality";
 
-export interface ConfigUi {
-  abrir(): void;
-  fechar(): void;
-}
-
-type Aba = "graficos" | "interface" | "som" | "controles";
-const ABAS: { id: Aba; label: string }[] = [
+export type AbaConfig = "graficos" | "interface" | "som" | "controles";
+type Aba = AbaConfig;
+export const ABAS: { id: Aba; label: string }[] = [
   { id: "graficos", label: "Gráficos" },
   { id: "interface", label: "Interface" },
   { id: "som", label: "Som" },
   { id: "controles", label: "Controles" },
 ];
 
+export interface ConfigUi {
+  corpo: HTMLElement;
+  rodape: HTMLElement;
+  /** relê o que está salvo (chamar ao abrir o menu) */
+  preparar(): void;
+  mostrar(aba: AbaConfig): void;
+}
+
 const CSS = `
-.cf-back{position:fixed;inset:0;z-index:23;display:none;align-items:center;justify-content:center;padding:12px;overflow-y:auto;background:rgba(2,5,11,.66);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);font-family:"Cinzel",Georgia,serif}
-.cf-back.open{display:flex;animation:cf-in .18s ease-out}
-.cf-card{display:flex;flex-direction:column;width:min(680px,100%);max-height:calc(100vh - 24px);border-radius:10px;color:#dbeaff;overflow:hidden;
-  background:linear-gradient(180deg,rgba(20,34,52,.97),rgba(6,12,20,.99));border:1px solid rgba(255,150,70,.45);box-shadow:0 22px 60px rgba(0,0,0,.75),inset 0 1px 0 rgba(180,220,255,.12)}
-.cf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 10px;border-bottom:1px solid rgba(255,150,70,.25)}
-.cf-title{margin:0;font-size:15px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#ffb072;text-shadow:0 0 14px rgba(255,120,40,.45)}
-.cf-x{width:34px;height:34px;border-radius:50%;cursor:pointer;color:#ffd9a8;font:400 22px/1 Georgia,serif;background:rgba(8,16,28,.7);border:1px solid rgba(255,150,70,.4)}
-.cf-x:hover,.cf-x:focus-visible,.cf-tab:focus-visible,.cf-seg:focus-visible,.cf-foot button:focus-visible,.cf-sel:focus-visible,.cf-chk:focus-visible input{outline:2px solid #ffd2a3;outline-offset:2px}
-.cf-tabs{display:flex;gap:6px;padding:10px 12px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.cf-tabs::-webkit-scrollbar{display:none}
-.cf-tab{flex:1 0 auto;min-height:40px;padding:0 14px;cursor:pointer;font:700 12px/1 "Cinzel",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#bcd0e6;
-  background:linear-gradient(180deg,rgba(24,40,60,.7),rgba(7,13,22,.8));border:1px solid rgba(160,200,240,.2);border-bottom:none;border-radius:6px 6px 0 0}
-.cf-tab[aria-selected="true"]{color:#fff6dc;background:linear-gradient(180deg,rgba(72,52,28,.9),rgba(20,16,12,.96));border-color:rgba(255,190,100,.7);box-shadow:0 0 14px rgba(255,160,70,.25) inset}
-.cf-tab:hover{color:#fff}
-.cf-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 16px 6px;border-top:1px solid rgba(255,150,70,.25);background:rgba(4,9,16,.45)}
+.cf-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 6px}
 .cf-panel[hidden]{display:none}
-.cf-sec-t{margin:0 0 10px;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:#d9a46a}
-.cf-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;min-height:44px;padding:6px 0;border-bottom:1px dashed rgba(255,150,70,.16)}
-.cf-row>span:first-child{font:700 12px/1.2 "Cinzel",Georgia,serif;letter-spacing:.06em;color:#eaf4ff}
-.cf-row small{display:block;margin-top:3px;font:400 12px/1.3 Georgia,serif;letter-spacing:0;color:#8fb0cf}
+.cf-sec-t{margin:6px 0 8px;font:700 12px/1.2 "Cinzel",Georgia,serif;letter-spacing:.08em;color:#6f5331;border-bottom:2px solid #8a6a3c55;padding-bottom:4px}
+.cf-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;min-height:44px;padding:6px 0;border-bottom:1px dotted #8a6a3c88}
+.cf-row>span:first-child{font:700 13px/1.2 Georgia,serif;color:#2f1f0e}
+.cf-row small{display:block;margin-top:3px;font:400 12px/1.3 Georgia,serif;color:#6f5331}
 .cf-row.full{grid-template-columns:1fr}
 .cf-seg-g{display:inline-flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
-.cf-seg{min-height:36px;min-width:64px;padding:0 10px;cursor:pointer;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#cfe0f2;border-radius:5px;
-  background:linear-gradient(180deg,rgba(24,40,60,.85),rgba(7,13,22,.92));border:1px solid rgba(160,200,240,.25)}
-.cf-seg[aria-checked="true"]{color:#fff6dc;border-color:#ffc070;box-shadow:0 0 12px rgba(255,160,70,.35),inset 0 0 0 1px rgba(255,200,120,.35)}
-.cf-seg:hover{border-color:#ff9a4d}
-.cf-sel{min-height:36px;max-width:100%;padding:0 8px;border-radius:5px;font:600 13px/1 Georgia,serif;color:#eaf4ff;background:#0b1420;border:1px solid rgba(255,150,70,.45)}
-.cf-chk{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;min-height:36px;cursor:pointer;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#cfe0f2}
-.cf-chk input{width:20px;height:20px;accent-color:#ffb072;cursor:pointer}
+.cf-seg,.cf-key button,.cf-body>section>button,.cf-foot button{min-height:40px;min-width:64px;padding:0 12px;cursor:pointer;font:700 12px/1.1 "Cinzel",Georgia,serif;color:#2f1f0e;border-radius:3px;background:#f4e6c4;border:1px solid #8a6a3c}
+.cf-seg[aria-checked="true"],.cf-foot .cf-pri{color:#f8e7bf;background:#8f321a;border:2px solid #c9a45c}
+.cf-sel{min-height:40px;max-width:100%;padding:0 8px;border-radius:3px;font:700 13px/1 Georgia,serif;color:#2f1f0e;background:#fff8e6;border:1px solid #8a6a3c}
+.cf-chk{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;min-height:40px;cursor:pointer;font:700 12px/1 Georgia,serif;color:#2f1f0e}
+.cf-chk input{width:20px;height:20px;accent-color:#8f321a;cursor:pointer}
 .cf-range{display:flex;align-items:center;gap:10px;justify-content:flex-end;min-width:0}
-.cf-range input{width:min(200px,42vw);accent-color:#ffb072}
-.cf-range output{min-width:38px;text-align:right;font:700 12px/1 "Cinzel",Georgia,serif;color:#ffd9a8}
-.cf-soon{font:700 10px/1 "Cinzel",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#8fb0cf;padding:6px 8px;border-radius:4px;border:1px dashed rgba(143,176,207,.5)}
+.cf-range input{width:min(200px,42vw);accent-color:#8f321a}
+.cf-range output{min-width:38px;text-align:right;font:700 12px/1 Georgia,serif;color:#2f1f0e}
+.cf-soon{font:700 11px/1 Georgia,serif;color:#6f5331;padding:6px 8px;border-radius:3px;border:1px dashed #8a6a3c}
 .cf-row.off{opacity:.6}
 .cf-keys{display:grid;gap:6px}
-.cf-key{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:12px;align-items:center;padding:7px 0;border-bottom:1px dashed rgba(255,150,70,.16);font:400 13px/1.3 Georgia,serif;color:#cfe0f2}
-.cf-key kbd{justify-self:start;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.06em;color:#ffd9a8;padding:5px 8px;border-radius:4px;background:#1a0f08;border:1px solid rgba(255,150,70,.6);white-space:nowrap}
-.cf-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px 12px;border-top:1px solid rgba(255,150,70,.3);background:rgba(4,9,16,.7)}
-.cf-msg{flex:1 1 160px;min-height:18px;font:400 12px/1.3 Georgia,serif;color:#9fd3a8}
-.cf-msg.err{color:#ffb3a6}
-.cf-foot button{min-height:42px;padding:0 16px;cursor:pointer;font:700 12px/1 "Cinzel",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;border-radius:5px;color:#eaf4ff;background:linear-gradient(180deg,rgba(24,40,60,.85),rgba(7,13,22,.92));border:1px solid rgba(255,150,70,.4)}
-.cf-foot button:hover{border-color:#ff9a4d;box-shadow:0 0 16px rgba(255,120,40,.25)}
-.cf-foot .cf-pri{color:#fff6dc;border-color:#ffc070;background:linear-gradient(180deg,#8a5a24,#3d2610)}
-.cf-foot .cf-pri:hover{box-shadow:0 0 18px rgba(255,170,70,.45)}
-@keyframes cf-in{from{opacity:0}to{opacity:1}}
+.cf-key{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:12px;align-items:center;padding:7px 0;border-bottom:1px dotted #8a6a3c88;font:400 13px/1.3 Georgia,serif;color:#2f1f0e}
+.cf-key kbd{justify-self:start;font:700 11px/1 "Cinzel",Georgia,serif;color:#f4e6b8;padding:5px 8px;border-radius:3px;background:#4a2e1a;white-space:nowrap}
+.cf-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:#4a2e1a;border-top:3px solid #c9a45c}
+.cf-foot[hidden],.cf-body[hidden]{display:none}
+.cf-msg{flex:1 1 120px;min-height:18px;font:400 12px/1.3 Georgia,serif;color:#c4f0a8}
+.cf-msg.err{color:#ffb4a4}
 @media (max-width:620px){
   .cf-row{grid-template-columns:1fr;gap:8px}
   .cf-seg-g,.cf-range,.cf-chk{justify-content:flex-start}
   .cf-key{grid-template-columns:1fr;gap:4px}
   .cf-seg{flex:1 1 auto}
-  .cf-foot button{flex:1 1 auto}
 }
-@media (max-height:460px){ .cf-body{padding-top:8px} .cf-row{min-height:38px} }
-@media (prefers-reduced-motion:reduce){.cf-back.open{animation:none}}
+@media (max-height:500px){ .cf-body{padding:6px 12px} .cf-row{min-height:38px} .cf-foot{padding:4px 10px} }
 `;
 
 const CONTROLES: [string, string][] = [
@@ -105,48 +87,6 @@ export function mountConfiguracoes(): ConfigUi {
 
   let rascunho: Config = { ...config() };
   let modo: Modo = modoQualidade();
-  let aba: Aba = "graficos";
-
-  const back = document.createElement("div");
-  back.className = "cf-back";
-  back.onclick = (e) => { if (e.target === back) fechar(); };
-
-  const card = document.createElement("div");
-  card.className = "cf-card";
-  card.setAttribute("role", "dialog");
-  card.setAttribute("aria-modal", "true");
-  card.setAttribute("aria-labelledby", "cf-title");
-
-  const head = document.createElement("header");
-  head.className = "cf-head";
-  const h = document.createElement("h2");
-  h.id = "cf-title";
-  h.className = "cf-title";
-  h.textContent = "Configurações";
-  const x = document.createElement("button");
-  x.type = "button";
-  x.className = "cf-x";
-  x.setAttribute("aria-label", "Fechar configurações");
-  x.textContent = "×";
-  x.onclick = () => fechar();
-  head.append(h, x);
-
-  const nav = document.createElement("nav");
-  nav.className = "cf-tabs";
-  nav.setAttribute("role", "tablist");
-  const tabBtns = new Map<Aba, HTMLButtonElement>();
-  for (const a of ABAS) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "cf-tab";
-    b.setAttribute("role", "tab");
-    b.id = `cf-tab-${a.id}`;
-    b.setAttribute("aria-controls", `cf-pan-${a.id}`);
-    b.textContent = a.label;
-    b.onclick = () => trocaAba(a.id);
-    tabBtns.set(a.id, b);
-    nav.append(b);
-  }
 
   const body = document.createElement("div");
   body.className = "cf-body";
@@ -156,7 +96,7 @@ export function mountConfiguracoes(): ConfigUi {
     p.className = "cf-panel";
     p.id = `cf-pan-${a.id}`;
     p.setAttribute("role", "tabpanel");
-    p.setAttribute("aria-labelledby", `cf-tab-${a.id}`);
+    p.setAttribute("aria-labelledby", `mn-tab-${a.id}`);
     paineis.set(a.id, p);
     body.append(p);
   }
@@ -176,10 +116,6 @@ export function mountConfiguracoes(): ConfigUi {
   aplicar.textContent = "Aplicar";
   aplicar.onclick = () => aplicarRascunho();
   foot.append(msg, padrao, aplicar);
-
-  card.append(head, nav, body, foot);
-  back.append(card);
-  document.body.append(back);
 
   function dicaMsg(t: string, erro = false) {
     msg.textContent = t;
@@ -423,14 +359,10 @@ export function mountConfiguracoes(): ConfigUi {
     desenharControles();
   }
 
-  function trocaAba(a: Aba) {
-    aba = a;
-    for (const [id, b] of tabBtns) {
-      const on = id === a;
-      b.setAttribute("aria-selected", String(on));
-      b.tabIndex = on ? 0 : -1;
-    }
+  function mostrar(a: Aba) {
     for (const [id, p] of paineis) p.hidden = id !== a;
+    body.scrollTop = 0;
+    dicaMsg("");
   }
 
   /** "Aplicar": salva e avisa o jogo; se o modo de teste mudou, recarrega (ele só vale na carga da página) */
@@ -462,22 +394,11 @@ export function mountConfiguracoes(): ConfigUi {
     dicaMsg("Padrão restaurado.");
   }
 
-  function abrir() {
+  function preparar() {
     rascunho = { ...config() };
     modo = modoQualidade();
     desenharTudo();
-    trocaAba(aba);
-    dicaMsg("");
-    back.classList.add("open");
-    tabBtns.get(aba)?.focus();
-  }
-  function fechar() {
-    back.classList.remove("open");
   }
 
-  trocaAba(aba);
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && back.classList.contains("open")) { e.preventDefault(); fechar(); }
-  });
-  return { abrir, fechar };
+  return { corpo: body, rodape: foot, preparar, mostrar };
 }

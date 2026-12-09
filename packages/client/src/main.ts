@@ -120,7 +120,7 @@ function zoomPcSalvo(): number {
 }
 const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do mapa em cada direção)
 // qualquer janela aberta (menu, mochila, baú, economia, missões, configurações) tira o foco do personagem: sem dash/atalhos de combate
-const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open, .cf-back.open");
+const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open");
 
 /** qual animação do personagem corresponde a cada ação (as 3 habilidades usam a mesma, "skill") */
 const animFor = (a: ActionId): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
@@ -2031,7 +2031,7 @@ class WorldScene extends Phaser.Scene {
       },
     ];
     mountBarraJogo(itens); // computador: barra no topo
-    const configUi = mountConfiguracoes(); // janela ⚙ Configurações (abas Gráficos, Interface, Som, Controles)
+    const configUi = mountConfiguracoes(); // abas de configuração, mostradas dentro do menu ☰
     const menuJogo = mountGameMenu({
       playerName: this.meuNome || "Portador",
       onLogout: async () => {
@@ -2039,8 +2039,8 @@ class WorldScene extends Phaser.Scene {
         try { await this.room.leave(true); } catch { /* já desconectado */ }
         logout();
       },
-      jogo: itens, // celular: seção "Jogo" do menu ☰
-      onConfig: () => configUi.abrir(),
+      jogo: [...itens, { label: "Mapa", tecla: "M", icone: ICONES_JOGO.mapa, run: () => this.minimapa.abrirMundo() }], // aba "Jogo" do menu ☰
+      config: configUi,
     });
     this.minimapa = mountMinimapa(() => isTypingTarget() || this.chatUi.isTyping());
     mountHudCamadas(); // HUD flutuante some enquanto um painel grande está aberto
