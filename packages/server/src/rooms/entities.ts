@@ -71,6 +71,9 @@ export class Player extends Schema {
   ccImmuneUntil = 0; // imune a atordoamento/raiz/puxada até este instante (Âncora Santa)
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
+  critUntil = 0; // Olhar de Águia: +crítico e +alcance do ataque básico até este instante
+  critBonus = 0; // pontos de chance de crítico (0–100)
+  rangeBonus = 0; // fração extra de alcance do ataque básico
   atkSpeed = 1; // velocidade de ataque (1 = normal): o intervalo do ataque básico é cd / atkSpeed (itens e buffs futuros)
   dashVx = 0;
   dashVy = 0;

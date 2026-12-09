@@ -290,7 +290,7 @@ export function kitLines(k: WeaponKit): string[] {
   for (const [f, name] of labels) if (k[f] && k[f] !== 1) out.push(`${name} ${pct(k[f]!)}`);
   if (k.crit) out.push(`Crítico +${k.crit}%`);
   for (const [a, mod] of Object.entries(k.act ?? {})) {
-    out.push(`${ACTION_LABEL[a as ActionId] ?? a}: ${Object.entries(mod).map(([f, v]) => `${FIELD_LABEL[f] ?? f} ${pct(v as number)}`).join(", ")}`);
+    out.push(`${ACTION_LABEL[a as ActionId] ?? a}: ${Object.entries(mod ?? {}).map(([f, v]) => `${FIELD_LABEL[f] ?? f} ${pct(v as number)}`).join(", ")}`);
   }
   return out;
 }
