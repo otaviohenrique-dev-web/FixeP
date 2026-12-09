@@ -1,6 +1,7 @@
 import type { SlotId } from "./slots";
 import { CLERIC_EXTRA } from "./skills-cleric";
 import { MAGO_SPECS } from "./skills-mago";
+import { SKILLS_GUERREIRO } from "./skillsGuerreiro";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
@@ -387,6 +388,11 @@ export interface ActionDef {
   cleanse?: boolean; // purifica: remove atordoamento e enraizamento dos aliados curados (e, em avanço/esquiva, as raízes de quem usa)
   critPct?: number; // selfBuff: +pontos de chance de crítico por critS (Olhar de Águia)
   critS?: number;
+  selfDmgPct?: number; // selfBuff: +% de dano causado pelo próprio jogador por selfDmgS (Fúria Sanguinária)
+  selfDmgS?: number;
+  hpCostPct?: number; // gasta esta % da vida máxima ao usar (nunca mata: recusa se a vida não cobrir)
+  twinCrit?: boolean; // dashHit: 2º golpe logo depois, com crítico garantido (Golpe Cruzado)
+  landing?: boolean; // dashHit: o dano vem no ponto de chegada (pulo), em área (Salto Sísmico)
   rangePct?: number; // selfBuff: +% de alcance do ataque básico durante critS
 }
 
@@ -428,11 +434,15 @@ export type ActionEffect =
   | { t: "stacks"; max: number; pct: number; s: number } // cada uso no aliado soma 1 acúmulo (até max); cada acúmulo dá +pct% às curas do Clérigo nele por s desde o último uso
   | { t: "burn"; pct: number; s: number } // queimadura: pct% do dano base por segundo, por s (inimigos; renova, não acumula)
   | { t: "crit"; pct: number; s: number } // selfBuff: +pct pontos de crítico por s
+  | { t: "selfDmg"; pct: number; s: number } // selfBuff: +pct% de dano do dono por s
+  | { t: "hpCost"; pct: number } // gasta pct% da vida máxima ao usar
+  | { t: "twin" } // dashHit: 2º golpe com crítico garantido
+  | { t: "landing" } // dashHit: dano em área no ponto de chegada
   | { t: "range"; pct: number } // selfBuff: +pct% de alcance do ataque básico (dura o mesmo que o crit)
   | { t: "cleanse" }; // purifica: remove atordoamento e enraizamento dos aliados curados
 /** Campos da ActionDef que vêm dos efeitos (nunca são escritos direto na spec). */
 type EffectField = "dmg" | "heal" | "stunS" | "rootS" | "pullS" | "shredPct" | "shredS" | "slowPct" | "slowS" | "hasteAtkPct" | "hasteS"
-  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse" | "critPct" | "critS" | "rangePct";
+  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse" | "critPct" | "critS" | "rangePct" | "selfDmgPct" | "selfDmgS" | "hpCostPct" | "twinCrit" | "landing";
 /** Forma declarativa de uma habilidade: os dados fixos da ação (tecla, recarga, custo, visual...) + a lista de efeitos. */
 export type ActionSpec = Omit<ActionDef, EffectField> & { effects?: ActionEffect[] };
 type NumericActionKey = { [K in keyof ActionDef]-?: NonNullable<ActionDef[K]> extends number ? K : never }[keyof ActionDef];
@@ -460,12 +470,16 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
     case "burn": out.burnPct = e.pct; out.burnS = e.s; break;
     case "cleanse": out.cleanse = true; break;
     case "crit": out.critPct = e.pct; out.critS = e.s; break;
+    case "selfDmg": out.selfDmgPct = e.pct; out.selfDmgS = e.s; break;
+    case "hpCost": out.hpCostPct = e.pct; break;
+    case "twin": out.twinCrit = true; break;
+    case "landing": out.landing = true; break;
     case "range": out.rangePct = e.pct; break;
   }
 };
 
 /** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
-const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA, mage: MAGO_SPECS };
+export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA, mage: MAGO_SPECS, warrior: SKILLS_GUERREIRO };
 
 const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
 

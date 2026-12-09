@@ -8,6 +8,17 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Correntes": { desc: "Correntes brotam do chão: enraízam e deixam lentos os inimigos da área.", tip: "Prenda os alvos e deixe o grupo atacar à vontade; chefes resistem." },
   "Escudo de Aço": { desc: "Provoca os inimigos próximos (eles passam a atacar você) e reduz o dano que você recebe por alguns segundos.", tip: "Ative antes de puxar um grupo grande: você segura o aggro e o grupo não vai para cima dos aliados." },
   "Queda do Colosso": { desc: "Um colosso de aço desaba no local marcado: dano médio em área e atordoamento curto.", tip: "Controle de grupo, não dano: use sobre inimigos já presos pelas Correntes." },
+  "Redemoinho de Lâminas": { desc: "Gira a lâmina ao redor: dano em área e lentidão nos inimigos atingidos.", tip: "Use no meio do grupo cercado; a lentidão dá tempo de reposicionar." },
+  "Sentença Rúnica": { desc: "Um selo rúnico marca o chão e explode depois de um breve atraso: dano e quebra de armadura (alvo recebe mais dano).", tip: "Abra a luta com ela: todo o grupo aproveita o dano extra." },
+  "Golpe Cruzado": { desc: "Avanço curto com dois golpes seguidos; o segundo é crítico garantido.", tip: "Bom para fechar um alvo isolado ou entrar na luta." },
+  "Grito de Guerra": { desc: "Provoca os inimigos próximos: eles passam a atacar você.", tip: "Segure o aggro do grupo sem gastar a defesa." },
+  "Olhar Aterrador": { desc: "Um olhar de pavor deixa os inimigos ao redor lentos.", tip: "Para escapar ou para segurar um grupo perto dos aliados." },
+  "Foco de Batalha": { desc: "Seu ataque básico fica bem mais rápido por alguns segundos.", tip: "Use e siga com ataques básicos." },
+  "Muralha Inabalável": { desc: "Você e os aliados próximos recebem menos dano por alguns segundos.", tip: "Use antes de um golpe forte do chefe." },
+  "Fúria Sanguinária": { desc: "Você causa mais dano por alguns segundos, mas gasta parte da própria vida (nunca mata).", tip: "Só com vida de sobra; boa com cura por perto." },
+  "Salto Sísmico": { desc: "Pula até o ponto mirado e o impacto causa dano em área e atordoa por pouco.", tip: "Entre no meio dos inimigos ou fuja para longe." },
+  "Passada Veloz": { desc: "Você corre mais rápido por alguns segundos.", tip: "Para alcançar um alvo ou sair de uma área." },
+  "Pisão": { desc: "Pisa no chão: dano em área pequena e lentidão ao redor.", tip: "Barato e de recarga curta: ótimo para manter inimigos perto." },
   // Arqueiro
   "Flecha": { desc: "Dispara uma flecha em linha reta.", tip: "Mantenha distância e atire entre as habilidades." },
   "Perfurar": { desc: "Flecha veloz que atravessa os inimigos da linha e quebra a armadura deles: todo o grupo passa a causar mais dano neles.", tip: "Abra a luta com ela: aliados e você aproveitam o dano extra. Alinhe os inimigos para acertar vários." },
@@ -152,6 +163,10 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.guardPct) s.push(`Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
   if (d.stackMax) s.push(`Acúmulos no aliado: até ${d.stackMax}, +${d.stackPct ?? 0}% nas curas do Clérigo cada, por ${f(d.stackS ?? 0)} s`);
   if (d.allyHealPct) s.push(`Cura os aliados na área por ${d.allyHealPct}% do dano causado`);
+  if (d.moveHastePct) s.push(`Velocidade de movimento: +${d.moveHastePct}% por ${f(d.buffS ?? 0)} s`);
+  if (d.selfDmgPct) s.push(`Seu dano: +${d.selfDmgPct}% por ${f(d.selfDmgS ?? 0)} s`);
+  if (d.hpCostPct) s.push(`Custa ${d.hpCostPct}% da vida máxima`);
+  if (d.twinCrit) s.push("Dois golpes: o 2º é crítico garantido");
   if (d.dmgPct && d.kind === "support") s.push(`Aliados: +${d.dmgPct}% de dano por ${f(d.buffS ?? 0)} s`);
   if (d.speedPct) s.push(`Aliados: +${d.speedPct}% de velocidade por ${f(d.speedS ?? 0)} s`);
   if (d.ccImmuneS) s.push(`Imune a controle por ${f(d.ccImmuneS)} s`);

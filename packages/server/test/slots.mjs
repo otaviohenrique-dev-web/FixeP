@@ -51,37 +51,39 @@ check("o ataque (fixo) funciona sem equipar nada", S.usos("attack") === 1);
 console.log("\n== E vem da arma equipada");
 check("equipa a Espada de Uma Mão", await S.vestir("espada_1m_common"));
 S.act("e"); await sleep(300);
-check("E dispara a skill da arma (provisória da Espada de Uma Mão = Escudo de Aço) e o swing leva o slot", S.usos("skill3") === 1 && S.swing.some((s) => s.s === "e"), JSON.stringify(S.swing.map((s) => [s.a, s.s])));
+check("E dispara a skill da arma (Espada de Uma Mão = Golpe Cruzado) e o swing leva o slot", S.usos("w_cruzado") === 1 && S.swing.some((s) => s.s === "e"), JSON.stringify(S.swing.map((s) => [s.a, s.s])));
 S.act("w", 125, 235); await sleep(250); // W é fixa: não depende de equipamento
 check("W (fixa) funciona", S.usos("skill2") === 1);
-check("tirar a arma esvazia o E", await S.tirar("weapon") && (S.act("e"), await sleep(300), S.denied.filter((x) => x === "e").length >= 2 && S.usos("skill3") === 1));
+check("tirar a arma esvazia o E", await S.tirar("weapon") && (S.act("e"), await sleep(300), S.denied.filter((x) => x === "e").length >= 2 && S.usos("w_cruzado") === 1));
 await S.vestir("espada_1m_common");
 
 console.log("\n== D/R/F só com a peça equipada; a escolha vale para a peça equipada");
 S.room.send("slot_escolha", { slot: "d", i: 1 }); await sleep(300);
 check("escolher a skill do Elmo sem elmo equipado é recusado", Object.keys(S.esc()).length === 0 && S.notice.some((t) => /elmo/i.test(t)));
 check("equipa o elmo e o peitoral do conjunto", (await S.vestir("warrior_helmet_epic")) && (await S.vestir("warrior_armor_rare")));
-S.denied.length = 0; S.act("d"); await sleep(300);
-check("D com o elmo equipado: a 1ª opção é Correntes, que está em recarga por causa do W (a recarga é da skill, não do slot)", S.denied.includes("d") && S.usos("skill2") === 1);
-S.denied.length = 0; S.act("r"); await sleep(300);
-check("R com o peitoral: a 1ª opção é Escudo de Aço, em recarga por causa do E (mesma skill, mesma recarga: não dá para furar trocando de slot)", S.denied.includes("r") && S.usos("skill3") === 1);
+const furia = (n) => until(() => S.me().mana >= n, 30000, 100);
+S.denied.length = 0; await furia(25); S.act("d"); await sleep(300);
+check("D com o elmo equipado: a 1ª opção é o Grito de Guerra", !S.denied.includes("d") && S.usos("w_grito") === 1);
+S.denied.length = 0; await furia(35); S.act("r"); await sleep(300);
+check("R com o peitoral: a 1ª opção é o Escudo de Aço de sempre (skill3)", !S.denied.includes("r") && S.usos("skill3") === 1);
 S.room.send("slot_escolha", { slot: "d", i: 1 }); await until(() => S.esc().d === 1, 2000);
 check("escolher a 2ª opção do Elmo (fora de combate) grava no estado do personagem", S.esc().d === 1, JSON.stringify(S.esc()));
 check("opção inexistente e slot inválido são ignorados", (S.room.send("slot_escolha", { slot: "d", i: 7 }), S.room.send("slot_escolha", { slot: "e", i: 1 }), S.room.send("slot_escolha", { slot: "r", i: "1" }), await sleep(300), JSON.stringify(S.esc()) === '{"d":1}'));
 check("escolher a skill das Botas sem botas equipadas é recusado", (S.room.send("slot_escolha", { slot: "f", i: 2 }), await sleep(300), S.esc().f === undefined));
-await sleep(1500); // recarga do D
+await furia(30);
 S.act("d"); await sleep(300);
-check("depois da escolha, o D dispara a skill escolhida (Investida)", S.usos("skill1") === 1, String(S.usos("skill1")));
-S.room.send("slot_escolha", { slot: "r", i: 2 }); await until(() => S.esc().r === 2, 2000); // Queda do Colosso (provisória): ainda sem recarga
+check("depois da escolha, o D dispara a skill escolhida (Olhar Aterrador)", S.usos("w_olhar") === 1, String(S.usos("w_olhar")));
+S.room.send("slot_escolha", { slot: "r", i: 2 }); await until(() => S.esc().r === 2, 2000); // Fúria Sanguinária
+await furia(20);
 S.act("r", 125, 235); await sleep(300);
-check("escolhendo a 3ª opção do Peitoral, o R dispara a skill escolhida", S.usos("ultimate") === 1, JSON.stringify(S.esc()));
+check("escolhendo a 3ª opção do Peitoral, o R dispara a skill escolhida (Fúria Sanguinária)", S.usos("w_furia") === 1, JSON.stringify(S.esc()));
 
 console.log("\n== A escolha persiste no relogin");
 await sleep(600);
 S.room.leave(); await sleep(1200);
 S = await entrar();
 check("a escolha da peça volta com o personagem", JSON.stringify(S.esc()) === '{"d":1,"r":2}', JSON.stringify(S.esc()));
-check("o equipamento também voltou (a escolha continua valendo: R = Queda do Colosso, em recarga ou não, não é recusado por falta de peça)", (S.act("r"), await sleep(400), S.usos("ultimate") === 1 && !S.denied.includes("r")) || S.usos("ultimate") === 0);
+check("o equipamento também voltou (a escolha continua valendo: R = Fúria Sanguinária, em recarga ou não, não é recusado por falta de peça)", (S.act("r"), await sleep(400), S.usos("w_furia") === 1 && !S.denied.includes("r")) || S.usos("w_furia") === 0);
 
 console.log("\n== Em combate não troca a skill da peça");
 const e = S.room.state.enemies.get("e1");

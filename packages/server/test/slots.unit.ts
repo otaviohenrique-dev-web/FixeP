@@ -23,7 +23,7 @@ const vazio = {};
 check("Q, W, ataque e esquiva valem sem nada equipado", skillDoSlot("warrior", "q", vazio, {}) === "skill1" && skillDoSlot("warrior", "w", vazio, {}) === "skill2" && skillDoSlot("warrior", "attack", vazio, {}) === "attack" && skillDoSlot("warrior", "dodge", vazio, {}) === "dodge");
 check("sem arma, o E está vazio", skillDoSlot("warrior", "e", vazio, {}) === null);
 check("E vem da arma: Montante → Queda do Colosso (ultimate)", skillDoSlot("warrior", "e", { weapon: "montante_common" }, {}) === "ultimate");
-check("E muda com a arma: Espada Larga → provisória", skillDoSlot("warrior", "e", { weapon: "espada_larga_common" }, {}) === "skill3");
+check("E muda com a arma: Espada Larga → Redemoinho de Lâminas", skillDoSlot("warrior", "e", { weapon: "espada_larga_common" }, {}) === "w_redemoinho");
 check("arma de outra classe não dá E", skillDoSlot("warrior", "e", { weapon: "arco_longo_common" }, {}) === null);
 check("sem peça, D/R/F ficam vazios", (["d", "r", "f"] as const).every((s) => skillDoSlot("warrior", s, vazio, {}) === null));
 const eq = { helmet: "warrior_helmet_common", armor: "warrior_armor_rare", boots: "warrior_boots_epic" };
@@ -34,8 +34,8 @@ check("peça no slot errado não vale (botas no D)", skillDoSlot("warrior", "d",
 check("a capa não dá skill", !SLOTS_PECA.some((s) => SLOT_PECA[s] === "armor" && false) && pecaValidaParaSlot("cape_sobrevivente_common", "warrior", "d") === false);
 check("opcoesDaPeca devolve as 3 opções", opcoesDaPeca("mage", "f").length === 3);
 check("slotAction devolve a definição efetiva da skill", slotAction("warrior", "e", { weapon: "montante_common" }, {})?.def.name === "Queda do Colosso" && slotAction("warrior", "e", {}, {}) === null);
-check("provisória marcada (Espada Larga E, R opção 2); real não (Montante E, R opção 1)",
-  slotProvisorio("warrior", "e", { weapon: "espada_larga_common" }, {}) && slotProvisorio("warrior", "r", eq, { r: 1 }) && !slotProvisorio("warrior", "e", { weapon: "montante_common" }, {}) && !slotProvisorio("warrior", "r", eq, {}));
+check("Guerreiro sem skills provisórias (E, D, R, F)",
+  !slotProvisorio("warrior", "e", { weapon: "espada_larga_common" }, {}) && !slotProvisorio("warrior", "r", eq, { r: 1 }) && !slotProvisorio("warrior", "e", { weapon: "montante_common" }, {}) && !slotProvisorio("warrior", "r", eq, {}));
 for (const c of GEAR_CLASSES as readonly CharClass[]) {
   const w = Object.values(WEAPON_TYPES).filter((x) => x.cls === c).map((x) => `${x.id}_common`).filter((id) => !!ITEMS[id]);
   check(`${c}: toda arma equipada resolve um E`, w.length >= 3 && w.every((id) => skillDoSlot(c, "e", { weapon: id }, {}) !== null));

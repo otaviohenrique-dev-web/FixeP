@@ -38,9 +38,9 @@ export interface SkillOpt { skill: SkillKey; todo2b?: boolean }
 export const ARMA_E: Record<string, SkillOpt> = {
   // Guerreiro
   montante: { skill: "ultimate" }, // Queda do Colosso
-  espada_larga: { skill: "skill3", todo2b: true },
-  lamina_runica: { skill: "skill3", todo2b: true },
-  espada_1m: { skill: "skill3", todo2b: true },
+  espada_larga: { skill: "w_redemoinho" }, // Redemoinho de Lâminas
+  lamina_runica: { skill: "w_sentenca" }, // Sentença Rúnica
+  espada_1m: { skill: "w_cruzado" }, // Golpe Cruzado
   // Arqueiro
   arco_longo: { skill: "ultimate" }, // Salva Final
   arco_curto: { skill: "skill3" }, // Chuva
@@ -62,7 +62,7 @@ const o = (skill: SkillKey, todo2b = true): SkillOpt => ({ skill, todo2b });
  * TODO-2B: só a primeira opção do R (a skill E de antes, redistribuída) é "real"; o resto é provisório.
  */
 export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
-  warrior: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
+  warrior: { d: [o("w_grito", false), o("w_olhar", false), o("w_foco", false)], r: [o("skill3", false), o("w_muralha", false), o("w_furia", false)], f: [o("w_salto", false), o("w_passada", false), o("w_pisao", false)] },
   archer: { // Fase 2B: skills definitivas (Elmo / Peitoral / Botas)
     d: [o("x_olhar_aguia", false), o("x_marca", false), o("x_aviso", false)],
     r: [o("x_tiro_certeiro", false), o("x_rajada", false), o("x_camuflagem", false)],

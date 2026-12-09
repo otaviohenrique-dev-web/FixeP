@@ -67,6 +67,7 @@ export class Player extends Schema {
   cdUntil: Record<string, number> = {};
   /** comando guardado por um instante (durante esquiva/investida ou a poucos ms do fim da recarga): sai assim que puder */
   queued: { a: string; key?: string; ax: number; ay: number; until: number } | null = null;
+  furiaUntil = 0; furiaPct = 0; // Fúria Sanguinária: bônus de dano próprio
   speedUntil = 0; speedPct = 0; // +% de velocidade de movimento (Pés Alados), relógio da simulação
   ccImmuneUntil = 0; // imune a atordoamento/raiz/puxada até este instante (Âncora Santa)
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
