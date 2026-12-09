@@ -8,6 +8,7 @@ export * from "./sets";
 export * from "./mercado_precos";
 export * from "./coleta";
 export * from "./profissoes";
+export * from "./proficiencia";
 export * from "./tmj-loader";
 export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
@@ -90,6 +91,7 @@ export const Msg = {
   QuestTalk: "quest_falar", // { npc }: conversa com um NPC da zona (conta para objetivos "falar"; o servidor confere a distância)
   QuestSync: "quest_sync", // {}: pede o estado das quests (o cliente pede depois de registrar os receptores)
   DicaVista: "dica_vista", // { id }: o personagem viu esta dica (C1.6); o servidor valida o id e grava (uma vez por personagem)
+  ProficienciaSync: "proficiencia_sync", // {}: pede o estado das proficiências
   DicasSync: "dicas_sync", // {}: pede a lista de dicas já vistas (o cliente pede depois de registrar os receptores)
   Coletar: "coletar", // { id }: começa a coletar o nó do mapa (o servidor confere distância, ferramenta e carga; mover ou levar dano interrompe)
   ProfSync: "prof_sync", // {}: pede o XP das profissões de coleta deste personagem
@@ -145,6 +147,7 @@ export const Evt = {
   Quests: "quest_estado", // QuestEvent: estado completo das quests do personagem (ao entrar e a cada mudança)
   QuestDefs: "quest_defs", // QuestDefsEvent: definições das quests (nome, texto, objetivos, recompensa); vai ao pedir quest_sync
   DicasVistas: "dicas_vistas", // DicasVistasEvent: ids de dicas já vistas pelo personagem (ao entrar e a cada dicas_sync)
+  Proficiencia: "proficiencia", // ProficienciaEvent: nível/XP de proficiência por arma, secundária e peça (só para o dono; o cliente nunca envia XP)
   Balance: "balance", // BalanceEvent: valores efetivos do balanceamento ao vivo (ao entrar e a cada mudança do admin)
   Inspect: "inspect_res", // InspectEvent: equipamentos, IP e atributos de outro jogador
   Nomes: "nomes", // NomesEvent: nome de cada jogador COMO ESTE destinatário pode vê-lo (o estado da sala não leva nomes)

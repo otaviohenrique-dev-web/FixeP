@@ -75,6 +75,7 @@ import { registrarEvento } from "../telemetria.js";
 import { isAdmin, parseComandoAdmin, type ComandoAdmin, sancaoEmCache, guardarSancao, silenciadoAte, horaLegivel, MOTIVO_MAX } from "../moderacao.js";
 import { travasAtivas, velocidadeValida, validarItemGm, bloqueioGm } from "../gm/modoDeus.js";
 import { GM_VEL_MIN, GM_VEL_MAX, MAX_COINS } from "@frixep/shared";
+import { aplicarProficiencia, chaveProficiencia, profXpDoAbate, profNivel, profLinha, PROF_MARCOS, type XpProficiencia, type ProficienciaEvent } from "@frixep/shared";
 import { Market } from "../game/market.js";
 import { snapshot, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, equipAtivo, validSlot, sortInventory, type Inventory } from "../game/inventory.js";
 import { rollMobLoot, rollChestLoot, econTest, type Drop } from "../game/loot.js";
@@ -99,7 +100,7 @@ import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } 
 interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
 interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number }
 interface Trade { a: string; b: string; offer: Record<string, TradeOffer>; ready: Record<string, boolean>; rev: number; seq: Record<string, number> }
-interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes; assumir?: boolean }
+interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes; proficiencia: XpProficiencia; assumir?: boolean }
 
 // uma sessão por conta em TODAS as zonas: conta -> (sala, sessão) atual; a chegada de uma travessia guarda de onde veio
 const active = new Map<string, { room: ZoneRoom; sid: string }>();
@@ -295,6 +296,10 @@ export class ZoneRoom extends Room<ZoneState> {
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || pl.traveling || pl.stunned || typeof p?.id !== "number") return;
       this.comecarColeta(client.sessionId, pl, p.id);
+    });
+    this.onMessage(Msg.ProficienciaSync, (client) => { // só leitura: o cliente nunca envia XP
+      const pl = this.state.players.get(client.sessionId);
+      if (pl && this.allow(client)) this.sendProficiencia(client.sessionId, pl);
     });
     this.onMessage(Msg.ProfSync, (client) => {
       const pl = this.state.players.get(client.sessionId);
@@ -697,7 +702,7 @@ export class ZoneRoom extends Room<ZoneState> {
   /** custo do retorno agora: casas ocupadas da mochila + IP do equipamento que está vestido (servidor decide) */
   private custoRetornoDe(p: Player): number {
     const slots = p.inv.slots.filter((s) => s !== null).length;
-    return custoRetorno(slots, poderDoEquipamento(p.cls as CharClass, p.level, equipAtivo(p.inv)));
+    return custoRetorno(slots, poderDoEquipamento(p.cls as CharClass, p.level, equipAtivo(p.inv), p.prof));
   }
 
   private recargaRetornoS(charId: string): number {
@@ -1068,6 +1073,36 @@ export class ZoneRoom extends Room<ZoneState> {
     return n ? { x: n[1], y: n[2] } : null;
   }
 
+  /** Estado das proficiências do que está equipado + o que já tem XP (só para o dono). */
+  private sendProficiencia(sid: string, p: Player, subiu?: ProficienciaEvent["subiu"]) {
+    const chaves = new Set(Object.keys(p.prof));
+    for (const id of Object.values(equipAtivo(p.inv))) { const c = chaveProficiencia(id); if (c) chaves.add(c.chave); }
+    this.clients.getById(sid)?.send(Evt.Proficiencia, { itens: [...chaves].map((c) => profLinha(c, p.prof[c] ?? 0)), marcos: PROF_MARCOS, ...(subiu ? { subiu } : {}) } satisfies ProficienciaEvent);
+  }
+
+  /** XP de proficiência de um ABATE REAL (nunca boneco de treino): arma e mão secundária equipadas, se o grau do inimigo atende ao mínimo do nível. */
+  private darXpProficiencia(sid: string, p: Player, nivelInimigo: number, chefe: boolean) {
+    let subiu: ProficienciaEvent["subiu"];
+    let mudou = false;
+    for (const slot of ["weapon", "offhand"] as const) {
+      const c = chaveProficiencia(equipAtivo(p.inv)[slot]);
+      if (!c || c.cls !== p.cls) continue;
+      const antes = p.prof[c.chave] ?? 0, g = profXpDoAbate(antes, nivelInimigo, chefe);
+      if (g <= 0) continue;
+      p.prof[c.chave] = antes + g;
+      mudou = true;
+      if (profNivel(antes + g) > profNivel(antes)) subiu = { chave: c.chave, nivel: profNivel(antes + g) };
+    }
+    if (!mudou) return;
+    p.proficienciaDirty = true;
+    if (subiu) {
+      this.refreshStats(p); // o bônus novo vale já
+      this.notifyOk(sid, `Proficiência: nível ${subiu.nivel}!`);
+      this.sendProficiencia(sid, p, subiu);
+      void this.save(p);
+    }
+  }
+
   private sendProfissoes(sid: string, p: Player, subiu?: ProfissoesEvent["subiu"]) {
     this.clients.getById(sid)?.send(Evt.Profissoes, { xp: p.profXp, ...(subiu ? { subiu } : {}) } satisfies ProfissoesEvent);
   }
@@ -1151,7 +1186,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private refreshStats(p: Player, fill = false) {
     // talentos (C2.3) somam aos bônus do equipamento: vida, dano, recurso, recarga, cura, redução e crítico
     // conjuntos (C3.4) somam por último: 2 ou 4 peças do mesmo conjunto equipadas agora (tirar uma desliga)
-    p.gear = aplicarSets(aplicarTalentos(bonuses(p.inv, this.classOf(p).id), limparTalentos(p.talentos, this.classOf(p).id, p.level), this.classOf(p).id), equipAtivo(p.inv), this.classOf(p).id);
+    p.gear = aplicarProficiencia(aplicarSets(aplicarTalentos(bonuses(p.inv, this.classOf(p).id), limparTalentos(p.talentos, this.classOf(p).id, p.level), this.classOf(p).id), equipAtivo(p.inv), this.classOf(p).id), equipAtivo(p.inv), p.prof, this.classOf(p).id); // proficiência (fase 1): soma no dano/cura, igual ao shared
     const wId = equipAtivo(p.inv).weapon;
     p.weaponRarity = (wId ? ITEMS[wId]?.rarity : undefined) ?? "";
     p.maxHp = maxHpFor(this.classOf(p).id, p.level, p.gear.hp);
@@ -1563,7 +1598,8 @@ export class ZoneRoom extends Room<ZoneState> {
     const inventory = await this.repo.loadInventory(atual.id, atual.class);
     const quests = await this.repo.loadQuests(character.id);
     const profissoes = await this.repo.loadProfissoes(character.id);
-    return { user, character: atual, inventory, quests, profissoes, assumir };
+    const proficiencia = await this.repo.loadProficiencia(character.id);
+    return { user, character: atual, inventory, quests, profissoes, proficiencia, assumir };
   }
 
   onJoin(client: Client, options: { load?: boolean } | undefined, auth: JoinAuth) {
@@ -1607,6 +1643,7 @@ export class ZoneRoom extends Room<ZoneState> {
     pl.inv = auth.inventory;
     pl.quests = auth.quests;
     pl.profXp = auth.profissoes;
+    pl.prof = auth.proficiencia;
     const xpTeste = Number(process.env.PROF_TEST_XP); // PROF_TEST_XP (só testes): XP inicial de toda profissão ainda sem registro
     if (xpTeste > 0 && process.env.NODE_ENV !== "production") for (const pr of PROFISSOES_LISTA) pl.profXp[pr.id] ??= xpValido(xpTeste);
     pl.autoPotAt = clampAutoPot(auth.character.auto_pot_at); // a escolha da auto-poção volta com o personagem
@@ -1637,6 +1674,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.sendInv(client.sessionId, pl);
     this.sendQuests(client.sessionId, pl);
     void this.sendDicas(client.sessionId);
+    this.sendProficiencia(client.sessionId, pl);
     // grupo: registra a presença (o grupo atravessa as zonas: a identidade é o personagem)
     parties.attach({ charId: pl.charId, name: pl.name, sid: client.sessionId, zone: this.zone.id, player: pl, send: (t, m) => this.clients.getById(client.sessionId)?.send(t, m) });
   }
@@ -1730,7 +1768,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const tr = this.trades.get(antigo);
     if (tr) this.closeTrade(tr, "O outro jogador saiu.");
     const campos = [
-      "x", "y", "face", "hp", "mana", "manaF", "pvp", "qMode", "level", "xp", "inv", "quests", "questDirty", "profXp", "vault", "dirty", "invDirty", "vaultDirty", "profDirty", "saveChain",
+      "x", "y", "face", "hp", "mana", "manaF", "pvp", "qMode", "level", "xp", "inv", "quests", "questDirty", "profXp", "prof", "proficienciaDirty", "vault", "dirty", "invDirty", "vaultDirty", "profDirty", "saveChain",
       "autoPotAt", "variacoes", "talentos", "talentosResets", "loadouts", "gm", "gmInvis", "gmInvuln", "gmVel", "gmUsado", "party", "cdUntil", "potionCdUntil", "combatAt", "hurtAt", "regenAcc",
       "stunUntil", "rootUntil", "pullUntil", "pullX", "pullY", "invulnUntil", "buffUntil", "buffRed", "reflectUntil", "reflectPct", "emberUntil", "emberPct", "ember", "reflect",
       "healStackUntil", "healStackPct", "healStacks", "guardUntil", "provokeUntil", "hasteUntil", "hastePct", "travelOkAt", "dropAt",
@@ -2002,15 +2040,17 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   private async doSave(p: Player) {
-    if (!p.charId || (!p.dirty && !p.invDirty && !p.vaultDirty && !p.questDirty.size && !p.profDirty)) return;
+    if (!p.charId || (!p.dirty && !p.invDirty && !p.vaultDirty && !p.questDirty.size && !p.profDirty && !p.proficienciaDirty)) return;
     const progress = p.dirty, inv = p.invDirty, vault = p.vaultDirty && !!p.vault;
     const qIds = [...p.questDirty];
     const qRows = qIds.map((id) => p.quests.get(id)).filter((q): q is QuestRt => !!q); // fotografia copiada agora (antes de qualquer espera)
     const prof = p.profDirty ? { ...p.profXp } : null;
-    p.dirty = p.invDirty = p.vaultDirty = p.profDirty = false;
+    const proficiencia = p.proficienciaDirty ? { ...p.prof } : null;
+    p.dirty = p.invDirty = p.vaultDirty = p.profDirty = p.proficienciaDirty = false;
     p.questDirty.clear();
     try {
       if (prof) await this.repo.saveProfissoes(p.charId, prof);
+      if (proficiencia) await this.repo.saveProficiencia(p.charId, proficiencia);
       if (qRows.length) await this.repo.saveQuests(p.charId, qRows);
       if (progress) await this.repo.saveProgress(p.charId, p.level, p.xp);
       if (vault) await this.repo.saveInventoryAndVault(p.charId, p.inv, p.vault!); // bolsa e baú na MESMA transação
@@ -2020,6 +2060,7 @@ export class ZoneRoom extends Room<ZoneState> {
       p.invDirty ||= inv;
       p.vaultDirty ||= vault;
       p.profDirty ||= !!prof;
+      p.proficienciaDirty ||= !!proficiencia;
       qIds.forEach((id) => p.questDirty.add(id));
       console.error("[db] falha ao salvar personagem:", (e as Error).message);
     }
@@ -3134,6 +3175,7 @@ export class ZoneRoom extends Room<ZoneState> {
         const xpMine = Math.round(xpEach * (1 + pl.gear.af.xpPct / 100)); // Sabedoria (afixo)
         const ironMine = Math.max(1, Math.round(ironEach * (1 + pl.gear.af.goldPct / 100))); // Mão Gananciosa (afixo)
         this.addXp(pid, pl, xpMine);
+        this.darXpProficiencia(pid, pl, e.level, !!K.boss);
         if (pl.gear.af.hpOnKill > 0) this.healPlayer(pid, pl, pl.gear.af.hpOnKill); // Colheita de Almas (afixo)
         if (pl.gear.af.manaOnKill > 0) pl.manaF = Math.min(pl.maxMana, pl.manaF + pl.gear.af.manaOnKill); // Essência Drenada (afixo)
         if (!this.abatesRegistrados.has(pl.charId)) {

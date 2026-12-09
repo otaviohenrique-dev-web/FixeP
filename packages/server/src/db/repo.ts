@@ -1,6 +1,6 @@
 import { extrasDoBanco, extrasParaBanco, type ExtrasBanco } from "./extras.js";
 import { randomUUID } from "node:crypto";
-import { START_ZONE, zonaValidaOuCidade, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, duValido, duParaGravar, type CharClass, type EquipSlot } from "@frixep/shared";
+import { START_ZONE, zonaValidaOuCidade, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, chaveProfValida, profXpValido, type XpProficiencia, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, duValido, duParaGravar, type CharClass, type EquipSlot } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
 import { emptyVault, type Vault } from "../game/vault.js";
 import type { QuestMap, QuestRt } from "../game/quests.js";
@@ -376,6 +376,27 @@ export class Repo {
     await this.db.query(
       `insert into profissao_xp (personagem_id, profissao, xp, atualizado_em) values ${ph}
        on conflict (personagem_id, profissao) do update set xp = greatest(profissao_xp.xp, excluded.xp), atualizado_em = now()`,
+      [charId, ...list.flat()],
+    );
+  }
+
+  // ---- proficiência de armas/peças
+  /** XP de proficiência por chave (chave que saiu do jogo é ignorada). */
+  async loadProficiencia(charId: string): Promise<XpProficiencia> {
+    const { rows } = await this.db.query<{ chave: string; xp: number }>("select chave, xp from proficiencia_xp where personagem_id = $1", [charId]);
+    const out: XpProficiencia = {};
+    for (const r of rows) if (chaveProfValida(r.chave)) out[r.chave] = profXpValido(r.xp);
+    return out;
+  }
+
+  /** Grava o XP de proficiência. XP só cresce: um salvamento atrasado nunca desfaz um mais novo. */
+  async saveProficiencia(charId: string, xp: XpProficiencia): Promise<void> {
+    const list = Object.entries(xp).filter(([c]) => chaveProfValida(c));
+    if (!list.length) return;
+    const ph = list.map((_, i) => `($1, $${i * 2 + 2}, $${i * 2 + 3}, now())`).join(",");
+    await this.db.query(
+      `insert into proficiencia_xp (personagem_id, chave, xp, atualizado_em) values ${ph}
+       on conflict (personagem_id, chave) do update set xp = greatest(proficiencia_xp.xp, excluded.xp), atualizado_em = now()`,
       [charId, ...list.flat()],
     );
   }

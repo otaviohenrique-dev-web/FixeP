@@ -4,6 +4,7 @@
 // crítico (CRIT + bônus de equipamento), poder por nível (dmgMult), defesa por nível e redução de dano (defenseMult, gear.dr),
 // vida máxima (maxHpFor) e recurso máximo (maxManaFor). Buffs temporários (Chuva, Brasa...) NÃO entram: o número é estável.
 import { CRIT, classAction, dmgMult, defenseMult, maxHpFor, maxManaFor, type CharClass } from "./index";
+import { aplicarProficiencia, type XpProficiencia } from "./proficiencia";
 import { gearBonuses, effectiveAction, type GearBonuses, type EquipSlot } from "./items";
 
 /**
@@ -40,6 +41,6 @@ export function statsDoPersonagem(cls: CharClass, level: number, gear: GearBonus
 }
 
 /** Poder total a partir do equipamento (mapa de slot → id do item). Item de outra classe não conta. */
-export function poderDoEquipamento(cls: CharClass, level: number, equip: Record<EquipSlot, string | null>): number {
-  return poderTotal(statsDoPersonagem(cls, level, gearBonuses(equip, cls)));
+export function poderDoEquipamento(cls: CharClass, level: number, equip: Record<EquipSlot, string | null>, prof: XpProficiencia = {}): number {
+  return poderTotal(statsDoPersonagem(cls, level, aplicarProficiencia(gearBonuses(equip, cls), equip, prof, cls)));
 }
