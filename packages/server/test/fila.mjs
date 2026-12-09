@@ -1,4 +1,4 @@
-// Comandos de skill não se perdem no calor da batalha: o servidor guarda o comando durante a esquiva/investida e avisa quando recusa.
+// Comandos de skill não se perdem no calor da batalha: o servidor guarda o comando durante o avanço/investida e avisa quando recusa.
 // Uso: SERVER=http://localhost:2999 node test/fila.mjs   (servidor de teste sem carregar o .env)
 import { Client } from "colyseus.js";
 

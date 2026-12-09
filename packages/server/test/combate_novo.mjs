@@ -23,7 +23,6 @@ room.send("move_to", { x: e1.x - 1.2, y: e1.y });
 check("o esqueleto prepara um golpe com forma própria (cone ou investida em linha)", await until(() => ev.tele.some((t) => t.forma === "cone" || t.forma === "linha"), 30000), JSON.stringify(ev.tele[0]));
 check("o ataque básico acontece e é anunciado ao cliente", await until(() => ev.basico.length > 0, 15000));
 const hp = me().hp;
-room.send("act", { a: "dodge", ax: me().x, ay: me().y - 1 });
 check("o jogador perde vida lutando", await until(() => me().hp < hp || me().dead, 10000), `${hp} -> ${me().hp}`);
 
 await Promise.race([room.leave(true), sleep(2000)]);

@@ -227,14 +227,14 @@ export interface MoveToPayload {
 
 /** Skills extras da Fase 2B (Elmo/Peitoral/Botas/arma): chaves `x_...` no pool da classe, além das 6 de sempre. */
 export type ExtraActionId = `x_${string}`;
-export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge" | ExtraActionId;
-export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | ExtraActionId;
+export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate"];
 /** Chave de uma skill no pool da classe: as 6 de sempre (ActionId) ou uma skill nova da Fase 2B (ex.: "cl_bencao"; ver skills-cleric.ts). */
 export type SkillKey = ActionId | (string & {});
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
-  a: SlotId; // o SLOT apertado (Q, W, E, D, R, F, ataque, esquiva); o servidor resolve a skill pelo equipamento (Fase 2A)
+  a: SlotId; // o SLOT apertado (Q, W, E, D, R, F, ataque); o servidor resolve a skill pelo equipamento (Fase 2A)
   ax: number;
   ay: number;
 }
@@ -481,8 +481,6 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
 /** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
 export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA, mage: MAGO_SPECS, warrior: SKILLS_GUERREIRO };
 
-const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
-
 interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<ActionId, ActionSpec>; skill1Alt?: ActionSpec }
 
 /** Dados de todas as classes, em forma de efeitos. CLASS_DEFS é derivado daqui por resolveAction (sem modificadores). */
@@ -501,7 +499,6 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       skill3: { kind: "reflectBuff", name: "Escudo de Aço", key: "E", cd: 14, cost: 35, buffS: 5, reduction: 0.5, tauntRadius: 7, tauntS: 4, icon: "shield" },
       // R: um colosso de aço desaba do céu (telegrafado): dano médio em área e atordoamento curto (ultimate de controle, não de dano)
       ultimate: { kind: "rain", name: "Queda do Colosso", key: "R", cd: 40, cost: 80, radius: 4.2, placeRange: 6, delayS: 1.5, fx: "colossus", icon: "hammer", effects: [{ t: "damage", amount: 40 }, { t: "stun", s: 1.8 }] },
-      dodge: dodge(3, 1.4),
     },
   },
   archer: {
@@ -513,7 +510,6 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 25, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }] },
       skill3: { kind: "rain", name: "Chuva", key: "E", cd: 10, cost: 35, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 17 }, { t: "hasteAttack", pct: 60, s: 5 }] },
       ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 26 }] },
-      dodge: dodge(5, 1.6), // rolamento longo
       // ---- Fase 2B: skills de arma (E) e de peça (D/R/F) do Arqueiro (chaves x_*; ver OPCOES_PECA e ARMA_E em slots.ts)
       x_virote: { kind: "blast", name: "Virote Explosivo", key: "E", cd: 38, cost: 70, speed: 16, range: 11, radius: 0.5, blast: 2.6, icon: "bolt", effects: [{ t: "damage", amount: 48 }] },
       x_olhar_aguia: { kind: "selfBuff", name: "Olhar de Águia", key: "D", cd: 22, cost: 25, icon: "eye", effects: [{ t: "crit", pct: 20, s: 5 }, { t: "range", pct: 30 }] },
@@ -539,7 +535,6 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       skill3: { kind: "rain", name: "Julgamento", key: "E", cd: 7, cost: 30, radius: 3, placeRange: 7, delayS: 0.6, fx: "holy", effects: [{ t: "damage", amount: 26 }] },
       // R: cura em área grande, escudo curto (-25% de dano por 4 s) e purifica atordoamento e raízes dos aliados
       ultimate: { kind: "healAoe", name: "Luz Divina", key: "R", cd: 45, cost: 90, radius: 6, icon: "healAoe", effects: [{ t: "heal", amount: 80 }, { t: "guard", pct: 25, s: 4 }, { t: "cleanse" }] },
-      dodge: dodge(3, 1.4),
     },
     // Q (B): cura focada em UM jogador (o selecionado, o mais próximo da mira ou o próprio). Cada uso no mesmo aliado soma um acúmulo (até 3, 8 s): cada acúmulo dá +10% às curas do Clérigo nele
     skill1Alt: { kind: "healFocus", name: "Cura Focada", key: "Q", cd: 4, cost: 30, range: 9, icon: "healFocus", effects: [{ t: "heal", amount: 30 }, { t: "stacks", max: 3, pct: 10, s: 8 }] },
@@ -557,7 +552,6 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       skill3: { kind: "rain", name: "Chuva de Fogo", key: "E", cd: 11, cost: 45, radius: 3.1, placeRange: 8, delayS: 0.9, fx: "firerain", effects: [{ t: "damage", amount: 36 }, { t: "root", s: 1.5 }] },
       // R: meteoro com dano médio-alto em área e ENRAIZA por mais tempo
       ultimate: { kind: "rain", name: "Meteoro", key: "R", cd: 45, cost: 100, radius: 4.2, placeRange: 9, delayS: 1.5, fx: "meteor", effects: [{ t: "damage", amount: 56 }, { t: "root", s: 2 }] },
-      dodge: dodge(4, 1.5), // passo arcano curto: o Mago tem pouco sustain, depende de manter distância
     },
   },
 };

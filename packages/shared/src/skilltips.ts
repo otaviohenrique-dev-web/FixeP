@@ -32,7 +32,7 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Tiro Certeiro": { desc: "Um único tiro muito veloz e de dano muito alto.", tip: "Guarde para o alvo mais valioso; não atravessa inimigos." },
   "Rajada Rápida": { desc: "Seu ataque básico fica muito mais rápido por alguns segundos.", tip: "Combine com Olhar de Águia para o máximo de dano contínuo." },
   "Camuflagem": { desc: "Você se funde ao cenário e recebe bem menos dano por poucos segundos.", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
-  "Rolamento Longo": { desc: "Rolamento bem mais longo que a Esquiva, com invulnerabilidade curta.", tip: "Saia de cercos e atravesse a área de um golpe grande." },
+  "Rolamento Longo": { desc: "Rolamento longo com invulnerabilidade curta.", tip: "Saia de cercos e atravesse a área de um golpe grande." },
   "Passo Fantasma": { desc: "Avança rápido e se livra de raízes que prendiam você.", tip: "Contra inimigos que enraízam: use e continue atirando." },
   "Armadilha Veloz": { desc: "Planta uma armadilha instantânea sob os seus pés: dano baixo e lentidão forte em quem pisar.", tip: "Plante ao recuar: o perseguidor pisa nela na hora." },
   // Clérigo
@@ -68,8 +68,6 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Piscar": { desc: "Teleporte curto na direção da mira; para antes de paredes e obstáculos.", tip: "Mire para onde quer ir; não funciona enraizado." },
   "Rastro Gélido": { desc: "Por 4 s, o chão por onde você passa lentifica quem pisar.", tip: "Corra em volta dos inimigos para segurar a perseguição." },
   "Impulso Arcano": { desc: "+30% de velocidade de movimento por 4 s.", tip: "Para reposicionar ou fugir; combina com Rastro Gélido." },
-  // comum
-  "Esquiva": { desc: "Desliza para a direção do movimento e fica invulnerável por um instante.", tip: "Use no momento em que o aviso vermelho do inimigo estiver acabando." },
 };
 
 /** Texto de cada variação (C2.2): chave = id da variação em variacoes.ts. */

@@ -45,7 +45,7 @@ for (const v of VARIACOES) {
 
 console.log("\n== Base sem escolha = valores de sempre");
 for (const c of PLAYABLE_CLASSES) {
-  for (const s of ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"] as ActionId[]) {
+  for (const s of ["attack", "skill1", "skill2", "skill3", "ultimate"] as ActionId[]) {
     const a = JSON.stringify(classAction(c, s, 0, []));
     const b = JSON.stringify(CLASS_DEFS[c].actions[s]);
     if (a !== b) check(`${c}.${s} sem modificadores bate com CLASS_DEFS`, false, "diferente");

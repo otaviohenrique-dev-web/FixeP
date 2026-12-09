@@ -60,7 +60,7 @@ await sleep(4500);
 const x0 = me().x, y0 = me().y;
 await esperaFoco(30); act("x_rolamento", x0 + 20, y0); await sleep(600);
 const d1 = dist(x0, y0);
-check("Rolamento Longo avança bem mais que 5 tiles (a Esquiva base)", d1 > 5.5, d1.toFixed(2));
+check("Rolamento Longo avança bem mais que 5 tiles ", d1 > 5.5, d1.toFixed(2));
 await sleep(1500);
 const x1 = me().x, y1 = me().y;
 await esperaFoco(30); act("x_passo", x1 - 20, y1); await sleep(600);

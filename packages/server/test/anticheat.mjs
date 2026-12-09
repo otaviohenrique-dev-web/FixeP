@@ -106,9 +106,9 @@ console.log("\n== 4. Combate ==");
   // skills: cada uma só pode sair 1x dentro do cooldown
   c.log.swing.length = 0;
   await sleep(700); // deixa o cooldown do ataque e do teste anterior fechar
-  for (let i = 0; i < 8; i++) { for (const a of ["skill1", "skill2", "skill3", "dodge"]) c.room.send("act", { a, ax: 125, ay: 240 }); await sleep(160); }
+  for (let i = 0; i < 8; i++) { for (const a of ["skill1", "skill2", "skill3"]) c.room.send("act", { a, ax: 125, ay: 240 }); await sleep(160); }
   await sleep(300);
-  const counts = Object.fromEntries(["skill1", "skill2", "skill3", "dodge"].map((a) => [a, c.log.swing.filter((s) => s.a === a).length]));
+  const counts = Object.fromEntries(["skill1", "skill2", "skill3"].map((a) => [a, c.log.swing.filter((s) => s.a === a).length]));
   check("cada skill sai no máximo 1x dentro do cooldown", Object.values(counts).every((n) => n <= 1), JSON.stringify(counts));
 
   // dano injetado no payload é ignorado: vai até um esqueleto e bate com dmg falso

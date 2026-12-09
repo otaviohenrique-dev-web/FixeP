@@ -188,7 +188,7 @@ console.log("\n== Recurso das classes (Fúria, Foco, Mana) ==");
   for (const cls of PLAYABLE_CLASSES) {
     const d = CLASS_DEFS[cls];
     check(`${d.name}: recurso "${d.resource.name}" com máximo, regeneração e ícone válidos`, d.resource.max > 0 && d.resource.regen > 0 && d.resource.perLevel >= 0 && ["flame", "eye", "drop"].includes(d.resource.icon));
-    check(`${d.name}: as 3 habilidades têm custo positivo e a Esquiva é de graça`, (["skill1", "skill2", "skill3"] as const).every((a) => (d.actions[a].cost ?? 0) > 0) && (d.actions.dodge.cost ?? 0) === 0);
+    check(`${d.name}: as 3 habilidades têm custo positivo`, (["skill1", "skill2", "skill3"] as const).every((a) => (d.actions[a].cost ?? 0) > 0));
     const total = (["skill1", "skill2", "skill3"] as const).reduce((n, a) => n + (d.actions[a].cost ?? 0), 0);
     check(`${d.name}: usar as 3 habilidades seguidas custa ${total} de ${d.resource.max} (cabe, mas pesa)`, total <= d.resource.max && total >= d.resource.max * 0.6);
   }

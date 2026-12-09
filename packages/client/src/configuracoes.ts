@@ -64,7 +64,6 @@ const CONTROLES: [string, string][] = [
   ["Q · W", "Habilidades fixas da classe"],
   ["E", "Habilidade suprema da arma equipada"],
   ["D · R · F", "Habilidades do elmo, do peitoral e das botas do conjunto (a escolha é na mochila, clicando na peça)"],
-  ["Shift", "Esquiva"],
   ["C", "Beber a primeira poção"],
   ["Z", "Trocar o Q do Clérigo"],
   ["N", "Mapa da zona"],

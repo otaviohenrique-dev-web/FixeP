@@ -24,7 +24,6 @@ ficam em `packages/shared/src/index.ts` (`CLASS_DEFS`) e o servidor decide todos
 | W | **Correntes** (correntes e raízes brotam do chão e **enraízam** a área por 3,5 s) | Cilada (armadilha no chão, até 3) | Compressor de Ar (puxa os inimigos de uma área para o ponto mirado e os atordoa por 1,2 s) | Relâmpago (raio do céu, quase instantâneo) |
 | E | **Escudo de Aço** (provoca; -50% de dano, por 5 s; sem reflexo: Espinhos é afixo de item) | Chuva (área atingida após 0,8 s) | Julgamento (dano em área média, atinge após 0,6 s) | Chuva de Fogo (área grande, 0,9 s) |
 | R (ultimate) | **Queda do Colosso** (uma espada gigante desaba do céu após 1,5 s: dano 120, raio 4,2 e **atordoa 2,2 s**; 80 de Fúria, recarga 40 s) | Salva Final (chuva enorme, 80 de Foco, 40 s) | Luz Divina (cura forte num raio de 6, 90 de Mana, 45 s) | **Meteoro** (o maior golpe do jogo: 140 base, raio 4,2, cai após 1,5 s, 100 de Mana, 45 s) |
-| SHIFT | Esquiva (3 tiles) | Rolamento longo (5 tiles) | Esquiva (3 tiles) | Passo arcano (4 tiles) |
 
 O **Mago** é a classe de dano explosivo e o menor sustain (75 de vida, nenhuma cura). Suas habilidades **descem do céu** (eixo Z, ideia do Diablo): o servidor manda `fx` no telégrafo (`meteor`, `lightning`, `firerain`; `holy` e `arrows` para Clérigo e Arqueiro; `chains` e `colossus` para o Guerreiro) e o cliente anima a queda em diagonal e o impacto (`skyFx` em `main.ts`).
 

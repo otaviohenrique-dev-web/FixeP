@@ -360,7 +360,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!this.allow(client)) return;
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || pl.traveling) return;
-      // o cliente manda o SLOT (Q W E D R F, ataque, esquiva); só as suítes antigas (SLOTS_LEGADO_TEST, nunca em produção) ainda mandam a skill direto
+      // o cliente manda o SLOT (Q W E D R F, ataque); só as suítes antigas (SLOTS_LEGADO_TEST, nunca em produção) ainda mandam a skill direto
       const legado = SLOTS_LEGADO && (ACTION_IDS.includes(p?.a as unknown as ActionId) || (typeof p?.a === "string" && !!CLASS_DEFS[pl.cls as CharClass]?.actions[p.a as ActionId] && p.a.startsWith("x_")));
       if ((!legado && !SLOT_IDS.includes(p?.a)) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
       // a mira é só uma direção: limita a valores sensatos (evita overflow em contas)
@@ -2773,7 +2773,7 @@ export class ZoneRoom extends Room<ZoneState> {
       return;
     }
     if (p.dashLeft > 0 && !repeat) return this.queueAct(p, slot, forcada, ax, ay); // durante a esquiva/investida: o comando espera o fim do deslocamento
-    if (a !== "dodge") this.breakShield(p); // atacar ou usar habilidade estoura a bolha de chegada
+    this.breakShield(p); // atacar ou usar habilidade estoura a bolha de chegada
 
     // Ressurgir sem ninguém caído por perto: avisa e NÃO gasta a recarga
     const fallen = def.kind === "revive" ? this.nearestDead(id, p, def.radius ?? 0) : null;
@@ -2800,11 +2800,11 @@ export class ZoneRoom extends Room<ZoneState> {
     if (aimDist < 0.01) { dx = Math.cos(p.face); dy = Math.sin(p.face); } else { dx /= aimDist; dy /= aimDist; }
     p.face = Math.atan2(dy, dx);
     if (!repeat) {
-      const cdMult = a !== "attack" && a !== "dodge" && this.t < p.cdrBuffUntil ? 1 - p.cdrBuffPct / 100 : 1; // Mente Clara
+      const cdMult = a !== "attack" && this.t < p.cdrBuffUntil ? 1 - p.cdrBuffPct / 100 : 1; // Mente Clara
       p.cdUntil[a] = this.t + (a === "attack" ? def.cd / Math.max(0.2, p.atkSpeed * (this.t < p.hasteUntil ? 1 + p.hastePct : 1)) : def.cd * cdMult); // ataque básico: intervalo pela velocidade de ataque
     }
     if (!repeat && slot === "e") p.cdUntil["slot:e"] = p.cdUntil[a]; // trava do slot E: vale para qualquer arma
-    if (!repeat && a !== "attack" && a !== "dodge") this.questUso(id, p, a);
+    if (!repeat && a !== "attack") this.questUso(id, p, a);
     if (!repeat && this.t < p.doubleUntil && DUPLICAVEIS.has(def.kind)) { // Duplo Arcano: esta skill sai de novo logo depois (sem custo nem recarga)
       p.doubleUntil = 0;
       this.pending.push({ at: this.t + 0.45, run: () => { if (!p.dead && this.state.players.get(id) === p) this.doAction(id, p, slot, ax, ay, a, true); } });

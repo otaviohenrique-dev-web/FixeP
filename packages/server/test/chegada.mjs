@@ -100,16 +100,6 @@ console.log("\n== A bolha estoura na hora se o jogador agir; o Ready solta desti
   await A.r.leave(true);
 }
 
-console.log("\n== Esquiva não estoura a bolha ==");
-{
-  const A = await join("zone6", await account("warrior"), true);
-  A.ready(); await sleep(300);
-  A.act("dodge", A.me().x + 3, A.me().y);
-  await sleep(400);
-  check("a esquiva não gasta a bolha", A.me().shield === true);
-  await A.r.leave(true);
-}
-
 console.log("\n== Travessia: aparece logo à frente do portal, sem inimigo por perto, protegido durante o load ==");
 {
   const tk = await account("warrior");

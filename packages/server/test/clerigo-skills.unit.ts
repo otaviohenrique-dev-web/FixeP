@@ -29,7 +29,7 @@ check("Passo Sagrado: avanço até aliado", pa.kind === "dashAlly" && (pa.dash ?
 check("Pés Alados: +velocidade do grupo por 4 s", pe.speedPct === 35 && pe.speedS === 4 && (pe.radius ?? 0) >= 5);
 check("Âncora Santa: imune a controle por 2 s, só o próprio Clérigo", an.ccImmuneS === 2 && (an.radius ?? 9) < 1);
 check("custos de peça entre 10 e 40 de Mana, recargas entre 6 e 25 s", Object.entries(CLERIC_EXTRA).filter(([k]) => k !== "cl_martelo").every(([k]) => { const d = C(k); return (d.cost ?? 0) >= 10 && (d.cost ?? 0) <= 40 && d.cd >= 6 && d.cd <= 25; }));
-check("o CLASS_DEFS do Clérigo não ganhou chaves novas", Object.keys(CLASS_DEFS.cleric.actions).join() === "attack,skill1,skill2,skill3,ultimate,dodge");
+check("o CLASS_DEFS do Clérigo não ganhou chaves novas", Object.keys(CLASS_DEFS.cleric.actions).join() === "attack,skill1,skill2,skill3,ultimate");
 check("balões de dica sem texto vazio para todas as novas", Object.keys(CLERIC_EXTRA).every((k) => { const t = skillTooltip(C(k), "Mana"); return t.desc.length > 10 && t.tip.length > 5 && t.stats.length >= 2; }));
 check("buffs novos existem na UI", !!BUFFS.speed && !!BUFFS.anchor);
 

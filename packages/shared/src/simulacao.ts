@@ -29,7 +29,7 @@ export const SIM_BURST_S = 3;
 const DT = 0.05;
 /** Mesma prioridade de balance.ts: a ação mais forte pronta é usada primeiro; o ataque básico sai sempre que está pronto. */
 const PRIORIDADE: ActionId[] = ["ultimate", "skill3", "skill2", "skill1", "attack"];
-const IDS: ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+const IDS: ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate"];
 
 /**
  * Premissa: o inimigo de referência tem armadura (% de dano bloqueado) que cresce com o nível. Os inimigos do jogo hoje
