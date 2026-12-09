@@ -52,7 +52,7 @@ const ICONE_BUILD = `<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6M9 7h3"/
 /** ícones dos atalhos de jogo, reaproveitados pelo menu */
 const ICONE_MEDIDOR = `<path d="M4 20V11M10 20V5M16 20v-7M21 20H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`; // barras de dano (medidor M)
 const ICONE_OFICIO = `<path d="M5 20L15 10M11 4c4 0 8 3 9 8-3-3-6-4-9-3z"/><path d="M4 6l3-2 4 4-3 3z"/>`;
-export const ICONES_JOGO = { oficio: ICONE_OFICIO, diario: ICONE_DIARIO, mochila: ICONE_MOCHILA, talento: ICONE_TALENTO, variacao: ICONE_VARIACAO, build: ICONE_BUILD, medidor: ICONE_MEDIDOR, mapa: `<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>` };
+export const ICONES_JOGO = { destino: `<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="4" r="1.8"/><circle cx="19" cy="16" r="1.8"/><circle cx="5" cy="16" r="1.8"/><path d="M12 9.5V5.8M14.2 13.2l3.2 1.8M9.8 13.2L6.6 15"/>`, oficio: ICONE_OFICIO, diario: ICONE_DIARIO, mochila: ICONE_MOCHILA, talento: ICONE_TALENTO, variacao: ICONE_VARIACAO, build: ICONE_BUILD, medidor: ICONE_MEDIDOR, mapa: `<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>` };
 
 const REC_KEY = "frixep.atalhos.rec";
 let cssPronto = false;

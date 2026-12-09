@@ -70,6 +70,7 @@ const CONTROLES: [string, string][] = [
   ["N", "Mapa da zona"],
   ["M", "Mapa-múndi"],
   ["H", "Medidor de dano e cura"],
+  ["K", "Árvore do Destino (progressão: proficiências e, em breve, profissões, talentos e craft)"],
   ["J · P · I · T · V · B", "Diário, Profissões, Mochila, Talentos, Variações e Builds"],
   ["F3", "Mostrar ou ocultar FPS e ping"],
   ["Esc", "Abrir o menu ou fechar a janela aberta"],

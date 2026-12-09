@@ -57,8 +57,11 @@ import { montarEntradaPainel } from "./painel/entrada";
 import { mountVariacoes, type VariacoesUi } from "./variacoes";
 import { mountTalentos, type TalentosUi } from "./talentos";
 import { mountBuilds, type BuildsUi } from "./builds";
+import { mountArvore, type ArvoreUi } from "./arvore/ui";
+import { lerOpcaoSlot } from "./arvore/combate";
 import { mountMedidor, type Medidor } from "./medidor";
 import { modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
+import type { ProficienciaEvent } from "@frixep/shared";
 import { limparTalentos, pontosLivres, podeSubirTalento, talentosDaClasse, VARIACAO_SLOTS, VARIACAO_NIVEL } from "@frixep/shared";
 import { mountTutorial, type TutorialUi } from "./tutorial";
 import { mountRastreador, type RastreadorUi } from "./rastreador";
@@ -195,6 +198,7 @@ class WorldScene extends Phaser.Scene {
   private variacoes!: VariacoesUi;
   private talentos!: TalentosUi;
   private builds!: BuildsUi;
+  private arvore!: ArvoreUi;
   private medidor?: Medidor; // medidor de dano e cura (tecla H / menu Jogo)
   private pendingNpc: NpcDef | null = null; // clicou num NPC longe: abre a conversa quando chegar perto
   private qDefs = new Map<string, QuestDef>(); // definições das missões (para o "?" dourado dos NPCs)
@@ -432,6 +436,11 @@ class WorldScene extends Phaser.Scene {
       subir: (id) => this.room?.send(Msg.Talento, { id }),
       resetar: () => this.room?.send(Msg.TalentoResetar, {}),
     });
+    this.arvore = mountArvore({ // Árvore do Destino (Fase 3A): só mostra o que o servidor manda; a escolha de skill de peça reaproveita Msg.SlotEscolha
+      contexto: () => { const me = this.me(); return me ? { cls: this.cls, nivel: Number(me.level) || 1, nome: this.meuNome || "Portador", equip: this.lastEquip as any, slotEsc: String(me.slotEsc ?? "{}") } : null; },
+      pedirSync: () => this.room?.send(Msg.ProficienciaSync, {}),
+      opcao: (id) => { const o = lerOpcaoSlot(id); if (o) this.room?.send(Msg.SlotEscolha, o); },
+    });
     this.builds = mountBuilds({ // builds (C2.4): o servidor valida e grava; o painel só mostra e pede
       cls: this.cls,
       estado: () => { const me = this.me(); return me ? { loadouts: String(me.loadouts ?? "{}"), level: Number(me.level) || 1 } : null; },
@@ -608,6 +617,7 @@ class WorldScene extends Phaser.Scene {
           player.listen("talentos", () => this.talentos.refresh()),
           player.listen("talentosResets", () => this.talentos.refresh()),
           player.listen("variacoes", () => this.variacoes.refresh()),
+          player.listen("slotEsc", () => this.arvore.refresh()),
         ];
         this.talentos.refresh();
         this.variacoes.refresh();
@@ -691,6 +701,7 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.Inv, (s: InventorySnapshot) => {
       this.inv.setSnapshot(s);
       this.lastEquip = s.equip;
+      this.arvore.refresh();
       this.syncSlots(); // arma/peças mudaram: E, D, R e F mudam
       this.econ.setSnapshot(s);
       this.vault.setInventory(s);
@@ -708,6 +719,7 @@ class WorldScene extends Phaser.Scene {
     });
     room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
     room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => this.profissoes.onEvent(m));
+    room.onMessage(Evt.Proficiencia, (m: ProficienciaEvent) => this.arvore.onProficiencia(m));
     room.send(Msg.ProfSync, {});
     this.gathering?.sync();
     room.onMessage(Evt.Chest, (m: ChestEvent) => this.onChest(m));
@@ -2056,6 +2068,7 @@ class WorldScene extends Phaser.Scene {
       },
     });
     const itens: AtalhoJogo[] = [
+      { label: "Destino", tecla: "K", icone: ICONES_JOGO.destino, run: () => this.arvore.toggle(), aberto: () => this.arvore.isOpen() },
       { label: "Medidor", tecla: "H", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
       { label: "Diário", tecla: "J", icone: ICONES_JOGO.diario, run: () => this.diario.toggle(), aberto: () => this.diario.isOpen() },
       { label: "Profissões", tecla: "P", icone: ICONES_JOGO.oficio, run: () => this.profissoes.toggle(), aberto: () => this.profissoes.isOpen() },
