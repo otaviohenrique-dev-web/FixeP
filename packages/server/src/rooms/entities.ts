@@ -1,5 +1,5 @@
 import type { Golpe } from "@frixep/shared";
-import type { XpProfissoes } from "@frixep/shared";
+import type { XpProfissoes, XpProficiencia } from "@frixep/shared";
 import { Schema, MapSchema, type } from "@colyseus/schema";
 import { SPAWN, CLASS_DEFS, SKELETON, emptyBonuses, type GearBonuses } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
@@ -111,6 +111,8 @@ export class Player extends Schema {
   questDirty = new Set<string>(); // quests alteradas ainda não gravadas
   profXp: XpProfissoes = {}; // XP das profissões de coleta: carregado do banco ao entrar
   profDirty = false;
+  prof: XpProficiencia = {}; // XP de proficiência por chave de item (arma, secundária, peça): carregado do banco ao entrar
+  proficienciaDirty = false;
 
 }
 
