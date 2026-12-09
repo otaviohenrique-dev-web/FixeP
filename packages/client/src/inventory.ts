@@ -4,8 +4,7 @@ import { animatePoder, previewPoderDelta } from "./poder";
 import { bindItemTip, bindDoubleTap, COARSE, hideItemTip, setItemTipContext, compareStats, type ItemTipData } from "./itemtip";
 import {
   ITEMS, INV_SLOTS, Msg, setAtivo, setBonusLinhas, COIN_IRON, COIN_OBOL, breakValue, RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOTS, EQUIP_SLOT_NAME, WEAPON_TYPES, gearBonuses, kitLines, statsDoPersonagem, poderTotal, maxHpFor, maxManaFor, dmgMult, CRIT, PLAYER_REGEN_PCT_S, type GearBonuses, type CharClass,
-  temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot,
-} from "@frixep/shared";
+  temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot, arteDoItem } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
 import { PECA_SLOT, SLOT_TECLA, ARMA_E, armaDaClasse, pecaValidaParaSlot, opcoesDaPeca, limparEscolhasPeca, classAction, type SlotPeca } from "@frixep/shared";
@@ -195,7 +194,7 @@ const BAG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 
 /** Ícone final em assets/items/item_<id>.png (48x48); se o arquivo ainda não existe, mostra o desenho provisório (SVG). */
 const icon = (d: ItemDef) =>
-  `<img class="iv-ic" src="/assets/items/item_${d.id}.png" alt="" width="40" height="40" draggable="false" data-fb="${d.kind}" data-c="${RARITY_COLOR[d.rarity]}">`;
+  `<img class="iv-ic" src="/assets/items/item_${arteDoItem(d.id)}.png" alt="" width="40" height="40" draggable="false" data-fb="${d.kind}" data-c="${RARITY_COLOR[d.rarity]}">`;
 document.addEventListener("error", (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.classList.contains("iv-ic")) return;
@@ -611,9 +610,9 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     if (cj && cj.n > 0) {
       const h = document.createElement("span");
       h.className = "st-r st-set";
-      h.textContent = `${cj.set.nome} (${cj.n}/4)`;
+      h.textContent = `${cj.set.nome} (${cj.n}/3)`;
       cheio.append(h);
-      for (const [n, b] of [[2, cj.set.b2], [4, cj.set.b4]] as const) {
+      for (const [n, b] of [[2, cj.set.b2], [3, cj.set.b3]] as const) {
         const l = document.createElement("span");
         l.className = `st-r st-bon${cj.bonus === b ? " on" : ""}`;
         l.textContent = `${cj.bonus === b ? "▸ " : ""}${n} peças: ${setBonusLinhas(b).join(", ")}`;
@@ -630,7 +629,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       s.style.color = color;
       s.title = c.name;
       const im = document.createElement("img");
-      im.src = `/assets/items/item_${c.id}.png`;
+      im.src = `/assets/items/item_${arteDoItem(c.id)}.png`;
       im.alt = "";
       s.append(im, document.createTextNode(`${n.toLocaleString("pt-BR")} ${c.short}`));
       walletEl.append(s);

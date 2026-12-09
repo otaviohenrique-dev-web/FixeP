@@ -1096,8 +1096,9 @@ export class ZoneRoom extends Room<ZoneState> {
     for (const slot of ["weapon", "offhand"] as const) {
       const c = chaveProficiencia(equipAtivo(p.inv)[slot]);
       if (!c || c.cls !== p.cls) continue;
-      const antes = p.prof[c.chave] ?? 0, g = profXpDoAbate(antes, nivelInimigo, chefe);
-      if (g <= 0) continue;
+      const antes = p.prof[c.chave] ?? 0, base = profXpDoAbate(antes, nivelInimigo, chefe);
+      if (base <= 0) continue;
+      const bruto = base * (1 + p.gear.profXp / 100), g = Math.floor(bruto) + (Math.random() < bruto - Math.floor(bruto) ? 1 : 0); // Capa do Estudioso: +% de XP (arredonda sorteando a fração, sem viés)
       p.prof[c.chave] = antes + g;
       mudou = true;
       if (profNivel(antes + g) > profNivel(antes)) subiu = { chave: c.chave, nivel: profNivel(antes + g) };
@@ -2516,7 +2517,8 @@ export class ZoneRoom extends Room<ZoneState> {
     const alvo = this.zone.id === HUB_ZONE ? desvioDoChafariz(p.x, p.y, p.tx, p.ty, PLAYER_RADIUS) : { x: p.tx, y: p.ty };
     const dx = alvo.x - p.x, dy = alvo.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
-    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.speedUntil ? 1 + p.speedPct / 100 : 1)); // Modo Deus: velocidade ajustável (1 = normal)
+    const foraDeCombate = this.t - p.combatAt >= PLAYER_REGEN_DELAY_S; // Capa do Andarilho: só fora de combate
+    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.speedUntil ? 1 + p.speedPct / 100 : 1) * (foraDeCombate ? 1 + p.gear.moveFora / 100 : 1)); // Modo Deus: velocidade ajustável (1 = normal)
     if (this.mapaCidade) {
       const ox = p.x, oy = p.y;
       this.moveInTown(p, p.x + (dx / d) * step, p.y + (dy / d) * step);

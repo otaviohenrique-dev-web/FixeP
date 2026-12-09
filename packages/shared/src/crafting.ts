@@ -1,4 +1,4 @@
-import { ITEMS, RARITIES, RARIDADES_CRAFT, SUFIXO_RARIDADE, WEAPON_TYPES, rarityIndex, type ItemDef, type Rarity } from "./items";
+import { ITEMS, RARITIES, RARIDADES_CRAFT, SUFIXO_RARIDADE, WEAPON_TYPES, rarityIndex, idPecaSet, idCapa, SET_KEYS, CAPE_FAMILIAS, type CapeFamilia, type SetKey, type ItemDef, type Rarity } from "./items";
 import type { CharClass } from "./index";
 import { COIN_IRON, COIN_OBOL } from "./economy";
 
@@ -8,8 +8,8 @@ import { COIN_IRON, COIN_OBOL } from "./economy";
  *
  *  - ARMA: uma receita padrão para TODAS as armas (qualquer família, qualquer raridade): 3 ingredientes + Tostões,
  *    e Óbolos de Sangue a partir do épico.
- *  - PEÇA DE SET (armadura, elmo, botas, capa) e SECUNDÁRIA (escudo, adaga, aljava, relicário, tomo, orbe): outra
- *    receita padrão, igual para todas. Um set = as 4 peças de set da classe na mesma raridade (= 4 × peça).
+ *  - PEÇA DE SET (armadura, elmo, botas), CAPA e SECUNDÁRIA (escudo, adaga, aljava, relicário, tomo, orbe): outra
+ *    receita padrão, igual para todas. Um set = as 3 peças de um conjunto da classe na mesma raridade (= 3 × peça).
  *
  * Quantidade de ingrediente = base × MULT[raridade] (a mesma fórmula para todos os itens do mesmo tipo).
  * Óbolos vêm de uma tabela por raridade (épico poucos, mítico muitos).
@@ -43,12 +43,14 @@ export const ARMA_OBOLOS = [0, 0, 0, 0, 2, 4, 8, 16];
 export const PECA_BASE = { ferro: 2, couro: 2, essencia: 1, tostoes: 25 };
 export const PECA_OBOLOS = [0, 0, 0, 0, 1, 2, 4, 8];
 
-/** peças que formam um set (uma por slot de armadura da classe) */
-export const PECAS_SET = ["armor", "helmet", "boots", "cape"] as const;
+/** peças que formam um set (uma por slot de corpo); a capa é universal e tem receita própria ("capa", `familia` = a capa) */
+export const PECAS_SET = ["armor", "helmet", "boots"] as const;
 export type PecaSet = (typeof PECAS_SET)[number];
-export type PecaCraft = PecaSet | "secundaria";
-export const PECA_NOME: Record<PecaCraft, string> = { armor: "Armadura", helmet: "Elmo", boots: "Botas", cape: "Capa", secundaria: "Secundária" };
-export const PECAS_CRAFT: readonly PecaCraft[] = [...PECAS_SET, "secundaria"];
+export type PecaCraft = PecaSet | "secundaria" | "capa";
+export const PECA_NOME: Record<PecaCraft, string> = { armor: "Armadura", helmet: "Elmo", boots: "Botas", capa: "Capa", secundaria: "Secundária" };
+export const PECAS_CRAFT: readonly PecaCraft[] = [...PECAS_SET, "capa", "secundaria"];
+export const isSetKey = (v: unknown): v is SetKey => typeof v === "string" && (SET_KEYS as readonly string[]).includes(v);
+export const isCapeFamilia = (v: unknown): v is CapeFamilia => typeof v === "string" && (CAPE_FAMILIAS as readonly string[]).includes(v);
 
 // ------------------------------------------------------------ receitas
 export interface Receita {
@@ -101,18 +103,24 @@ export function receitaArma(familia: string, raridade: Rarity): Receita | null {
 }
 
 /**
- * Receita de UMA peça de set (armadura, elmo, botas, capa) ou secundária (familia obrigatória).
- * Peças de set são do próprio `cls`; a secundária usa a família da classe.
+ * Receita de UMA peça de set (armadura, elmo, botas), capa ou secundária. `familia`: secundária = a família; capa = a capa
+ * ("andarilho"...); peça de set = o conjunto ("s0", "s1", "s2"; ausente = "s0", o conjunto de ids antigos).
+ * Peças de set são do próprio `cls`; a secundária usa a família da classe; a capa serve a todos.
  */
 export function receitaPeca(peca: PecaCraft, raridade: Rarity, cls: CharClass, familia?: string): Receita | null {
   if (!isRaridadeCraft(raridade)) return null;
   let item: string;
-  if (peca === "secundaria") {
+  if (peca === "capa") {
+    if (!isCapeFamilia(familia)) return null;
+    item = idCapa(familia, raridade);
+  } else if (peca === "secundaria") {
     if (!familia || !familiasSecundaria(cls).includes(familia)) return null;
     item = `${familia}_${raridade}`;
   } else {
     if (!(PECAS_SET as readonly string[]).includes(peca)) return null;
-    item = `${cls}_${peca}_${raridade}`;
+    const key = familia ?? "s0";
+    if (!isSetKey(key)) return null;
+    item = idPecaSet(cls, key, peca, raridade);
   }
   if (!ITEMS[item]) return null;
   return montar(item, raridade, PECA_BASE, PECA_OBOLOS);
@@ -140,22 +148,21 @@ export function receitaFerramenta(item: string): Receita | null {
   return f ? { item, raridade: ITEMS[item].rarity, minLevel: ITEMS[item].minLevel, mats: { ...f.mats }, tostoes: f.tostoes, obolos: 0 } : null;
 }
 
-/** Conjunto de coleta: as 4 peças COMUNS da classe feitas só com materiais coletados (as receitas de forja acima continuam valendo). */
+/** Conjunto de coleta: as 3 peças COMUNS da classe feitas só com materiais coletados (as receitas de forja acima continuam valendo). */
 const OFICIO_RECEITAS: Record<PecaSet, { tostoes: number; mats: Record<string, number> }> = {
   armor: { tostoes: 15, mats: mats({ couro_rasgado: 8, ferro_bruto: 6, musgo_cinzento: 4 }) },
   helmet: { tostoes: 10, mats: mats({ ferro_bruto: 4, couro_rasgado: 3, osso_fendido: 3 }) },
   boots: { tostoes: 10, mats: mats({ couro_rasgado: 5, tronco_cinzento: 3, pedra_negra: 2 }) },
-  cape: { tostoes: 10, mats: mats({ musgo_cinzento: 6, erva_cicuta: 5, madeira_podre: 2 }) },
 };
 export function receitaOficio(peca: PecaSet, cls: CharClass): Receita | null {
   if (!(PECAS_SET as readonly string[]).includes(peca)) return null;
-  const item = `${cls}_${peca}_common`, o = OFICIO_RECEITAS[peca];
+  const item = idPecaSet(cls, "s0", peca, "common"), o = OFICIO_RECEITAS[peca];
   return ITEMS[item] ? { item, raridade: "common", minLevel: ITEMS[item].minLevel, mats: { ...o.mats }, tostoes: o.tostoes, obolos: 0 } : null;
 }
 
-/** Um set completo (as 4 peças de set da classe, na mesma raridade). A soma das peças. */
-export function receitaSet(cls: CharClass, raridade: Rarity): Receita[] {
-  return PECAS_SET.map((p) => receitaPeca(p, raridade, cls)).filter((r): r is Receita => !!r);
+/** Um set completo (as 3 peças do conjunto `key` da classe, na mesma raridade). A soma das peças. */
+export function receitaSet(cls: CharClass, raridade: Rarity, key: SetKey = "s0"): Receita[] {
+  return PECAS_SET.map((p) => receitaPeca(p, raridade, cls, key)).filter((r): r is Receita => !!r);
 }
 
 // ------------------------------------------------------------ validações
@@ -177,9 +184,9 @@ export function faltasReceita(r: Receita, tem: (id: string) => number, tostoes: 
   return out;
 }
 
-/** Progresso de um set: quantas das 4 peças o jogador já tem (na mochila ou equipadas). */
-export function progressoSet(cls: CharClass, raridade: Rarity, possui: (itemId: string) => boolean) {
-  const pecas = receitaSet(cls, raridade).map((r) => ({ item: r.item, nome: ITEMS[r.item].name, tem: possui(r.item) }));
+/** Progresso de um set: quantas das 3 peças o jogador já tem (na mochila ou equipadas). */
+export function progressoSet(cls: CharClass, raridade: Rarity, possui: (itemId: string) => boolean, key: SetKey = "s0") {
+  const pecas = receitaSet(cls, raridade, key).map((r) => ({ item: r.item, nome: ITEMS[r.item].name, tem: possui(r.item) }));
   return { total: pecas.length, tem: pecas.filter((p) => p.tem).length, pecas };
 }
 

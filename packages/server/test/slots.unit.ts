@@ -31,7 +31,7 @@ check("com as peças, D/R/F usam a 1ª opção por padrão", (["d", "r", "f"] as
 check("a escolha por peça troca a skill do slot", skillDoSlot("warrior", "r", eq, { r: 2 }) === OPCOES_PECA.warrior.r[2].skill && skillDoSlot("warrior", "d", eq, { r: 2 }) === OPCOES_PECA.warrior.d[0].skill);
 check("peça de outra classe não vale", skillDoSlot("warrior", "d", { helmet: "mage_helmet_common" }, {}) === null && !pecaValidaParaSlot("mage_helmet_common", "warrior", "d"));
 check("peça no slot errado não vale (botas no D)", skillDoSlot("warrior", "d", { helmet: "warrior_boots_common" }, {}) === null);
-check("a capa não dá skill", !SLOTS_PECA.some((s) => SLOT_PECA[s] === "armor" && false) && pecaValidaParaSlot("warrior_cape_common", "warrior", "d") === false);
+check("a capa não dá skill", !SLOTS_PECA.some((s) => SLOT_PECA[s] === "armor" && false) && pecaValidaParaSlot("cape_sobrevivente_common", "warrior", "d") === false);
 check("opcoesDaPeca devolve as 3 opções", opcoesDaPeca("mage", "f").length === 3);
 check("slotAction devolve a definição efetiva da skill", slotAction("warrior", "e", { weapon: "montante_common" }, {})?.def.name === "Queda do Colosso" && slotAction("warrior", "e", {}, {}) === null);
 check("provisória marcada (Espada Larga E, R opção 2); real não (Montante E, R opção 1)",

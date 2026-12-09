@@ -32,10 +32,10 @@ console.log("\n== Catálogo de itens ==");
   check("4 classes jogáveis, incluindo o Mago", PLAYABLE_CLASSES.length === 4 && PLAYABLE_CLASSES.includes("mage"));
   check("cada classe tem 3 ou mais tipos de arma", PLAYABLE_CLASSES.every((c) => Object.values(WEAPON_TYPES).filter((t) => t.cls === c).length >= 3));
   check("o Guerreiro tem 3 espadas de duas mãos e 1 de uma mão", Object.values(WEAPON_TYPES).filter((t) => t.cls === "warrior" && t.hands === 2).length === 3 && Object.values(WEAPON_TYPES).filter((t) => t.cls === "warrior" && t.hands === 1).length === 1);
-  check("toda arma tem tipo, classe e mãos; todo equipamento de classe tem classe válida", all.filter((i) => i.kind === "weapon").every((i) => i.wtype && i.cls && i.hands && WEAPON_TYPES[i.wtype]) && all.filter((i) => i.kind !== "potion" && i.kind !== "material").every((i) => i.cls && CLASS_DEFS[i.cls]));
+  check("toda arma tem tipo, classe e mãos; todo equipamento de classe tem classe válida", all.filter((i) => i.kind === "weapon").every((i) => i.wtype && i.cls && i.hands && WEAPON_TYPES[i.wtype]) && all.filter((i) => i.kind !== "potion" && i.kind !== "material" && !(i.kind === "cape" && !i.cls)).every((i) => i.cls && CLASS_DEFS[i.cls]));
   // materiais de craft (mat_*): sem classe, empilháveis, não equipáveis, vendáveis (o dev definiu os 3 tipos)
   check("materiais de craft: 3 tipos, empilháveis, sem classe e de tipo 'material'", ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"].every((id) => ITEMS[id]?.kind === "material" && ITEMS[id].stack > 1 && !ITEMS[id].cls));
-  check("cada classe tem arma, mão secundária, elmo, armadura, botas e capa em TODAS as raridades", PLAYABLE_CLASSES.every((c) => RARITIES.every((r) => (["weapon", "offhand", "helmet", "armor", "boots", "cape"] as const).every((k) => all.some((i) => i.cls === c && i.rarity === r && i.kind === k)))));
+  check("cada classe tem arma, mão secundária, elmo, armadura, botas e capa em TODAS as raridades", PLAYABLE_CLASSES.every((c) => RARITIES.every((r) => (["weapon", "offhand", "helmet", "armor", "boots"] as const).every((k) => all.some((i) => i.cls === c && i.rarity === r && i.kind === k)) && all.some((i) => i.kind === "cape" && !i.cls && i.rarity === r))));
   check("raridade maior exige mais nível e dá mais poder", PLAYABLE_CLASSES.every((c) => { const w = RARITIES.map((r) => ITEMS[`${c}_armor_${r}`]); return w.every((x, i) => i === 0 || (x.minLevel >= w[i - 1].minLevel && (i === 1 || x.minLevel > w[i - 1].minLevel) && x.hp! > w[i - 1].hp!)); })); // Lixo e Comum: mesmo nível 1
   check("tipos mais exigentes pedem mais nível (Montante > Espada de Uma Mão)", ITEMS.montante_common.minLevel > ITEMS.espada_1m_common.minLevel);
   check("ids únicos e nomes não vazios", new Set(all.map((i) => i.id)).size === all.length && all.every((i) => i.name.length > 2));
@@ -132,15 +132,15 @@ console.log("\n== Duas mãos, mão secundária e todos os espaços ==");
   addItem(inv, "escudo_guerra_common", 1);
   addItem(inv, "warrior_helmet_common", 1);
   addItem(inv, "warrior_boots_uncommon", 1);
-  addItem(inv, "warrior_cape_common", 1);
+  addItem(inv, "cape_sobrevivente_common", 1);
   check("espada de duas mãos bloqueia a mão secundária", equipFromSlot(inv, 0, 99, "warrior").ok && !equipFromSlot(inv, 2, 99, "warrior").ok && inv.equip.offhand === null);
   check("com espada de uma mão o escudo é aceito", equipFromSlot(inv, 1, 99, "warrior").ok && equipFromSlot(inv, 2, 99, "warrior").ok && inv.equip.offhand === "escudo_guerra_common");
   const mont = inv.slots.findIndex((s) => s?.id === "montante_common");
   check("equipar duas mãos devolve o escudo à mochila", equipFromSlot(inv, mont, 99, "warrior").ok && inv.equip.offhand === null && inv.slots.some((s) => s?.id === "escudo_guerra_common") && inv.equip.weapon === "montante_common");
-  for (const id of ["warrior_helmet_common", "warrior_boots_uncommon", "warrior_cape_common"]) equipFromSlot(inv, inv.slots.findIndex((s) => s?.id === id), 99, "warrior");
-  check("elmo, botas e capa vão cada um ao seu espaço", inv.equip.helmet === "warrior_helmet_common" && inv.equip.boots === "warrior_boots_uncommon" && inv.equip.cape === "warrior_cape_common");
+  for (const id of ["warrior_helmet_common", "warrior_boots_uncommon", "cape_sobrevivente_common"]) equipFromSlot(inv, inv.slots.findIndex((s) => s?.id === id), 99, "warrior");
+  check("elmo, botas e capa vão cada um ao seu espaço", inv.equip.helmet === "warrior_helmet_common" && inv.equip.boots === "warrior_boots_uncommon" && inv.equip.cape === "cape_sobrevivente_common");
   const b = bonuses(inv, "warrior");
-  check("os bônus somam todos os espaços (vida, recarga das botas, recurso por regeneração)", b.hp === 8 + 12 + 5 && b.regen > 0 && b.dmgPct === 10, JSON.stringify({ hp: b.hp, regen: b.regen, dmgPct: b.dmgPct }));
+  check("os bônus somam todos os espaços (vida, recarga das botas, recurso por regeneração)", b.hp === 8 + 12 && b.af.hpRegen > 0 && b.dmgPct === 10, JSON.stringify({ hp: b.hp, regen: b.regen, dmgPct: b.dmgPct }));
   // 2 mãos com mochila cheia e escudo equipado: não troca e não perde nada
   const apertado = emptyInventory();
   apertado.equip.weapon = "espada_1m_common";
@@ -253,7 +253,7 @@ console.log("\n== Organizar a mochila ==");
 {
   const inv = emptyInventory();
   addItem(inv, "pocao_de_vida", 4);
-  addItem(inv, "warrior_cape_common", 1);
+  addItem(inv, "cape_sobrevivente_common", 1);
   addItem(inv, "espada_1m_rare", 1);
   addItem(inv, "pocao_de_vida", 3);
   inv.slots[10] = { id: "pocao_de_vida", qty: 2 };
@@ -296,7 +296,7 @@ console.log("\n== Persistência no banco ==");
   inv.equip.offhand = "escudo_guerra_epic";
   inv.equip.helmet = "warrior_helmet_legendary";
   inv.equip.boots = "warrior_boots_mythic";
-  inv.equip.cape = "warrior_cape_rare";
+  inv.equip.cape = "cape_sobrevivente_rare";
   inv.equipAf = { weapon: ["afiado"], offhand: ["afiado"], helmet: ["vigor"], armor: ["vigor"], boots: ["vigor"], cape: ["vigor"] }; // ordem dos EQUIP_SLOTS (o snapshot compara o JSON)
   await repo.saveInventory(id, inv);
   const back = await repo.loadInventory(id);

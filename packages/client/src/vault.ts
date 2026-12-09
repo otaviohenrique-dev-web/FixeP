@@ -2,7 +2,7 @@ import { isTypingTarget } from "./keys";
 import { ICONS } from "./inventory";
 import { bindItemTip, bindDoubleTap, dicaDeToqueAberta, hideItemTip, type ItemTipData } from "./itemtip";
 import { button, el, mountNpcPanel, num, title } from "./npcpanel";
-import { ITEMS,INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, VAULT_PAGE, VAULT_PAGES, VAULT_SLOTS, type InventorySnapshot, type VaultSnapshot, type ItemDef } from "@frixep/shared";
+import { ITEMS,INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, VAULT_PAGE, VAULT_PAGES, VAULT_SLOTS, type InventorySnapshot, type VaultSnapshot, type ItemDef, arteDoItem } from "@frixep/shared";
 
 /**
  * Baú de armazenamento da cidade (DOM). O servidor decide tudo (distância, espaço, saldo): aqui só se mostra a fotografia e se pedem as ações.
@@ -93,7 +93,7 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
     if (def && st) {
       b.style.borderColor = RARITY_COLOR[def.rarity] + "88";
       const im = el("img");
-      im.src = `/assets/items/item_${def.id}.png`; im.alt = ""; im.draggable = false;
+      im.src = `/assets/items/item_${arteDoItem(def.id)}.png`; im.alt = ""; im.draggable = false;
       // sem o PNG final: mostra o mesmo desenho provisório da mochila (antes ficava vazio)
       im.onerror = () => {
         const span = el("span", "vt-fb");
@@ -169,7 +169,7 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
     const c = kind === "iron" ? COIN_IRON : COIN_OBOL;
     const box = el("div", "np-box vt-coin");
     const label = el("b");
-    const im = el("img"); im.src = `/assets/items/item_${c.id}.png`; im.alt = ""; im.onerror = () => { im.style.visibility = "hidden"; };
+    const im = el("img"); im.src = `/assets/items/item_${arteDoItem(c.id)}.png`; im.alt = ""; im.onerror = () => { im.style.visibility = "hidden"; };
     label.append(im, document.createTextNode(c.name));
     const input = el("input");
     input.type = "number"; input.min = "1"; input.inputMode = "numeric"; input.placeholder = "Quantia";
@@ -185,7 +185,7 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
     if (!isOpen()) return;
     hideItemTip(); // a grade é refeita: a dica antiga apontaria para um botão que já não existe
     const keep = document.activeElement instanceof HTMLInputElement ? { v: document.activeElement.value, label: document.activeElement.getAttribute("aria-label") } : null;
-    const icon = (id: string) => `/assets/items/item_${id}.png`;
+    const icon = (id: string) => `/assets/items/item_${arteDoItem(id)}.png`;
     const panel = mountNpcPanel(card, {
       name: "Baú de Brasalume",
       say: "Seu baú pessoal: o que você guarda aqui só você pega.",

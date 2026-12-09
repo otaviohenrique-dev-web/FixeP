@@ -16,7 +16,7 @@ const check = (nome: string, ok: boolean, detalhe = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${nome}${detalhe ? "  -> " + detalhe : ""}`);
 };
 const CLASSES: CharClass[] = ["warrior", "archer", "cleric", "mage"];
-const PECAS: PecaCraft[] = ["armor", "helmet", "boots", "cape", "secundaria"];
+const PECAS: PecaCraft[] = ["armor", "helmet", "boots", "capa", "secundaria"];
 const forma = (r: { mats: Record<string, number>; tostoes: number; obolos: number } | null) => (r ? JSON.stringify([r.mats, r.tostoes, r.obolos]) : "null");
 
 console.log("== Ingredientes e tabelas");
@@ -51,7 +51,7 @@ for (const cls of CLASSES) RARIDADES_CRAFT.map((r) => [r, rarityIndex(r)] as con
   for (const p of PECAS) {
     if (p === "secundaria") continue;
     pecaTotal++;
-    const x = receitaPeca(p, r, cls);
+    const x = receitaPeca(p, r, cls, p === "capa" ? "andarilho" : undefined);
     if (x) pecaOk++;
     if (!x || forma(x) !== forma(ref)) pecaUnica = false;
     if (x && (x.mats[MAT_FERRO] !== PECA_BASE.ferro * CRAFT_MULT[i] || x.tostoes !== PECA_BASE.tostoes * CRAFT_MULT[i] || x.obolos !== PECA_OBOLOS[i])) pecaUnica = false;
@@ -71,7 +71,7 @@ check("cada peça custa menos Tostões que a arma da mesma raridade", RARIDADES_
 
 console.log("\n== Escalonamento monotônico (por raridade, comum -> mítico)");
 const monotono = (get: (r: Rarity) => number) => RARIDADES_CRAFT.every((r, i) => i === 0 || get(r) >= get(RARIDADES_CRAFT[i - 1]));
-const armaRef = "montante", peça = (r: Rarity) => receitaPeca("cape", r, "mage")!;
+const armaRef = "montante", peça = (r: Rarity) => receitaPeca("capa", r, "mage", "estudioso")!;
 check("arma: ferro, couro, essência e Tostões sobem a cada raridade", ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"].every((m) => monotono((r) => receitaArma(armaRef, r)!.mats[m])) && monotono((r) => receitaArma(armaRef, r)!.tostoes));
 check("arma: Óbolos nunca diminuem e o mítico pede mais que o épico", monotono((r) => receitaArma(armaRef, r)!.obolos) && receitaArma(armaRef, "mythic")!.obolos > receitaArma(armaRef, "epic")!.obolos);
 check("peça: ingredientes e Tostões sobem a cada raridade", monotono((r) => peça(r).tostoes) && monotono((r) => peça(r).mats[MAT_FERRO]));
@@ -81,12 +81,12 @@ console.log("\n== Óbolos de Sangue: só do épico para cima (ingrediente raro)"
 check("comum, incomum e raro não pedem Óbolos (arma e peça)", ["common", "uncommon", "rare"].every((r) => receitaArma(armaRef, r as Rarity)!.obolos === 0 && peça(r as Rarity).obolos === 0));
 check("épico, lendário e mítico pedem Óbolos (arma e peça)", ["epic", "legendary", "mythic"].every((r) => receitaArma(armaRef, r as Rarity)!.obolos > 0 && peça(r as Rarity).obolos > 0));
 
-console.log("\n== Set = 4 peças de set da classe na mesma raridade");
+console.log("\n== Set = 3 peças de um conjunto da classe na mesma raridade");
 for (const cls of GEAR_CLASSES) {
   const r: Rarity = "legendary";
   const set = receitaSet(cls, r);
   const soma = set.reduce((n, x) => n + x.tostoes, 0);
-  check(`set de ${cls} (lendário) tem 4 peças e custa 4 × a peça`, set.length === 4 && soma === 4 * receitaPeca("armor", r, cls)!.tostoes, `${set.length} peças, ${soma} Tostões`);
+  check(`set de ${cls} (lendário) tem 3 peças e custa 3 × a peça`, set.length === 3 && soma === 3 * receitaPeca("armor", r, cls)!.tostoes, `${set.length} peças, ${soma} Tostões`);
 }
 
 console.log("\n== Validações e progresso do set");
@@ -94,8 +94,8 @@ check("faltasReceita: sem falta, a lista vem vazia", faltasReceita(receitaArma("
 const falt = faltasReceita(receitaArma("besta", "epic")!, () => 0, 0, 0);
 check("faltasReceita: epic sem nada lista todos os ingredientes, Tostões e Óbolos", falt.length === 5 && falt.some((f) => f.id === COIN_OBOL.id && f.precisa === 2) && falt.some((f) => f.id === COIN_IRON.id));
 check("faltasReceita: Óbolo insuficiente aparece sozinho", faltasReceita(receitaArma("besta", "mythic")!, (id) => (id === COIN_IRON.id ? 0 : 999), 999999, 2).map((f) => f.id).join() === COIN_OBOL.id);
-const prog = progressoSet("warrior", "rare", (id) => id === "warrior_helmet_rare" || id === "warrior_cape_rare");
-check("progresso do set: 2 de 4 peças (elmo e capa)", prog.tem === 2 && prog.total === 4 && prog.pecas.filter((p) => p.tem).map((p) => p.item).join() === "warrior_helmet_rare,warrior_cape_rare", `${prog.tem}/${prog.total}`);
+const prog = progressoSet("warrior", "rare", (id) => id === "warrior_helmet_rare" || id === "warrior_boots_rare");
+check("progresso do set: 2 de 3 peças (elmo e botas)", prog.tem === 2 && prog.total === 3 && prog.pecas.filter((p) => p.tem).map((p) => p.item).join() === "warrior_helmet_rare,warrior_boots_rare", `${prog.tem}/${prog.total}`);
 check("nome da família tira o sufixo de raridade", nomeFamilia("espada_1m") === "Espada de Uma Mão" && nomeFamilia("escudo_guerra") === "Escudo de Guerra", `${nomeFamilia("espada_1m")} | ${nomeFamilia("escudo_guerra")}`);
 
 console.log("\n== craftItem (servidor, rng injetado): tudo ou nada");

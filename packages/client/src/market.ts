@@ -1,8 +1,7 @@
 import {
   ITEMS, Msg, RARITY_COLOR, RARITY_NAME, RARITIES, COIN_IRON, COIN_OBOL, MARKET_PRICE, MARKET_CURRENCY_NAME, minListingPrice, MARKET_FEE_PCT, MARKET_DAYS, MARKET_MIN_PRICE, MARKET_MAX_PRICE, MARKET_MAX_ACTIVE, priceHeadline, sortByUnitPrice,
   EQUIP_SLOT_NAME, CLASS_DEFS, itemValue, listingFee, suggestedPrice,
-  type InventorySnapshot, type ItemDef, type NpcDef, type MarketPage, type MarketMineEvent, type MarketDoneEvent, type MarketFilter, type MarketPricesEvent, type MyListing, type MarketCurrency, type CharClass, type ItemKind, type Rarity,
-} from "@frixep/shared";
+  type InventorySnapshot, type ItemDef, type NpcDef, type MarketPage, type MarketMineEvent, type MarketDoneEvent, type MarketFilter, type MarketPricesEvent, type MyListing, type MarketCurrency, type CharClass, type ItemKind, type Rarity, arteDoItem } from "@frixep/shared";
 import { bindItemTip, openItemTip, hideItemTip, type ItemTipData } from "./itemtip";
 import { button, el, empty, grid, itemCard, list, money, mountNpcPanel, setVoltaMissoes, num, preview, row, title, type NpcPanel } from "./npcpanel";
 
@@ -37,7 +36,7 @@ const CSS = `
 .mk-pnote{font-size:11px;color:var(--mut)}
 `;
 
-const icon = (id: string) => `/assets/items/item_${id}.png`;
+const icon = (id: string) => `/assets/items/item_${arteDoItem(id)}.png`;
 const coinIcon = (cur: MarketCurrency) => icon(cur === "obols" ? COIN_OBOL.id : COIN_IRON.id);
 const color = (id: string) => (ITEMS[id] ? RARITY_COLOR[ITEMS[id].rarity] : "#8a6a3c");
 

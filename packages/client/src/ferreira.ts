@@ -1,11 +1,10 @@
 import {
-  ITEMS, Msg, COIN_IRON, COIN_OBOL, MERGE_COUNT, RARITIES, RARITY_COLOR, RARITY_NAME, RARIDADES_CRAFT, PECA_NOME, PECAS_SET, PROFISSOES, PROFISSOES_LISTA, GRAUS_LISTA,
+  ITEMS, Msg, COIN_IRON, COIN_OBOL, MERGE_COUNT, RARITIES, RARITY_COLOR, RARITY_NAME, RARIDADES_CRAFT, PECA_NOME, PECAS_SET, SET_NOMES, SET_KEYS, CAPE_FAMILIAS, idCapa, setsDaClasse, type SetKey, type CapeFamilia, PROFISSOES, PROFISSOES_LISTA, GRAUS_LISTA,
   ZONES, ZONE_COINS, RECURSOS_COLETA, DESMONTAR_MATS, CLASS_DEFS, EQUIP_SLOTS, GEMAS, GEMA_BY_ID, MAX_REFINO, COR_DU,
   rarityIndex, checkMerge, zoneRarityCap, familiasArma, familiasSecundaria, nomeFamilia, receitaArma, receitaPeca, receitaFerramenta, receitaOficio, ferramentaId,
   faltasReceita, progressoSet, nomeIngrediente, custoRefino, faltasRefino, bonusRefino, isRefinavel, rotuloRefino, materiaisDesmonte, precisaConfirmarDesmonte,
   espacosDe, custoReparo, duValido, estadoDu,
-  type CharClass, type EquipSlot, type Grau, type InventorySnapshot, type NpcDef, type PecaCraft, type PecaSet, type ProfissaoId, type Rarity, type Receita,
-} from "@frixep/shared";
+  type CharClass, type EquipSlot, type Grau, type InventorySnapshot, type NpcDef, type PecaCraft, type PecaSet, type ProfissaoId, type Rarity, type Receita, arteDoItem } from "@frixep/shared";
 import { bindItemTip, hideItemTip } from "./itemtip";
 import { mountNpcPanel, el, img, button, title, empty, chips, itemCard, grid, preview, matTile, mats } from "./npcpanel";
 
@@ -17,7 +16,7 @@ type Service = "craft" | "merge" | "refine" | "repair" | "socket" | "dismantle";
 type Target = { origem: "mochila" | "equip"; slot: number | EquipSlot; id: string; rf: number; du: number; gm: string[] };
 type CraftType = "arma" | "peca" | "ferramenta" | "oficio";
 
-const icon = (id: string) => `/assets/items/item_${id}.png`;
+const icon = (id: string) => `/assets/items/item_${arteDoItem(id)}.png`;
 const num = (n: number) => n.toLocaleString("pt-BR");
 
 const SERVICES: { id: Service; label: string; icon: string; say: string }[] = [
@@ -84,7 +83,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
   let where = ""; // material cujo "onde achar" está aberto
   const picked = new Set<number>(); // fundir: espaços escolhidos
   let selected = ""; // refinar/consertar/engastar/desmontar: "origem:espaço"
-  const craft: { tipo: CraftType; peca: PecaCraft; raridade: Rarity; arma: string; sec: string; prof: ProfissaoId; grau: Grau; oficio: PecaSet } = { tipo: "arma", peca: "armor", raridade: "common", arma: "", sec: "", prof: "mineracao", grau: 1, oficio: "armor" };
+  const craft: { tipo: CraftType; peca: PecaCraft; raridade: Rarity; arma: string; sec: string; prof: ProfissaoId; grau: Grau; oficio: PecaSet; setKey: SetKey; capa: CapeFamilia } = { tipo: "arma", peca: "armor", raridade: "common", arma: "", sec: "", prof: "mineracao", grau: 1, oficio: "armor", setKey: "s0", capa: "andarilho" };
 
   const have = (id: string) => snap.inv.reduce((t, st) => t + (st?.id === id ? st.qty : 0), 0);
   const redraw = () => render(npc, snap);
@@ -139,8 +138,11 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     const step = craft.tipo === "arma" || craft.tipo === "peca";
     pick.append(title(step ? "1. Qual peça?" : "Qual peça?"));
     if (craft.tipo === "arma") pick.append(grid(weapons.flatMap((f) => choice(receitaArma(f, craft.raridade), nomeFamilia(f), craft.arma === f, () => { craft.arma = f; }))));
-    else if (craft.tipo === "peca") pick.append(grid([
-      ...PECAS_SET.flatMap((p) => choice(receitaPeca(p, craft.raridade, cls), PECA_NOME[p], craft.peca === p, () => { craft.peca = p; })),
+    else if (craft.tipo === "peca") pick.append(
+      chips<string>(SET_NOMES[cls].map((n, i) => [SET_KEYS[i], `${n.nome} (${setsDaClasse(cls)[i]?.tema ?? ""})`] as [string, string]), craft.setKey, (v) => { craft.setKey = v as SetKey; where = ""; redraw(); }),
+      grid([
+      ...PECAS_SET.flatMap((p) => choice(receitaPeca(p, craft.raridade, cls, craft.setKey), PECA_NOME[p], craft.peca === p, () => { craft.peca = p; })),
+      ...CAPE_FAMILIAS.flatMap((f) => choice(receitaPeca("capa", craft.raridade, cls, f), ITEMS[idCapa(f, craft.raridade)]?.name.replace(/ [^ ]+$/, "") ?? f, craft.peca === "capa" && craft.capa === f, () => { craft.peca = "capa"; craft.capa = f; })),
       ...offhands.flatMap((f) => choice(receitaPeca("secundaria", craft.raridade, cls, f), nomeFamilia(f), craft.peca === "secundaria" && craft.sec === f, () => { craft.peca = "secundaria"; craft.sec = f; })),
     ]));
     else if (craft.tipo === "oficio") pick.append(grid(PECAS_SET.flatMap((p) => choice(receitaOficio(p, cls), PECA_NOME[p], craft.oficio === p, () => { craft.oficio = p; }))));
@@ -164,7 +166,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     const r: Receita | null = craft.tipo === "ferramenta" ? receitaFerramenta(tool)
       : craft.tipo === "oficio" ? receitaOficio(craft.oficio, cls)
       : craft.tipo === "arma" ? receitaArma(craft.arma, craft.raridade)
-      : receitaPeca(craft.peca, craft.raridade, cls, craft.peca === "secundaria" ? craft.sec : undefined);
+      : receitaPeca(craft.peca, craft.raridade, cls, craft.peca === "secundaria" ? craft.sec : craft.peca === "capa" ? craft.capa : craft.setKey);
     if (!r) {
       bench.append(empty("Não há receita para essa escolha."));
       action(act, "Forjar", () => {}, false, "Escolha outra peça ou raridade.", true);
@@ -178,16 +180,16 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
       ...(r.obolos ? [[COIN_OBOL.id, snap.obols, r.obolos] as [string, number, number]] : []),
     ]);
     if (item.tool) bench.append(el("p", "", "Coleta o próprio grau na velocidade normal e um grau acima com o dobro do tempo; em graus abaixo fica 1,5× mais rápida por grau."));
-    if ((craft.tipo === "peca" && craft.peca !== "secundaria") || craft.tipo === "oficio") {
+    if ((craft.tipo === "peca" && craft.peca !== "secundaria" && craft.peca !== "capa") || craft.tipo === "oficio") {
       const rarity: Rarity = craft.tipo === "oficio" ? "common" : craft.raridade;
       const owned = (id: string) => snap.inv.some((st) => st?.id === id) || Object.values(snap.equip).includes(id);
-      const set = progressoSet(cls, rarity, owned);
+      const set = progressoSet(cls, rarity, owned, craft.tipo === "oficio" ? "s0" : craft.setKey);
       bench.append(title(`Set ${RARITY_NAME[rarity]} de ${CLASS_DEFS[cls].name}: ${set.tem} de ${set.total}`), mats(set.pecas.map((p) => matTile({ icon: icon(p.item), name: p.nome, qty: p.tem ? "tem" : "falta", missing: !p.tem }))));
     }
     const missing = faltasReceita(r, have, snap.iron, snap.obols);
     const send = () => opts.send(Msg.Craft, craft.tipo === "ferramenta" ? { npc: npc.id, tipo: "ferramenta", familia: tool }
       : craft.tipo === "oficio" ? { npc: npc.id, tipo: "oficio", peca: craft.oficio }
-      : { npc: npc.id, tipo: craft.tipo, familia: craft.tipo === "arma" ? craft.arma : craft.peca === "secundaria" ? craft.sec : undefined, peca: craft.tipo === "peca" ? craft.peca : undefined, raridade: craft.raridade });
+      : { npc: npc.id, tipo: craft.tipo, familia: craft.tipo === "arma" ? craft.arma : craft.peca === "secundaria" ? craft.sec : craft.peca === "capa" ? craft.capa : craft.tipo === "peca" ? craft.setKey : undefined, peca: craft.tipo === "peca" ? craft.peca : undefined, raridade: craft.raridade });
     if (opts.getLevel() < r.minLevel) action(act, `Requer nível ${r.minLevel}`, send, false, `Você está no nível ${opts.getLevel()}.`, true);
     else if (missing.length) action(act, "Forjar", send, false, "Faltam: " + missing.map((f) => nomeIngrediente(f.id)).join(", ") + ".", true);
     else action(act, "Forjar", send, true, item.tool ? "Basta levar a ferramenta na mochila." : "O item sai com afixos sorteados; a receita é sempre a mesma.");
