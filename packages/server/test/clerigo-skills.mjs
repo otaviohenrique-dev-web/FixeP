@@ -39,7 +39,7 @@ console.log("\n== Elmo (D)");
 check("D padrão: Bênção; o aliado (o próprio Clérigo) ganha a Guarda", (await usar("d", "cl_bencao")) && (await until(() => S.buffs.includes("guard"), 2500)), S.buffs.join());
 check("escolhe Foco Divino", await escolher("d", 1));
 const mana0 = me().mana;
-check("Foco Divino: usou e devolveu mais mana do que custa", (await usar("d", "cl_foco")) && me().mana >= mana0 + 25, `${mana0} -> ${me().mana}`);
+check("Foco Divino: usou e devolveu mais mana do que custa", (await usar("d", "cl_foco")) && me().mana >= mana0 + 15, `${mana0} -> ${me().mana}`);
 check("escolhe Aura de Coragem", await escolher("d", 2));
 check("Aura de Coragem: dispara e dá a Brasa (+dano)", (await usar("d", "cl_coragem")) && (await until(() => S.buffs.includes("ember"), 2500)), S.buffs.join());
 

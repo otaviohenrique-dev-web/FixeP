@@ -8,8 +8,9 @@ import type { CharClass } from "./index";
 export const PROF_NIVEL_MAX = 100;
 /** Marcos reservados para desbloqueios (o conteúdo vem na fase 2). */
 export const PROF_MARCOS: readonly number[] = [1, 25, 50, 75, 100];
-/** Bônus de dano/efeito (pontos percentuais de dmgPct) por nível da PRÓPRIA proficiência: nível 100 = +20%. */
-export const PROF_BONUS_POR_NIVEL = 0.2;
+/** Bônus de dano/efeito (pontos percentuais de dmgPct) por nível da PRÓPRIA proficiência: nível 100 = +3,5 pontos por peça
+ *  (Fase 4A: 0,2 dava ~+140 pontos com tudo no 100; com 0,035 o teto equipado fica em ~+25, ver docs/BALANCEAMENTO_FASE4.md). */
+export const PROF_BONUS_POR_NIVEL = 0.035;
 /** Parcela (0–1) da soma das proficiências das OUTRAS peças do mesmo grupo e classe que também vale como bônus. Ajustável. */
 export const PROF_PARCELA_IRMAS = 0.2;
 /** XP de um abate comum (por item equipado). Chefe vale PROF_XP_CHEFE; cada grau acima do mínimo soma PROF_XP_POR_GRAU_EXTRA. */
@@ -17,8 +18,8 @@ export const PROF_XP_ABATE = 2;
 export const PROF_XP_CHEFE = 20;
 export const PROF_XP_POR_GRAU_EXTRA = 1;
 
-/** XP para sair do nível `n` e ir a n+1 (n de 1 a 99). Total até o 100 ≈ 46 mil XP (≈ 23 mil abates). */
-export const profXpParaProximo = (n: number): number => Math.round(4 * Math.pow(Math.max(1, n), 1.2));
+/** XP para sair do nível `n` e ir a n+1 (n de 1 a 99). Total até o 100 ≈ 39,5 mil XP (≈ 20 mil abates no grau mínimo; 25 → ~1,8 mil, 50 → ~8,5 mil, 75 → ~21 mil). */
+export const profXpParaProximo = (n: number): number => Math.round(3.5 * Math.pow(Math.max(1, n), 1.2));
 /** XP acumulado necessário para ESTAR no nível n (nível 1 = 0). */
 export function profXpAcumulado(n: number): number {
   let t = 0;

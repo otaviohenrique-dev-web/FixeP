@@ -15,6 +15,7 @@ export function hitsFor(d: ActionDef, targets: number): number {
   switch (d.kind) {
     case "ring": case "rain": case "blast": case "trap": return targets;
     case "dashHit": return Math.min(3, targets);
+    case "chain": return Math.min(d.chainJumps ?? 3, targets);
     case "projectile": return d.pierce ? Math.min(3, targets) : 1;
     case "melee": return Math.min(2, targets);
     default: return 1;

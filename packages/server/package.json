@@ -49,6 +49,7 @@
     "test:loadouts:unit": "tsx test/loadouts.unit.ts",
     "test:loadout-equip:unit": "tsx test/loadout-equip.unit.ts",
     "test:simulacao:unit": "tsx test/simulacao.unit.ts",
+    "test:loadout-balance:unit": "tsx test/loadout-balance.unit.ts",
     "test:refino:unit": "tsx test/refino.unit.ts",
     "test:refino": "node test/refino.mjs",
     "test:desmontar:unit": "tsx test/desmontar.unit.ts",

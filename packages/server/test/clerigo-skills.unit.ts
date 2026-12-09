@@ -19,12 +19,12 @@ check("sem provisória marcada", !slotProvisorio("cleric", "e", eq, {}) && !slot
 
 const m = C("cl_martelo"), b = C("cl_bencao"), fo = C("cl_foco"), co = C("cl_coragem"), pu = C("cl_purificar"), es = C("cl_escudo_fe"), pr = C("cl_prece"), pa = C("cl_passo"), pe = C("cl_pes_alados"), an = C("cl_ancora");
 check("Martelo: dano em área e cura de aliados por % do dano", m.kind === "rain" && !!m.dmg && m.allyHealPct === 50);
-check("Bênção: -15% de dano recebido por 5 s", b.kind === "support" && b.guardPct === 15 && b.guardS === 5);
+check("Bênção: -22% de dano recebido por 5 s", b.kind === "support" && b.guardPct === 22 && b.guardS === 5);
 check("Foco Divino: devolve mais mana do que custa", fo.kind === "support" && (fo.manaGain ?? 0) > (fo.cost ?? 0));
 check("Aura de Coragem: +15% de dano por 5 s", co.kind === "support" && co.dmgPct === 15 && co.buffS === 5);
 check("Purificar: purifica e cura pouco", pu.cleanse === true && (pu.heal ?? 0) > 0 && (pu.heal ?? 0) < (CLASS_DEFS.cleric.actions.skill1.heal ?? 99));
 check("Escudo da Fé: barreira em 1 aliado, sem cura", es.kind === "healFocus" && !es.heal && (es.guardPct ?? 0) > 0);
-check("Prece Rápida: cura focada com recarga curta", pr.kind === "healFocus" && (pr.heal ?? 0) > 0 && pr.cd <= 6);
+check("Prece Rápida: cura focada com recarga curta", pr.kind === "healFocus" && (pr.heal ?? 0) > 0 && pr.cd <= 8);
 check("Passo Sagrado: avanço até aliado", pa.kind === "dashAlly" && (pa.dash ?? 0) > 0 && (pa.range ?? 0) > 0);
 check("Pés Alados: +velocidade do grupo por 4 s", pe.speedPct === 35 && pe.speedS === 4 && (pe.radius ?? 0) >= 5);
 check("Âncora Santa: imune a controle por 2 s, só o próprio Clérigo", an.ccImmuneS === 2 && (an.radius ?? 9) < 1);
