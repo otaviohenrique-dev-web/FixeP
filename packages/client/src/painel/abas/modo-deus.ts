@@ -3,8 +3,7 @@ import { el, botao, secao, fmtNum, selo, vazio, carregando } from "../ui";
 import {
   ITEMS, RARITY_NAME, RARITY_COLOR, RARITIES_ALL, SUFIXO_RARIDADE, AFIXOS, MAX_REFINO, GM_VEL_MIN, GM_VEL_MAX, GM_VINCULO_MSG,
   CLASS_DEFS, GEAR_CLASSES, WEAPON_TYPES, EQUIP_SLOT_NAME, KINDS_EQUIPAVEIS,
-  type ItemDef, type CharClass, type Rarity,
-} from "@frixep/shared";
+  type ItemDef, type CharClass, type Rarity, arteDoItem } from "@frixep/shared";
 
 // ---------------------------------------------------------------- catálogo do criador de itens
 
@@ -48,7 +47,7 @@ function icone(id: string, tam: number): HTMLElement {
   const box = el("span", "gmi-ic");
   box.style.width = box.style.height = `${tam}px`;
   const im = el("img");
-  im.src = `/assets/items/item_${id}.png`;
+  im.src = `/assets/items/item_${arteDoItem(id)}.png`;
   im.alt = "";
   im.draggable = false;
   im.onerror = () => { im.remove(); box.classList.add("sem"); };

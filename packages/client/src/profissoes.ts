@@ -1,4 +1,4 @@
-import { GRAUS, COLETA_MAO, GRAUS_LISTA, ITEMS, PROFISSOES, PROFISSOES_LISTA, PROFISSAO_NIVEL_MAX, PROFISSAO_XP_NIVEL, nivelProfissao, tituloProfissao, type ProfissoesEvent, type XpProfissoes } from "@frixep/shared";
+import { GRAUS, COLETA_MAO, GRAUS_LISTA, ITEMS, PROFISSOES, PROFISSOES_LISTA, PROFISSAO_NIVEL_MAX, PROFISSAO_XP_NIVEL, nivelProfissao, tituloProfissao, type ProfissoesEvent, type XpProfissoes, arteDoItem } from "@frixep/shared";
 import { isTypingTarget } from "./keys";
 
 /**
@@ -88,7 +88,7 @@ export function mountProfissoes(aoSubir?: () => void): ProfissoesUi {
       const maoNome = el("b", "", COLETA_MAO.nome);
       maoNome.style.color = COLETA_MAO.cor;
       const maoImg = el("img");
-      maoImg.src = `/assets/items/item_${p.aMao.itemId}.png`;
+      maoImg.src = `/assets/items/item_${arteDoItem(p.aMao.itemId)}.png`;
       maoImg.alt = "";
       mao.append(maoNome, maoImg, el("span", "", `${p.aMao.nome} (sem ferramenta)`));
       blk.append(mao);
@@ -101,7 +101,7 @@ export function mountProfissoes(aoSubir?: () => void): ProfissoesUi {
         const mats = p.materiais.filter((m) => m.grau === g.grau);
         for (const m of mats) {
           const im = el("img");
-          im.src = `/assets/items/item_${m.itemId}.png`;
+          im.src = `/assets/items/item_${arteDoItem(m.itemId)}.png`;
           im.alt = "";
           im.title = ITEMS[m.itemId].name;
           row.append(im);
