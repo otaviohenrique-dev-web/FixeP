@@ -1224,6 +1224,20 @@ class WorldScene extends Phaser.Scene {
         this.ring(gx, gy, 1.2, 0xc8ffd4, 360, 0.4);
         if (mine) sfx.heal();
         break;
+      case "selfBuff": // buffs do Mago: brilho arcano no conjurador (o gelo, mais azul)
+        this.ring(gx, gy, 1.4, def.absorb ? 0xbfe4ff : 0xb890ff, 420, 0.4);
+        this.ring(gx, gy, 0.8, 0xffffff, 300, 0.3);
+        break;
+      case "nova":
+        this.ring(gx, gy, def.radius ?? 3, 0xb890ff, 450, 0.25, false);
+        this.shockwave(gx, gy, 2.6, 0xb890ff, 0.004);
+        break;
+      case "blink":
+        this.ring(gx, gy, 1.1, 0xd9c2ff, 300, 0.4);
+        break;
+      case "chain": // os saltos do raio vêm do servidor (Evt.Telegraph)
+      case "trail":
+        break;
       case "tauntBuff":
         this.ring(gx, gy, def.tauntRadius ?? 5, 0xff9a4d, 650, 0.2, false);
         this.ring(gx, gy, 1.2, 0xffd08a, 400, 0.4);

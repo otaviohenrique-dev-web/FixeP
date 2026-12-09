@@ -1,4 +1,5 @@
 import type { SlotId } from "./slots";
+import { MAGO_SPECS, MAGO_SKILL_IDS, type MagoSkillId } from "./skills-mago";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
@@ -222,8 +223,10 @@ export interface MoveToPayload {
   y: number;
 }
 
-export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge";
-export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+export type BaseActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge";
+/** Skills da classe: as 6 de sempre + as skills novas dos slots (Fase 2B; registros em skills-*.ts). */
+export type ActionId = BaseActionId | MagoSkillId;
+export const ACTION_IDS: readonly BaseActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
@@ -303,7 +306,12 @@ export type ActionKind =
   | "healAoe" // cura aliados em volta
   | "healFocus" // cura UM aliado (o mais próximo da mira, o selecionado ou o próprio)
   | "emberBuff" // aliados causam mais dano por um tempo
-  | "revive"; // levanta um aliado caído
+  | "revive" // levanta um aliado caído
+  | "chain" // raio que salta entre inimigos (Mago)
+  | "selfBuff" // buff no próprio conjurador (Mago: Concentração, escudos, Impulso...)
+  | "nova" // explosão ao redor que empurra (Mago)
+  | "blink" // teleporte curto (Mago)
+  | "trail"; // deixa um rastro no chão que lentifica (Mago)
 
 export interface ActionDef {
   kind: ActionKind;
@@ -355,6 +363,13 @@ export interface ActionDef {
   manaGain?: number; // recurso recuperado ao conjurar a cura (Clérigo)
   guardPct?: number; // aliados curados recebem -guardPct% de dano por guardS
   guardS?: number;
+  chainJumps?: number; // chain: nº de inimigos atingidos (o raio salta entre eles)
+  knock?: number; // nova: distância do empurrão (tiles)
+  manaRegenPct?: number; // selfBuff: +% de regeneração do recurso por buffS
+  cdrPct?: number; // selfBuff: -% de recarga das skills por buffS
+  absorb?: number; // selfBuff: pontos de dano absorvidos por buffS (lentifica quem bate, via slow)
+  doubleS?: number; // selfBuff: a próxima skill sai duas vezes (vale por doubleS)
+  moveHastePct?: number; // selfBuff: +% de velocidade de movimento por buffS
   stackMax?: number; // acúmulos máximos no aliado (Cura Focada)
   stackPct?: number; // +% por acúmulo nas curas do Clérigo naquele aliado
   stackS?: number; // duração dos acúmulos, renovada a cada uso
@@ -370,7 +385,7 @@ export interface ClassDef {
   maxHp: number;
   color: number; // cor provisória do personagem (até a arte chegar)
   resource: ResourceDef;
-  actions: Record<ActionId, ActionDef>;
+  actions: Record<BaseActionId, ActionDef> & Record<string, ActionDef>; // + skills novas dos slots da classe
   skill1Alt?: ActionDef; // Q alternativo escolhido pelo jogador (hoje só o Clérigo)
 }
 
@@ -413,6 +428,10 @@ export type ActionSlot = ActionId | "skill1Alt";
  * `slot` limita a um slot; `set` troca campos; `add` soma em campos numéricos. Aplicados em ordem. */
 export interface ActionModifier { id: string; slot?: ActionSlot; set?: Partial<ActionDef>; add?: Partial<Record<NumericActionKey, number>> }
 
+/** Registro das skills novas dos slots (Fase 2B): uma linha por classe. */
+const SKILLS_NOVAS: Record<string, ActionSpec> = { ...MAGO_SPECS };
+const SKILLS_DA_CLASSE: Partial<Record<CharClass, readonly string[]>> = { mage: MAGO_SKILL_IDS };
+
 const applyEffect = (out: ActionDef, e: ActionEffect) => {
   switch (e.t) {
     case "damage": out.dmg = e.amount; break;
@@ -435,7 +454,7 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
 
 const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
 
-interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<ActionId, ActionSpec>; skill1Alt?: ActionSpec }
+interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<BaseActionId, ActionSpec>; skill1Alt?: ActionSpec }
 
 /** Dados de todas as classes, em forma de efeitos. CLASS_DEFS é derivado daqui por resolveAction (sem modificadores). */
 export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
@@ -509,7 +528,7 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
  */
 export function resolveAction(cls: CharClass, slot: ActionSlot, mods: readonly ActionModifier[] = []): ActionDef {
   const spec = CLASS_SPECS[cls] ?? CLASS_SPECS.warrior;
-  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as ActionId];
+  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as BaseActionId] ?? SKILLS_NOVAS[slot];
   const { effects, ...fixed } = s;
   const out = { ...fixed } as ActionDef;
   for (const e of effects ?? []) applyEffect(out, e);
@@ -526,9 +545,9 @@ export function resolveAction(cls: CharClass, slot: ActionSlot, mods: readonly A
 
 const deriveClass = (c: ClassSpec): ClassDef => {
   const { actions, skill1Alt, ...rest } = c;
-  const out = {} as Record<ActionId, ActionDef>;
-  for (const a of Object.keys(actions) as ActionId[]) out[a] = resolveAction(c.id, a);
-  return { ...rest, actions: out, ...(skill1Alt ? { skill1Alt: resolveAction(c.id, "skill1Alt") } : {}) };
+  const out = {} as Record<string, ActionDef>;
+  for (const a of [...Object.keys(actions), ...Object.keys(SKILLS_NOVAS).filter((k) => SKILLS_DA_CLASSE[c.id]?.includes(k))] as ActionId[]) out[a] = resolveAction(c.id, a);
+  return { ...rest, actions: out as ClassDef["actions"], ...(skill1Alt ? { skill1Alt: resolveAction(c.id, "skill1Alt") } : {}) };
 };
 
 export const CLASS_DEFS: Record<CharClass, ClassDef> = {
@@ -660,6 +679,7 @@ export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readon
 }
 
 export * from "./items";
+export * from "./skills-mago";
 export * from "./slots";
 export * from "./afixos";
 export * from "./balance";

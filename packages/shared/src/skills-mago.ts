@@ -1,0 +1,37 @@
+import type { ActionSpec } from "./index";
+
+/**
+ * Skills NOVAS do Mago (Fase 2B). Ficam num registro à parte (não nas `actions` base da classe): o slot aponta para a chave daqui.
+ * Mana, recargas e danos seguem a faixa atual (peça 20–40 de Mana, recarga 8–25 s); o balanceamento fino é da Fase 4.
+ * Efeitos novos (genéricos, lidos pelo servidor): chain, selfBuff, nova, blink, trail e os campos manaRegenPct, cdrPct, absorb, doubleS, moveHastePct.
+ */
+export type MagoSkillId =
+  | "mg_chain" // E da Varinha
+  | "mg_focus" | "mg_barrier" | "mg_clear" // D (Elmo)
+  | "mg_nova" | "mg_ice" | "mg_double" // R (Peitoral)
+  | "mg_blink" | "mg_trail" | "mg_haste"; // F (Botas)
+
+export const MAGO_SKILL_IDS: readonly MagoSkillId[] = ["mg_chain", "mg_focus", "mg_barrier", "mg_clear", "mg_nova", "mg_ice", "mg_double", "mg_blink", "mg_trail", "mg_haste"];
+
+export const MAGO_SPECS: Record<MagoSkillId, ActionSpec> = {
+  // Raio que salta entre até 3 inimigos (o primeiro é o mais perto da mira)
+  mg_chain: { kind: "chain", name: "Raio em Cadeia", key: "E", cd: 14, cost: 40, range: 9, radius: 4, chainJumps: 3, fx: "lightning", icon: "lightning", effects: [{ t: "damage", amount: 22 }] },
+  // Concentração: a mana volta bem mais rápido por 6 s
+  mg_focus: { kind: "selfBuff", name: "Concentração", key: "D", cd: 20, cost: 0, buffS: 6, manaRegenPct: 200, icon: "mana" },
+  // Barreira Arcana: -30% de dano recebido por 4 s
+  mg_barrier: { kind: "selfBuff", name: "Barreira Arcana", key: "D", cd: 18, cost: 20, buffS: 4, effects: [{ t: "guard", pct: 30, s: 4 }], icon: "shield" },
+  // Mente Clara: -30% de recarga nas skills por 5 s
+  mg_clear: { kind: "selfBuff", name: "Mente Clara", key: "D", cd: 25, cost: 20, buffS: 5, cdrPct: 30, icon: "mind" },
+  // Nova Arcana: explosão ao redor que empurra e machuca
+  mg_nova: { kind: "nova", name: "Nova Arcana", key: "R", cd: 16, cost: 35, radius: 3.4, knock: 3, effects: [{ t: "damage", amount: 26 }] },
+  // Escudo de Gelo: absorve dano e lentifica quem bate (inimigos)
+  mg_ice: { kind: "selfBuff", name: "Escudo de Gelo", key: "R", cd: 20, cost: 30, buffS: 6, absorb: 60, effects: [{ t: "slow", pct: 40, s: 3 }], icon: "ice" },
+  // Duplo Arcano: a próxima skill sai duas vezes (vale por 8 s)
+  mg_double: { kind: "selfBuff", name: "Duplo Arcano", key: "R", cd: 25, cost: 40, buffS: 8, doubleS: 8, icon: "double" },
+  // Piscar: teleporte curto na direção da mira (o servidor valida colisão)
+  mg_blink: { kind: "blink", name: "Piscar", key: "F", cd: 10, cost: 25, dash: 5.5, icon: "blink" },
+  // Rastro Gélido: o chão por onde passa lentifica quem pisa (4 s deixando rastro)
+  mg_trail: { kind: "trail", name: "Rastro Gélido", key: "F", cd: 20, cost: 30, buffS: 4, radius: 1.3, lifeS: 3, effects: [{ t: "slow", pct: 45, s: 1.5 }], icon: "ice" },
+  // Impulso Arcano: +30% de velocidade de movimento por 4 s
+  mg_haste: { kind: "selfBuff", name: "Impulso Arcano", key: "F", cd: 14, cost: 20, buffS: 4, moveHastePct: 30, icon: "haste" },
+};

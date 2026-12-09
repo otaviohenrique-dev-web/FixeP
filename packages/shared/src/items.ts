@@ -280,7 +280,7 @@ export function effectiveAction(def: ActionDef, a: ActionId, kit: WeaponKit, cdr
   return out;
 }
 
-const ACTION_LABEL: Record<ActionId, string> = { attack: "Ataque", skill1: "Q", skill2: "W", skill3: "E", ultimate: "R", dodge: "Esquiva" };
+const ACTION_LABEL: Record<string, string> = { attack: "Ataque", skill1: "Q", skill2: "W", skill3: "E", ultimate: "R", dodge: "Esquiva" };
 const FIELD_LABEL: Record<string, string> = { dmg: "dano", radius: "área", cost: "custo", cd: "recarga", range: "alcance", heal: "cura" };
 /** Linhas de texto do kit de um tipo de arma (para a mochila). */
 export function kitLines(k: WeaponKit): string[] {

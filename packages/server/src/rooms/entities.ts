@@ -69,6 +69,12 @@ export class Player extends Schema {
   queued: { a: string; key?: string; ax: number; ay: number; until: number } | null = null;
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
+  // buffs do Mago (Fase 2B; só no servidor)
+  manaRegenUntil = 0; manaRegenPct = 0; // Concentração
+  cdrBuffUntil = 0; cdrBuffPct = 0; // Mente Clara
+  absorbUntil = 0; absorb = 0; absorbSlowPct = 0; // Escudo de Gelo: pontos absorvidos e lentidão em quem bate
+  doubleUntil = 0; // Duplo Arcano: a próxima skill sai duas vezes até este instante
+  moveHasteUntil = 0; moveHastePct = 0; // Impulso Arcano
   atkSpeed = 1; // velocidade de ataque (1 = normal): o intervalo do ataque básico é cd / atkSpeed (itens e buffs futuros)
   dashVx = 0;
   dashVy = 0;
