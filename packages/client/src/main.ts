@@ -2305,7 +2305,8 @@ new Phaser.Game({
   backgroundColor: "#0b0b10",
   // canvas em resolução nativa: tamanho em pixels de dispositivo, exibido em CSS por 1/DPR (sem borrão); sprites sem suavização e posições arredondadas
   scale: { mode: Phaser.Scale.NONE, width: Math.round(viewSize().w * rdpr()), height: Math.round(viewSize().h * rdpr()), zoom: 1 / rdpr() },
-  render: { roundPixels: true, powerPreference: "high-performance", antialias: !COARSE },
+  // texturas sempre suavizadas (sem isso o piso fino treme no celular ao andar); no celular só o MSAA, que pesa, fica desligado
+  render: { roundPixels: true, powerPreference: "high-performance", pixelArt: false, antialias: true, antialiasGL: !COARSE },
   scene: [],
   callbacks: {
     postBoot: (game) => {
