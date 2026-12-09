@@ -47,6 +47,16 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Relâmpago": { desc: "Raio cai na área marcada quase na hora e atordoa por pouco quem é atingido.", tip: "Controle rápido: atordoa alvos que estão se movendo ou chegando perto." },
   "Chuva de Fogo": { desc: "Chuva de chamas em área ampla, depois de um atraso. Quem for atingido fica enraizado.", tip: "Jogue sobre o grupo: enraizados, eles não fogem da área." },
   "Meteoro": { desc: "Um meteoro desaba na área marcada: dano alto em área e enraíza por mais tempo.", tip: "Telegrafado: use em grupos que não podem fugir; chefes resistem ao controle." },
+  "Raio em Cadeia": { desc: "Raio que acerta o inimigo mais perto da mira e salta para até 2 vizinhos (3 no total).", tip: "Ótimo contra grupos juntos; chefes sozinhos só levam um golpe." },
+  "Concentração": { desc: "Sua mana volta muito mais rápido por 6 s.", tip: "Use antes de uma sequência de magias caras." },
+  "Barreira Arcana": { desc: "Reduz em 30% o dano que você recebe por 4 s.", tip: "Ative ao ver o aviso vermelho de um golpe forte." },
+  "Mente Clara": { desc: "As recargas das suas skills ficam 30% menores por 5 s.", tip: "Abra com ela e solte tudo em sequência." },
+  "Nova Arcana": { desc: "Explosão ao seu redor: dano e empurrão nos inimigos (chefes não são empurrados).", tip: "Saída de emergência quando cercado; depois use Piscar para fugir." },
+  "Escudo de Gelo": { desc: "Absorve uma boa quantidade de dano por 6 s e deixa lento o inimigo que te acerta.", tip: "Quem bate fica lento: dá tempo de recuar e conjurar." },
+  "Duplo Arcano": { desc: "A próxima skill de ataque que você usar (em até 8 s) sai duas vezes.", tip: "Combine com Meteoro ou Chuva de Fogo para dano dobrado." },
+  "Piscar": { desc: "Teleporte curto na direção da mira; para antes de paredes e obstáculos.", tip: "Mire para onde quer ir; não funciona enraizado." },
+  "Rastro Gélido": { desc: "Por 4 s, o chão por onde você passa lentifica quem pisar.", tip: "Corra em volta dos inimigos para segurar a perseguição." },
+  "Impulso Arcano": { desc: "+30% de velocidade de movimento por 4 s.", tip: "Para reposicionar ou fugir; combina com Rastro Gélido." },
   // comum
   "Esquiva": { desc: "Desliza para a direção do movimento e fica invulnerável por um instante.", tip: "Use no momento em que o aviso vermelho do inimigo estiver acabando." },
 };

@@ -71,6 +71,12 @@ export class Player extends Schema {
   ccImmuneUntil = 0; // imune a atordoamento/raiz/puxada até este instante (Âncora Santa)
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
+  // buffs do Mago (Fase 2B; só no servidor)
+  manaRegenUntil = 0; manaRegenPct = 0; // Concentração
+  cdrBuffUntil = 0; cdrBuffPct = 0; // Mente Clara
+  absorbUntil = 0; absorb = 0; absorbSlowPct = 0; // Escudo de Gelo: pontos absorvidos e lentidão em quem bate
+  doubleUntil = 0; // Duplo Arcano: a próxima skill sai duas vezes até este instante
+  moveHasteUntil = 0; moveHastePct = 0; // Impulso Arcano
   critUntil = 0; // Olhar de Águia: +crítico e +alcance do ataque básico até este instante
   critBonus = 0; // pontos de chance de crítico (0–100)
   rangeBonus = 0; // fração extra de alcance do ataque básico

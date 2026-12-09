@@ -1,5 +1,6 @@
 import type { SlotId } from "./slots";
 import { CLERIC_EXTRA } from "./skills-cleric";
+import { MAGO_SPECS } from "./skills-mago";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
@@ -310,6 +311,10 @@ export type ActionKind =
   | "selfBuff" // reforço só em si mesmo (aceleração de ataque, crítico e alcance temporários)
   | "emberBuff" // aliados causam mais dano por um tempo
   | "revive" // levanta um aliado caído
+  | "chain" // raio que salta entre inimigos (Mago)
+  | "nova" // explosão ao redor que empurra (Mago)
+  | "blink" // teleporte curto (Mago)
+  | "trail" // deixa um rastro no chão que lentifica (Mago)
   | "support" // reforço em volta (aliados): escudo, purificação, dano, velocidade, imunidade a controle, mana (Clérigo, 2B)
   | "dashAlly"; // avanço até um aliado (Passo Sagrado)
 
@@ -367,6 +372,13 @@ export interface ActionDef {
   manaGain?: number; // recurso recuperado ao conjurar a cura (Clérigo)
   guardPct?: number; // aliados curados recebem -guardPct% de dano por guardS
   guardS?: number;
+  chainJumps?: number; // chain: nº de inimigos atingidos (o raio salta entre eles)
+  knock?: number; // nova: distância do empurrão (tiles)
+  manaRegenPct?: number; // selfBuff: +% de regeneração do recurso por buffS
+  cdrPct?: number; // selfBuff: -% de recarga das skills por buffS
+  absorb?: number; // selfBuff: pontos de dano absorvidos por buffS (lentifica quem bate, via slow)
+  doubleS?: number; // selfBuff: a próxima skill sai duas vezes (vale por doubleS)
+  moveHastePct?: number; // selfBuff: +% de velocidade de movimento por buffS
   stackMax?: number; // acúmulos máximos no aliado (Cura Focada)
   stackPct?: number; // +% por acúmulo nas curas do Clérigo naquele aliado
   stackS?: number; // duração dos acúmulos, renovada a cada uso
@@ -453,7 +465,7 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
 };
 
 /** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
-const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA };
+const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA, mage: MAGO_SPECS };
 
 const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
 
@@ -693,6 +705,7 @@ export function classAction(cls: CharClass, a: SkillKey, qMode = 0, mods: readon
 }
 
 export * from "./items";
+export * from "./skills-mago";
 export * from "./slots";
 export * from "./skills-cleric";
 export * from "./afixos";

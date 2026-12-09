@@ -1224,9 +1224,19 @@ class WorldScene extends Phaser.Scene {
         this.ring(gx, gy, 1.2, 0xc8ffd4, 360, 0.4);
         if (mine) sfx.heal();
         break;
-      case "selfBuff": // reforço pessoal (Olhar de Águia, Rajada Rápida): brilho verde no arqueiro
-        this.ring(gx, gy, 1.3, 0xb8f5a0, 420, 0.4);
-        if (mine) sfx.shout();
+      case "selfBuff": // reforço pessoal (Arqueiro: verde; Mago: arcano, gelo mais azul)
+        if (def.absorb || def.manaRegenPct || def.cdrPct || def.doubleS || def.moveHastePct) { this.ring(gx, gy, 1.4, def.absorb ? 0xbfe4ff : 0xb890ff, 420, 0.4); this.ring(gx, gy, 0.8, 0xffffff, 300, 0.3); }
+        else { this.ring(gx, gy, 1.3, 0xb8f5a0, 420, 0.4); if (mine) sfx.shout(); }
+        break;
+      case "nova":
+        this.ring(gx, gy, def.radius ?? 3, 0xb890ff, 450, 0.25, false);
+        this.shockwave(gx, gy, 2.6, 0xb890ff, 0.004);
+        break;
+      case "blink":
+        this.ring(gx, gy, 1.1, 0xd9c2ff, 300, 0.4);
+        break;
+      case "chain": // os saltos do raio vêm do servidor (Evt.Telegraph)
+      case "trail":
         break;
       case "tauntBuff":
         if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Camuflagem: sem provocação, só o brilho

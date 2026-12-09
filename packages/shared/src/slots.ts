@@ -52,7 +52,7 @@ export const ARMA_E: Record<string, SkillOpt> = {
   // Mago
   orbe_instavel: { skill: "ultimate" }, // Meteoro
   cajado_arcano: { skill: "skill3" }, // Chuva de Fogo
-  varinha: { skill: "ultimate", todo2b: true },
+  varinha: { skill: "mg_chain" }, // Raio em Cadeia
 };
 
 type TrioPeca = readonly [SkillOpt, SkillOpt, SkillOpt];
@@ -73,7 +73,7 @@ export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
     r: [o("cl_purificar", false), o("cl_escudo_fe", false), o("cl_prece", false)],
     f: [o("cl_passo", false), o("cl_pes_alados", false), o("cl_ancora", false)],
   },
-  mage: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
+  mage: { d: [o("mg_focus", false), o("mg_barrier", false), o("mg_clear", false)], r: [o("mg_nova", false), o("mg_ice", false), o("mg_double", false)], f: [o("mg_blink", false), o("mg_trail", false), o("mg_haste", false)] }, // Mago (2B)
 };
 
 /** Escolha por slot de peça: índice da opção (0 a 2). Ausente = 0 (primeira opção). */
