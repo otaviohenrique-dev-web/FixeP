@@ -8,7 +8,11 @@ import {
 } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
+import { PECA_SLOT, SLOT_TECLA, ARMA_E, armaDaClasse, pecaValidaParaSlot, opcoesDaPeca, limparEscolhasPeca, type SlotPeca } from "@frixep/shared";
+
 export interface InventoryUi {
+  /** a escolha de skill das peças (ou a arma) mudou: redesenha o detalhe do item selecionado */
+  refreshSlots(): void;
   setSnapshot(s: InventorySnapshot): void;
   /** poder total oficial (vem do servidor): anima a mudança no painel de status */
   setPoder(n: number): void;
@@ -163,6 +167,10 @@ const CSS = `
 .iv-act{flex:1;min-height:40px;border-radius:5px;cursor:pointer;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;color:#eaf4ff;
   background:linear-gradient(180deg,rgba(24,40,60,.85),rgba(7,13,22,.92));border:1px solid rgba(255,150,70,.4)}
 .iv-act:hover{border-color:#ff9a4d}
+.iv-skh{margin:8px 0 4px;font:700 10px/1.2 "Cinzel",Georgia,serif;letter-spacing:.08em;text-transform:uppercase;color:#f0cf86}
+.iv-skopt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.iv-sk{flex:1 1 auto;min-width:0;letter-spacing:.04em}
+.iv-sk.on{border-color:#f0cf86;box-shadow:0 0 0 2px rgba(255,225,160,.35);color:#fff}
 .iv-act.iv-danger{border-color:rgba(255,110,90,.5);color:#ffb3a6}
 .iv-toasts{position:fixed;top:max(70px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 .iv-toast{padding:7px 14px;border-radius:5px;font:700 12px/1.2 "Cinzel",Georgia,serif;letter-spacing:.08em;color:#fff;background:rgba(8,14,24,.88);border:1px solid rgba(255,150,70,.5);
@@ -323,7 +331,7 @@ const PH_ICONS: Record<string, string> = {
 };
 function ICONS_BAG() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.5 12H4.5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>`; }
 
-export function mountInventory(opts: { send(type: string, payload: unknown): void; getLevel(): number; getClass(): CharClass; onBreak?(slot: number): void }): InventoryUi {
+export function mountInventory(opts: { send(type: string, payload: unknown): void; getLevel(): number; getClass(): CharClass; getSlotEsc?(): string; onBreak?(slot: number): void }): InventoryUi {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.append(style);
@@ -514,7 +522,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
       const q = document.createElement("span"); q.className = "qn"; q.textContent = String(total);
       b.append(q);
-      attachTip(b, () => ({ def, extra: "Clique: usar · tecla F" }));
+      attachTip(b, () => ({ def, extra: "Clique: usar · tecla C" }));
       b.onclick = () => opts.send(Msg.InvUse, { slot: i });
     } else b.insertAdjacentHTML("afterbegin", ICONS.potion);
     b.ondragover = (e) => { if (drag?.from === "slot" && dragDef()?.kind === "potion") e.preventDefault(); };
@@ -677,6 +685,36 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     renderDetail();
   }
 
+  /** Fase 2A: a arma equipada mostra a skill do E; elmo, peitoral e botas do conjunto mostram as 3 opções (D, R, F) e o clique escolhe (o servidor valida: fora de combate). */
+  function skillDaPeca(s: EquipSlot, def: ItemDef): HTMLElement[] {
+    const cls = opts.getClass(), out: HTMLElement[] = [];
+    const titulo = (t: string) => { const h = document.createElement("p"); h.className = "iv-skh"; h.textContent = t; return h; };
+    if (s === "weapon") {
+      const w = armaDaClasse(def.id, cls), op = w ? ARMA_E[w] : null;
+      if (op) { const p = document.createElement("p"); p.textContent = `Tecla E: ${CLASS_DEFS[cls].actions[op.skill].name}${op.todo2b ? " (provisória)" : ""}`; out.push(p); }
+      return out;
+    }
+    if (s !== "helmet" && s !== "armor" && s !== "boots") return out;
+    const slot: SlotPeca = PECA_SLOT[s];
+    if (!pecaValidaParaSlot(def.id, cls, slot)) return out;
+    const esc = limparEscolhasPeca(opts.getSlotEsc?.() ?? "{}")[slot] ?? 0;
+    out.push(titulo(`Skill desta peça · tecla ${SLOT_TECLA[slot]} (escolha 1; só fora de combate)`));
+    const box = document.createElement("div");
+    box.className = "iv-skopt";
+    opcoesDaPeca(cls, slot).forEach((o, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "iv-act iv-sk" + (i === esc ? " on" : "");
+      b.setAttribute("aria-pressed", String(i === esc));
+      b.textContent = `${CLASS_DEFS[cls].actions[o.skill].name}${o.todo2b ? " *" : ""}`;
+      b.title = o.todo2b ? "Skill provisória: a definitiva chega em breve." : "";
+      b.onclick = () => opts.send(Msg.SlotEscolha, { slot, i });
+      box.append(b);
+    });
+    out.push(box);
+    return out;
+  }
+
   function renderDetail() {
     detEl.innerHTML = "";
     let def: ItemDef | null = null;
@@ -725,6 +763,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       if (level < needs) p3.className = "iv-bad";
       detEl.append(p3);
     }
+    if (sel.kind === "equip") detEl.append(...skillDaPeca(sel.s, def));
     const acts = document.createElement("div");
     acts.className = "iv-acts";
     const gmVinculado = sel.kind === "slot" ? !!snap.inv[sel.i]?.gmv : !!snap.equipGmv?.[sel.s];
@@ -772,6 +811,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
 
   render();
   return {
+    refreshSlots() { if (isOpen()) renderDetail(); },
     setPoder(n) {
       animatePoder(poderNum, poderShown, n, poderBox);
       poderShown = n;

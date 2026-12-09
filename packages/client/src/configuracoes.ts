@@ -61,10 +61,11 @@ const CSS = `
 
 const CONTROLES: [string, string][] = [
   ["Espaço", "Ataque básico"],
-  ["Q · W · E", "Habilidades 1, 2 e 3"],
-  ["R", "Habilidade suprema (ultimate)"],
+  ["Q · W", "Habilidades fixas da classe"],
+  ["E", "Habilidade suprema da arma equipada"],
+  ["D · R · F", "Habilidades do elmo, do peitoral e das botas do conjunto (a escolha é na mochila, clicando na peça)"],
   ["Shift", "Esquiva"],
-  ["F", "Beber a primeira poção"],
+  ["C", "Beber a primeira poção"],
   ["Z", "Trocar o Q do Clérigo"],
   ["N", "Mapa da zona"],
   ["M", "Mapa-múndi"],

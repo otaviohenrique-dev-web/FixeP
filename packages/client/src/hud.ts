@@ -1,4 +1,4 @@
-import { LEVEL_TIER_COLORS, LEVEL_TIER_TITLES, levelTier, CLASS_DEFS, PVP_CHANNEL_S, POTION_COOLDOWN_S, AUTO_POT_MAX, AUTO_POT_STEP, ITEMS, skillTooltip, type ActiveBuff, type SkillTooltipData, type ActionDef, type ActionId, type CharClass, type ResourceDef } from "@frixep/shared";
+import { LEVEL_TIER_COLORS, LEVEL_TIER_TITLES, levelTier, CLASS_DEFS, PVP_CHANNEL_S, POTION_COOLDOWN_S, AUTO_POT_MAX, AUTO_POT_STEP, ITEMS, skillTooltip, type ActiveBuff, type SkillTooltipData, type ActionDef, type SlotId, SLOT_TECLA, type CharClass, type ResourceDef } from "@frixep/shared";
 
 import { skillImage, skillCategory } from "./skill-art";
 import { mountBuffs, type BuffStrip } from "./buffs";
@@ -7,7 +7,7 @@ import { animatePoder } from "./poder";
 /**
  * HUD do combate em DOM (visual original do FrixeP: molduras quadradas de cantos suaves, ouro velho sobre azul-noite).
  *  - canto superior esquerdo: retrato, nome, barra de vida (coração) e barra do recurso da classe (Fúria, Foco ou Mana);
- *  - embaixo ao centro: barra de habilidades (Q W E, ultimate R, esquiva e ataque) com recarga, tecla, custo e aviso de recurso insuficiente;
+ *  - embaixo ao centro: barra de habilidades (Q W fixas, E da arma, D R F das peças, esquiva e ataque) com recarga, tecla, custo e aviso de recurso insuficiente;
  *  - linha fina de experiência na largura toda, no pé da tela, com o nível discreto.
  */
 
@@ -15,9 +15,9 @@ export interface HudOptions {
   cls: CharClass;
   name?: string;
   /** chamado quando o jogador aciona uma ação e ela não está em recarga local */
-  onAction(a: ActionId): void;
+  onAction(a: SlotId): void;
   /** toque segurado numa habilidade: prévia de área; arrastar move a mira; soltar lança (o cliente decide o que mira) */
-  aim?: { start(a: ActionId, x: number, y: number): void; move(x: number, y: number): void; end(): void };
+  aim?: { start(a: SlotId, x: number, y: number): void; move(x: number, y: number): void; end(): void };
   /** prioridade do alvo sem foco (botões < e > ao lado do ataque básico) e quando o jogador troca */
   targetMode?: "low" | "near";
   onTargetMode?(m: "low" | "near"): void;
@@ -32,9 +32,11 @@ export interface HudOptions {
   onQMode?(mode: 0 | 1): void;
 }
 export interface Hud {
-  trigger(a: ActionId): void;
+  trigger(a: SlotId): void;
+  /** skills dos slots (E, D, R, F e o Q do Clérigo): `null` = slot vazio (sem a arma/peça equipada); `prov` marca as provisórias da Fase 2A */
+  setSlots(defs: Partial<Record<SlotId, ActionDef | null>>, prov?: Partial<Record<SlotId, boolean>>): void;
   /** o servidor não executou a ação: devolve a recarga que o botão mostrou */
-  clearCd(a: ActionId): void;
+  clearCd(a: SlotId): void;
   /** barra de vida vermelha (com a sombra que desce devagar ao levar dano) e os números "67/170" */
   setHp(hp: number, max: number): void;
   /** cura recebida: "+N" verde sobe ao lado da barra de vida */
@@ -235,12 +237,17 @@ const CSS = `
 .hd-cancel.on{display:grid}
 .hd-cancel.hot{background:rgba(190,40,30,.9);color:#fff;border-color:#ffb0a4;transform:scale(1.15)}
 .hd-tm svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.hd.touch .hd-a-skill1{right:109px;bottom:13px}
-.hd.touch .hd-a-skill2{right:81px;bottom:81px}
-.hd.touch .hd-a-skill3{right:13px;bottom:109px}
-.hd.touch .hd-a-ultimate{right:67px;bottom:149px;width:60px;height:60px}
+.hd.touch .hd-a-q{right:109px;bottom:13px}
+.hd.touch .hd-a-w{right:81px;bottom:81px}
+.hd.touch .hd-a-e{right:13px;bottom:109px}
+.hd.touch .hd-a-r{right:67px;bottom:149px;width:60px;height:60px}
+.hd.touch .hd-a-d{right:148px;bottom:126px}
+.hd.touch .hd-a-f{right:132px;bottom:186px}
 .hd.touch .hd-a-dodge{right:144px;bottom:68px;width:48px;height:48px}
+.hd-btn.vazio{filter:saturate(.2) brightness(.55);border-style:dashed}
+.hd-btn.prov::after{content:"";position:absolute;right:3px;bottom:3px;width:6px;height:6px;border-radius:50%;background:#e8b04a;box-shadow:0 0 4px #e8b04a;pointer-events:none}
 .hd.touch .hd-pot{right:4px;bottom:166px;width:46px;height:46px;margin:0}
+.hd.touch .hd-pot .hd-key{display:none}
 .hd.touch .hd-pot .hd-sn{display:none}
 .hd.touch .hd-key{display:none}
 .hd.touch .hd-pot svg{top:9px}
@@ -368,10 +375,15 @@ export function mountHud(opts: HudOptions): Hud {
   let pvpOn = false, pvpChan = 0, chanStart = 0, alertTimer: ReturnType<typeof setTimeout> | undefined;
   const deadSub = dead.querySelector("p")!;
 
-  const defs: Record<ActionId, ActionDef> = { ...cdef.actions };
+  // skill de cada SLOT (Q W ataque esquiva fixos; E D R F vêm da arma/peças e chegam por setSlots; null = vazio)
+  const defs: Record<SlotId, ActionDef | null> = { attack: cdef.actions.attack, q: cdef.actions.skill1, w: cdef.actions.skill2, e: null, d: null, r: null, f: null, dodge: cdef.actions.dodge };
+  const prov: Partial<Record<SlotId, boolean>> = {};
+  const VAZIO_DICA: Partial<Record<SlotId, string>> = { e: "Equipe uma arma da sua classe: ela define a skill do E.", d: "Equipe o elmo do conjunto da sua classe e escolha a skill dele no inventário.", r: "Equipe o peitoral do conjunto da sua classe e escolha a skill dele no inventário.", f: "Equipe as botas do conjunto da sua classe e escolha a skill delas no inventário." };
+  const VAZIO_NOME: Partial<Record<SlotId, string>> = { e: "Arma", d: "Elmo", r: "Peitoral", f: "Botas" };
   let qMode: 0 | 1 = 0;
-  const cdUntil: Partial<Record<ActionId, number>> = {};
-  const els = new Map<ActionId, { btn: HTMLElement; cd: HTMLElement; n: HTMLElement }>();
+  const cdUntil: Partial<Record<SlotId, number>> = {};
+  const els = new Map<SlotId, { btn: HTMLElement; cd: HTMLElement; n: HTMLElement }>();
+  let swEl: HTMLElement | null = null; // ⇄ do Clérigo (vive dentro do botão do Q)
   let curRes = Infinity;
 
   // ---- balão de descrição: mouse = passar e esperar; toque = pressionar e segurar (sem disparar)
@@ -401,7 +413,7 @@ export function mountHud(opts: HudOptions): Hud {
   function hideTip() { tipEl.classList.remove("on"); tipFor = null; }
   document.addEventListener("pointerdown", (e) => { if (tipFor && !tipFor.contains(e.target as Node)) hideTip(); }, true);
   window.addEventListener("blur", hideTip);
-  function pressable(el: HTMLElement, act: () => void, html: () => string, aimOf?: ActionId) {
+  function pressable(el: HTMLElement, act: () => void, html: () => string, aimOf?: SlotId) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let held = false, touching = false, moved = false, sx = 0, sy = 0, lx = 0, ly = 0, pid = -1, inCancel = false; // pid: só o dedo que apertou o botão mexe na mira (o outro dedo é o do joystick)
     const clear = () => { clearTimeout(timer); timer = undefined; };
@@ -453,23 +465,37 @@ export function mountHud(opts: HudOptions): Hud {
   };
   pressable(pvpBtn, () => opts.onPvp?.(pvpChan === 1 ? false : pvpChan === 2 ? true : !pvpOn), pvpTip);
 
-  // ordem visual: esquiva, skills, ataque (maior) à direita
-  const order: ActionId[] = ["dodge", "skill1", "skill2", "skill3", "ultimate", "attack"];
+  // ordem visual: esquiva, Q W E, D R F, ataque (maior) à direita
+  const order: SlotId[] = ["dodge", "q", "w", "e", "d", "r", "f", "attack"];
+  function paint(a: SlotId) {
+    const def = defs[a], e = els.get(a)!, b = e.btn;
+    const tecla = SLOT_TECLA[a];
+    const cost = def?.cost ?? 0;
+    const art = def ? skillImage(def.name) : null; // arte final (assets/ui/skills); sem arte, usa o ícone pequeno
+    const cat = def ? skillCategory(def.name) : null;
+    b.className = `hd-btn hd-a-${a}` + (a === "attack" ? " big" : "") + (a === "e" ? " ult" : "") + (!def ? " vazio" : "") + (prov[a] ? " prov" : "") + (art ? " hasart" : def?.icon ? " hasic" : "") + (cat ? ` cat-${cat}` : "");
+    b.setAttribute("aria-label", def ? `${def.name} (${tecla})${cost ? `, custa ${cost} de ${res.name}` : ""}` : `${tecla}: vazio (${VAZIO_DICA[a] ?? ""})`);
+    const cdH = e.cd.outerHTML, nH = e.n.outerHTML;
+    b.innerHTML = `<span class="hd-key">${tecla}</span>${def ? `${art ? `<span class="hd-art"><img src="${art}" alt="" draggable="false" onerror="this.style.display='none'"></span>` : def.icon ? `<span class="hd-ic">${ICON[def.icon] ?? ""}</span>` : ""}<span class="hd-sn">${def.name}</span>${cost ? `<span class="hd-cost" style="color:${resColor}">${cost}</span>` : ""}` : `<span class="hd-sn">${VAZIO_NOME[a] ?? ""}</span>`}${cdH}${nH}`;
+    e.cd = b.querySelector(".hd-cd")!; e.n = b.querySelector(".hd-cdn")!;
+    if (a === "q" && swEl) b.append(swEl);
+  }
+  const slotTip = (a: SlotId) => {
+    const d = defs[a];
+    if (!d) return tipHtml({ name: `${SLOT_TECLA[a]}: vazio`, key: SLOT_TECLA[a], type: "Slot de habilidade", stats: [], desc: VAZIO_DICA[a] ?? "", tip: "" });
+    const t = { ...skillTooltip(d, res.name), key: SLOT_TECLA[a] };
+    return tipHtml(prov[a] ? { ...t, tip: "Skill provisória: a definitiva desta peça chega em breve." + (t.tip ? " " + t.tip : "") } : t);
+  };
   for (const a of order) {
-    const def = defs[a];
-    const cost = def.cost ?? 0;
     const b = document.createElement("button");
     b.type = "button";
-    const art = skillImage(def.name); // arte final (assets/ui/skills); sem arte, usa o ícone pequeno
-    const cat = skillCategory(def.name);
-    b.className = `hd-btn hd-a-${a}` + (a === "attack" ? " big" : "") + (a === "ultimate" ? " ult" : "") + (art ? " hasart" : def.icon ? " hasic" : "") + (cat ? ` cat-${cat}` : "");
-    b.setAttribute("aria-label", `${def.name} (${def.key})${cost ? `, custa ${cost} de ${res.name}` : ""}`);
-    b.innerHTML = `<span class="hd-key">${def.key}</span>${art ? `<span class="hd-art"><img src="${art}" alt="" draggable="false" onerror="this.style.display='none'"></span>` : def.icon ? `<span class="hd-ic">${ICON[def.icon] ?? ""}</span>` : ""}<span class="hd-sn">${def.name}</span>${cost ? `<span class="hd-cost" style="color:${resColor}">${cost}</span>` : ""}<span class="hd-cd"></span><span class="hd-cdn"></span>`;
+    b.innerHTML = `<span class="hd-cd"></span><span class="hd-cdn"></span>`;
+    els.set(a, { btn: b, cd: b.querySelector(".hd-cd")!, n: b.querySelector(".hd-cdn")! });
+    paint(a);
     // pointerdown: resposta imediata no toque, sem esperar o "click"
     // toque: dispara ao soltar (um toque longo abre o balão em vez de disparar); mouse: dispara ao apertar
-    pressable(b, () => trigger(a), () => tipHtml(skillTooltip(defs[a], res.name)), a);
+    pressable(b, () => trigger(a), () => slotTip(a), a);
     bar.append(b);
-    els.set(a, { btn: b, cd: b.querySelector(".hd-cd")!, n: b.querySelector(".hd-cdn")! });
   }
 
   const TM_ICON = {
@@ -512,47 +538,35 @@ export function mountHud(opts: HudOptions): Hud {
   paintTm();
 
   // Clérigo: botão ⇄ no Q para alternar entre Cura em Área e Cura Focada (também a tecla Z); o servidor só troca fora de combate
-  const qBtn = els.get("skill1")!.btn;
+  const qBtn = els.get("q")!.btn;
   if (opts.cls === "cleric" && cdef.skill1Alt) {
     const sw = document.createElement("span");
     sw.className = "hd-qs";
     sw.textContent = "⇄";
     sw.title = "Alternar o Q: Cura em Área / Cura Focada (Z)";
     sw.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); toggleQ(); });
+    swEl = sw;
     qBtn.append(sw);
   }
   function applyQ() {
-    const d = qMode === 1 && cdef.skill1Alt ? cdef.skill1Alt : cdef.actions.skill1;
-    defs.skill1 = d;
-    qBtn.querySelector(".hd-sn")!.textContent = d.name;
-    const art = skillImage(d.name);
-    const artEl = qBtn.querySelector(".hd-art");
-    if (artEl) artEl.innerHTML = art ? `<img src="${art}" alt="" draggable="false">` : "";
-    qBtn.classList.toggle("hasart", !!art);
-    qBtn.classList.remove("cat-dano", "cat-cura", "cat-controle");
-    const cat = skillCategory(d.name);
-    if (cat) qBtn.classList.add(`cat-${cat}`);
-    const ic = qBtn.querySelector(".hd-ic");
-    if (ic && d.icon) ic.innerHTML = ICON[d.icon] ?? "";
-    const c = qBtn.querySelector(".hd-cost");
-    if (c) c.textContent = String(d.cost ?? 0);
-    qBtn.setAttribute("aria-label", `${d.name} (${d.key}), custa ${d.cost ?? 0} de ${res.name}`);
+    defs.q = qMode === 1 && cdef.skill1Alt ? cdef.skill1Alt : cdef.actions.skill1;
+    paint("q");
   }
   function toggleQ() {
     if (opts.cls !== "cleric") return;
     opts.onQMode?.(qMode === 1 ? 0 : 1);
   }
 
-  // slot da poção: ao lado da barra de habilidades, com ícone, estoque e contagem de recarga (a tecla F e o toque bebem)
+  // slot da poção: ao lado da barra de habilidades, com ícone, estoque e contagem de recarga (a tecla C e o toque bebem)
   let potCount = 0, potUntil = 0;
   const pb = document.createElement("button");
   pb.type = "button";
   pb.className = "hd-btn hd-pot empty";
-  pb.setAttribute("aria-label", "Beber poção (F)");
-  pb.innerHTML = `<span class="hd-key">F</span>${ICON.potion}<span class="hd-qty">0</span><span class="hd-sn">Poção</span><span class="hd-cd"></span><span class="hd-cdn"></span>`;
+  pb.setAttribute("aria-label", "Beber poção (C)");
+  pb.innerHTML = `<span class="hd-key">C</span>${ICON.potion}<span class="hd-qty">0</span><span class="hd-sn">Poção</span><span class="hd-cd"></span><span class="hd-cdn"></span>`;
   pressable(pb, () => opts.onPotion?.(), () => {
     const heal = ITEMS.pocao_de_vida?.heal ?? 40;
-    return tipHtml({ name: "Poção de Vida", key: "F", type: "Cura", stats: [`Cura: ${heal} de vida`, `Estoque: ${potCount}`, `Recarga: ${POTION_COOLDOWN_S} s`], desc: "Bebe uma poção do inventário e recupera vida na hora.", tip: "Compartilha a recarga com todas as poções: não desperdice com a vida cheia." });
+    return tipHtml({ name: "Poção de Vida", key: "C", type: "Cura", stats: [`Cura: ${heal} de vida`, `Estoque: ${potCount}`, `Recarga: ${POTION_COOLDOWN_S} s`], desc: "Bebe uma poção do inventário e recupera vida na hora.", tip: "Compartilha a recarga com todas as poções: não desperdice com a vida cheia." });
   });
   bar.append(pb);
   // auto-poção: o botão "Auto" abre um controle (0 = desligada, passo 5, até 90% de vida). O servidor decide, grava e bebe.
@@ -588,15 +602,17 @@ export function mountHud(opts: HudOptions): Hud {
   const potN = pb.querySelector<HTMLElement>(".hd-cdn")!;
   const potQty = pb.querySelector<HTMLElement>(".hd-qty")!;
 
-  function trigger(a: ActionId) {
+  function trigger(a: SlotId) {
     const now = performance.now();
+    const d = defs[a];
+    if (!d) { opts.onAction(a); return; } // slot vazio: o servidor recusa e avisa o que equipar (nada de recarga aqui)
     if (now < (cdUntil[a] ?? 0)) return;
     // sem recurso o servidor recusa (e avisa): não gastamos a recarga aqui para a tecla não "travar"
-    if (curRes < (defs[a].cost ?? 0)) {
+    if (curRes < (d.cost ?? 0)) {
       opts.onAction(a);
       return;
     }
-    cdUntil[a] = now + defs[a].cd * 1000;
+    cdUntil[a] = now + d.cd * 1000;
     opts.onAction(a);
   }
 
@@ -619,7 +635,7 @@ export function mountHud(opts: HudOptions): Hud {
     }
     for (const [a, e] of els) {
       const left = a === "attack" ? 0 : (cdUntil[a] ?? 0) - now; // o ataque básico não tem recarga na tela: só o ritmo (velocidade de ataque), sem relógio no botão
-      const total = defs[a].cd * 1000;
+      const total = (defs[a]?.cd ?? 1) * 1000;
       if (left > 0) {
         e.btn.classList.add("cool");
         e.cd.style.height = `${Math.min(100, (left / total) * 100)}%`;
@@ -638,6 +654,15 @@ export function mountHud(opts: HudOptions): Hud {
   return {
     trigger,
     clearCd(a) { delete cdUntil[a]; },
+    setSlots(d, p) {
+      for (const a of order) {
+        if (!(a in d)) continue;
+        const novo = d[a] ?? null, mudou = defs[a]?.name !== novo?.name || !!prov[a] !== !!p?.[a];
+        defs[a] = novo; prov[a] = !!p?.[a];
+        if (mudou) { paint(a); if (!novo) { delete cdUntil[a]; els.get(a)!.btn.classList.remove("cool"); } }
+      }
+      for (const [a, e] of els) e.btn.classList.toggle("low", curRes < (defs[a]?.cost ?? 0));
+    },
     setHp(hp, max) {
       const m = Math.max(1, max), r = Math.max(0, Math.min(1, hp / m));
       hpFill.style.transition = r < hpRatio ? "transform .15s" : ""; // dano: barra cai logo; cura: enche devagar atrás da sombra verde
@@ -681,7 +706,7 @@ export function mountHud(opts: HudOptions): Hud {
       curRes = cur;
       rsFill.style.transform = `scaleX(${max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0})`;
       rsTxt.textContent = `${Math.floor(cur)} / ${max}`;
-      for (const [a, e] of els) e.btn.classList.toggle("low", cur < (defs[a].cost ?? 0));
+      for (const [a, e] of els) e.btn.classList.toggle("low", cur < (defs[a]?.cost ?? 0));
     },
     setProgress(level, xp, need) {
       const tier = levelTier(level);

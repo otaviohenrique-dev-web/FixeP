@@ -17,7 +17,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
+  type ActionId, type SlotId, slotAction, slotProvisorio, limparEscolhasPeca, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -210,7 +210,7 @@ class WorldScene extends Phaser.Scene {
   private portalPrev: PortalPreview | null = null; // prévia do destino de cada portal (mouse em cima ou, no celular, perto)
   private lockKey = ""; // alvo travado ("e:id" ou "p:id"; toque ou clique): as ações mirram nele
   private aimG!: Phaser.GameObjects.Graphics; // prévia da área da habilidade de área (arrastada com o dedo)
-  private aimA: ActionId | null = null; // habilidade de área sendo mirada (botão segurado)
+  private aimA: SlotId | null = null; // habilidade de área sendo mirada (botão segurado)
   private aimScreen: { x: number; y: number } | null = null; // arrasto do dedo (px na tela, relativo ao toque inicial); null = mira automática no alvo
   private aimOrigin = { x: 0, y: 0 };
   private chase: { key: string } | null = null; // ataque básico: andando até o alvo travado que saiu do alcance
@@ -222,6 +222,22 @@ class WorldScene extends Phaser.Scene {
   private get state(): any { return this.room?.state; }
   private me(): any { return this.state?.players?.get(this.room.sessionId); }
   /** modificadores das variações escolhidas (C2.2): o cliente usa os mesmos da ação do servidor, para recarga e alcance na tela */
+  private lastEquip: EquipSlots = {};
+  /** a ação do slot agora (arma/peças equipadas + escolha de cada peça + variações), ou null se o slot está vazio; o servidor decide de verdade */
+  private slotDef(a: SlotId, me: any = this.me()): ActionDef | null {
+    return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.def ?? null;
+  }
+  private slotKey(a: SlotId, me: any = this.me()): ActionId | null {
+    return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.key ?? null;
+  }
+  /** repassa à HUD as skills dos slots E, D, R, F (e o Q) e avisa a mochila */
+  private syncSlots() {
+    const me = this.me(); if (!me) return;
+    const esc = limparEscolhasPeca(me.slotEsc), d: Partial<Record<SlotId, ActionDef | null>> = {}, pv: Partial<Record<SlotId, boolean>> = {};
+    for (const a of ["q", "e", "d", "r", "f"] as const) { d[a] = this.slotDef(a, me); pv[a] = slotProvisorio(this.cls, a, this.lastEquip, esc); }
+    this.hud.setSlots(d, pv);
+    this.inv.refreshSlots();
+  }
   private modsDe(me: any): ActionModifier[] { return me ? modificadoresDaEscolha(limparEscolhas(me.variacoes, this.cls, Number(me.level) || 1)) : []; }
 
   private artReady: Promise<void> | null = null;
@@ -231,7 +247,7 @@ class WorldScene extends Phaser.Scene {
   private leaving = false; // saída voluntária (menu/sair): não tenta reconectar
   private stats!: ReturnType<typeof mountStats>;
   private chatUi!: ChatUi;
-  private hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1 as number, poder: -1 };
+  private hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1 as number, poder: -1, sk: "" };
   private enterSeq = 0;
   private entering = false;
   private travelT0 = 0;
@@ -343,7 +359,7 @@ class WorldScene extends Phaser.Scene {
     T.mark("mundo");
     // 3) câmera exatamente sobre o personagem (sem deslizar), no zoom certo, antes de revelar
     this.centerCameraOnMe();
-    this.hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1, poder: -1 };
+    this.hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1, poder: -1, sk: "" };
     await new Promise<void>((r) => { requestAnimationFrame(() => r()); setTimeout(r, 120); }); // 1 quadro já desenhado com a câmera no lugar (o timeout cobre aba em segundo plano)
     this.cameras.main.setLerp(0.1, 0.1); // a partir daqui o seguimento volta a ser suave
     this.zoneBanner(zone);
@@ -399,7 +415,7 @@ class WorldScene extends Phaser.Scene {
     this.applyTouch();
     this.paintPortrait();
     this.duHud = mountDurabilidadeHud();
-    this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, onBreak: (slot) => this.econ.confirmBreak(slot) });
+    this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, getSlotEsc: () => String(this.me()?.slotEsc ?? "{}"), onBreak: (slot) => this.econ.confirmBreak(slot) });
     this.econ = mountEconomy({ send: (t, p) => this.room?.send(t, p), getClass: () => this.cls, getZone: () => this.zoneId, getLevel: () => this.me()?.level ?? 1, toast: (t, c) => this.inv.toast(t, c), onNpc: (n) => this.npcs.talk(n.id) });
     this.diario = mountDiario(); // rastreador e diário de quests (C1.3); depois do econ, que injeta o CSS de quests
     this.profissoes = mountProfissoes(() => sfx.levelUp());
@@ -517,9 +533,9 @@ class WorldScene extends Phaser.Scene {
     window.addEventListener("pointerdown", kind, true);
     window.addEventListener("pointermove", kind, true);
 
-    // teclado: ESPAÇO ataque | Q W E skills | R ultimate | SHIFT esquiva | F poção
-    const keys: Record<string, ActionId> = {
-      Space: "attack", KeyQ: "skill1", KeyW: "skill2", KeyE: "skill3", KeyR: "ultimate",
+    // teclado: ESPAÇO ataque | Q W fixas | E ultimate da arma | D elmo | R peitoral | F botas | SHIFT esquiva | C poção
+    const keys: Record<string, SlotId> = {
+      Space: "attack", KeyQ: "q", KeyW: "w", KeyE: "e", KeyD: "d", KeyR: "r", KeyF: "f",
       ShiftLeft: "dodge", ShiftRight: "dodge",
     };
     window.addEventListener("keydown", (e) => {
@@ -546,7 +562,7 @@ class WorldScene extends Phaser.Scene {
         void import("./painel/abrir-painel").then((m) => m.abrirPainel(tk, "modo-deus")).catch(() => alert("Não foi possível abrir o painel agora. Tente de novo."));
         return;
       }
-      if (e.code === "KeyF" && !e.repeat && !menuOpen()) { // F: bebe a primeira poção
+      if (e.code === "KeyC" && !e.repeat && !menuOpen() && !e.ctrlKey && !e.metaKey) { // C: bebe a primeira poção
         this.drinkPotion();
         return;
       }
@@ -625,7 +641,7 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.worldMap.open(); } });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
     room.onMessage(Evt.Risco, (m: RiscoEvent) => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.avisoRisco.open(m.zone); } });
-    room.onMessage(Evt.ActDenied, (m: { a: ActionId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
+    room.onMessage(Evt.ActDenied, (m: { a: SlotId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
     room.onMessage(Evt.TravelDenied, () => { // recusado (em combate): não houve load; só o aviso discreto do servidor
       if (this.entering) return;
       if (this.busy && this.loader.visible) { this.busy = false; void this.loader.hide(0); }
@@ -674,6 +690,8 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.TradeInviteEnd, () => this.econ.endTradeInvite());
     room.onMessage(Evt.Inv, (s: InventorySnapshot) => {
       this.inv.setSnapshot(s);
+      this.lastEquip = s.equip;
+      this.syncSlots(); // arma/peças mudaram: E, D, R e F mudam
       this.econ.setSnapshot(s);
       this.vault.setInventory(s);
       this.duHud.setSnapshot(s);
@@ -1711,10 +1729,10 @@ class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- ações
   /** ponto de mira em tiles: mouse = ponteiro; toque = inimigo mais próximo ou direção atual */
-  private aim(a: ActionId): { x: number; y: number } {
+  private aim(a: SlotId): { x: number; y: number } {
     const me = this.me();
     if (!me) return { x: 0, y: 0 };
-    if (a === "skill1" && this.cls === "cleric" && Number(me.qMode) === 1) { // Cura Focada: o jogador selecionado; no celular, o aliado mais ferido por perto; senão o próprio
+    if (a === "q" && this.cls === "cleric" && Number(me.qMode) === 1) { // Cura Focada: o jogador selecionado; no celular, o aliado mais ferido por perto; senão o próprio
       const dummy=this.lockKey?.startsWith("e:training_")&&Number(this.lockKey.slice(11))>=3?this.state.enemies.get(this.lockKey.slice(2)):null;
       if(dummy)return {x:dummy.x,y:dummy.y};
       const sel = this.selId ? this.state.players.get(this.selId) : undefined;
@@ -1752,8 +1770,9 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** até onde a ação alcança um alvo (tiles); 0 = ação sem alvo (esquiva, buffs, curas em área) */
-  private reach(a: ActionId): number {
-    const d = classAction(this.cls, a, Number(this.me()?.qMode) || 0, this.modsDe(this.me()));
+  private reach(a: SlotId): number {
+    const d = this.slotDef(a);
+    if (!d) return 0;
     switch (d.kind) {
       case "melee": return (d.offset ?? 0) + (d.radius ?? 1) + 1;
       case "dashHit": return (d.dash ?? 0) + (d.radius ?? 1);
@@ -1781,7 +1800,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** sem foco: o alvo com menos vida dentro do alcance da ação (empate: o mais próximo); com foco, o foco se ele estiver no alcance */
-  private assistTarget(a: ActionId): { key: string; x: number; y: number; r: number } | null {
+  private assistTarget(a: SlotId): { key: string; x: number; y: number; r: number } | null {
     const me = this.me();
     const reach = this.reach(a);
     if (!me || reach <= 0) return null;
@@ -1841,9 +1860,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** habilidade de área (armadilha, chuva, puxada): a mira mostra a área */
-  private isAreaSkill(a: ActionId): boolean {
-    const me = this.me();
-    const k = me ? classAction(this.cls, a, Number(me.qMode) || 0, this.modsDe(me)).kind : "";
+  private isAreaSkill(a: SlotId): boolean {
+    const k = this.slotDef(a)?.kind ?? "";
     return k === "trap" || k === "rain" || k === "pull";
   }
 
@@ -1879,7 +1897,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** toque segurado numa habilidade: a prévia aparece já seguindo o alvo travado; arrastar além da zona morta assume a mira manual; soltar lança */
-  aimStart(a: ActionId, x = 0, y = 0) {
+  aimStart(a: SlotId, x = 0, y = 0) {
     this.cancelarAndar();
     // área: mostra a área; alcance/direção (corpo a corpo, projétil): mostra o alcance e a linha até a mira; básico e buffs: nada
     this.aimA = a !== "attack" && this.aimRange(a) > 0 ? a : null;
@@ -1897,7 +1915,8 @@ class WorldScene extends Phaser.Scene {
   private drawAimPreview(time: number) {
     const me = this.me();
     if (!me || !this.aimA) return;
-    const def = classAction(this.cls, this.aimA, Number(me.qMode) || 0, this.modsDe(me));
+    const def = this.slotDef(this.aimA);
+    if (!def) return;
     if (!this.isAreaSkill(this.aimA)) { this.drawReachAim(me, this.aimA); return; }
     const range = def.placeRange ?? 8;
     const r = def.radius ?? (def.kind === "pull" ? 4 : def.kind === "rain" ? 2 : 1.5);
@@ -1924,16 +1943,17 @@ class WorldScene extends Phaser.Scene {
 
   /** alcance da mira manual (arrastar o dedo): habilidades de área, de alcance/direção e a esquiva (distância do pulo). 0 = sem mira manual.
    *  O clérigo fica como está: só as habilidades de área dele (Compressor de Ar e Julgamento) têm mira manual. */
-  private aimRange(a: ActionId): number {
+  private aimRange(a: SlotId): number {
     if (a === "attack") return 0;
     if (this.isAreaSkill(a)) return this.reach(a);
-    if (this.cls === "cleric") return classAction(this.cls, a, Number(this.me()?.qMode) || 0).kind === "healFocus" ? this.reach(a) : 0; // Cura Focada: mostra quem vai ser curado (sem mira manual)
-    const d = classAction(this.cls, a, Number(this.me()?.qMode) || 0, this.modsDe(this.me()));
+    if (this.cls === "cleric") return this.slotDef(a)?.kind === "healFocus" ? this.reach(a) : 0; // Cura Focada: mostra quem vai ser curado (sem mira manual)
+    const d = this.slotDef(a);
+    if (!d) return 0;
     return d.kind === "dodge" ? d.dash ?? 0 : this.reach(a);
   }
 
   /** habilidade de alcance ou direção: anel do alcance e uma linha até a mira (arrastar muda a direção) */
-  private drawReachAim(me: any, a: ActionId) {
+  private drawReachAim(me: any, a: SlotId) {
     const L = this.aimRange(a);
     if (L <= 0) return;
     const mira = this.aimScreen ? this.aimGrid() : this.aim(a);
@@ -2055,7 +2075,7 @@ class WorldScene extends Phaser.Scene {
     try { localStorage.setItem("frixep.qmode", String(mode)); } catch { /* sem armazenamento */ }
   }
 
-  private act(a: ActionId) {
+  private act(a: SlotId) {
     const me = this.me();
     if (!me || me.dead || !this.room || this.busy) return;
     this.cancelarAndar();
@@ -2067,17 +2087,19 @@ class WorldScene extends Phaser.Scene {
     }
     if (a !== "attack") { this.chase = null; if (this.touchMode) navigator.vibrate?.(10); }
     if (a === "attack") this.dicas.gatilho("primeiro_ataque");
-    else if (["skill1", "skill2", "skill3", "ultimate"].includes(a)) this.dicas.gatilho("primeira_skill");
+    else if (a !== "dodge") this.dicas.gatilho("primeira_skill");
     if (a === "attack") this.nextBasicAt = performance.now() + classAction(this.cls, "attack", Number(me.qMode) || 0, this.modsDe(me)).cd * 1000;
     const { x, y } = this.aimA === a && this.aimScreen ? this.aimGrid() : this.aim(a);
     const payload: ActPayload = { a, ax: x, ay: y };
     this.room.send(Msg.Act, payload);
+    const key = this.slotKey(a, me);
+    if (!key) return; // slot vazio (sem a arma/peça): o servidor recusa e avisa; nada de animação aqui
     // resposta imediata no cliente (o servidor continua sendo quem decide o resultado)
     const angle = Math.atan2(y - me.y, x - me.x);
-    this.playSwing(this.cls, a, me.x, me.y, angle, true, Number(me.qMode) || 0);
+    this.playSwing(this.cls, key, me.x, me.y, angle, true, Number(me.qMode) || 0);
     const mine = this.sprites.get(`p:${this.room.sessionId}`);
     mine?.setFace(angle);
-    mine?.trigger(animFor(a), this.time.now);
+    mine?.trigger(animFor(key), this.time.now);
   }
 
   // ---------------------------------------------------------------- quadro
@@ -2264,6 +2286,8 @@ class WorldScene extends Phaser.Scene {
       if (H.mana !== mn) { H.mana = mn; this.hud.setMana(me.mana, me.maxMana); }
       const q = Number(me.qMode) === 1 ? 1 : 0;
       if (H.q !== q) { H.q = q; this.hud.setQMode(q); }
+      const sk = `${me.slotEsc}|${me.variacoes}|${q}|${me.level}`; // skills dos slots: escolha da peça ou variação mudou
+      if (H.sk !== sk) { H.sk = sk; this.syncSlots(); }
       const ap = Number(me.autoPotAt) || 0; // auto-poção: o valor vem do servidor (sincroniza ao reconectar)
       if (H.ap !== ap) { H.ap = ap; this.hud.setAutoPotion(ap); }
       const bf = `${!!me.buff}|${!!me.ember}`;
