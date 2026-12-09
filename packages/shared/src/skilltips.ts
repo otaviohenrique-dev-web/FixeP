@@ -14,6 +14,16 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Cilada": { desc: "Planta uma armadilha que dispara quando um inimigo pisa nela: dano baixo e lentidão forte nos atingidos.", tip: "Coloque atrás de você ao recuar: quem pisar fica lento e não alcança você." },
   "Chuva": { desc: "Chuva de flechas na área marcada, depois de um breve atraso. Ao acertar, seu ataque básico fica bem mais rápido.", tip: "Use em grupos e siga com ataques básicos enquanto a velocidade está alta." },
   "Salva Final": { desc: "Saraivada gigante de flechas sobre a área marcada.", tip: "Guarde para chefes e grupos cercados; o atraso é curto." },
+  "Virote Explosivo": { desc: "Virote pesado da besta que explode ao acertar, ferindo todos em volta com dano alto.", tip: "Mire em grupos agrupados ou no chefe; é a sua ultimate de besta." },
+  "Olhar de Águia": { desc: "Por alguns segundos você enxerga mais longe e acerta mais críticos com o ataque básico.", tip: "Ative antes de uma sequência de flechas." },
+  "Marca do Caçador": { desc: "Flecha que marca o alvo: ele sofre mais dano de todas as fontes por alguns segundos.", tip: "Marque o chefe antes de o grupo abrir o dano; chefes sofrem só metade do bônus." },
+  "Disparo de Aviso": { desc: "Flecha rápida na área marcada: atordoa por pouco quem for atingido.", tip: "Interrompe um inimigo que corre até você; chefes resistem." },
+  "Tiro Certeiro": { desc: "Um único tiro muito veloz e de dano muito alto.", tip: "Guarde para o alvo mais valioso; não atravessa inimigos." },
+  "Rajada Rápida": { desc: "Seu ataque básico fica muito mais rápido por alguns segundos.", tip: "Combine com Olhar de Águia para o máximo de dano contínuo." },
+  "Camuflagem": { desc: "Você se funde ao cenário e recebe bem menos dano por poucos segundos.", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
+  "Rolamento Longo": { desc: "Rolamento bem mais longo que a Esquiva, com invulnerabilidade curta.", tip: "Saia de cercos e atravesse a área de um golpe grande." },
+  "Passo Fantasma": { desc: "Avança rápido e se livra de raízes que prendiam você.", tip: "Contra inimigos que enraízam: use e continue atirando." },
+  "Armadilha Veloz": { desc: "Planta uma armadilha instantânea sob os seus pés: dano baixo e lentidão forte em quem pisar.", tip: "Plante ao recuar: o perseguidor pisa nela na hora." },
   // Clérigo
   "Raio": { desc: "Raio de luz em linha reta.", tip: "Ataque básico barato: ajuda a regenerar a mana entre curas." },
   "Cura em Área": { desc: "Cura todos os aliados em volta, devolve mana a você e dá um escudo leve (menos dano por alguns segundos).", tip: "Ótima para grupos. Para um aliado ferido, Cura Focada cura mais." },
@@ -84,7 +94,7 @@ export const VARIACAO_TEXT: Record<string, string> = {
 };
 
 const TYPE: Partial<Record<ActionKind, string>> = {
-  melee: "Dano", ring: "Dano", dashHit: "Dano e controle", tauntBuff: "Defesa", reflectBuff: "Defesa e controle", dodge: "Movimento",
+  melee: "Dano", ring: "Dano", dashHit: "Dano e controle", tauntBuff: "Defesa", reflectBuff: "Defesa e controle", dodge: "Movimento", selfBuff: "Reforço",
   projectile: "Dano", blast: "Dano em área", trap: "Dano e armadilha", rain: "Dano em área", pull: "Controle",
   healAoe: "Cura", healFocus: "Cura", emberBuff: "Reforço", revive: "Ressurreição",
 };
@@ -115,13 +125,16 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.pierce) s.push("Atravessa inimigos");
   if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s`);
   if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 0)} s`);
-  if (d.hasteAtkPct) s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
+  if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
   if (d.selfHeal) s.push(`Cura ao usar: ${d.selfHeal}`);
   if (d.hitHeal) s.push(`Cura por golpe que acerta: ${d.hitHeal}`);
   if (d.manaGain) s.push(`Devolve ${d.manaGain} de ${resourceName} ao curar`);
   if (d.guardPct) s.push(`Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
   if (d.stackMax) s.push(`Acúmulos no aliado: até ${d.stackMax}, +${d.stackPct ?? 0}% nas curas do Clérigo cada, por ${f(d.stackS ?? 0)} s`);
-  if (d.cleanse) s.push("Purifica: tira atordoamento e raízes dos aliados curados");
+  if (d.cleanse) s.push(d.kind === "healAoe" ? "Purifica: tira atordoamento e raízes dos aliados curados" : "Purifica: livra você das raízes");
+  if (d.critPct) s.push(`Crítico: +${d.critPct}% por ${f(d.critS ?? 0)} s`);
+  if (d.rangePct) s.push(`Alcance do ataque básico: +${d.rangePct}%`);
+  if (d.hasteAtkPct && d.kind === "selfBuff") s.push(`Ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
   s.push(d.cost ? `Custo: ${d.cost} de ${resourceName}` : "Sem custo");
   s.push(`Recarga: ${f(d.cd)} s`);
   const t = SKILL_TEXT[d.name] ?? { desc: "", tip: "" };

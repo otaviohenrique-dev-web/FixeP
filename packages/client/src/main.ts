@@ -1224,7 +1224,12 @@ class WorldScene extends Phaser.Scene {
         this.ring(gx, gy, 1.2, 0xc8ffd4, 360, 0.4);
         if (mine) sfx.heal();
         break;
+      case "selfBuff": // reforço pessoal (Olhar de Águia, Rajada Rápida): brilho verde no arqueiro
+        this.ring(gx, gy, 1.3, 0xb8f5a0, 420, 0.4);
+        if (mine) sfx.shout();
+        break;
       case "tauntBuff":
+        if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Camuflagem: sem provocação, só o brilho
         this.ring(gx, gy, def.tauntRadius ?? 5, 0xff9a4d, 650, 0.2, false);
         this.ring(gx, gy, 1.2, 0xffd08a, 400, 0.4);
         if (mine) sfx.shout();

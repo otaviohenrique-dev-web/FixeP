@@ -358,7 +358,7 @@ export class ZoneRoom extends Room<ZoneState> {
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || pl.traveling) return;
       // o cliente manda o SLOT (Q W E D R F, ataque, esquiva); só as suítes antigas (SLOTS_LEGADO_TEST, nunca em produção) ainda mandam a skill direto
-      const legado = SLOTS_LEGADO && ACTION_IDS.includes(p?.a as unknown as ActionId);
+      const legado = SLOTS_LEGADO && (ACTION_IDS.includes(p?.a as unknown as ActionId) || (typeof p?.a === "string" && !!CLASS_DEFS[pl.cls as CharClass]?.actions[p.a as ActionId] && p.a.startsWith("x_")));
       if ((!legado && !SLOT_IDS.includes(p?.a)) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
       // a mira é só uma direção: limita a valores sensatos (evita overflow em contas)
       this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, this.zone.w + 100), clamp(p.ay, -100, this.zone.h + 100), legado ? (p.a as unknown as ActionId) : undefined);
@@ -921,8 +921,8 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** chance de crítico de quem atacou: base + equipamento + kit da arma */
   private critChance(by: string): number {
-    const g = this.state.players.get(by)?.gear;
-    return CRIT.chance + (g ? g.crit + (g.kit.crit ?? 0) : 0) / 100;
+    const pl = this.state.players.get(by), g = pl?.gear;
+    return CRIT.chance + (g ? g.crit + (g.kit.crit ?? 0) : 0) / 100 + (pl && this.t < pl.critUntil ? pl.critBonus / 100 : 0);
   }
 
   private damagePvp(by: string, oid: string, o: Player, baseDmg: number) {
@@ -1781,7 +1781,7 @@ export class ZoneRoom extends Room<ZoneState> {
       "x", "y", "face", "hp", "mana", "manaF", "pvp", "qMode", "level", "xp", "inv", "quests", "questDirty", "profXp", "prof", "proficienciaDirty", "vault", "dirty", "invDirty", "vaultDirty", "profDirty", "saveChain",
       "autoPotAt", "variacoes", "talentos", "talentosResets", "loadouts", "gm", "gmInvis", "gmInvuln", "gmVel", "gmUsado", "party", "cdUntil", "potionCdUntil", "combatAt", "hurtAt", "regenAcc",
       "stunUntil", "rootUntil", "pullUntil", "pullX", "pullY", "invulnUntil", "buffUntil", "buffRed", "reflectUntil", "reflectPct", "emberUntil", "emberPct", "ember", "reflect",
-      "healStackUntil", "healStackPct", "healStacks", "guardUntil", "provokeUntil", "hasteUntil", "hastePct", "travelOkAt", "dropAt",
+      "healStackUntil", "healStackPct", "healStacks", "guardUntil", "provokeUntil", "hasteUntil", "hastePct", "critUntil", "critBonus", "rangeBonus", "travelOkAt", "dropAt",
     ] as const;
     for (const k of campos) (p as unknown as Record<string, unknown>)[k] = o[k];
     p.tx = p.x; p.ty = p.y;
@@ -2798,7 +2798,13 @@ export class ZoneRoom extends Room<ZoneState> {
       return { x: clamp(p.x + dx * d, 0, this.zone.w - 1), y: clamp(p.y + dy * d, 0, this.zone.h - 1) };
     };
 
+    if (def.cleanse && def.kind !== "healAoe") p.rootUntil = 0; // Passo Fantasma: purifica as raízes ANTES de avançar
     switch (def.kind) {
+      case "selfBuff": { // Olhar de Águia, Rajada Rápida: reforço só em si mesmo
+        if (def.hasteAtkPct) { p.hasteUntil = this.t + (def.hasteS ?? 5); p.hastePct = def.hasteAtkPct / 100; }
+        if (def.critPct || def.rangePct) { p.critUntil = this.t + (def.critS ?? 5); p.critBonus = def.critPct ?? 0; p.rangeBonus = (def.rangePct ?? 0) / 100; }
+        break;
+      }
       case "melee":
       case "ring": {
         const cx = p.x + dx * (def.offset ?? 0), cy = p.y + dy * (def.offset ?? 0);
@@ -2846,8 +2852,9 @@ export class ZoneRoom extends Room<ZoneState> {
         const sx = p.x + dx * 0.6, sy = p.y + dy * 0.6;
         const look = def.kind === "blast" ? "fire" : def.pierce ? "pierce" : p.cls === "mage" ? "arcane" : p.cls === "cleric" ? "bolt" : "arrow";
         const blast = def.kind === "blast" ? def.blast ?? 2 : 0;
-        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: def.range ?? 8, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: def.shredPct, shredS: def.shredS, burnDmg: def.burnPct ? Math.max(1, Math.round((dmg * def.burnPct) / 100)) : undefined, burnS: def.burnS, slowPct: def.slowPct, slowS: def.slowS });
-        this.broadcast(Evt.Proj, { id: pid, x: sx, y: sy, dir: p.face, speed: def.speed ?? 12, range: def.range ?? 8, look, blast: blast || undefined });
+        const alcance = (def.range ?? 8) * (a === "attack" && this.t < p.critUntil ? 1 + p.rangeBonus : 1); // Olhar de Águia
+        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: alcance, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: def.shredPct, shredS: def.shredS, burnDmg: def.burnPct ? Math.max(1, Math.round((dmg * def.burnPct) / 100)) : undefined, burnS: def.burnS, slowPct: def.slowPct, slowS: def.slowS });
+        this.broadcast(Evt.Proj, { id: pid, x: sx, y: sy, dir: p.face, speed: def.speed ?? 12, range: alcance, look, blast: blast || undefined });
         break;
       }
       case "trap": {
@@ -3304,6 +3311,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const out: ActiveBuff[] = [];
     const left = (u: number) => Math.round((u - this.t) * 10) / 10;
     if (this.t < p.hasteUntil) out.push({ id: "haste", ate: left(p.hasteUntil) });
+    if (this.t < p.critUntil) out.push({ id: "mira", ate: left(p.critUntil) });
     if (this.t < p.healStackUntil && p.healStacks > 0) out.push({ id: "heal_stacks", ate: left(p.healStackUntil), stacks: p.healStacks });
     if (this.t < p.reflectUntil) out.push({ id: "reflect", ate: left(p.reflectUntil) });
     if (this.t < p.guardUntil) out.push({ id: "guard", ate: left(p.guardUntil) });

@@ -44,7 +44,7 @@ export const ARMA_E: Record<string, SkillOpt> = {
   // Arqueiro
   arco_longo: { skill: "ultimate" }, // Salva Final
   arco_curto: { skill: "skill3" }, // Chuva
-  besta: { skill: "ultimate", todo2b: true },
+  besta: { skill: "x_virote" }, // Virote Explosivo
   // Clérigo
   cajado_sagrado: { skill: "ultimate" }, // Luz Divina
   cetro: { skill: "skill3" }, // Julgamento
@@ -63,7 +63,11 @@ const o = (skill: ActionId, todo2b = true): SkillOpt => ({ skill, todo2b });
  */
 export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
   warrior: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
-  archer: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
+  archer: { // Fase 2B: skills definitivas (Elmo / Peitoral / Botas)
+    d: [o("x_olhar_aguia", false), o("x_marca", false), o("x_aviso", false)],
+    r: [o("x_tiro_certeiro", false), o("x_rajada", false), o("x_camuflagem", false)],
+    f: [o("x_rolamento", false), o("x_passo", false), o("x_armadilha", false)],
+  },
   cleric: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
   mage: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
 };
