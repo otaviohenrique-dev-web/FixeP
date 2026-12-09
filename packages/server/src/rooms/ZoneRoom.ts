@@ -1677,7 +1677,7 @@ export class ZoneRoom extends Room<ZoneState> {
       i.iron = 50000; i.obols = 2;
       for (const k of ["espada_1m_common", "arco_curto_common", "cetro_common", "varinha_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_common", "warrior_armor_rare", "warrior_helmet_epic"]) addItem(i, k, 1);
       addItem(i, "pocao_de_vida", 5);
-      for (const k of ["espada_larga_common", "lamina_runica_common", "warrior_boots_common"]) addItem(i, k, 1); // 2B (Guerreiro): armas e botas para testar os slots E e F
+      if (process.env.GUERREIRO_2B_TEST === "1") for (const k of ["espada_larga_common", "lamina_runica_common", "warrior_boots_common"]) addItem(i, k, 1); // 2B (Guerreiro): armas e botas para testar os slots E e F
       if (process.env.MAGO_TEST === "1") for (const k of ["cajado_arcano_common", "orbe_instavel_common", "mage_helmet_epic", "mage_armor_epic", "mage_boots_epic"]) addItem(i, k, 1); // MAGO_TEST=1 (só testes): peças e armas do Mago
       if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS.filter((t) => ITEMS[t].tool!.tier === 1)) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta de grau 1
       if (process.env.CLERIGO_TEST === "1") for (const k of ["maca_common", "cleric_helmet_common", "cleric_armor_common", "cleric_boots_common"]) addItem(i, k, 1); // CLERIGO_TEST=1 (só testes): arma e peças do Clérigo para as skills da 2B
