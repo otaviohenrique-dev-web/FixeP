@@ -67,6 +67,8 @@ export class Player extends Schema {
   cdUntil: Record<string, number> = {};
   /** comando guardado por um instante (durante esquiva/investida ou a poucos ms do fim da recarga): sai assim que puder */
   queued: { a: string; key?: string; ax: number; ay: number; until: number } | null = null;
+  speedUntil = 0; speedPct = 0; // +% de velocidade de movimento (Pés Alados), relógio da simulação
+  ccImmuneUntil = 0; // imune a atordoamento/raiz/puxada até este instante (Âncora Santa)
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
   atkSpeed = 1; // velocidade de ataque (1 = normal): o intervalo do ataque básico é cd / atkSpeed (itens e buffs futuros)
