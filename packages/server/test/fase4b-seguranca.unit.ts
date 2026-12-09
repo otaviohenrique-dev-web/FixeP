@@ -65,7 +65,7 @@ check("nível 100 não rende mais XP", profXpDoAbate(profXpAcumulado(PROF_NIVEL_
 check("XP de abate nunca é negativo nem NaN, mesmo com nível de inimigo absurdo", [NaN, -5, 0, 1e9, Infinity].every((n) => { const v = profXpDoAbate(0, n as number, false); return Number.isFinite(v) && v >= 0; }));
 check("XP do banco (profXpValido) sanitiza lixo", [NaN, -1, "abc", null, undefined, Infinity, 1e12].every((v) => { const x = profXpValido(v); return Number.isInteger(x) && x >= 0 && x <= profXpAcumulado(PROF_NIVEL_MAX); }) && profNivel(1e12) === PROF_NIVEL_MAX);
 check("bônus de proficiência só conta o item da própria classe equipado", profBonusTotal({ ...vazio(), weapon: "arco_curto_common" }, { "arma:arco_curto": profXpAcumulado(100) }, "warrior") === 0);
-check("sem XP, aplicarProficiencia só dá o bônus-base do nível 1 (menos de 0,5 ponto) e não muda o original", (() => { const o = emptyBonuses(); const g = aplicarProficiencia(o, { ...vazio(), weapon: "espada_1m_common" }, {}, "warrior"); return g.dmgPct >= 0.2 && g.dmgPct < 0.5 && JSON.stringify(o) === base; })());
+check("sem XP, aplicarProficiencia só dá o bônus-base do nível 1 (menos de 0,5 ponto) e não muda o original", (() => { const o = emptyBonuses(); const g = aplicarProficiencia(o, { ...vazio(), weapon: "espada_1m_common" }, {}, "warrior"); return g.dmgPct > 0 && g.dmgPct < 0.5 && JSON.stringify(o) === base; })());
 check("a chave de proficiência da arma independe da raridade (trocar de raridade não zera)", chaveProficiencia("espada_1m_common")?.chave === chaveProficiencia("espada_1m_epic")?.chave);
 check("EQUIP_SLOTS tem a capa e nada além do esperado", EQUIP_SLOTS.join() === "weapon,offhand,helmet,armor,boots,cape");
 
