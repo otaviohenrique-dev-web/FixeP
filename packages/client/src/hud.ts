@@ -137,7 +137,7 @@ const CSS = `
 .hd-hp .hd-txt{font-size:11px;letter-spacing:.05em;color:#fff4f2}
 .hd-hp.low .hd-track{animation:hd-hplow 1s ease-in-out infinite}
 @keyframes hd-hplow{0%,100%{box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 0 0 rgba(255,40,50,0)}50%{box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 0 10px rgba(255,40,50,.7)}}
-@media (prefers-reduced-motion:reduce){.hd-hp.low .hd-track{animation:none;box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 0 8px rgba(255,40,50,.6)}}
+@media (prefers-reduced-motion:reduce){.hd-hp.low .hd-track{animation:none;box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 0 8px rgba(255,40,50,.6)}.hd-pwrap.t5 .hd-portrait,.hd-btn.ready-pulse,.hd-pvp.chan{animation:none}}
 /* faixa de nível: linha fina de XP com texto pequeno, sem competir com a vida */
 .hd-tr{flex-direction:column;align-items:stretch;gap:2px;margin-top:-1px} /* o nome da zona fica numa linha própria, abaixo da barra de XP (não passa por cima dela) */
 .hd-tr .hd-thin{flex:none}
@@ -244,12 +244,17 @@ const CSS = `
 .hd.touch .hd-a-d{right:148px;bottom:126px}
 .hd.touch .hd-a-f{right:132px;bottom:186px}
 .hd.touch .hd-a-dodge{right:144px;bottom:68px;width:48px;height:48px}
+/* Auto-poção: lugar fixo no arco (antes dependia da posição automática e passava por cima do F quando a barra crescia) */
+.hd.touch .hd-auto{left:auto;top:auto;right:186px;bottom:200px;margin:0}
 .hd-btn.vazio{filter:saturate(.2) brightness(.55);border-style:dashed}
 .hd-btn.prov::after{content:"";position:absolute;right:3px;bottom:3px;width:6px;height:6px;border-radius:50%;background:#e8b04a;box-shadow:0 0 4px #e8b04a;pointer-events:none}
 .hd.touch .hd-pot{right:4px;bottom:166px;width:46px;height:46px;margin:0}
 .hd.touch .hd-pot .hd-key{display:none}
 .hd.touch .hd-pot .hd-sn{display:none}
 .hd.touch .hd-key{display:none}
+/* slot vazio no toque: mostra a letra do slot (E, D, R, F) em vez de um círculo apagado sem pista */
+.hd.touch .hd-btn.vazio{filter:saturate(.2) brightness(.85);border-color:#8a7a52}
+.hd.touch .hd-btn.vazio .hd-key{display:grid;position:absolute;inset:0;place-items:center;background:none;border:0;font:700 19px/1 "Cinzel",Georgia,serif;color:#d8c690;opacity:.8;text-shadow:0 1px 3px #000}
 .hd.touch .hd-pot svg{top:9px}
 .hd.touch .hd-cost{left:0;right:0;bottom:5px;text-align:center}
 .hd-btn.ult{border-color:#f0cf86;box-shadow:inset 0 0 0 1px rgba(255,225,160,.35),0 0 10px rgba(255,190,90,.25)}

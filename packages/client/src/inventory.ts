@@ -170,6 +170,7 @@ const CSS = `
 .iv-skopt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .iv-sk{flex:1 1 auto;min-width:0;letter-spacing:.04em}
 .iv-sk.on{border-color:#f0cf86;box-shadow:0 0 0 2px rgba(255,225,160,.35);color:#fff}
+@media (pointer:coarse){.iv-act{min-height:44px}.iv-sk{padding:6px 10px;line-height:1.2}}
 .iv-act.iv-danger{border-color:rgba(255,110,90,.5);color:#ffb3a6}
 .iv-toasts{position:fixed;top:max(70px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 .iv-toast{padding:7px 14px;border-radius:5px;font:700 12px/1.2 "Cinzel",Georgia,serif;letter-spacing:.08em;color:#fff;background:rgba(8,14,24,.88);border:1px solid rgba(255,150,70,.5);

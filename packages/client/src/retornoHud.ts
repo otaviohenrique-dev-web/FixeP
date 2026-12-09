@@ -1,5 +1,5 @@
 /**
- * Retorno rápido à cidade (T): barra de canalização com o custo, contagem da recarga e, no celular, o botão.
+ * Retorno rápido à cidade (tecla X por padrão): barra de canalização com o custo, contagem da recarga e, no celular, o botão.
  * Só mostra o que o servidor decide (custo, início, cancelamento, recarga). Sem tela vermelha nem tremor.
  * Fica abaixo dos painéis (z-index 13) e não captura toques fora do próprio botão.
  */
@@ -54,7 +54,7 @@ export function mountRetornoHud(opts: { touch: boolean; onPress: () => void }): 
     if (!btn) return;
     const resta = Math.ceil((recargaFim - Date.now()) / 1000);
     btn.classList.toggle("cd", resta > 0);
-    btn.textContent = resta > 0 ? `Recarga\n${resta}s` : "Cidade\n(T)";
+    btn.textContent = resta > 0 ? `Recarga\n${resta}s` : "Cidade";
     btn.style.whiteSpace = "pre-line";
     if (resta <= 0) { clearInterval(timer); timer = 0; }
   };
@@ -70,7 +70,7 @@ export function mountRetornoHud(opts: { touch: boolean; onPress: () => void }): 
     btn.type = "button";
     btn.className = "rt-btn";
     btn.setAttribute("aria-label", "Retorno rápido à cidade");
-    btn.textContent = "Cidade\n(T)";
+    btn.textContent = "Cidade";
     btn.style.whiteSpace = "pre-line";
     btn.onclick = () => opts.onPress();
     document.body.append(btn);
