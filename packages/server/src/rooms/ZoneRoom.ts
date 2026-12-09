@@ -1679,6 +1679,7 @@ export class ZoneRoom extends Room<ZoneState> {
       addItem(i, "pocao_de_vida", 5);
       if (process.env.GUERREIRO_2B_TEST === "1") for (const k of ["espada_larga_common", "lamina_runica_common", "warrior_boots_common"]) addItem(i, k, 1); // 2B (Guerreiro): armas e botas para testar os slots E e F
       if (process.env.MAGO_TEST === "1") for (const k of ["cajado_arcano_common", "orbe_instavel_common", "mage_helmet_epic", "mage_armor_epic", "mage_boots_epic"]) addItem(i, k, 1); // MAGO_TEST=1 (só testes): peças e armas do Mago
+      if (process.env.ARQUEIRO_TEST === "1") for (const k of ["arco_longo_common", "archer_helmet_common", "archer_armor_common", "archer_boots_common"]) addItem(i, k, 1); // ARQUEIRO_TEST=1 (só testes): arma e peças do Arqueiro (sessão completa por classe)
       if (process.env.COLETA_TEST === "1") for (const f of TOOL_IDS.filter((t) => ITEMS[t].tool!.tier === 1)) addItem(i, f, 1); // COLETA_TEST=1 (só testes): ferramentas de coleta de grau 1
       if (process.env.CLERIGO_TEST === "1") for (const k of ["maca_common", "cleric_helmet_common", "cleric_armor_common", "cleric_boots_common"]) addItem(i, k, 1); // CLERIGO_TEST=1 (só testes): arma e peças do Clérigo para as skills da 2B
       if (process.env.CRAFT_TEST === "1") for (const m of ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"]) for (let k = 0; k < 2; k++) addItem(i, m, 50); // CRAFT_TEST=1 (só testes): ingredientes para o craft
@@ -2765,7 +2766,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const def: ActionDef = effectiveAction(classAction(p.cls as CharClass, a, p.qMode, mods), a, p.gear.kit, p.gear.cdr); // o kit da arma e as botas ajustam a ação
     if (a === "attack" && p.gear.af.atkSpeed > 0) def.cd *= 1 - p.gear.af.atkSpeed / 100; // Punhos Rápidos (afixo): só o ataque básico
     if (this.t < p.stunUntil) return; // atordoado (PvP ou puxado): não age
-    const left = repeat ? 0 : (p.cdUntil[a] ?? 0) - this.t;
+    const left = repeat ? 0 : Math.max(p.cdUntil[a] ?? 0, slot === "e" ? p.cdUntil["slot:e"] ?? 0 : 0) - this.t; // E: recarga também POR SLOT (trocar de arma não devolve a ultimate)
     if (left > 0.05) { // em recarga (tolerância de rede)
       if (left <= 0.25) this.queueAct(p, slot, forcada, ax, ay); // quase pronta: guarda o comando em vez de perdê-lo
       else this.sendTo(id, Evt.ActDenied, { a: slot });
@@ -2802,6 +2803,7 @@ export class ZoneRoom extends Room<ZoneState> {
       const cdMult = a !== "attack" && a !== "dodge" && this.t < p.cdrBuffUntil ? 1 - p.cdrBuffPct / 100 : 1; // Mente Clara
       p.cdUntil[a] = this.t + (a === "attack" ? def.cd / Math.max(0.2, p.atkSpeed * (this.t < p.hasteUntil ? 1 + p.hastePct : 1)) : def.cd * cdMult); // ataque básico: intervalo pela velocidade de ataque
     }
+    if (!repeat && slot === "e") p.cdUntil["slot:e"] = p.cdUntil[a]; // trava do slot E: vale para qualquer arma
     if (!repeat && a !== "attack" && a !== "dodge") this.questUso(id, p, a);
     if (!repeat && this.t < p.doubleUntil && DUPLICAVEIS.has(def.kind)) { // Duplo Arcano: esta skill sai de novo logo depois (sem custo nem recarga)
       p.doubleUntil = 0;

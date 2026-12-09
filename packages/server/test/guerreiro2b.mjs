@@ -29,6 +29,8 @@ room.send("inv_sync", {});
 await until(() => S.inv, 5000);
 const me = () => room.state.players.get(room.sessionId);
 const act = (a, ax = 125, ay = 235) => room.send("act", { a, ax, ay });
+// O E tem recarga por SLOT (Fase 4B): trocar de arma não devolve a ultimate. Insiste até a recarga do E (de qualquer arma) acabar, sem depender do valor da recarga (balanceamento muda).
+const eQuandoPronto = async (skill, x, y) => { for (let t = 0; t < 45 && usos(skill) < 1; t++) { act("e", x, y); await sleep(1500); } };
 const vestir = async (id) => { const i = S.inv.inv.findIndex((x) => x?.id === id); room.send("inv_equip", { slot: i }); return until(() => Object.values(S.inv.equip).includes(id), 4000); };
 const usos = (k) => S.swing.filter((s) => s.id === room.sessionId && s.a === k).length;
 const temBuff = (id) => S.buffs.some((b) => b.id === id);
@@ -80,12 +82,12 @@ console.log("\n== E: Redemoinho de Lâminas (Espada Larga) e Sentença Rúnica (
 await vestir("espada_larga_common");
 await arrive(e.x - 0.9, e.y + 0.1, 3000);
 await esperaFuria(70);
-act("e", e.x, e.y); await sleep(500);
+await eQuandoPronto("w_redemoinho", e.x, e.y); await sleep(400);
 check("E com a Espada Larga dispara o Redemoinho e deixa o inimigo lento", usos("w_redemoinho") === 1 && (e.slowed || e.st === "dead"), `slowed=${e.slowed}`);
 await vestir("lamina_runica_common");
 await esperaFuria(75);
 const e2 = room.state.enemies.get("e1");
-act("e", e2.x, e2.y); await sleep(1700);
+await eQuandoPronto("w_sentenca", e2.x, e2.y); await sleep(1700);
 check("E com a Lâmina Rúnica dispara a Sentença e quebra a armadura (shredded)", usos("w_sentenca") === 1 && (e2.shredded || e2.st === "dead"), `shredded=${e2.shredded}`);
 
 console.log("\n== D: Grito de Guerra / Olhar Aterrador / Foco de Batalha");
