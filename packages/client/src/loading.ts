@@ -7,7 +7,7 @@ import { HUB_ZONE, RISCOS, type Risco } from "@frixep/shared";
 
 /** dicas para o computador (teclado e mouse) */
 const TIPS_PC = [
-  "Poções recuperam vida: aperte F para beber a primeira da mochila.",
+  "Poções recuperam vida: aperte C para beber a primeira da mochila.",
   "A Cidade de Brasalume é segura: sem combate, sem dano e sem PvP.",
   "Esquivar (Shift) tira você das áreas vermelhas antes do golpe cair.",
   "Zonas mais fundas são muito mais perigosas, mas soltam mais e melhores itens.",

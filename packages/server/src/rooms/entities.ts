@@ -25,6 +25,7 @@ export class Player extends Schema {
   @type("number") healStackS = 0; // segundos restantes dos acúmulos (0 = sem acúmulo); o cliente conta daí
   @type("number") qMode = 0; // Clérigo: 0 = Q cura em área, 1 = Q cura focada
   @type("string") variacoes = "{}"; // C2.2: escolha de variação por habilidade (JSON: slot -> id); "{}" = todas na base
+  @type("string") slotEsc = "{}"; // Fase 2A: opção escolhida (0–2) da skill de cada peça (JSON { d, r, f }); "{}" = primeira de todas
   @type("string") talentos = "{}"; // C2.3: ranks gastos por talento (JSON: id -> ranks); "{}" = nenhum
   @type("number") talentosResets = 0; // C2.3: quantos resets pagos (o custo do próximo é 50 × (resets + 1))
   @type("string") loadouts = "{}"; // C2.4: até 3 builds (JSON: ativo + slots com nome, variações e talentos); o cliente lê com limparLoadouts
@@ -65,7 +66,7 @@ export class Player extends Schema {
   ty = SPAWN.y;
   cdUntil: Record<string, number> = {};
   /** comando guardado por um instante (durante esquiva/investida ou a poucos ms do fim da recarga): sai assim que puder */
-  queued: { a: string; ax: number; ay: number; until: number } | null = null;
+  queued: { a: string; key?: string; ax: number; ay: number; until: number } | null = null;
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
   atkSpeed = 1; // velocidade de ataque (1 = normal): o intervalo do ataque básico é cd / atkSpeed (itens e buffs futuros)

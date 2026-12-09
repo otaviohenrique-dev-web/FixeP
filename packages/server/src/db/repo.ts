@@ -26,6 +26,7 @@ export interface CharacterRow {
   variacoes: string; // JSON: habilidade -> id da variação (C2.2)
   talentos: string; // JSON: id do talento -> ranks (C2.3)
   talentos_resets: number; // resets já pagos (C2.3)
+  slots_skill: string; // JSON: escolha da skill por peça { d, r, f } (Fase 2A)
   loadouts: string; // JSON: até 3 slots de build (variações + talentos + nome) e o ativo (C2.4)
   gm_modo: boolean; // Modo Deus ligado (só conta admin; ver gm/modoDeus.ts)
   gm_invis: boolean;
@@ -142,7 +143,7 @@ export class Repo {
   /** personagem da conta: o pedido por id (só se for da conta) ou, sem id, o mais antigo (quem não escolhe entra no primeiro) */
   async getCharacter(accountId: string, charId?: string): Promise<CharacterRow | null> {
     const { rows } = await this.db.query<CharacterRow>(
-      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 and ($2::text is null or id::text = $2) order by created_at limit 1",
+      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, slots_skill, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 and ($2::text is null or id::text = $2) order by created_at limit 1",
       [accountId, charId ?? null],
     );
     const c = rows[0];
@@ -152,7 +153,7 @@ export class Repo {
   /** todos os personagens da conta, do mais antigo para o mais novo (a tela de seleção) */
   async listCharacters(accountId: string): Promise<CharacterRow[]> {
     const { rows } = await this.db.query<CharacterRow>(
-      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 order by created_at",
+      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, slots_skill, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 order by created_at",
       [accountId],
     );
     return rows.map((c) => ({ ...c, zone: zonaValidaOuCidade(c.zone) })); // zona salva que não existe mais (personagens antigos) cai na cidade
@@ -172,7 +173,7 @@ export class Repo {
         const id = randomUUID();
         const zone = startZone();
         await q("insert into characters (id, account_id, name, name_key, class, zone) values ($1, $2, $3, $4, $5, $6)", [id, accountId, name, nameKey(name), cls, zone]);
-        return { ok: true as const, character: { id, account_id: accountId, name, class: cls, level: 1, xp: 0, zone, auto_pot_at: 0, variacoes: "{}", talentos: "{}", talentos_resets: 0, loadouts: "{}", gm_modo: false, gm_invis: false, gm_invuln: false, gm_vel: 1, gm_usado: false } };
+        return { ok: true as const, character: { id, account_id: accountId, name, class: cls, level: 1, xp: 0, zone, auto_pot_at: 0, variacoes: "{}", talentos: "{}", talentos_resets: 0, loadouts: "{}", slots_skill: "{}", gm_modo: false, gm_invis: false, gm_invuln: false, gm_vel: 1, gm_usado: false } };
       });
     } catch (e: any) {
       if (e?.code === "23505") return { ok: false, error: "name_taken" }; // violação da unicidade de name_key
@@ -214,6 +215,11 @@ export class Repo {
   /** talentos (C2.3): JSON já limpo por limparTalentos no servidor, e o número de resets pagos */
   async setTalentos(charId: string, json: string, resets: number): Promise<void> {
     await this.db.query("update characters set talentos = $2, talentos_resets = $3 where id = $1", [charId, json, resets]);
+  }
+
+  /** escolha da skill por peça (Fase 2A): JSON já limpo por limparEscolhasPeca no servidor */
+  async setSlotsSkill(charId: string, json: string): Promise<void> {
+    await this.db.query("update characters set slots_skill = $2 where id = $1", [charId, json]);
   }
 
   /** builds (C2.4): JSON já limpo por limparLoadouts no servidor */

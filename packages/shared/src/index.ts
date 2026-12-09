@@ -1,3 +1,4 @@
+import type { SlotId } from "./slots";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
@@ -85,6 +86,7 @@ export const Msg = {
   LoadoutEquipSalvar: "loadout_equip_salvar", // { slot }: grava as peças vestidas no slot (C3.6); só na cidade e fora de combate
   LoadoutEquipAplicar: "loadout_equip_aplicar", // { slot }: veste o conjunto salvo no slot (C3.6); só na cidade e fora de combate
   AutoPot: "auto_pot", // { at }: limiar da auto-poção em % de vida (0 = desligada); o servidor limita a 0..90, grava e sincroniza
+  SlotEscolha: "slot_escolha", // { slot: "d"|"r"|"f", i: 0|1|2 }: escolhe a skill da peça equipada; só fora de combate (Fase 2A)
   QMode: "q_mode",// { mode: 0 | 1 }: o Clérigo escolhe o Q (0 = cura em área, 1 = cura focada); só fora de combate
   QuestAccept: "quest_aceitar", // { id }: aceita uma quest (o servidor valida nível, pré-requisitos e se já aceitou)
   QuestDeliver: "quest_entregar", // { id }: entrega uma quest pronta (perto do NPC dela, se houver); a recompensa sai na mesma transação
@@ -225,12 +227,12 @@ export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "s
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
-  a: ActionId;
+  a: SlotId; // o SLOT apertado (Q, W, E, D, R, F, ataque, esquiva); o servidor resolve a skill pelo equipamento (Fase 2A)
   ax: number;
   ay: number;
 }
 
-export interface SwingEvent { id: string; a: ActionId; x: number; y: number; dir: number }
+export interface SwingEvent { id: string; a: ActionId; s?: SlotId; x: number; y: number; dir: number }
 export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
 /** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
 export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
@@ -658,6 +660,7 @@ export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readon
 }
 
 export * from "./items";
+export * from "./slots";
 export * from "./afixos";
 export * from "./balance";
 export * from "./economy";

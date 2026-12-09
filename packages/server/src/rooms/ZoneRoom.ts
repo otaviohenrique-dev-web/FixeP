@@ -1,7 +1,7 @@
 import { RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
-  Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef,
+  Msg, Evt, MoveToPayload, ActPayload, ActionId, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
   TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
   CLASS_DEFS, type ClassDef, type CharClass, MOVE_SPEED, RESPAWN_S, SHARE_RADIUS,
   PLAYER_RADIUS, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
@@ -127,6 +127,8 @@ const QUEDA_SOLO_S = 8; // sozinho: tempo para se levantar
 const QUEDA_GRUPO_LUTANDO_S = 30; // em grupo, com o grupo ainda lutando: barra lenta
 const QUEDA_GRUPO_LIVRE_S = 3; // luta acabou (inimigo morto ou reiniciado): levanta rápido
 const QUEDA_VIDA_PCT = 0.4;
+/** SLOTS_LEGADO_TEST=1 (só fora de produção): suítes antigas mandam a skill (skill3, ultimate...) direto, sem exigir arma nem peça equipada. */
+const SLOTS_LEGADO = process.env.SLOTS_LEGADO_TEST === "1" && process.env.NODE_ENV !== "production";
 const QUEDA_RAPIDA = !!process.env.QUEDA_RAPIDA_TEST && process.env.NODE_ENV !== "production"; // suítes antigas: levanta em 1 s com a vida cheia
 const CORPO_MORTO_S = 3; // o corpo abatido de quem saiu fica este tempo caído antes de sumir
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
@@ -355,9 +357,11 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!this.allow(client)) return;
       const pl = this.state.players.get(client.sessionId);
       if (!pl || pl.dead || pl.traveling) return;
-      if (!ACTION_IDS.includes(p?.a) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
+      // o cliente manda o SLOT (Q W E D R F, ataque, esquiva); só as suítes antigas (SLOTS_LEGADO_TEST, nunca em produção) ainda mandam a skill direto
+      const legado = SLOTS_LEGADO && ACTION_IDS.includes(p?.a as unknown as ActionId);
+      if ((!legado && !SLOT_IDS.includes(p?.a)) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
       // a mira é só uma direção: limita a valores sensatos (evita overflow em contas)
-      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, this.zone.w + 100), clamp(p.ay, -100, this.zone.h + 100));
+      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, this.zone.w + 100), clamp(p.ay, -100, this.zone.h + 100), legado ? (p.a as unknown as ActionId) : undefined);
     });
 
     // Inventário: o cliente pede, o servidor valida e devolve a fotografia completa.
@@ -551,6 +555,11 @@ export class ZoneRoom extends Room<ZoneState> {
       if (!this.allow(client)) return;
       const pl = this.state.players.get(client.sessionId);
       if (pl) this.aplicarEquipLoadout(client.sessionId, pl, p);
+    });
+    this.onMessage(Msg.SlotEscolha, (client, p: { slot?: unknown; i?: unknown }) => {
+      if (!this.allow(client)) return;
+      const pl = this.state.players.get(client.sessionId);
+      if (pl) this.escolherSkillPeca(client.sessionId, pl, p);
     });
     this.onMessage(Msg.QMode, (client, p: { mode?: unknown }) => {
       if (!this.allow(client)) return;
@@ -1651,6 +1660,7 @@ export class ZoneRoom extends Room<ZoneState> {
     pl.talentos = JSON.stringify(limparTalentos(auth.character.talentos, pl.cls as CharClass, pl.level)); // os talentos também (C2.3)
     pl.talentosResets = Math.max(0, Math.floor(Number(auth.character.talentos_resets) || 0));
     pl.loadouts = JSON.stringify(limparLoadouts(auth.character.loadouts, pl.cls as CharClass)); // os 3 builds voltam com o personagem (C2.4)
+    pl.slotEsc = JSON.stringify(limparEscolhasPeca(auth.character.slots_skill)); // a skill escolhida de cada peça volta com o personagem (Fase 2A)
     pl.gmUsado = auth.character.gm_usado === true; // a marca do personagem volta com ele
     if (isAdmin(auth.user.id) && auth.character.gm_modo) { // Modo Deus volta com o personagem (só para conta admin)
       pl.gm = true;
@@ -2469,7 +2479,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (p.queued) { // comando guardado: sai quando o deslocamento acabou e a recarga está pronta; vence em meio segundo
       const q = p.queued;
       if (this.t > q.until) { p.queued = null; this.sendTo(id, Evt.ActDenied, { a: q.a }); }
-      else if (p.dashLeft <= 0 && this.t >= (p.cdUntil[q.a] ?? 0) - 0.05) { p.queued = null; this.doAction(id, p, q.a as ActionId, q.ax, q.ay); }
+      else if (p.dashLeft <= 0 && this.t >= (p.cdUntil[q.key ?? this.skillDoSlotDe(p, q.a as SlotId) ?? q.a] ?? 0) - 0.05) { p.queued = null; this.doAction(id, p, q.a as SlotId, q.ax, q.ay, q.key as ActionId | undefined); }
     }
     if (this.t < p.pullUntil) { // puxado pelo Compressor de Ar: vai até o ponto; depois fica atordoado
       const d = Math.hypot(p.pullX - p.x, p.pullY - p.y);
@@ -2707,32 +2717,61 @@ export class ZoneRoom extends Room<ZoneState> {
     pl.saveChain = pl.saveChain.then(() => this.repo.setLoadouts(charId, json)).catch((err) => console.error("[db] falha ao gravar os builds:", (err as Error).message));
   }
 
-  private queueAct(p: Player, a: ActionId, ax: number, ay: number) { p.queued = { a, ax, ay, until: this.t + 0.5 }; }
+  private queueAct(p: Player, a: SlotId, key: ActionId | undefined, ax: number, ay: number) { p.queued = { a, key, ax, ay, until: this.t + 0.5 }; }
 
   private sendTo(id: string, evt: string, payload: unknown) { this.clients.getById(id)?.send(evt, payload); }
 
-  private doAction(id: string, p: Player, a: ActionId, ax: number, ay: number) {
+  /** Skill que o slot dispara agora (pelo equipamento ativo e pela escolha de cada peça), ou null se o slot está vazio. */
+  private skillDoSlotDe(p: Player, slot: SlotId): ActionId | null {
+    const eq = equipAtivo(p.inv);
+    return skillDoSlot(p.cls as CharClass, slot, eq, limparEscolhasPeca(p.slotEsc));
+  }
+
+  /** Escolhe qual das 3 skills da peça equipada o slot D/R/F dispara. Em qualquer lugar do mapa, mas só fora de combate. */
+  private escolherSkillPeca(id: string, p: Player, msg: { slot?: unknown; i?: unknown }) {
+    if (p.dead || p.traveling) return;
+    const slot = msg?.slot as SlotPeca, i = msg?.i;
+    if (!(SLOTS_PECA as readonly string[]).includes(slot) || typeof i !== "number" || !Number.isInteger(i) || i < 0 || i > 2) return;
+    const cls = p.cls as CharClass;
+    if (!pecaValidaParaSlot(equipAtivo(p.inv)[SLOT_PECA[slot]], cls, slot)) return this.notify(id, `Equipe ${SLOT_PECA_NOME[slot] === "Botas" ? "as" : "o"} ${SLOT_PECA_NOME[slot].toLowerCase()} do conjunto para escolher a skill.`);
+    const falta = SLOT_TROCA_FORA_COMBATE_S - (this.t - p.combatAt);
+    if (falta > 0) return this.notify(id, `Em combate: troque a skill ${slot.toUpperCase()} fora de combate (${Math.ceil(falta)}s).`);
+    const esc = limparEscolhasPeca(p.slotEsc);
+    if ((esc[slot] ?? 0) === i) return;
+    if (i === 0) delete esc[slot]; else esc[slot] = i;
+    const json = JSON.stringify(esc);
+    p.slotEsc = json;
+    if (p.charId) this.repo.setSlotsSkill(p.charId, json).catch((err) => console.error("[db] falha ao gravar a skill da peça:", (err as Error).message));
+    this.notifyOk(id, `${slot.toUpperCase()}: ${this.classOf(p).actions[opcoesDaPeca(cls, slot)[i].skill].name}`);
+  }
+
+  private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: ActionId) {
+    const a = forcada ?? this.skillDoSlotDe(p, slot); // chave da skill no pool da classe (o cooldown e os kits de arma usam esta chave)
+    if (!a) { // slot vazio: sem a arma ou a peça do conjunto equipada
+      this.sendTo(id, Evt.ActDenied, { a: slot });
+      return this.notify(id, slot === "e" ? "Equipe uma arma da sua classe para usar o E." : `Equipe ${slot === "d" ? "o elmo" : slot === "r" ? "o peitoral" : "as botas"} do conjunto da sua classe para usar o ${slot.toUpperCase()}.`);
+    }
     const mods = modificadoresDaEscolha(limparEscolhas(p.variacoes, p.cls as CharClass, p.level)); // variações escolhidas (C2.2)
     const def: ActionDef = effectiveAction(classAction(p.cls as CharClass, a, p.qMode, mods), a, p.gear.kit, p.gear.cdr); // o kit da arma e as botas ajustam a ação
     if (a === "attack" && p.gear.af.atkSpeed > 0) def.cd *= 1 - p.gear.af.atkSpeed / 100; // Punhos Rápidos (afixo): só o ataque básico
     if (this.t < p.stunUntil) return; // atordoado (PvP ou puxado): não age
     const left = (p.cdUntil[a] ?? 0) - this.t;
     if (left > 0.05) { // em recarga (tolerância de rede)
-      if (left <= 0.25) this.queueAct(p, a, ax, ay); // quase pronta: guarda o comando em vez de perdê-lo
-      else this.sendTo(id, Evt.ActDenied, { a });
+      if (left <= 0.25) this.queueAct(p, slot, forcada, ax, ay); // quase pronta: guarda o comando em vez de perdê-lo
+      else this.sendTo(id, Evt.ActDenied, { a: slot });
       return;
     }
-    if (p.dashLeft > 0) return this.queueAct(p, a, ax, ay); // durante a esquiva/investida: o comando espera o fim do deslocamento
+    if (p.dashLeft > 0) return this.queueAct(p, slot, forcada, ax, ay); // durante a esquiva/investida: o comando espera o fim do deslocamento
     if (a !== "dodge") this.breakShield(p); // atacar ou usar habilidade estoura a bolha de chegada
 
     // Ressurgir sem ninguém caído por perto: avisa e NÃO gasta a recarga
     const fallen = def.kind === "revive" ? this.nearestDead(id, p, def.radius ?? 0) : null;
-    if (def.kind === "revive" && !fallen) { this.sendTo(id, Evt.ActDenied, { a }); return this.notify(id, "Ninguém caído por perto."); }
+    if (def.kind === "revive" && !fallen) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, "Ninguém caído por perto."); }
 
     // custo do recurso: sem o suficiente a ação NÃO acontece e a recarga NÃO é gasta
     const cost = def.cost ?? 0;
     if (cost > 0) {
-      if (p.manaF < cost) { this.sendTo(id, Evt.ActDenied, { a }); return this.notify(id, `${this.classOf(p).resource.name} insuficiente.`); }
+      if (p.manaF < cost) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, `${this.classOf(p).resource.name} insuficiente.`); }
       p.manaF -= cost;
       p.mana = Math.floor(p.manaF);
     }
@@ -2748,7 +2787,7 @@ export class ZoneRoom extends Room<ZoneState> {
     p.tx = p.x; // ação interrompe o movimento
     p.ty = p.y;
 
-    this.broadcast(Evt.Swing, { id, a, x: p.x, y: p.y, dir: p.face });
+    this.broadcast(Evt.Swing, { id, a, s: slot, x: p.x, y: p.y, dir: p.face });
 
     // poder = nível * arma * Brasa de um aliado (vale para dano e cura)
     const power = dmgMult(p.level, p.gear.dmgPct) * (this.t < p.emberUntil ? 1 + p.emberPct / 100 : 1);
