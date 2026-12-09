@@ -61,7 +61,7 @@ act("f"); await sleep(150);
 const rapido = await medir();
 check("F = Passada Veloz: buff ativo e anda ~40% mais rápido", usos("w_passada") === 1 && rapido > base * 1.25, `sem ${base.toFixed(2)} / com ${rapido.toFixed(2)} tiles em 0,8 s`);
 await sleep(4500);
-check("o buff da Passada termina (a velocidade volta ao normal)", !temBuff("swift"), JSON.stringify(S.buffs));
+check("o buff da Passada termina (a velocidade volta ao normal)", !temBuff("speed"), JSON.stringify(S.buffs));
 await escolhe("f", 2);
 
 const e = room.state.enemies.get("e1");

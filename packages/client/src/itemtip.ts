@@ -162,11 +162,11 @@ function build(data: ItemTipData): void {
       r.append(losango, txt); t.append(r);
     }
   }
-  // conjunto (C3.4): "Conjunto X (n/4)" com os bônus de 2 e de 4 peças; o bônus ativo agora aparece em destaque
+  // conjunto (C3.4): "Conjunto X (n/3)" com os bônus de 2 e de 3 peças; o bônus ativo agora aparece em destaque
   const st = setDaPeca(d.id) ? setAtivo(ctx.getEquip?.() ?? {}, setDaPeca(d.id)!.classe) : null;
   if (st && st.set.id === setDaPeca(d.id)!.id) {
-    const cab = document.createElement("div"); cab.className = "conjunto"; cab.textContent = `${st.set.nome} (${st.n}/4)`; t.append(cab);
-    for (const [n, b] of [[2, st.set.b2], [4, st.set.b4]] as const) {
+    const cab = document.createElement("div"); cab.className = "conjunto"; cab.textContent = `${st.set.nome} (${st.n}/3)`; t.append(cab);
+    for (const [n, b] of [[2, st.set.b2], [3, st.set.b3]] as const) {
       const ativo = st.bonus !== null && st.bonus === b;
       const l = document.createElement("div"); l.className = ativo ? "conjunto-b ativo" : "conjunto-b"; l.textContent = `${n} peças: ${setBonusLinhas(b).join(", ")}`; t.append(l);
     }

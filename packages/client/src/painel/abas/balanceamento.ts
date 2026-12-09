@@ -1,6 +1,6 @@
 import type { AbaPainel, InstanciaAba, Painel } from "../tipos";
 import { el, botao, vazio, fmtData, fmtNum } from "../ui";
-import { ITEMS } from "@frixep/shared";
+import { ITEMS, arteDoItem } from "@frixep/shared";
 
 interface Ajuste { chave: string; nome: string; grupo: string; padrao: number; min: number; max: number; atual: number; alterado: boolean; unidade?: string; escala?: number }
 interface Tabela { item: string; chance: number; min: number; max: number }
@@ -209,7 +209,7 @@ export const abaBalanceamento: AbaPainel = {
     function iconeItem(id: string): HTMLElement {
       const im = el("img", "bal-ic");
       im.width = 40; im.height = 40; im.alt = "";
-      im.src = `/assets/items/item_${id}.png`;
+      im.src = `/assets/items/item_${arteDoItem(id)}.png`;
       im.onerror = () => im.replaceWith(el("span", "bal-ic-fb", (ITEMS[id]?.name ?? id).slice(0, 2).toUpperCase()));
       return im;
     }

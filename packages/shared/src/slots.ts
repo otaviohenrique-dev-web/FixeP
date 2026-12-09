@@ -1,4 +1,4 @@
-import { classAction, type ActionDef, type ActionId, type SkillKey, type ActionModifier, type CharClass } from "./index";
+import { classAction, type ActionDef, type ActionId, type ActionModifier, type CharClass, type SkillKey } from "./index";
 import { ITEMS, WEAPON_TYPES } from "./items";
 import { setDaPeca } from "./sets";
 
@@ -27,7 +27,7 @@ export const PECA_SLOT: Record<"helmet" | "armor" | "boots", SlotPeca> = { helme
 export const SLOT_PECA_NOME: Record<SlotPeca, string> = { d: "Elmo", r: "Peitoral", f: "Botas" };
 
 /** Slots com skill fixa por classe: a chave da ação no pool da classe. */
-export const SLOT_FIXO: Partial<Record<SlotId, SkillKey>> = { attack: "attack", q: "skill1", w: "skill2", dodge: "dodge" };
+export const SLOT_FIXO: Partial<Record<SlotId, ActionId>> = { attack: "attack", q: "skill1", w: "skill2", dodge: "dodge" };
 
 /** Segundos sem causar nem receber dano para poder trocar a escolha de uma peça (ajustável). O servidor valida. */
 export const SLOT_TROCA_FORA_COMBATE_S = 8;
@@ -44,15 +44,15 @@ export const ARMA_E: Record<string, SkillOpt> = {
   // Arqueiro
   arco_longo: { skill: "ultimate" }, // Salva Final
   arco_curto: { skill: "skill3" }, // Chuva
-  besta: { skill: "ultimate", todo2b: true },
+  besta: { skill: "x_virote" }, // Virote Explosivo
   // Clérigo
   cajado_sagrado: { skill: "ultimate" }, // Luz Divina
   cetro: { skill: "skill3" }, // Julgamento
-  maca: { skill: "ultimate", todo2b: true },
+  maca: { skill: "cl_martelo" }, // Martelo Sagrado
   // Mago
   orbe_instavel: { skill: "ultimate" }, // Meteoro
   cajado_arcano: { skill: "skill3" }, // Chuva de Fogo
-  varinha: { skill: "ultimate", todo2b: true },
+  varinha: { skill: "mg_chain" }, // Raio em Cadeia
 };
 
 type TrioPeca = readonly [SkillOpt, SkillOpt, SkillOpt];
@@ -63,9 +63,17 @@ const o = (skill: SkillKey, todo2b = true): SkillOpt => ({ skill, todo2b });
  */
 export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
   warrior: { d: [o("w_grito", false), o("w_olhar", false), o("w_foco", false)], r: [o("skill3", false), o("w_muralha", false), o("w_furia", false)], f: [o("w_salto", false), o("w_passada", false), o("w_pisao", false)] },
-  archer: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
-  cleric: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
-  mage: { d: [o("skill2"), o("skill1"), o("skill3")], r: [o("skill3", false), o("skill2"), o("ultimate")], f: [o("skill1"), o("ultimate"), o("skill2")] },
+  archer: { // Fase 2B: skills definitivas (Elmo / Peitoral / Botas)
+    d: [o("x_olhar_aguia", false), o("x_marca", false), o("x_aviso", false)],
+    r: [o("x_tiro_certeiro", false), o("x_rajada", false), o("x_camuflagem", false)],
+    f: [o("x_rolamento", false), o("x_passo", false), o("x_armadilha", false)],
+  },
+  cleric: { // 2B: skills novas do Clérigo (skills-cleric.ts)
+    d: [o("cl_bencao", false), o("cl_foco", false), o("cl_coragem", false)],
+    r: [o("cl_purificar", false), o("cl_escudo_fe", false), o("cl_prece", false)],
+    f: [o("cl_passo", false), o("cl_pes_alados", false), o("cl_ancora", false)],
+  },
+  mage: { d: [o("mg_focus", false), o("mg_barrier", false), o("mg_clear", false)], r: [o("mg_nova", false), o("mg_ice", false), o("mg_double", false)], f: [o("mg_blink", false), o("mg_trail", false), o("mg_haste", false)] }, // Mago (2B)
 };
 
 /** Escolha por slot de peça: índice da opção (0 a 2). Ausente = 0 (primeira opção). */
@@ -110,7 +118,7 @@ export const opcoesDaPeca = (cls: CharClass, slot: SlotPeca): readonly SkillOpt[
  * (sem a arma/peça equipada, ou peça de outra classe). Função pura: servidor decide, cliente só mostra.
  */
 export function skillDoSlot(cls: CharClass, slot: SlotId, equip: EquipSlots, esc: EscolhasPeca): SkillKey | null {
-  const fixo = SLOT_FIXO[slot];
+  const fixo: SkillKey | undefined = SLOT_FIXO[slot];
   if (fixo) return fixo;
   if (slot === "e") { const w = armaDaClasse(equip.weapon, cls); return w ? ARMA_E[w]?.skill ?? null : null; }
   if (slot === "d" || slot === "r" || slot === "f") {

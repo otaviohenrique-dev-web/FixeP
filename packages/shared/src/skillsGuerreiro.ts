@@ -14,10 +14,10 @@ export const SKILLS_GUERREIRO: Record<string, ActionSpec> = {
   w_olhar: { kind: "ring", name: "Olhar Aterrador", key: "D", cd: 18, cost: 30, offset: 0, radius: 5, icon: "chains", effects: [{ t: "damage", amount: 4 }, { t: "slow", pct: 40, s: 3 }] },
   w_foco: { kind: "selfBuff", name: "Foco de Batalha", key: "D", cd: 22, cost: 25, icon: "charge", effects: [{ t: "hasteAttack", pct: 60, s: 5 }] },
   // ---- R: peitoral (a primeira opção é o Escudo de Aço de sempre, "skill3")
-  w_muralha: { kind: "guardAoe", name: "Muralha Inabalável", key: "R", cd: 24, cost: 35, radius: 6, icon: "shield", effects: [{ t: "guard", pct: 25, s: 4 }] },
+  w_muralha: { kind: "support", name: "Muralha Inabalável", key: "R", cd: 24, cost: 35, radius: 6, icon: "shield", effects: [{ t: "guard", pct: 25, s: 4 }] },
   w_furia: { kind: "selfBuff", name: "Fúria Sanguinária", key: "R", cd: 25, cost: 20, icon: "hammer", effects: [{ t: "selfDmg", pct: 35, s: 6 }, { t: "hpCost", pct: 15 }] },
   // ---- F: botas
   w_salto: { kind: "dashHit", name: "Salto Sísmico", key: "F", cd: 18, cost: 30, dash: 4, dashTime: 0.3, radius: 2.4, icon: "charge", effects: [{ t: "damage", amount: 20 }, { t: "stun", s: 0.8 }, { t: "landing" }] },
-  w_passada: { kind: "selfBuff", name: "Passada Veloz", key: "F", cd: 20, cost: 20, icon: "charge", effects: [{ t: "moveHaste", pct: 40, s: 4 }] },
+  w_passada: { kind: "selfBuff", name: "Passada Veloz", key: "F", cd: 20, cost: 20, icon: "charge", buffS: 4, moveHastePct: 40 },
   w_pisao: { kind: "ring", name: "Pisão", key: "F", cd: 9, cost: 20, offset: 0, radius: 2.2, icon: "hammer", effects: [{ t: "damage", amount: 16 }, { t: "slow", pct: 35, s: 3 }] },
 };

@@ -45,6 +45,9 @@ config_suite() {
     test/morte.mjs) echo "CHEFE_PERTO_TEST=1|" ;;
     test/slots.mjs) echo "SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|" ;;
     test/guerreiro2b.mjs) echo "SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
+    test/mago-skills.mjs) echo "MAGO_TEST=1 SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|" ;;
+    test/clerigo-skills.mjs) echo "CLERIGO_TEST=1 SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 API_RATE_MULT=100|" ;;
+    test/arqueiro-skills.mjs) echo "SLOTS_LEGADO_TEST=1 TEST_START_ZONE=6 API_RATE_MULT=100|" ;;
     test/zones.mjs) echo "|" ;;
     # Economia, mercado e cidade (kit inicial; mercado com TTL curto).
     test/economy.mjs|test/market.mjs) echo "ECON_TEST=1 LOOT_TEST=1 MARKET_TTL_S=4 ESQUELETOS_PERTO_TEST=1|" ;;

@@ -34,7 +34,8 @@ export function pickMaterial(weights: Partial<Record<MaterialId, number>>, rng: 
 export function pickGear(rarity: Rarity, rng: Rng): string {
   const kind = pickWeighted(SLOT_WEIGHTS, rng)!;
   const cls = GEAR_CLASSES[Math.floor(rng() * GEAR_CLASSES.length)];
-  const pool = Object.values(ITEMS).filter((i) => i.kind === kind && i.rarity === rarity && i.cls === cls);
+  // capa é universal (sem classe): sorteia entre as 3 famílias; o resto é da classe sorteada (e, nas peças de corpo, de um dos 3 conjuntos)
+  const pool = Object.values(ITEMS).filter((i) => i.kind === kind && i.rarity === rarity && (kind === "cape" ? !i.cls : i.cls === cls));
   return pool[Math.floor(rng() * pool.length)].id;
 }
 

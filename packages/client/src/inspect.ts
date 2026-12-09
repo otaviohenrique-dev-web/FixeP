@@ -5,8 +5,7 @@ import {
   ITEMS,
   RARITY_COLOR,
   type EquipSlot,
-  type InspectEvent,
-} from "@frixep/shared";
+  type InspectEvent, arteDoItem } from "@frixep/shared";
 import { ICONS } from "./inventory";
 import { silhouetteSvg } from "./silhouette";
 
@@ -108,7 +107,7 @@ export function renderInspectCard(card:HTMLElement,d:InspectEvent,close?:()=>voi
     box.setAttribute("aria-label", `${EQUIP_SLOT_NAME[slot]}: ${def?.name ?? "vazio"}${rf ? ` +${rf}` : ""}`);
     if (def) {
       box.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
-      const img = document.createElement("img"); img.src = `/assets/items/item_${def.id}.png`; img.alt = "";
+      const img = document.createElement("img"); img.src = `/assets/items/item_${arteDoItem(def.id)}.png`; img.alt = "";
       img.onerror = () => { const fallback = document.createElement("span"); fallback.innerHTML = ICONS[slot]; img.replaceWith(fallback); };
       box.append(img);
       if (rf) { const badge = document.createElement("span"); badge.className = "in-rf"; badge.textContent = `+${rf}`; box.append(badge); }
@@ -138,10 +137,10 @@ export function renderInspectCard(card:HTMLElement,d:InspectEvent,close?:()=>voi
   const active=setAtivo(d.equip,d.cls);
   if(!active?.n)sets.textContent="Nenhum conjunto equipado.";
   else {
-    const name=document.createElement("b");name.textContent=`${active.set.nome} · ${active.n}/4 peças`;sets.append(name);
-    for(const count of [2,4] as const) {
-      const bonus=count===2?active.set.b2:active.set.b4;
-      const on=count===4?active.n>=4:active.n>=2&&active.n<4;
+    const name=document.createElement("b");name.textContent=`${active.set.nome} · ${active.n}/3 peças`;sets.append(name);
+    for(const count of [2,3] as const) {
+      const bonus=count===2?active.set.b2:active.set.b3;
+      const on=count===3?active.n>=3:active.n===2;
       const line=document.createElement("small");line.textContent=`${count} peças · ${on?"Ativo":"Inativo"}: ${setBonusLinhas(bonus).join(", ")}`;
       if(on)line.style.color="#acdba9";sets.append(line);
     }

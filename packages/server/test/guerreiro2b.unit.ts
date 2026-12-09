@@ -23,14 +23,14 @@ check("Foco de Batalha: +60% velocidade de ataque por 5 s (em si)", W("w_foco").
 console.log("== Peitoral (R)");
 const R = OPCOES_PECA.warrior.r.map((o) => o.skill);
 check("R = Escudo de Aço (o atual) · Muralha Inabalável · Fúria Sanguinária", R.join() === "skill3,w_muralha,w_furia" && W("skill3").name === "Escudo de Aço" && W("skill3").reduction === 0.5 && W("skill3").buffS === 5);
-check("Muralha Inabalável: aliados próximos -25% de dano por 4 s", W("w_muralha").kind === "guardAoe" && W("w_muralha").guardPct === 25 && W("w_muralha").guardS === 4 && W("w_muralha").radius! > 0);
+check("Muralha Inabalável: aliados próximos -25% de dano por 4 s", W("w_muralha").kind === "support" && W("w_muralha").guardPct === 25 && W("w_muralha").guardS === 4 && W("w_muralha").radius! > 0);
 check("Fúria Sanguinária: +dano por 6 s e custa vida", W("w_furia").selfDmgPct! > 0 && W("w_furia").selfDmgS === 6 && W("w_furia").hpCostPct! > 0 && W("w_furia").hpCostPct! < 50);
 
 console.log("== Botas (F)");
 const F = OPCOES_PECA.warrior.f.map((o) => o.skill);
 check("F = Salto Sísmico · Passada Veloz · Pisão", F.join() === "w_salto,w_passada,w_pisao");
 check("Salto Sísmico: pulo (dashHit com impacto na chegada) com dano e atordoamento curto", W("w_salto").kind === "dashHit" && W("w_salto").landing === true && W("w_salto").dmg! > 0 && W("w_salto").stunS! > 0 && W("w_salto").stunS! <= 1.2);
-check("Passada Veloz: +40% de velocidade de movimento por 4 s", W("w_passada").kind === "selfBuff" && W("w_passada").moveHastePct === 40 && W("w_passada").moveHasteS === 4);
+check("Passada Veloz: +40% de velocidade de movimento por 4 s", W("w_passada").kind === "selfBuff" && W("w_passada").moveHastePct === 40 && W("w_passada").buffS === 4);
 check("Pisão: área pequena, dano e lentidão", W("w_pisao").kind === "ring" && W("w_pisao").radius! <= 2.6 && W("w_pisao").dmg! > 0 && W("w_pisao").slowPct! > 0);
 check("custo de skill de peça entre 20 e 40 de Fúria; recarga de 8 a 25 s", [...D, ...R, ...F].every((k) => W(k).cost! >= 20 && W(k).cost! <= 40 && W(k).cd >= 8 && W(k).cd <= 25));
 check("nenhuma opção do Guerreiro é provisória", [...OPCOES_PECA.warrior.d, ...OPCOES_PECA.warrior.r, ...OPCOES_PECA.warrior.f].every((o) => !o.todo2b));
@@ -39,7 +39,7 @@ console.log("== Resolução e textos");
 check("skillDoSlot resolve as skills novas pelo equipamento", skillDoSlot("warrior", "e", { weapon: "lamina_runica_common" }, {}) === "w_sentenca" && skillDoSlot("warrior", "f", { boots: "warrior_boots_common" }, { f: 2 }) === "w_pisao");
 check("as skills novas não entram em CLASS_DEFS.actions (o pool fixo de 6 não muda)", Object.keys(CLASS_DEFS.warrior.actions).length === 6 && Object.keys(EXTRA_SPECS.warrior ?? {}).every((k) => !(k in CLASS_DEFS.warrior.actions)));
 check("toda skill nova tem texto de dica e balão com números", Object.keys(EXTRA_SPECS.warrior!).every((k) => { const d = W(k); const t = skillTooltip(d, "Fúria"); return !!SKILL_TEXT[d.name] && t.stats.length > 0; }));
-check("buffs novos (Passada Veloz, Fúria Sanguinária) existem para a HUD", !!BUFFS.swift && !!BUFFS.fury);
+check("buff novo (Fúria Sanguinária) existem para a HUD", !!BUFFS.fury);
 
 console.log(`\n${total - falhas}/${total} testes passaram`);
 if (falhas) process.exit(1);

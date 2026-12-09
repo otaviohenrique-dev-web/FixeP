@@ -6,8 +6,7 @@ import { bindItemTip, hideItemTip } from "./itemtip";
 import { createFerreira } from "./ferreira";
 import { brief, createComerciante } from "./comerciante";
 import {
-  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS, rarityIndex, breakValue, coinName, type CharClass, TRADE_CHAT_MAX_LEN, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
-} from "@frixep/shared";
+  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS, rarityIndex, breakValue, coinName, type CharClass, TRADE_CHAT_MAX_LEN, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent, arteDoItem } from "@frixep/shared";
 
 /**
  * Interface da economia (DOM): saldo de moedas, comerciante, ferreira, troca entre jogadores e confirmação de quebrar.
@@ -131,7 +130,7 @@ const num = (n: number) => n.toLocaleString("pt-BR");
 
 function itemImg(id: string, cls = "ec-ic"): HTMLImageElement {
   const i = el("img", cls);
-  i.src = `/assets/items/item_${id}.png`;
+  i.src = `/assets/items/item_${arteDoItem(id)}.png`;
   i.alt = "";
   i.draggable = false;
   i.onerror = () => { i.style.visibility = "hidden"; };
