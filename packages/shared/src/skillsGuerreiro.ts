@@ -8,7 +8,7 @@ export const SKILLS_GUERREIRO: Record<string, ActionSpec> = {
   // ---- E: ultimates de arma (Montante usa a Queda do Colosso, a "ultimate" de sempre)
   w_redemoinho: { kind: "ring", name: "Redemoinho de Lâminas", key: "E", cd: 36, cost: 70, offset: 0, radius: 3.2, icon: "hammer", effects: [{ t: "damage", amount: 30 }, { t: "slow", pct: 30, s: 3 }] },
   w_sentenca: { kind: "rain", name: "Sentença Rúnica", key: "E", cd: 38, cost: 75, radius: 3, placeRange: 6, delayS: 1.2, fx: "holy", icon: "hammer", effects: [{ t: "damage", amount: 34 }, { t: "shred", pct: 20, s: 6 }] },
-  w_cruzado: { kind: "dashHit", name: "Golpe Cruzado", key: "E", cd: 35, cost: 65, dash: 3, dashTime: 0.2, radius: 1.4, icon: "charge", effects: [{ t: "damage", amount: 22 }, { t: "twin" }] },
+  w_cruzado: { kind: "dashHit", name: "Golpe Cruzado", key: "E", cd: 35, cost: 65, dash: 3, dashTime: 0.2, radius: 1.4, icon: "charge", effects: [{ t: "damage", amount: 40 }, { t: "twin" }] },
   // ---- D: elmo
   w_grito: { kind: "tauntBuff", name: "Grito de Guerra", key: "D", cd: 16, cost: 25, buffS: 0, reduction: 0, tauntRadius: 7, tauntS: 4, icon: "shield" },
   w_olhar: { kind: "ring", name: "Olhar Aterrador", key: "D", cd: 18, cost: 30, offset: 0, radius: 5, icon: "chains", effects: [{ t: "damage", amount: 4 }, { t: "slow", pct: 40, s: 3 }] },
