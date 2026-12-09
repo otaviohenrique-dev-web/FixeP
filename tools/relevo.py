@@ -12,12 +12,18 @@ RAIZ = Path(__file__).resolve().parent.parent
 PLATOS = {
     "orla_de_cinzas": [(150, 214, 13, 10, "y x"), (168, 188, 14, 11, "y x -x"), (148, 90, 12, 10, "y x"), (176, 92, 13, 13, "y x -y"),
                        (146, 34, 12, 9, "y x"), (97, 214, 8, 9, "x y"), (96, 62, 12, 14, "x y -x")],
+    # Bosque: cristas compridas (diferente dos platôs redondos da Orla), ladeando o rio e as estradas, e os outeiros da pedreira e do covil.
+    "bosque_retorcido": [(95, 142, 18, 7, "y x -y"), (145, 140, 7, 18, "x y -x"), (28, 112, 9, 20, "x y -y"), (214, 108, 8, 20, "y x -x"),
+                         (95, 78, 7, 16, "x y -x"), (145, 76, 16, 7, "y x -y"), (62, 30, 18, 8, "y x"), (150, 30, 14, 9, "y x -x"),
+                         (140, 180, 12, 8, "x y"), (212, 178, 9, 14, "y x")],
 }
 
 # onde o relevo não entra (x, y, raio): a chegada e os grupos de inimigos de packages/shared/src/zones.ts (sem desvio automático, o barranco prende)
 PROTEGIDOS = {
     "orla_de_cinzas": [(120, 235, 36), (100, 200, 10), (145, 205, 10), (75, 200, 12), (150, 165, 11), (55, 130, 11), (85, 120, 13),
                        (165, 125, 15), (198, 150, 11), (85, 70, 13), (50, 60, 9), (200, 70, 11), (130, 40, 13)],
+    "bosque_retorcido": [(120, 235, 36), (95, 205, 11), (150, 205, 11), (55, 185, 14), (190, 190, 12), (120, 160, 10), (45, 140, 12),
+                         (195, 140, 12), (80, 95, 12), (160, 95, 12), (55, 55, 14), (110, 60, 12), (175, 65, 12), (120, 48, 10), (192, 30, 14)],
 }
 
 def gerar_alturas(platos, livre_de, pes=None):
