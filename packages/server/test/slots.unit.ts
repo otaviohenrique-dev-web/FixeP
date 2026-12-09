@@ -1,7 +1,7 @@
 // Teste unitário dos SLOTS de habilidade (Fase 2A): E vem da arma, D/R/F da peça + escolha, Q/W fixas, dados completos.
 // Uso: npx tsx test/slots.unit.ts  (a partir de packages/server)
 import {
-  SLOT_IDS, SLOTS_PECA, SLOT_PECA, ARMA_E, OPCOES_PECA, WEAPON_TYPES, ITEMS, CLASS_DEFS, GEAR_CLASSES, skillDoSlot, limparEscolhasPeca, slotAction, slotProvisorio,
+  classAction, SLOT_IDS, SLOTS_PECA, SLOT_PECA, ARMA_E, OPCOES_PECA, WEAPON_TYPES, ITEMS, CLASS_DEFS, GEAR_CLASSES, skillDoSlot, limparEscolhasPeca, slotAction, slotProvisorio,
   pecaValidaParaSlot, opcoesDaPeca, type CharClass,
 } from "@frixep/shared";
 
@@ -9,9 +9,9 @@ let falhas = 0, total = 0;
 const check = (nome: string, ok: boolean, detalhe = "") => { total++; if (!ok) falhas++; console.log(`${ok ? "PASS" : "FAIL"}  ${nome}${detalhe ? "  -> " + detalhe : ""}`); };
 
 console.log("== Dados");
-check("todo tipo de arma tem exatamente 1 skill E, existente na classe dela", Object.values(WEAPON_TYPES).every((w) => !!ARMA_E[w.id] && !!CLASS_DEFS[w.cls].actions[ARMA_E[w.id].skill]));
+check("todo tipo de arma tem exatamente 1 skill E, existente na classe dela", Object.values(WEAPON_TYPES).every((w) => !!ARMA_E[w.id] && !!classAction(w.cls, ARMA_E[w.id].skill)?.name));
 check("ARMA_E não tem arma inexistente", Object.keys(ARMA_E).every((k) => !!WEAPON_TYPES[k]));
-check("cada classe tem 3 opções em D, R e F, todas válidas", GEAR_CLASSES.every((c) => SLOTS_PECA.every((s) => OPCOES_PECA[c][s].length === 3 && OPCOES_PECA[c][s].every((o) => !!CLASS_DEFS[c].actions[o.skill]))));
+check("cada classe tem 3 opções em D, R e F, todas válidas", GEAR_CLASSES.every((c) => SLOTS_PECA.every((s) => OPCOES_PECA[c][s].length === 3 && OPCOES_PECA[c][s].every((o) => !!classAction(c, o.skill)?.name))));
 check("as 3 opções de um slot são diferentes entre si", GEAR_CLASSES.every((c) => SLOTS_PECA.every((s) => new Set(OPCOES_PECA[c][s].map((o) => o.skill)).size === 3)));
 check("8 slots: ataque, Q, W, E, D, R, F, esquiva", SLOT_IDS.join() === "attack,q,w,e,d,r,f,dodge");
 check("Montante = Queda do Colosso; Arco Longo = Salva Final; Cajado Sagrado = Luz Divina; Orbe = Meteoro",
