@@ -1,6 +1,6 @@
 import { LEVEL_TIER_COLORS, LEVEL_TIER_TITLES, levelTier, CLASS_DEFS, PVP_CHANNEL_S, POTION_COOLDOWN_S, AUTO_POT_MAX, AUTO_POT_STEP, ITEMS, skillTooltip, type ActiveBuff, type SkillTooltipData, type ActionDef, type SlotId, SLOT_TECLA, type CharClass, type ResourceDef } from "@frixep/shared";
 
-import { skillImage, skillCategory, skillIniciais } from "./skill-art";
+import { skillImage, skillCategory, skillIconeSvg, SILHUETA_SLOT } from "./skill-art";
 import { mountBuffs, type BuffStrip } from "./buffs";
 import { animatePoder } from "./poder";
 
@@ -164,6 +164,7 @@ const CSS = `
 .hd-art img{width:100%;height:100%;display:block;object-fit:cover}
 /* placeholder até a arte final: iniciais da skill sobre fundo azul-noite com um losango discreto */
 .hd-ph{display:grid;place-items:center;padding-top:6px;font:700 20px/1 "Cinzel",Georgia,serif;color:#d8c690;text-shadow:0 1px 3px #000;background:radial-gradient(circle at 50% 40%,#2a3a56,#101826 75%)}
+.hd-ph svg{width:64%;height:64%;margin-top:-6px;filter:drop-shadow(0 1px 2px #000)}
 .hd-btn.cat-dano{border-color:#ffd86b;box-shadow:inset 0 0 0 1px rgba(255,216,107,.35),0 2px 6px rgba(0,0,0,.6)}
 .hd-btn.cat-cura{border-color:#9ad66b;box-shadow:inset 0 0 0 1px rgba(154,214,107,.35),0 2px 6px rgba(0,0,0,.6)}
 .hd-btn.cat-controle{border-color:#8fd8ff;box-shadow:inset 0 0 0 1px rgba(143,216,255,.35),0 2px 6px rgba(0,0,0,.6)}
@@ -247,14 +248,18 @@ const CSS = `
 .hd.touch .hd-a-f{right:132px;bottom:186px}
 /* Auto-poção: lugar fixo no arco (antes dependia da posição automática e passava por cima do F quando a barra crescia) */
 .hd.touch .hd-auto{left:auto;top:auto;right:186px;bottom:200px;margin:0}
-.hd-btn.vazio{filter:saturate(.2) brightness(.55);border-style:dashed}
+/* slot SEM a peça/arma equipada: cinza, tracejado e desabilitado, com a silhueta da peça riscada (diferente de uma skill com ícone) */
+.hd-btn.vazio{filter:grayscale(1) brightness(.6);border-style:dashed;border-color:#555;background:#14161b;cursor:not-allowed;box-shadow:none}
+.hd-btn.vazio .hd-cost,.hd-btn.vazio .hd-cd,.hd-btn.vazio .hd-cdn{display:none}
+.hd-sil{position:absolute;inset:18%;display:grid;place-items:center;pointer-events:none}
+.hd-sil svg{width:100%;height:100%;fill:none;stroke:#8a8f99;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .hd-btn.prov::after{content:"";position:absolute;right:3px;bottom:3px;width:6px;height:6px;border-radius:50%;background:#e8b04a;box-shadow:0 0 4px #e8b04a;pointer-events:none}
 .hd.touch .hd-pot{right:4px;bottom:166px;width:46px;height:46px;margin:0}
 .hd.touch .hd-pot .hd-key{display:none}
 .hd.touch .hd-pot .hd-sn{display:none}
 .hd.touch .hd-key{display:none}
 /* slot vazio no toque: mostra a letra do slot (E, D, R, F) em vez de um círculo apagado sem pista */
-.hd.touch .hd-btn.vazio{filter:saturate(.2) brightness(.85);border-color:#8a7a52}
+.hd.touch .hd-btn.vazio{filter:grayscale(1) brightness(.75);border-color:#555}
 .hd.touch .hd-btn.vazio .hd-key{display:grid;position:absolute;inset:0;place-items:center;background:none;border:0;font:700 19px/1 "Cinzel",Georgia,serif;color:#d8c690;opacity:.8;text-shadow:0 1px 3px #000}
 .hd.touch .hd-pot svg{top:9px}
 .hd.touch .hd-cost{left:0;right:0;bottom:5px;text-align:center}
@@ -482,7 +487,8 @@ export function mountHud(opts: HudOptions): Hud {
     b.className = `hd-btn hd-a-${a}` + (a === "attack" ? " big" : "") + (a === "e" ? " ult" : "") + (!def ? " vazio" : "") + (prov[a] ? " prov" : "") + (def ? " hasart" : "") + (cat ? ` cat-${cat}` : "");
     b.setAttribute("aria-label", def ? `${def.name} (${tecla})${cost ? `, custa ${cost} de ${res.name}` : ""}` : `${tecla}: vazio (${VAZIO_DICA[a] ?? ""})`);
     const cdH = e.cd.outerHTML, nH = e.n.outerHTML;
-    b.innerHTML = `<span class="hd-key">${tecla}</span>${def ? `${art ? `<span class="hd-art"><img src="${art}" alt="" draggable="false" onerror="this.style.display='none'"></span>` : `<span class="hd-art hd-ph">${skillIniciais(def.name)}</span>`}<span class="hd-sn">${def.name}</span>${cost ? `<span class="hd-cost" style="color:${resColor}">${cost}</span>` : ""}` : `<span class="hd-sn">${VAZIO_NOME[a] ?? ""}</span>`}${cdH}${nH}`;
+    b.innerHTML = `<span class="hd-key">${tecla}</span>${def ? `${art ? `<span class="hd-art"><img src="${art}" alt="" draggable="false" onerror="this.style.display='none'"></span>` : `<span class="hd-art hd-ph">${skillIconeSvg(def.name)}</span>`}<span class="hd-sn">${def.name}</span>${cost ? `<span class="hd-cost" style="color:${resColor}">${cost}</span>` : ""}` : `${SILHUETA_SLOT[a] ? `<span class="hd-sil"><svg viewBox="0 0 24 24" aria-hidden="true">${SILHUETA_SLOT[a]}<path d="M4 4l16 16"/></svg></span>` : ""}<span class="hd-sn">${VAZIO_NOME[a] ?? ""}</span>`}${cdH}${nH}`;
+    if (def) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled", "true"); // sem a peça: slot desabilitado (o toque só avisa o que equipar)
     e.cd = b.querySelector(".hd-cd")!; e.n = b.querySelector(".hd-cdn")!;
     if (a === "q" && swEl) b.append(swEl);
   }

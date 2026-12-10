@@ -23,7 +23,7 @@ for (const [wt, nome] of Object.entries(armas)) {
 void nomeArma;
 const eq: EquipSlots = { helmet: "mage_helmet_epic", armor: "mage_armor_epic", boots: "mage_boots_epic" };
 const nomes = (slot: "d" | "r" | "f", i: number) => { const k = skillDoSlot("mage", slot, eq, { [slot]: i }); return k ? classAction("mage", k).name : null; };
-const esperado = { d: ["Concentração", "Barreira Arcana", "Mente Clara"], r: ["Nova Arcana", "Escudo de Gelo", "Duplo Arcano"], f: ["Piscar", "Rastro Gélido", "Impulso Arcano"] } as const;
+const esperado = { d: ["Concentração", "Barreira Arcana", "Mente Clara"], r: ["Cura de Emergência", "Nova Arcana", "Duplo Arcano"], f: ["Piscar", "Rastro Gélido", "Impulso Arcano"] } as const;
 for (const s of ["d", "r", "f"] as const) check(`slot ${s.toUpperCase()} do Mago`, [0, 1, 2].every((i) => nomes(s, i) === esperado[s][i]), [0, 1, 2].map((i) => nomes(s, i)).join(" / "));
 check("sem a peça, D/R/F ficam vazios", skillDoSlot("mage", "d", {}, {}) === null && !slotProvisorio("mage", "d", eq, {}));
 check("efeitos: Barreira -35%/5 s, Mente Clara -35%/6 s, Impulso +30%/4 s, Concentração 6 s", classAction("mage", "mg_barrier").guardPct === 35 && classAction("mage", "mg_clear").cdrPct === 35 && classAction("mage", "mg_haste").moveHastePct === 30 && classAction("mage", "mg_focus").buffS === 6);

@@ -12,13 +12,16 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Sentença Rúnica": { desc: "Um selo rúnico marca o chão e explode depois de um breve atraso: dano e quebra de armadura (alvo recebe mais dano).", tip: "Abra a luta com ela: todo o grupo aproveita o dano extra." },
   "Golpe Cruzado": { desc: "Avanço curto com dois golpes seguidos; o segundo é crítico garantido.", tip: "Bom para fechar um alvo isolado ou entrar na luta." },
   "Grito de Guerra": { desc: "Provoca os inimigos próximos: eles passam a atacar você.", tip: "Segure o aggro do grupo sem gastar a defesa." },
-  "Olhar Aterrador": { desc: "Um olhar de pavor deixa os inimigos ao redor lentos.", tip: "Para escapar ou para segurar um grupo perto dos aliados." },
+  "Olhar Aterrador": { desc: "Um olhar de pavor: os inimigos ao redor ficam lentos e baixam a guarda (recebem mais dano).", tip: "Para escapar ou para segurar um grupo perto dos aliados." },
   "Foco de Batalha": { desc: "Seu ataque básico fica bem mais rápido por alguns segundos.", tip: "Use e siga com ataques básicos." },
   "Muralha Inabalável": { desc: "Você e os aliados próximos recebem menos dano por alguns segundos.", tip: "Use antes de um golpe forte do chefe." },
   "Fúria Sanguinária": { desc: "Você causa mais dano por alguns segundos, mas gasta parte da própria vida (nunca mata).", tip: "Só com vida de sobra; boa com cura por perto." },
-  "Salto Sísmico": { desc: "Pula até o ponto mirado e o impacto causa dano em área e atordoa por pouco.", tip: "Entre no meio dos inimigos ou fuja para longe." },
+  "Salto Sísmico": { desc: "Pula até o ponto mirado e o impacto causa dano em área e deixa os inimigos lentos.", tip: "Entre no meio dos inimigos ou fuja para longe." },
   "Passada Veloz": { desc: "Você corre mais rápido por alguns segundos.", tip: "Para alcançar um alvo ou sair de uma área." },
-  "Pisão": { desc: "Pisa no chão: dano em área pequena e lentidão ao redor.", tip: "Barato e de recarga curta: ótimo para manter inimigos perto." },
+  "Pisão Repulsor": { desc: "Pisa no chão e empurra para longe quem está colado em você, com dano leve.", tip: "Abra espaço para respirar ou jogue os inimigos para dentro das Correntes." },
+  "Brado de Guerra": { desc: "Você e os aliados próximos causam mais dano por alguns segundos.", tip: "Grite quando o grupo for entrar junto na luta." },
+  // Comum a todas as classes (padrão do peitoral)
+  "Cura de Emergência": { desc: "Canaliza: cura você em pulsos por alguns segundos. Dá para andar, mas bem devagar. Acaba se você atacar, usar outra skill, for atordoado ou puxado.", tip: "Receber dano não interrompe: use para sair de perto andando enquanto se cura." },
   // Arqueiro
   "Flecha": { desc: "Dispara uma flecha em linha reta.", tip: "Mantenha distância e atire entre as habilidades." },
   "Perfurar": { desc: "Flecha veloz que atravessa os inimigos da linha e quebra a armadura deles: todo o grupo passa a causar mais dano neles.", tip: "Abra a luta com ela: aliados e você aproveitam o dano extra. Alinhe os inimigos para acertar vários." },
@@ -33,7 +36,9 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Rajada Rápida": { desc: "Seu ataque básico fica muito mais rápido por alguns segundos.", tip: "Combine com Olhar de Águia para o máximo de dano contínuo." },
   "Camuflagem": { desc: "Você se funde ao cenário e recebe bem menos dano por poucos segundos.", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
   "Rolamento Longo": { desc: "Rolamento longo com invulnerabilidade curta.", tip: "Saia de cercos e atravesse a área de um golpe grande." },
-  "Passo Fantasma": { desc: "Avança rápido e se livra de raízes que prendiam você.", tip: "Contra inimigos que enraízam: use e continue atirando." },
+  "Passo Fantasma": { desc: "Solta as raízes que prendiam você e corre bem mais rápido por alguns segundos.", tip: "Contra inimigos que enraízam: use para abrir distância e voltar a atirar." },
+  "Flecha de Rede": { desc: "Flecha com rede: dano leve e enraíza o alvo atingido por alguns segundos.", tip: "Prenda quem corre até você; chefes resistem." },
+  "Estrepes": { desc: "Espalha estrepes por onde você passa por alguns segundos: quem pisar fica lento.", tip: "Corra em volta ou fuja em linha: o perseguidor atravessa o rastro." },
   "Armadilha Veloz": { desc: "Planta uma armadilha instantânea sob os seus pés: dano baixo e lentidão forte em quem pisar.", tip: "Plante ao recuar: o perseguidor pisa nela na hora." },
   // Clérigo
   "Raio": { desc: "Raio de luz em linha reta.", tip: "Ataque básico barato: ajuda a regenerar a mana entre curas." },
@@ -126,6 +131,7 @@ const TYPE: Partial<Record<ActionKind, string>> = {
   melee: "Dano", ring: "Dano", dashHit: "Dano e controle", tauntBuff: "Defesa", reflectBuff: "Defesa e controle", dodge: "Movimento", selfBuff: "Reforço",
   projectile: "Dano", blast: "Dano em área", trap: "Dano e armadilha", rain: "Dano em área", pull: "Controle",
   healAoe: "Cura", healFocus: "Cura", emberBuff: "Reforço", revive: "Ressurreição", support: "Suporte", dashAlly: "Movimento",
+  channel: "Cura canalizada", nova: "Dano e empurrão", trail: "Controle (rastro)", chain: "Dano em cadeia", blink: "Movimento",
 };
 const f = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 
@@ -136,7 +142,8 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   const s: string[] = [];
   const type = d.rootS || d.stunS ? (d.dmg ? "Dano e controle" : "Controle") : TYPE[d.kind] ?? "Habilidade";
   if (d.dmg) s.push(`Dano base: ${d.dmg}`);
-  if (d.heal) s.push(`Cura: ${d.heal}`);
+  if (d.heal) s.push(d.kind === "channel" ? `Cura: ${d.heal} ao longo de ${f(d.buffS ?? 0)} s (em pulsos)` : `Cura: ${d.heal}`);
+  if (d.channelSlowPct) s.push(`Canalizando: anda ${d.channelSlowPct}% mais devagar`);
   if (d.radius && d.kind !== "projectile" && d.kind !== "blast") s.push(`Raio: ${f(d.radius)} tiles`);
   if (d.blast) s.push(`Explosão: ${f(d.blast)} tiles`);
   if (d.range) s.push(`Alcance: ${f(d.range)} tiles`);
@@ -144,7 +151,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.dash && d.kind === "dashHit") s.push(`Avanço: ${f(d.dash)} tiles`);
   if (d.stunS) s.push(`Atordoa: ${f(d.stunS)} s`);
   if (d.rootS) s.push(`Enraíza: ${f(d.rootS)} s`);
-  if (d.buffS) s.push(`Duração: ${f(d.buffS)} s`);
+  if (d.buffS && d.kind !== "channel") s.push(`Duração: ${f(d.buffS)} s`);
   if (d.reduction) s.push(`Dano recebido: -${Math.round(d.reduction * 100)}%`);
   if (d.reflect) s.push(`Reflete: ${Math.round(d.reflect * 100)}% do dano`);
   if (d.tauntRadius) s.push(`Provoca em ${f(d.tauntRadius)} tiles por ${f(d.tauntS ?? 0)} s`);
@@ -152,6 +159,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.dash && d.kind === "dodge") s.push(`Distância: ${f(d.dash)} tiles`);
   if (d.lifeS) s.push(`Dura ${f(d.lifeS)} s (até ${d.maxActive ?? 1} ativas)`);
   if (d.pierce) s.push("Atravessa inimigos");
+  if (d.knock) s.push(`Empurra: ${f(d.knock)} tiles`);
   if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s`);
   if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 0)} s`);
   if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
@@ -168,7 +176,6 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.dmgPct && d.kind === "support") s.push(`Aliados: +${d.dmgPct}% de dano por ${f(d.buffS ?? 0)} s`);
   if (d.speedPct) s.push(`Aliados: +${d.speedPct}% de velocidade por ${f(d.speedS ?? 0)} s`);
   if (d.ccImmuneS) s.push(`Imune a controle por ${f(d.ccImmuneS)} s`);
-  if (d.cleanse) s.push("Purifica: tira atordoamento e raízes dos aliados curados");
   if (d.cleanse) s.push(d.kind === "healAoe" ? "Purifica: tira atordoamento e raízes dos aliados curados" : "Purifica: livra você das raízes");
   if (d.critPct) s.push(`Crítico: +${d.critPct}% por ${f(d.critS ?? 0)} s`);
   if (d.rangePct) s.push(`Alcance do ataque básico: +${d.rangePct}%`);

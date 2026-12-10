@@ -76,6 +76,7 @@ export class Player extends Schema {
   manaRegenUntil = 0; manaRegenPct = 0; // Concentração
   cdrBuffUntil = 0; cdrBuffPct = 0; // Mente Clara
   absorbUntil = 0; absorb = 0; absorbSlowPct = 0; // Escudo de Gelo: pontos absorvidos e lentidão em quem bate
+  canalUntil = 0; canalSlowPct = 0; // Cura de Emergência (canalizada): até quando canaliza e lentidão de movimento enquanto isso
   doubleUntil = 0; // Duplo Arcano: a próxima skill sai duas vezes até este instante
   moveHasteUntil = 0; moveHastePct = 0; // Impulso Arcano
   critUntil = 0; // Olhar de Águia: +crítico e +alcance do ataque básico até este instante

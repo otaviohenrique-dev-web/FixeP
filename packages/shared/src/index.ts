@@ -1,6 +1,7 @@
 import type { SlotId } from "./slots";
 import { CLERIC_EXTRA } from "./skills-cleric";
 import { MAGO_SPECS } from "./skills-mago";
+import { SKILLS_PECA_COMUNS } from "./skills-peca";
 import { SKILLS_GUERREIRO } from "./skillsGuerreiro";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
@@ -317,7 +318,8 @@ export type ActionKind =
   | "blink" // teleporte curto (Mago)
   | "trail" // deixa um rastro no chão que lentifica (Mago)
   | "support" // reforço em volta (aliados): escudo, purificação, dano, velocidade, imunidade a controle, mana (Clérigo, 2B)
-  | "dashAlly"; // avanço até um aliado (Passo Sagrado)
+  | "dashAlly" // avanço até um aliado (Passo Sagrado)
+  | "channel"; // canalização: cura o próprio jogador em pulsos enquanto dura; anda bem devagar (Cura de Emergência)
 
 export interface ActionDef {
   kind: ActionKind;
@@ -394,6 +396,7 @@ export interface ActionDef {
   twinCrit?: boolean; // dashHit: 2º golpe logo depois, com crítico garantido (Golpe Cruzado)
   landing?: boolean; // dashHit: o dano vem no ponto de chegada (pulo), em área (Salto Sísmico)
   rangePct?: number; // selfBuff: +% de alcance do ataque básico durante critS
+  channelSlowPct?: number; // channel: -% de velocidade de movimento enquanto canaliza
 }
 
 export interface ClassDef {
@@ -479,7 +482,9 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
 };
 
 /** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
-export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = { cleric: CLERIC_EXTRA, mage: MAGO_SPECS, warrior: SKILLS_GUERREIRO };
+export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = {
+  cleric: { ...CLERIC_EXTRA, ...SKILLS_PECA_COMUNS }, mage: { ...MAGO_SPECS, ...SKILLS_PECA_COMUNS }, warrior: { ...SKILLS_GUERREIRO, ...SKILLS_PECA_COMUNS }, archer: SKILLS_PECA_COMUNS,
+};
 
 interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<ActionId, ActionSpec>; skill1Alt?: ActionSpec }
 
@@ -519,7 +524,12 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       x_rajada: { kind: "selfBuff", name: "Rajada Rápida", key: "R", cd: 20, cost: 30, icon: "bolt", effects: [{ t: "hasteAttack", pct: 80, s: 4 }] },
       x_camuflagem: { kind: "tauntBuff", name: "Camuflagem", key: "R", cd: 25, cost: 30, buffS: 3, reduction: 0.4, icon: "shield" },
       x_rolamento: { kind: "dodge", name: "Rolamento Longo", key: "F", cd: 12, cost: 20, dash: 7.5, dashTime: 0.3, invulnS: 0.4 },
-      x_passo: { kind: "dodge", name: "Passo Fantasma", key: "F", cd: 14, cost: 20, dash: 5, dashTime: 0.25, invulnS: 0.3, effects: [{ t: "cleanse" }] },
+      // Passo Fantasma: não é mais um 2º rolamento; vira fuga sustentada (corre mais rápido e solta raízes)
+      x_passo: { kind: "selfBuff", name: "Passo Fantasma", key: "F", cd: 16, cost: 20, buffS: 3, moveHastePct: 45, icon: "haste", effects: [{ t: "cleanse" }] },
+      // Flecha de Rede (D): projétil que ENRAÍZA o primeiro alvo (o Arqueiro não tinha raiz; Cilada só lentifica)
+      x_rede: { kind: "projectile", name: "Flecha de Rede", key: "D", cd: 15, cost: 25, speed: 18, range: 10, radius: 0.5, icon: "chains", effects: [{ t: "damage", amount: 6 }, { t: "root", s: 2 }] },
+      // Estrepes (F): espalha estrepes pelo caminho por onde corre (rastro que lentifica), em vez de uma 2ª armadilha
+      x_estrepes: { kind: "trail", name: "Estrepes", key: "F", cd: 16, cost: 25, buffS: 3, radius: 1.2, lifeS: 4, icon: "trap", effects: [{ t: "slow", pct: 40, s: 1.5 }] },
       x_armadilha: { kind: "trap", name: "Armadilha Veloz", key: "F", cd: 10, cost: 25, radius: 1.6, placeRange: 0, armS: 0, lifeS: 12, maxActive: 3, effects: [{ t: "damage", amount: 12 }, { t: "slow", pct: 50, s: 4 }] },
     },
   },
@@ -716,6 +726,7 @@ export * from "./items";
 export * from "./skills-mago";
 export * from "./slots";
 export * from "./skills-cleric";
+export * from "./skills-peca";
 export * from "./afixos";
 export * from "./balance";
 export * from "./economy";

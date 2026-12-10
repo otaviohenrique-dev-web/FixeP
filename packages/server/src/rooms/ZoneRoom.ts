@@ -1,4 +1,4 @@
-import { RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
+import { CANAL_TICK_S, RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
@@ -2467,6 +2467,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.syncBuffs(id, p);
     p.reflect = this.t < p.reflectUntil;
     p.stunned = this.t < p.stunUntil;
+    if (p.canalUntil > 0 && (p.stunned || this.t < p.pullUntil || p.dead)) p.canalUntil = 0; // atordoado, puxado ou morto: a Cura de Emergência é interrompida
     p.rooted = this.t < p.rootUntil;
     if (this.t >= p.healStackUntil) { p.healStacks = 0; p.healStackPct = 0; } // acúmulos de Cura Focada expiraram
     p.healStackS = this.t < p.healStackUntil ? Math.round((p.healStackUntil - this.t) * 10) / 10 : 0; // para a UI mostrar o tempo
@@ -2526,7 +2527,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const dx = alvo.x - p.x, dy = alvo.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
     const foraDeCombate = this.t - p.combatAt >= PLAYER_REGEN_DELAY_S; // Capa do Andarilho: só fora de combate
-    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.moveHasteUntil ? 1 + p.moveHastePct / 100 : 1) * (this.t < p.speedUntil ? 1 + p.speedPct / 100 : 1) * (foraDeCombate ? 1 + p.gear.moveFora / 100 : 1)); // Modo Deus: velocidade ajustável (1 = normal)
+    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.moveHasteUntil ? 1 + p.moveHastePct / 100 : 1) * (this.t < p.speedUntil ? 1 + p.speedPct / 100 : 1) * (foraDeCombate ? 1 + p.gear.moveFora / 100 : 1) * (this.t < p.canalUntil ? 1 - p.canalSlowPct / 100 : 1)); // Modo Deus: velocidade ajustável (1 = normal)
     if (this.mapaCidade) {
       const ox = p.x, oy = p.y;
       this.moveInTown(p, p.x + (dx / d) * step, p.y + (dy / d) * step);
@@ -2793,6 +2794,7 @@ export class ZoneRoom extends Room<ZoneState> {
     }
     if (hpCusto > 0) p.hp -= hpCusto;
 
+    if (p.canalUntil > this.t) p.canalUntil = 0; // qualquer outra ação encerra a Cura de Emergência (a cura para junto)
     this.interruptPvp(id, p, "act"); // agir cancela a canalização do PvP
     this.cancelarRetorno(id, p, "act");
     let dx = ax - p.x, dy = ay - p.y;
@@ -3095,6 +3097,18 @@ export class ZoneRoom extends Room<ZoneState> {
           if (p.dead || this.state.players.get(id) !== p) return;
           this.trilhas.push({ owner: id, x: p.x, y: p.y, r: def.radius ?? 1.3, until: this.t + (def.lifeS ?? 3), slowPct: def.slowPct ?? 40, slowS: def.slowS ?? 1.5 });
           this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: p.x, y: p.y, r: def.radius ?? 1.3, ms: 500, friendly: true });
+        } });
+        break;
+      }
+      case "channel": { // Cura de Emergência: cura em pulsos enquanto canaliza; anda bem devagar; acaba com outra ação, controle ou morte
+        const dur = def.buffS ?? 4, n = Math.max(1, Math.round(dur / CANAL_TICK_S));
+        const ate = this.t + dur, porPulso = ((def.heal ?? 0) * power) / n;
+        p.canalUntil = ate; p.canalSlowPct = def.channelSlowPct ?? 70;
+        for (let i = 1; i <= n; i++) this.pending.push({ at: this.t + i * CANAL_TICK_S, run: () => {
+          if (p.dead || this.state.players.get(id) !== p || p.canalUntil !== ate) return; // interrompida (ou recomeçada): a cura acaba aqui
+          this.healPlayer(id, p, Math.round(porPulso), undefined, true, id);
+          this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: p.x, y: p.y, r: 0.9, ms: 420, friendly: true, fx: "holy" });
+          if (i === n) p.canalUntil = 0;
         } });
         break;
       }
@@ -3485,6 +3499,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (this.t < p.provokeUntil) out.push({ id: "provoke", ate: left(p.provokeUntil) });
     if (this.t < p.furiaUntil) out.push({ id: "fury", ate: left(p.furiaUntil) });
     if (this.t < p.emberUntil) out.push({ id: "ember", ate: left(p.emberUntil) });
+    if (this.t < p.canalUntil) out.push({ id: "canal", ate: left(p.canalUntil) });
     if (this.t < Math.max(p.speedUntil, p.moveHasteUntil)) out.push({ id: "speed", ate: left(Math.max(p.speedUntil, p.moveHasteUntil)) });
     if (this.t < p.ccImmuneUntil) out.push({ id: "anchor", ate: left(p.ccImmuneUntil) });
     return out;

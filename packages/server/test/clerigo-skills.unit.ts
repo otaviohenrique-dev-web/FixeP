@@ -9,12 +9,12 @@ check("Cajado = Luz Divina, Cetro = Julgamento, Maça = Martelo Sagrado", C(ARMA
 check("nenhuma skill do Clérigo é mais provisória", !ARMA_E.cajado_sagrado.todo2b && !ARMA_E.cetro.todo2b && !ARMA_E.maca.todo2b && (["d", "r", "f"] as const).every((s) => OPCOES_PECA.cleric[s].every((o) => !o.todo2b)));
 const nomes = (s: "d" | "r" | "f") => OPCOES_PECA.cleric[s].map((o) => C(o.skill).name).join(", ");
 check("Elmo: Bênção, Foco Divino, Aura de Coragem", nomes("d") === "Bênção, Foco Divino, Aura de Coragem", nomes("d"));
-check("Peitoral: Purificar, Escudo da Fé, Prece Rápida", nomes("r") === "Purificar, Escudo da Fé, Prece Rápida", nomes("r"));
+check("Peitoral: Cura de Emergência, Purificar, Escudo da Fé", nomes("r") === "Cura de Emergência, Purificar, Escudo da Fé", nomes("r"));
 check("Botas: Passo Sagrado, Pés Alados, Âncora Santa", nomes("f") === "Passo Sagrado, Pés Alados, Âncora Santa", nomes("f"));
 check("Q e W seguem fixas (Cura em Área/Focada e Compressor de Ar)", C("skill1").name === "Cura em Área" && C("skill2").name === "Compressor de Ar" && classAction("cleric", "skill1", 1).name === "Cura Focada");
 
 const eq = { weapon: "maca_common", helmet: "cleric_helmet_common", armor: "cleric_armor_common", boots: "cleric_boots_common" };
-check("slots resolvem as skills novas pelo equipamento", skillDoSlot("cleric", "e", eq, {}) === "cl_martelo" && skillDoSlot("cleric", "d", eq, { d: 2 }) === "cl_coragem" && skillDoSlot("cleric", "r", eq, { r: 1 }) === "cl_escudo_fe" && skillDoSlot("cleric", "f", eq, {}) === "cl_passo");
+check("slots resolvem as skills novas pelo equipamento", skillDoSlot("cleric", "e", eq, {}) === "cl_martelo" && skillDoSlot("cleric", "d", eq, { d: 2 }) === "cl_coragem" && skillDoSlot("cleric", "r", eq, { r: 2 }) === "cl_escudo_fe" && skillDoSlot("cleric", "f", eq, {}) === "cl_passo");
 check("sem provisória marcada", !slotProvisorio("cleric", "e", eq, {}) && !slotProvisorio("cleric", "d", eq, {}));
 
 const m = C("cl_martelo"), b = C("cl_bencao"), fo = C("cl_foco"), co = C("cl_coragem"), pu = C("cl_purificar"), es = C("cl_escudo_fe"), pr = C("cl_prece"), pa = C("cl_passo"), pe = C("cl_pes_alados"), an = C("cl_ancora");

@@ -12,10 +12,10 @@ const v = A[ARMA_E.besta.skill];
 check("Besta = Virote Explosivo (blast, dano alto, definitiva)", v.name === "Virote Explosivo" && v.kind === "blast" && (v.blast ?? 0) > 2 && (v.dmg ?? 0) >= 40 && !ARMA_E.besta.todo2b);
 
 console.log("\n== Peças: 3 opções definitivas por slot");
-const nomes: Record<SlotPeca, string[]> = { d: ["Olhar de Águia", "Marca do Caçador", "Disparo de Aviso"], r: ["Tiro Certeiro", "Rajada Rápida", "Camuflagem"], f: ["Rolamento Longo", "Passo Fantasma", "Armadilha Veloz"] };
+const nomes: Record<SlotPeca, string[]> = { d: ["Olhar de Águia", "Flecha de Rede", "Disparo de Aviso"], r: ["Cura de Emergência", "Rajada Rápida", "Camuflagem"], f: ["Rolamento Longo", "Passo Fantasma", "Estrepes"] };
 for (const s of SLOTS_PECA) {
   const ops = opcoesDaPeca("archer", s);
-  check(`slot ${s.toUpperCase()}: ${nomes[s].join(" / ")}`, ops.length === 3 && ops.every((o, i) => A[o.skill].name === nomes[s][i] && !o.todo2b), ops.map((o) => A[o.skill].name).join(", "));
+  check(`slot ${s.toUpperCase()}: ${nomes[s].join(" / ")}`, ops.length === 3 && ops.every((o, i) => classAction("archer", o.skill).name === nomes[s][i] && !o.todo2b), ops.map((o) => classAction("archer", o.skill).name).join(", "));
 }
 const todas = Object.keys(A).filter((k) => k.startsWith("x_"));
 check("todas as skills x_* têm texto de dica", todas.every((k) => !!SKILL_TEXT[A[k as keyof typeof A].name]?.desc));
@@ -29,7 +29,9 @@ check("Tiro Certeiro: projétil único, dano > Perfurar e > Salva", A.x_tiro_cer
 check("Rajada Rápida: +80% por 4 s", A.x_rajada.hasteAtkPct === 80 && A.x_rajada.hasteS === 4);
 check("Camuflagem: -40% de dano por 3 s", A.x_camuflagem.reduction === 0.4 && A.x_camuflagem.buffS === 3);
 check("Rolamento Longo: deslocamento longo com invulnerabilidade", A.x_rolamento.kind === "dodge" && (A.x_rolamento.dash ?? 0) > 5 && (A.x_rolamento.invulnS ?? 0) > 0);
-check("Passo Fantasma: avanço que purifica", A.x_passo.cleanse === true && (A.x_passo.dash ?? 0) > 0);
+check("Passo Fantasma: corrida que purifica (não é um 2º rolamento)", A.x_passo.cleanse === true && A.x_passo.kind === "selfBuff" && (A.x_passo.moveHastePct ?? 0) > 0);
+check("Flecha de Rede: projétil que enraíza (a Cilada só lentifica)", A.x_rede.kind === "projectile" && (A.x_rede.rootS ?? 0) > 0);
+check("Estrepes: rastro que lentifica (não é uma 2ª armadilha)", A.x_estrepes.kind === "trail" && (A.x_estrepes.slowPct ?? 0) > 0);
 check("Armadilha Veloz: cilada instantânea sob os pés", A.x_armadilha.kind === "trap" && A.x_armadilha.armS === 0 && A.x_armadilha.placeRange === 0);
 check("classAction resolve as chaves x_* e a dica mostra os números", classAction("archer", "x_olhar_aguia").critPct === 20 && skillTooltip(A.x_olhar_aguia, "Foco").stats.some((t) => /Crítico/.test(t)));
 check("as outras classes seguem iguais (sem x_ do arqueiro)", !Object.keys(CLASS_DEFS.warrior.actions).some((k) => k === "x_marca"));
@@ -40,7 +42,7 @@ const peca = (kind: "helmet" | "armor" | "boots") => Object.values(ITEMS).find((
 const eq = { weapon: arma("besta"), helmet: peca("helmet"), armor: peca("armor"), boots: peca("boots") };
 check("há besta e peças de set do arqueiro no catálogo", Object.values(eq).every(Boolean), JSON.stringify(eq));
 check("E com besta dispara x_virote", skillDoSlot("archer", "e", eq, {}) === "x_virote");
-check("D/R/F seguem a escolha", skillDoSlot("archer", "d", eq, { d: 2 }) === "x_aviso" && skillDoSlot("archer", "r", eq, {}) === "x_tiro_certeiro" && skillDoSlot("archer", "f", eq, { f: 1 }) === "x_passo");
+check("D/R/F seguem a escolha", skillDoSlot("archer", "d", eq, { d: 2 }) === "x_aviso" && skillDoSlot("archer", "r", eq, {}) === "pc_emergencia" && skillDoSlot("archer", "f", eq, { f: 1 }) === "x_passo");
 check("nenhuma skill do arqueiro é mais provisória", (["e", "d", "r", "f"] as const).every((s) => !slotProvisorio("archer", s, eq, {})));
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nok");
