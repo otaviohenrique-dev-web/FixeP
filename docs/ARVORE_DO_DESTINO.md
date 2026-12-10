@@ -10,7 +10,7 @@ Tela única (tecla **K** ou botão **Destino** do menu) que reúne a evolução 
 | `ramos.ts` | Lista `RAMOS` na ordem em volta do personagem (o primeiro fica no topo). |
 | `combate.ts`, `profissoes.ts`, `talentos.ts`, `variacoes.ts`, `craft.ts` | Um **provedor** por ramo: recebe o contexto e devolve nós. |
 | `resumo.ts` | Painel "Resumo" (toque no personagem), arma favorita, próximos marcos, selo de marco novo. |
-| `ui.ts` | DOM + SVG: desenha, trata gestos e teclado, painel de detalhes (folha inferior no celular). |
+| `ui.ts` | DOM + SVG: desenha, trata gestos e teclado, visual limpo: nós em escudo com contador `n/max`, raízes cinza (bloqueado/sem progresso) ou douradas (em evolução) e um tooltip curto ao tocar no nó (nome, nível, próximo marco, botões de escolha; folha inferior no celular). Não há lista lateral. |
 | `packages/client/test/arvore.test.ts` | Testes puros (`npm.cmd run test:arvore -w @frixep/client`). |
 
 Fluxo: `main.ts` entrega o contexto (`opts.contexto()`); `montarArvore(RAMOS, ctx)` junta os nós e calcula o layout; `ui.ts` desenha. Ações (botões do painel) saem como `opcao(id)` e o `main.ts` traduz o id em mensagem ao servidor, que confere tudo de novo.
@@ -35,7 +35,7 @@ Nós: armas (por família da classe), peças de set (3 conjuntos) e capas, secun
 ## Celular e acessibilidade
 
 - Gestos: arrastar, pinça (2 dedos), roda do mouse, **toque longo** num nó aproxima e centraliza; setas, `+`, `-` e `0` no teclado; Tab percorre os nós.
-- Alvo de toque: o círculo invisível de cada nó cresce ao afastar o zoom (até ~44 px) e a escala inicial no celular nunca é menor que 0,7. A **lista** (☰) é o caminho alternativo, com todos os nós em texto.
+- Alvo de toque: o círculo invisível de cada nó cresce ao afastar o zoom (até ~44 px) e a escala inicial no celular nunca é menor que 0,7.
 - Detalhes em **folha inferior** (≤ 820 px de largura). Culling remove nós fora da tela.
 - `prefers-reduced-motion`: o brilho de "subiu de nível" vira um destaque fixo e as transições do painel são desligadas.
 - Dicas: na primeira abertura aparece uma faixa de ajuda (guardada em `localStorage`, uma vez); a dica `arvore_destino` (nível 3+) apresenta a tecla K e é gravada pelo servidor como as demais.
