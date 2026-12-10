@@ -86,7 +86,7 @@ console.log("\n== Arqueiro e Clérigo: recursos próprios ==");
   check("Compressor de Ar gasta 30 de Mana", C.me().mana >= 89 && C.me().mana <= 92, `mana ${C.me().mana}`);
   const m = C.me().mana;
   C.act("skill3"); await sleep(250);
-  check("Julgamento gasta 30 de Mana", C.me().mana >= m - 31 && C.me().mana <= m - 28, `${m} → ${C.me().mana}`);
+  check("Julgamento gasta 55 de Mana", C.me().mana >= m - 56 && C.me().mana <= m - 53, `${m} → ${C.me().mana}`);
   const m2 = C.me().mana;
   C.act("attack"); await sleep(150);
   check("o Raio (ataque básico) custa pouco (4)", C.me().mana >= m2 - 5 && C.mine("attack") === 1, `${m2} → ${C.me().mana}`);

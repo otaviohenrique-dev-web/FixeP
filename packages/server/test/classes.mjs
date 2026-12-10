@@ -178,12 +178,14 @@ let alvo = null;
 A.room.send("move_to", { x: 135.5, y: 230 });
 C.room.send("move_to", { x: 134.6, y: 229.4 });
 await until(() => Math.hypot(A.me().x - 135.5, A.me().y - 230) < 1 && Math.hypot(C.me().x - 134.6, C.me().y - 229.4) < 1, 30000);
-while (Date.now() - tk < 60000 && !C.me().dead) {
+while (Date.now() - tk < 100000 && !C.me().dead) { // 100 s: a Chuva (E, 36 de dano) pode matar o esqueleto da parte 5; o respawn leva 45 s
   const diedA = A.ev.died.filter((d) => d.k === "e").length - died0.A;
   if (diedA >= 1) break; // um esqueleto caiu
   const e = nearestAlive(C);
   if (!e) { await sleep(500); continue; }
   alvo = e;
+  // a Chuva (E) da parte 5 agora mata os esqueletos próximos: o mais perto vivo pode estar longe, então os dois se aproximam antes de atacar
+  if (Math.hypot(e.x - A.me().x, e.y - A.me().y) > 6) { A.room.send("move_to", { x: e.x - 4, y: e.y }); C.room.send("move_to", { x: e.x - 5, y: e.y }); await sleep(700); continue; }
   if (!A.me().dead) A.act("attack", e.x, e.y); // quem estiver vivo ataca; o Clérigo também cura (o servidor ignora a recarga)
   C.act("attack", e.x, e.y);
   C.act("skill1", 0, 0);
@@ -192,7 +194,7 @@ while (Date.now() - tk < 60000 && !C.me().dead) {
 await sleep(700);
 {
   const kills = { A: A.ev.died.filter((d) => d.k === "e").length - died0.A, C: C.ev.died.filter((d) => d.k === "e").length - died0.C };
-  check("um esqueleto cai com os dois atacando", kills.A >= 1 && kills.C >= 1, `abates vistos: A=${kills.A} C=${kills.C} | A: hp ${A.me().hp} morto=${A.me().dead} | C: hp ${C.me().hp} morto=${C.me().dead} | ${((Date.now() - tk) / 1000).toFixed(0)}s`);
+  check("um esqueleto cai com os dois atacando", kills.A >= 1 && kills.C >= 1, `abates vistos: A=${kills.A} C=${kills.C} | inimigos ${[...A.room.state.enemies.values()].map((e) => e.st + ":" + Math.round(e.hp)).join(",")} | A em ${A.me().x.toFixed(1)},${A.me().y.toFixed(1)} | A: hp ${A.me().hp} morto=${A.me().dead} | C: hp ${C.me().hp} morto=${C.me().dead} | ${((Date.now() - tk) / 1000).toFixed(0)}s`);
 }
 check("o Arqueiro também ganha XP do abate", A.me().level > lvA0 || A.me().xp > xpA0, `xp ${xpA0} → ${A.me().xp}`);
 check("o Clérigo ganha XP mesmo sem dar o golpe final (rateio)", C.me().level > lvC0 || C.me().xp > xpC0, `xp ${xpC0} → ${C.me().xp} (nv ${C.me().level})`);
