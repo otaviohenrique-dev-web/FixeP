@@ -44,11 +44,6 @@ console.log("\n== Guerreiro (Fúria: máx 100, regen 5/s; Investida 25, Corrente
   check("Correntes (30) e Escudo Refletor (35) também gastam: sobra pouco", m3 >= 8 && m3 <= 16, `mana ${m3} (esperado ~10)`);
   check("as 3 habilidades aconteceram", W.mine("skill1") === 1 && W.mine("skill2") === 1 && W.mine("skill3") === 1);
 
-  // A Esquiva não custa nada, mesmo com pouco recurso
-  const antes = W.me().mana;
-  W.act("dodge"); await sleep(150);
-  check("Esquiva é de graça (não gasta recurso) mesmo com pouca Fúria", W.mine("dodge") === 1 && W.me().mana >= antes, `${antes} → ${W.me().mana}`);
-
   // 7 s: a Investida volta da recarga e a Fúria regenerada (~45) paga os 25 dela
   await sleep(Math.max(0, 7250 - (Date.now() - t0)));
   const inv2 = W.mine("skill1");

@@ -82,15 +82,6 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "icon": "hammer",
     "dmg": 40,
     "stunS": 1.8
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.4,
-    "dash": 3,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": null
@@ -161,15 +152,6 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "placeRange": 9,
     "delayS": 1,
     "fx": "arrows"
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.6,
-    "dash": 5,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": null
@@ -235,15 +217,6 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "guardPct": 25,
     "guardS": 4,
     "cleanse": true
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.4,
-    "dash": 3,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": {
@@ -325,15 +298,6 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "fx": "meteor",
     "dmg": 56,
     "rootS": 2
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.5,
-    "dash": 4,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": null
@@ -341,7 +305,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
 };
 
 const CLASSES: CharClass[] = ["warrior", "archer", "cleric", "mage"];
-const SLOTS: ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+const SLOTS: ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate"];
 /** Compara campo a campo (um campo ausente conta como undefined). */
 const same = (a: ActionDef, b: ActionDef) => {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);

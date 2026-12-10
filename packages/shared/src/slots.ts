@@ -15,9 +15,9 @@ import { setDaPeca } from "./sets";
  * existirem, basta apontar as opções para elas (hoje várias opções são provisórias, marcadas `todo2b`).
  * O CLIENTE manda só o SLOT (intenção); o servidor resolve a skill pelo equipamento e pela escolha.
  */
-export type SlotId = "attack" | "q" | "w" | "e" | "d" | "r" | "f" | "dodge";
-export const SLOT_IDS: readonly SlotId[] = ["attack", "q", "w", "e", "d", "r", "f", "dodge"];
-export const SLOT_TECLA: Record<SlotId, string> = { attack: "ESPAÇO", q: "Q", w: "W", e: "E", d: "D", r: "R", f: "F", dodge: "SHIFT" };
+export type SlotId = "attack" | "q" | "w" | "e" | "d" | "r" | "f";
+export const SLOT_IDS: readonly SlotId[] = ["attack", "q", "w", "e", "d", "r", "f"];
+export const SLOT_TECLA: Record<SlotId, string> = { attack: "ESPAÇO", q: "Q", w: "W", e: "E", d: "D", r: "R", f: "F" };
 
 /** Slots que dependem de peça de set (e a peça de cada um). */
 export type SlotPeca = "d" | "r" | "f";
@@ -27,7 +27,7 @@ export const PECA_SLOT: Record<"helmet" | "armor" | "boots", SlotPeca> = { helme
 export const SLOT_PECA_NOME: Record<SlotPeca, string> = { d: "Elmo", r: "Peitoral", f: "Botas" };
 
 /** Slots com skill fixa por classe: a chave da ação no pool da classe. */
-export const SLOT_FIXO: Partial<Record<SlotId, ActionId>> = { attack: "attack", q: "skill1", w: "skill2", dodge: "dodge" };
+export const SLOT_FIXO: Partial<Record<SlotId, ActionId>> = { attack: "attack", q: "skill1", w: "skill2" };
 
 /** Segundos sem causar nem receber dano para poder trocar a escolha de uma peça (ajustável). O servidor valida. */
 export const SLOT_TROCA_FORA_COMBATE_S = 8;

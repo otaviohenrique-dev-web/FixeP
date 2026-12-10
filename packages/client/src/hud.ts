@@ -1,13 +1,13 @@
 import { LEVEL_TIER_COLORS, LEVEL_TIER_TITLES, levelTier, CLASS_DEFS, PVP_CHANNEL_S, POTION_COOLDOWN_S, AUTO_POT_MAX, AUTO_POT_STEP, ITEMS, skillTooltip, type ActiveBuff, type SkillTooltipData, type ActionDef, type SlotId, SLOT_TECLA, type CharClass, type ResourceDef } from "@frixep/shared";
 
-import { skillImage, skillCategory } from "./skill-art";
+import { skillImage, skillCategory, skillIniciais } from "./skill-art";
 import { mountBuffs, type BuffStrip } from "./buffs";
 import { animatePoder } from "./poder";
 
 /**
  * HUD do combate em DOM (visual original do FrixeP: molduras quadradas de cantos suaves, ouro velho sobre azul-noite).
  *  - canto superior esquerdo: retrato, nome, barra de vida (coração) e barra do recurso da classe (Fúria, Foco ou Mana);
- *  - embaixo ao centro: barra de habilidades (Q W fixas, E da arma, D R F das peças, esquiva e ataque) com recarga, tecla, custo e aviso de recurso insuficiente;
+ *  - embaixo ao centro: barra de habilidades (Q W fixas, E da arma, D R F das peças e ataque) com recarga, tecla, custo e aviso de recurso insuficiente;
  *  - linha fina de experiência na largura toda, no pé da tela, com o nível discreto.
  */
 
@@ -162,6 +162,8 @@ const CSS = `
 .hd-ic{position:absolute;left:50%;top:11px;margin-left:-8px;pointer-events:none;color:#ffe3a8;filter:drop-shadow(0 1px 2px #000)}
 .hd-art{position:absolute;inset:0;pointer-events:none;display:none}
 .hd-art img{width:100%;height:100%;display:block;object-fit:cover}
+/* placeholder até a arte final: iniciais da skill sobre fundo azul-noite com um losango discreto */
+.hd-ph{display:grid;place-items:center;padding-top:6px;font:700 20px/1 "Cinzel",Georgia,serif;color:#d8c690;text-shadow:0 1px 3px #000;background:radial-gradient(circle at 50% 40%,#2a3a56,#101826 75%)}
 .hd-btn.cat-dano{border-color:#ffd86b;box-shadow:inset 0 0 0 1px rgba(255,216,107,.35),0 2px 6px rgba(0,0,0,.6)}
 .hd-btn.cat-cura{border-color:#9ad66b;box-shadow:inset 0 0 0 1px rgba(154,214,107,.35),0 2px 6px rgba(0,0,0,.6)}
 .hd-btn.cat-controle{border-color:#8fd8ff;box-shadow:inset 0 0 0 1px rgba(143,216,255,.35),0 2px 6px rgba(0,0,0,.6)}
@@ -243,7 +245,6 @@ const CSS = `
 .hd.touch .hd-a-r{right:67px;bottom:149px;width:60px;height:60px}
 .hd.touch .hd-a-d{right:148px;bottom:126px}
 .hd.touch .hd-a-f{right:132px;bottom:186px}
-.hd.touch .hd-a-dodge{right:144px;bottom:68px;width:48px;height:48px}
 /* Auto-poção: lugar fixo no arco (antes dependia da posição automática e passava por cima do F quando a barra crescia) */
 .hd.touch .hd-auto{left:auto;top:auto;right:186px;bottom:200px;margin:0}
 .hd-btn.vazio{filter:saturate(.2) brightness(.55);border-style:dashed}
@@ -380,8 +381,8 @@ export function mountHud(opts: HudOptions): Hud {
   let pvpOn = false, pvpChan = 0, chanStart = 0, alertTimer: ReturnType<typeof setTimeout> | undefined;
   const deadSub = dead.querySelector("p")!;
 
-  // skill de cada SLOT (Q W ataque esquiva fixos; E D R F vêm da arma/peças e chegam por setSlots; null = vazio)
-  const defs: Record<SlotId, ActionDef | null> = { attack: cdef.actions.attack, q: cdef.actions.skill1, w: cdef.actions.skill2, e: null, d: null, r: null, f: null, dodge: cdef.actions.dodge };
+  // skill de cada SLOT (Q W ataque fixos; E D R F vêm da arma/peças e chegam por setSlots; null = vazio)
+  const defs: Record<SlotId, ActionDef | null> = { attack: cdef.actions.attack, q: cdef.actions.skill1, w: cdef.actions.skill2, e: null, d: null, r: null, f: null };
   const prov: Partial<Record<SlotId, boolean>> = {};
   const VAZIO_DICA: Partial<Record<SlotId, string>> = { e: "Equipe uma arma da sua classe: ela define a skill do E.", d: "Equipe o elmo do conjunto da sua classe e escolha a skill dele no inventário.", r: "Equipe o peitoral do conjunto da sua classe e escolha a skill dele no inventário.", f: "Equipe as botas do conjunto da sua classe e escolha a skill delas no inventário." };
   const VAZIO_NOME: Partial<Record<SlotId, string>> = { e: "Arma", d: "Elmo", r: "Peitoral", f: "Botas" };
@@ -470,18 +471,18 @@ export function mountHud(opts: HudOptions): Hud {
   };
   pressable(pvpBtn, () => opts.onPvp?.(pvpChan === 1 ? false : pvpChan === 2 ? true : !pvpOn), pvpTip);
 
-  // ordem visual: esquiva, Q W E, D R F, ataque (maior) à direita
-  const order: SlotId[] = ["dodge", "q", "w", "e", "d", "r", "f", "attack"];
+  // ordem visual: Q W E, D R F, ataque (maior) à direita
+  const order: SlotId[] = ["q", "w", "e", "d", "r", "f", "attack"];
   function paint(a: SlotId) {
     const def = defs[a], e = els.get(a)!, b = e.btn;
     const tecla = SLOT_TECLA[a];
     const cost = def?.cost ?? 0;
-    const art = def ? skillImage(def.name) : null; // arte final (assets/ui/skills); sem arte, usa o ícone pequeno
+    const art = def ? skillImage(def.name) : null; // arte (assets/ui/skills, ver skill-art.ts); sem arte, placeholder com as iniciais
     const cat = def ? skillCategory(def.name) : null;
-    b.className = `hd-btn hd-a-${a}` + (a === "attack" ? " big" : "") + (a === "e" ? " ult" : "") + (!def ? " vazio" : "") + (prov[a] ? " prov" : "") + (art ? " hasart" : def?.icon ? " hasic" : "") + (cat ? ` cat-${cat}` : "");
+    b.className = `hd-btn hd-a-${a}` + (a === "attack" ? " big" : "") + (a === "e" ? " ult" : "") + (!def ? " vazio" : "") + (prov[a] ? " prov" : "") + (def ? " hasart" : "") + (cat ? ` cat-${cat}` : "");
     b.setAttribute("aria-label", def ? `${def.name} (${tecla})${cost ? `, custa ${cost} de ${res.name}` : ""}` : `${tecla}: vazio (${VAZIO_DICA[a] ?? ""})`);
     const cdH = e.cd.outerHTML, nH = e.n.outerHTML;
-    b.innerHTML = `<span class="hd-key">${tecla}</span>${def ? `${art ? `<span class="hd-art"><img src="${art}" alt="" draggable="false" onerror="this.style.display='none'"></span>` : def.icon ? `<span class="hd-ic">${ICON[def.icon] ?? ""}</span>` : ""}<span class="hd-sn">${def.name}</span>${cost ? `<span class="hd-cost" style="color:${resColor}">${cost}</span>` : ""}` : `<span class="hd-sn">${VAZIO_NOME[a] ?? ""}</span>`}${cdH}${nH}`;
+    b.innerHTML = `<span class="hd-key">${tecla}</span>${def ? `${art ? `<span class="hd-art"><img src="${art}" alt="" draggable="false" onerror="this.style.display='none'"></span>` : `<span class="hd-art hd-ph">${skillIniciais(def.name)}</span>`}<span class="hd-sn">${def.name}</span>${cost ? `<span class="hd-cost" style="color:${resColor}">${cost}</span>` : ""}` : `<span class="hd-sn">${VAZIO_NOME[a] ?? ""}</span>`}${cdH}${nH}`;
     e.cd = b.querySelector(".hd-cd")!; e.n = b.querySelector(".hd-cdn")!;
     if (a === "q" && swEl) b.append(swEl);
   }

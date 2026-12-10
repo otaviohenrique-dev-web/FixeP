@@ -130,7 +130,7 @@ const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do 
 const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open");
 
 /** qual animação do personagem corresponde a cada ação (as 3 habilidades usam a mesma, "skill") */
-const animFor = (a: string): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
+const animFor = (a: string): ActionAnim => (a === "attack" ? "attack" : "skill");
 
 /** cronômetro das etapas da entrada/travessia: no modo dev imprime o tempo de cada etapa no console */
 function timeline(label: string) {
@@ -566,10 +566,9 @@ class WorldScene extends Phaser.Scene {
     window.addEventListener("pointerdown", kind, true);
     window.addEventListener("pointermove", kind, true);
 
-    // teclado: ESPAÇO ataque | Q W fixas | E ultimate da arma | D elmo | R peitoral | F botas | SHIFT esquiva | C poção
+    // teclado: ESPAÇO ataque | Q W fixas | E ultimate da arma | D elmo | R peitoral | F botas | C poção
     const keys: Record<string, SlotId> = {
       Space: "attack", KeyQ: "q", KeyW: "w", KeyE: "e", KeyD: "d", KeyR: "r", KeyF: "f",
-      ShiftLeft: "dodge", ShiftRight: "dodge",
     };
     window.addEventListener("keydown", (e) => {
       if (isTypingTarget() || this.busy) return; // digitando no chat
@@ -2008,7 +2007,7 @@ class WorldScene extends Phaser.Scene {
     this.aimG.lineStyle(2, col, 0.95).strokePoints(ring(cx, cy, r), true, true);
   }
 
-  /** alcance da mira manual (arrastar o dedo): habilidades de área, de alcance/direção e a esquiva (distância do pulo). 0 = sem mira manual.
+  /** alcance da mira manual (arrastar o dedo): habilidades de área e de alcance/direção (inclui os rolamentos das botas). 0 = sem mira manual.
    *  O clérigo fica como está: só as habilidades de área dele (Compressor de Ar e Julgamento) têm mira manual. */
   private aimRange(a: SlotId): number {
     if (a === "attack") return 0;
@@ -2155,7 +2154,7 @@ class WorldScene extends Phaser.Scene {
     }
     if (a !== "attack") { this.chase = null; if (this.touchMode) navigator.vibrate?.(10); }
     if (a === "attack") this.dicas.gatilho("primeiro_ataque");
-    else if (a !== "dodge") this.dicas.gatilho("primeira_skill");
+    else this.dicas.gatilho("primeira_skill");
     if (a === "attack") this.nextBasicAt = performance.now() + classAction(this.cls, "attack", Number(me.qMode) || 0, this.modsDe(me)).cd * 1000;
     const { x, y } = this.aimA === a && this.aimScreen ? this.aimGrid() : this.aim(a);
     const payload: ActPayload = { a, ax: x, ay: y };

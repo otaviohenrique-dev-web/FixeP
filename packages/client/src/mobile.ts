@@ -37,14 +37,14 @@ body.mob .hd-pvp svg{width:calc(11px*var(--hs));height:calc(11px*var(--hs))}
 body.mob .hd-alert{top:${SAFE_T};max-width:calc(100vw - 300px);font-size:11px;padding:6px 10px;text-align:center} /* aviso no centro da faixa de cima: fica entre o canto esquerdo e os botões da direita */
 body.mob .hd-lv{left:${SAFE_L};bottom:calc(max(2px,env(safe-area-inset-bottom)) + 7px);font-size:8px;opacity:.7}
 /* ---------- canto inferior direito: arco de botões compacto sob o polegar ---------- */
-body.mob .hd.touch .hd-bar{right:${SAFE_R};bottom:calc(${SAFE_B} + 10px);transform:scale(max(calc(.82*var(--hs)),.96));transform-origin:100% 100%} /* piso .96: o menor botão (poção/esquiva, 46-48px) nunca fica abaixo de 44px de toque, mesmo com a escala pequena */
+body.mob .hd.touch .hd-bar{right:${SAFE_R};bottom:calc(${SAFE_B} + 10px);transform:scale(max(calc(.82*var(--hs)),.96));transform-origin:100% 100%} /* piso .96: o menor botão (poção, 46px) nunca fica abaixo de 44px de toque, mesmo com a escala pequena */
 body.mob .hd.touch .hd-btn{opacity:.86;border-width:2px;transition:transform .08s,filter .08s,opacity .15s}
 body.mob .hd.touch .hd-btn:active{transform:scale(.88);filter:brightness(1.45);opacity:1;box-shadow:inset 0 0 0 2px rgba(255,225,160,.55),0 0 18px rgba(255,190,90,.7)}
 body.mob .hd.touch .hd-btn.cool{opacity:.7}
 body.mob .hd.touch .hd-chan{bottom:calc(${SAFE_B} + 190px*var(--hs));left:50%;width:min(220px,48vw)}
 /* botão Cidade: acima da barra de habilidades (a poção sobe com o piso de escala e o cobria) */
 body.mob .rt-btn{bottom:calc(${SAFE_B} + 262px)}
-/* prioridade de alvo (< e >): coluna na borda esquerda da barra, no vão vazio ao lado da esquiva e do D (em 375px de largura o joystick, a barra e a coluna não cabem lado a lado sem encostar) */
+/* prioridade de alvo (< e >): coluna na borda esquerda da barra, no vão vazio ao lado do D (em 375px de largura o joystick, a barra e a coluna não cabem lado a lado sem encostar) */
 body.mob .hd.touch .hd-tm{width:46px;height:46px}
 body.mob .hd.touch .hd-tm-low{right:calc(100% - 20px);bottom:54px}
 body.mob .hd.touch .hd-tm-near{right:calc(100% - 20px);bottom:104px}

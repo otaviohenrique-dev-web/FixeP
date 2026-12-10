@@ -9,7 +9,7 @@ import { HUB_ZONE, RISCOS, type Risco } from "@frixep/shared";
 const TIPS_PC = [
   "Poções recuperam vida: aperte C para beber a primeira da mochila.",
   "A Cidade de Brasalume é segura: sem combate, sem dano e sem PvP.",
-  "Esquivar (Shift) tira você das áreas vermelhas antes do golpe cair.",
+  "Saia das áreas vermelhas no chão antes do golpe cair: andar é a melhor defesa.",
   "Zonas mais fundas são muito mais perigosas, mas soltam mais e melhores itens.",
   "Os chefes voltam algum tempo depois de caírem; o baú vale a luta.",
   "Convide aliados com /pt nome: o grupo atravessa as zonas junto.",
@@ -27,7 +27,7 @@ const TIPS_TOQUE = [
   "Arraste o dedo na área de baixo à esquerda para andar com o joystick.",
   "Toque num inimigo para travar a mira nele; toque no vazio para soltar.",
   "Segure uma habilidade para mirar e solte para lançar; arraste até o ✕ para cancelar.",
-  "Esquivar tira você das áreas vermelhas antes do golpe cair: toque no botão de esquiva.",
+  "Saia das áreas vermelhas no chão antes do golpe cair: ande com o joystick.",
   "Toque num NPC para conversar: se ele estiver longe, seu personagem anda até lá.",
   "Toque no botão de três linhas, no canto superior direito, para abrir o menu: Diário, Variações e mais.",
   "A mochila fica no botão da bolsa, no canto superior direito da tela.",

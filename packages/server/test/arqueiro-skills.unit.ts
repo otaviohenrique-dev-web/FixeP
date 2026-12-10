@@ -28,7 +28,7 @@ check("Disparo de Aviso: atordoa 0,8 s", A.x_aviso.stunS === 0.8);
 check("Tiro Certeiro: projétil único, dano > Perfurar e > Salva", A.x_tiro_certeiro.kind === "projectile" && !A.x_tiro_certeiro.pierce && (A.x_tiro_certeiro.dmg ?? 0) > (A.skill1.dmg ?? 0) * 3);
 check("Rajada Rápida: +80% por 4 s", A.x_rajada.hasteAtkPct === 80 && A.x_rajada.hasteS === 4);
 check("Camuflagem: -40% de dano por 3 s", A.x_camuflagem.reduction === 0.4 && A.x_camuflagem.buffS === 3);
-check("Rolamento Longo: maior que a Esquiva", A.x_rolamento.kind === "dodge" && (A.x_rolamento.dash ?? 0) > (A.dodge.dash ?? 0));
+check("Rolamento Longo: deslocamento longo com invulnerabilidade", A.x_rolamento.kind === "dodge" && (A.x_rolamento.dash ?? 0) > 5 && (A.x_rolamento.invulnS ?? 0) > 0);
 check("Passo Fantasma: avanço que purifica", A.x_passo.cleanse === true && (A.x_passo.dash ?? 0) > 0);
 check("Armadilha Veloz: cilada instantânea sob os pés", A.x_armadilha.kind === "trap" && A.x_armadilha.armS === 0 && A.x_armadilha.placeRange === 0);
 check("classAction resolve as chaves x_* e a dica mostra os números", classAction("archer", "x_olhar_aguia").critPct === 20 && skillTooltip(A.x_olhar_aguia, "Foco").stats.some((t) => /Crítico/.test(t)));

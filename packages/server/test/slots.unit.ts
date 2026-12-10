@@ -13,14 +13,14 @@ check("todo tipo de arma tem exatamente 1 skill E, existente na classe dela", Ob
 check("ARMA_E não tem arma inexistente", Object.keys(ARMA_E).every((k) => !!WEAPON_TYPES[k]));
 check("cada classe tem 3 opções em D, R e F, todas válidas", GEAR_CLASSES.every((c) => SLOTS_PECA.every((s) => OPCOES_PECA[c][s].length === 3 && OPCOES_PECA[c][s].every((o) => !!classAction(c, o.skill)?.name))));
 check("as 3 opções de um slot são diferentes entre si", GEAR_CLASSES.every((c) => SLOTS_PECA.every((s) => new Set(OPCOES_PECA[c][s].map((o) => o.skill)).size === 3)));
-check("8 slots: ataque, Q, W, E, D, R, F, esquiva", SLOT_IDS.join() === "attack,q,w,e,d,r,f,dodge");
+check("7 slots: ataque, Q, W, E, D, R, F", SLOT_IDS.join() === "attack,q,w,e,d,r,f");
 check("Montante = Queda do Colosso; Arco Longo = Salva Final; Cajado Sagrado = Luz Divina; Orbe = Meteoro",
   ARMA_E.montante.skill === "ultimate" && ARMA_E.arco_longo.skill === "ultimate" && ARMA_E.cajado_sagrado.skill === "ultimate" && ARMA_E.orbe_instavel.skill === "ultimate");
 check("Arco Curto = Chuva; Cetro = Julgamento; Cajado Arcano = Chuva de Fogo", ARMA_E.arco_curto.skill === "skill3" && ARMA_E.cetro.skill === "skill3" && ARMA_E.cajado_arcano.skill === "skill3");
 
 console.log("== Resolução");
 const vazio = {};
-check("Q, W, ataque e esquiva valem sem nada equipado", skillDoSlot("warrior", "q", vazio, {}) === "skill1" && skillDoSlot("warrior", "w", vazio, {}) === "skill2" && skillDoSlot("warrior", "attack", vazio, {}) === "attack" && skillDoSlot("warrior", "dodge", vazio, {}) === "dodge");
+check("Q, W e ataque valem sem nada equipado", skillDoSlot("warrior", "q", vazio, {}) === "skill1" && skillDoSlot("warrior", "w", vazio, {}) === "skill2" && skillDoSlot("warrior", "attack", vazio, {}) === "attack");
 check("sem arma, o E está vazio", skillDoSlot("warrior", "e", vazio, {}) === null);
 check("E vem da arma: Montante → Queda do Colosso (ultimate)", skillDoSlot("warrior", "e", { weapon: "montante_common" }, {}) === "ultimate");
 check("E muda com a arma: Espada Larga → Redemoinho de Lâminas", skillDoSlot("warrior", "e", { weapon: "espada_larga_common" }, {}) === "w_redemoinho");

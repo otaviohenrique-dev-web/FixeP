@@ -37,7 +37,7 @@ check("nenhuma opção do Guerreiro é provisória", [...OPCOES_PECA.warrior.d, 
 
 console.log("== Resolução e textos");
 check("skillDoSlot resolve as skills novas pelo equipamento", skillDoSlot("warrior", "e", { weapon: "lamina_runica_common" }, {}) === "w_sentenca" && skillDoSlot("warrior", "f", { boots: "warrior_boots_common" }, { f: 2 }) === "w_pisao");
-check("as skills novas não entram em CLASS_DEFS.actions (o pool fixo de 6 não muda)", Object.keys(CLASS_DEFS.warrior.actions).length === 6 && Object.keys(EXTRA_SPECS.warrior ?? {}).every((k) => !(k in CLASS_DEFS.warrior.actions)));
+check("as skills novas não entram em CLASS_DEFS.actions (o pool fixo de 5 não muda)", Object.keys(CLASS_DEFS.warrior.actions).length === 5 && Object.keys(EXTRA_SPECS.warrior ?? {}).every((k) => !(k in CLASS_DEFS.warrior.actions)));
 check("toda skill nova tem texto de dica e balão com números", Object.keys(EXTRA_SPECS.warrior!).every((k) => { const d = W(k); const t = skillTooltip(d, "Fúria"); return !!SKILL_TEXT[d.name] && t.stats.length > 0; }));
 check("buff novo (Fúria Sanguinária) existem para a HUD", !!BUFFS.fury);
 

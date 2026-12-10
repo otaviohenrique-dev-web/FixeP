@@ -91,13 +91,13 @@ try {
   assert(await until(() => depois.length > 0, 3000) && depois[0].xp[profDo] === xpAntes, "o XP persiste ao sair e voltar");
   orla.room.send("move_to", { x: 120, y: 235 });
   await until(() => Math.hypot(orla.me().x - 120, orla.me().y - 235) < 0.2, 40000);
-  // esquiva: segue a mira também longe da origem do mapa (y > 140)
+  // investida (Q do Guerreiro): segue a mira também longe da origem do mapa (y > 140)
   await sleep(1000);
   const antes = { x: orla.me().x, y: orla.me().y };
-  orla.room.send("act", { a: "dodge", ax: antes.x, ay: antes.y - 5 }); // para o norte: ao sul fica o portal, e cair nele encerra a sessão
+  orla.room.send("act", { a: "q", ax: antes.x, ay: antes.y - 5 }); // para o norte: ao sul fica o portal, e cair nele encerra a sessão
   await sleep(900);
   const dy = antes.y - orla.me().y;
-  assert(dy > 0.8 && dy < 5 && Math.abs(orla.me().x - antes.x) < 0.4, `esquiva segue a mira longe da origem (${(orla.me().x - antes.x).toFixed(2)}, ${(-dy).toFixed(2)})`);
+  assert(dy > 0.8 && dy < 5 && Math.abs(orla.me().x - antes.x) < 0.4, `investida segue a mira longe da origem (${(orla.me().x - antes.x).toFixed(2)}, ${(-dy).toFixed(2)})`);
   orla.room.send("move_to", { x: 120, y: 235 });
   await until(() => Math.hypot(orla.me().x - 120, orla.me().y - 235) < 0.2, 8000);
   orla.room.send("move_to", { x: 120, y: 238 });
