@@ -88,7 +88,7 @@ await sleep(800);
 check("nenhum payload hostil muda a escolha (continua sem nada gravado)", Object.keys(S.esc()).length === 0, JSON.stringify(S.esc()));
 check("e o servidor não derrubou a conexão por causa disso", S.saiu === null, String(S.saiu));
 S.room.send("act", { a: "d", ax: 125, ay: 235 }); await sleep(400);
-check("o jogo segue normal: D dispara a 1ª opção do Elmo (Grito de Guerra)", S.usos("w_grito") === 1 || S.denied.includes("d"), JSON.stringify(S.swing.slice(-1)));
+check("o jogo segue normal: D dispara a 1ª opção do Elmo (Brado de Guerra)", S.usos("w_brado") === 1 || S.denied.includes("d"), JSON.stringify(S.swing.slice(-1)));
 
 console.log("\n== slot_escolha em rajada (spam)");
 for (let i = 0; i < 80; i++) S.room.send("slot_escolha", { slot: i % 3 === 0 ? "d" : "r", i: (i % 2) + 1 });

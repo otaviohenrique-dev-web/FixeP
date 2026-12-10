@@ -95,7 +95,7 @@ export function simularLoadout(l: Loadout, prof = 0): MetricaLoadout {
           if (d.allyHealPct) cura += (acerto * n * d.allyHealPct) / 100 * Math.min(LS_ALIADOS, 3) / 3;
         }
         const curaMult = poder * (1 + gear.af.healPct / 100);
-        if (d.heal) cura += d.heal * curaMult * (d.kind === "healFocus" ? 1 : LS_ALIADOS);
+        if (d.heal) cura += d.heal * curaMult * (d.kind === "healFocus" || d.kind === "channel" ? 1 : LS_ALIADOS) // canalizada (Cura de Emergência): só em si;
         if (d.manaGain) res = Math.min(resMax, res + d.manaGain);
         if (d.selfDmgPct && d.selfDmgS) { fimDano = t + d.selfDmgS; pctDano = d.selfDmgPct; }
         if (d.dmgPct && d.buffS) { fimDano = t + d.buffS; pctDano = d.dmgPct; }

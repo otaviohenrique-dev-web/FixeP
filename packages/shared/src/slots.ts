@@ -55,6 +55,9 @@ export const ARMA_E: Record<string, SkillOpt> = {
   varinha: { skill: "mg_chain" }, // Raio em Cadeia
 };
 
+/** Skill padrão de todo peitoral (1ª opção do R em todas as classes). */
+export const CURA_EMERGENCIA = "pc_emergencia";
+
 type TrioPeca = readonly [SkillOpt, SkillOpt, SkillOpt];
 const o = (skill: SkillKey, todo2b = true): SkillOpt => ({ skill, todo2b });
 /**
@@ -62,18 +65,28 @@ const o = (skill: SkillKey, todo2b = true): SkillOpt => ({ skill, todo2b });
  * TODO-2B: só a primeira opção do R (a skill E de antes, redistribuída) é "real"; o resto é provisório.
  */
 export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
-  warrior: { d: [o("w_grito", false), o("w_olhar", false), o("w_foco", false)], r: [o("skill3", false), o("w_muralha", false), o("w_furia", false)], f: [o("w_salto", false), o("w_passada", false), o("w_pisao", false)] },
-  archer: { // Fase 2B: skills definitivas (Elmo / Peitoral / Botas)
-    d: [o("x_olhar_aguia", false), o("x_marca", false), o("x_aviso", false)],
-    r: [o("x_tiro_certeiro", false), o("x_rajada", false), o("x_camuflagem", false)],
-    f: [o("x_rolamento", false), o("x_passo", false), o("x_armadilha", false)],
+  // Polimento: cada opção tem mecânica própria, diferente de Q/W/E da classe e das outras opções.
+  // R: a 1ª opção (padrão) de TODO peitoral é a Cura de Emergência (pc_emergencia, canalizada; skills-peca.ts).
+  warrior: {
+    d: [o("w_brado", false), o("w_olhar", false), o("w_foco", false)],
+    r: [o(CURA_EMERGENCIA, false), o("skill3", false), o("w_furia", false)],
+    f: [o("w_salto", false), o("w_passada", false), o("w_pisao", false)],
   },
-  cleric: { // 2B: skills novas do Clérigo (skills-cleric.ts)
+  archer: {
+    d: [o("x_olhar_aguia", false), o("x_rede", false), o("x_aviso", false)],
+    r: [o(CURA_EMERGENCIA, false), o("x_rajada", false), o("x_camuflagem", false)],
+    f: [o("x_rolamento", false), o("x_passo", false), o("x_estrepes", false)],
+  },
+  cleric: {
     d: [o("cl_bencao", false), o("cl_foco", false), o("cl_coragem", false)],
-    r: [o("cl_purificar", false), o("cl_escudo_fe", false), o("cl_prece", false)],
+    r: [o(CURA_EMERGENCIA, false), o("cl_purificar", false), o("cl_escudo_fe", false)],
     f: [o("cl_passo", false), o("cl_pes_alados", false), o("cl_ancora", false)],
   },
-  mage: { d: [o("mg_focus", false), o("mg_barrier", false), o("mg_clear", false)], r: [o("mg_nova", false), o("mg_ice", false), o("mg_double", false)], f: [o("mg_blink", false), o("mg_trail", false), o("mg_haste", false)] }, // Mago (2B)
+  mage: {
+    d: [o("mg_focus", false), o("mg_barrier", false), o("mg_clear", false)],
+    r: [o(CURA_EMERGENCIA, false), o("mg_nova", false), o("mg_double", false)],
+    f: [o("mg_blink", false), o("mg_trail", false), o("mg_haste", false)],
+  },
 };
 
 /** Escolha por slot de peça: índice da opção (0 a 2). Ausente = 0 (primeira opção). */

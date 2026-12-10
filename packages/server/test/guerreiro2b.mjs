@@ -41,7 +41,7 @@ const escolhe = async (slot, i) => { for (let t = 0; t < 14; t++) { room.send("s
 
 console.log("== Equipa tudo");
 check("equipa elmo, peitoral, botas e a Espada de Uma Mão", (await vestir("warrior_helmet_epic")) && (await vestir("warrior_armor_rare")) && (await vestir("warrior_boots_common")) && (await vestir("espada_1m_common")));
-console.log("\n== F: Pisão, Passada Veloz (+40% de movimento) e Salto Sísmico");
+console.log("\n== F: Pisão Repulsor, Passada Veloz (+40% de movimento) e Salto Sísmico");
 await esperaFuria(30);
 {
   const x0 = me().x, y0 = me().y;
@@ -90,10 +90,10 @@ const e2 = room.state.enemies.get("e1");
 await eQuandoPronto("w_sentenca", e2.x, e2.y); await sleep(1700);
 check("E com a Lâmina Rúnica dispara a Sentença e quebra a armadura (shredded)", usos("w_sentenca") === 1 && (e2.shredded || e2.st === "dead"), `shredded=${e2.shredded}`);
 
-console.log("\n== D: Grito de Guerra / Olhar Aterrador / Foco de Batalha");
+console.log("\n== D: Brado de Guerra / Olhar Aterrador / Foco de Batalha");
 await esperaFuria(25);
 act("d", e.x, e.y); await sleep(400);
-check("D (1ª opção) = Grito de Guerra: buff de provocação ativo", usos("w_grito") === 1 && temBuff("provoke"), JSON.stringify(S.buffs));
+check("D (1ª opção) = Brado de Guerra: buff de dano (ember) ativo", usos("w_brado") === 1 && temBuff("ember"), JSON.stringify(S.buffs));
 await sleep(8500); // sai de combate para poder trocar
 check("escolhe Olhar Aterrador", await escolhe("d", 1));
 await esperaFuria(30);
@@ -104,11 +104,11 @@ await esperaFuria(25);
 act("d", e.x, e.y); await sleep(400);
 check("D = Foco de Batalha: buff de velocidade de ataque (haste)", usos("w_foco") === 1 && temBuff("haste"), JSON.stringify(S.buffs));
 
-console.log("\n== R: Muralha Inabalável e Fúria Sanguinária (custa vida)");
+console.log("\n== R: Escudo de Aço e Fúria Sanguinária (custa vida)");
 await escolhe("r", 1);
 await esperaFuria(35);
 act("r"); await sleep(400);
-check("R = Muralha Inabalável: buff de guarda no próprio Guerreiro", usos("w_muralha") === 1 && temBuff("guard"), JSON.stringify(S.buffs));
+check("R = Escudo de Aço (2ª opção): provoca", usos("skill3") === 1 && temBuff("provoke"), JSON.stringify(S.buffs));
 await escolhe("r", 2);
 await esperaFuria(20);
 const hp0 = me().hp, max = me().maxHp;
@@ -118,13 +118,13 @@ check("R = Fúria Sanguinária: buff de dano ativo e gastou ~15% da vida máxima
 await esperaFuria(20);
 await colar(e);
 act("f", e.x, e.y); await sleep(400);
-check("F = Pisão: dispara e deixa o inimigo lento", usos("w_pisao") === 1 && (e.slowed || e.st === "dead"), `usos=${usos("w_pisao")} esc=${me().slotEsc} swings=${JSON.stringify(S.swing.slice(-3).map((q) => q.a))} slowed=${e.slowed} st=${e.st} dist=${Math.hypot(e.x - me().x, e.y - me().y).toFixed(1)} negados=${JSON.stringify(S.denied)}`);
+check("F = Pisão Repulsor: dispara e empurra (ou mata) o inimigo", usos("w_pisao") === 1 && (Math.hypot(e.x - me().x, e.y - me().y) > 2 || e.st === "dead"), `usos=${usos("w_pisao")} esc=${me().slotEsc} swings=${JSON.stringify(S.swing.slice(-3).map((q) => q.a))} slowed=${e.slowed} st=${e.st} dist=${Math.hypot(e.x - me().x, e.y - me().y).toFixed(1)} negados=${JSON.stringify(S.denied)}`);
 
 
 console.log("\n== Recusas");
 const falhasAntes = S.denied.length;
-act("w_grito"); act("w_furia"); await sleep(300);
-check("mandar a skill nova direto (sem passar pelo slot) é ignorado", S.swing.filter((s) => s.a === "w_grito").length === 1 && S.swing.filter((s) => s.a === "w_furia").length === 1);
+act("w_brado"); act("w_furia"); await sleep(300);
+check("mandar a skill nova direto (sem passar pelo slot) é ignorado", S.swing.filter((s) => s.a === "w_brado").length === 1 && S.swing.filter((s) => s.a === "w_furia").length === 1);
 check("o servidor nunca deixou a vida a zero com a Fúria", me().hp > 0);
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} testes passaram`);

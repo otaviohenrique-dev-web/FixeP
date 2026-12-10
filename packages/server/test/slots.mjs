@@ -63,9 +63,9 @@ check("escolher a skill do Elmo sem elmo equipado é recusado", Object.keys(S.es
 check("equipa o elmo e o peitoral do conjunto", (await S.vestir("warrior_helmet_epic")) && (await S.vestir("warrior_armor_rare")));
 const furia = (n) => until(() => S.me().mana >= n, 30000, 100);
 S.denied.length = 0; await furia(25); S.act("d"); await sleep(300);
-check("D com o elmo equipado: a 1ª opção é o Grito de Guerra", !S.denied.includes("d") && S.usos("w_grito") === 1);
+check("D com o elmo equipado: a 1ª opção é o Brado de Guerra", !S.denied.includes("d") && S.usos("w_brado") === 1);
 S.denied.length = 0; await furia(35); S.act("r"); await sleep(300);
-check("R com o peitoral: a 1ª opção é o Escudo de Aço de sempre (skill3)", !S.denied.includes("r") && S.usos("skill3") === 1);
+check("R com o peitoral: a 1ª opção é a Cura de Emergência (padrão de todo peitoral)", !S.denied.includes("r") && S.usos("pc_emergencia") === 1);
 S.room.send("slot_escolha", { slot: "d", i: 1 }); await until(() => S.esc().d === 1, 2000);
 check("escolher a 2ª opção do Elmo (fora de combate) grava no estado do personagem", S.esc().d === 1, JSON.stringify(S.esc()));
 check("opção inexistente e slot inválido são ignorados", (S.room.send("slot_escolha", { slot: "d", i: 7 }), S.room.send("slot_escolha", { slot: "e", i: 1 }), S.room.send("slot_escolha", { slot: "r", i: "1" }), await sleep(300), JSON.stringify(S.esc()) === '{"d":1}'));

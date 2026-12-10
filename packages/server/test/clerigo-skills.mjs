@@ -44,9 +44,9 @@ check("escolhe Aura de Coragem", await escolher("d", 2));
 check("Aura de Coragem: dispara e dá a Brasa (+dano)", (await usar("d", "cl_coragem")) && (await until(() => S.buffs.includes("ember"), 2500)), S.buffs.join());
 
 console.log("\n== Peitoral (R)");
-check("R padrão: Purificar", await usar("r", "cl_purificar"));
-check("escolhe Escudo da Fé e dispara (barreira no alvo)", (await escolher("r", 1)) && (await usar("r", "cl_escudo_fe")));
-check("escolhe Prece Rápida e dispara", (await escolher("r", 2)) && (await usar("r", "cl_prece")));
+check("R padrão: Cura de Emergência", await usar("r", "pc_emergencia"));
+check("escolhe Escudo da Fé e dispara (barreira no alvo)", (await escolher("r", 2)) && (await usar("r", "cl_escudo_fe")));
+check("escolhe Purificar e dispara", (await escolher("r", 1)) && (await usar("r", "cl_purificar")));
 
 console.log("\n== Botas (F)");
 const x0 = me().x, y0 = me().y;

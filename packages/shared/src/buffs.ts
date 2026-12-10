@@ -4,7 +4,7 @@
  *
  * `ate` = segundos restantes (o servidor manda; o cliente conta daí). `stacks` só existe em buffs com acúmulo.
  */
-export type BuffId = "haste" | "heal_stacks" | "reflect" | "guard" | "provoke" | "ember" | "speed" | "anchor" | "mira" | "fury";
+export type BuffId = "haste" | "heal_stacks" | "reflect" | "guard" | "provoke" | "ember" | "speed" | "anchor" | "mira" | "fury" | "canal";
 
 export interface BuffDef {
   name: string;
@@ -26,6 +26,7 @@ export const BUFFS: Record<BuffId, BuffDef> = {
   mira: { name: "Olhar de Águia", icon: "bolt", color: "#e6d36f", desc: "Mais chance de crítico e alcance do ataque básico." },
   speed: { name: "Pés Alados", icon: "bolt", color: "#9fe3ff", desc: "Anda mais rápido por um tempo." },
   anchor: { name: "Âncora Santa", icon: "hex", color: "#f2e6a0", desc: "Imune a atordoamento, raiz e puxada." },
+  canal: { name: "Cura de Emergência", icon: "plus", color: "#7fe08a", desc: "Canalizando: cura em pulsos e anda bem devagar. Atacar, usar skill, ser atordoado ou puxado interrompe." },
   ember: { name: "Brasa do Clérigo", icon: "flame", color: "#ffb072", desc: "Causa mais dano por um tempo." },
 };
 
