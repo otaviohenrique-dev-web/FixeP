@@ -54,7 +54,10 @@ t("combate: nível, XP, bônus, requisito de grau e equipado vêm do estado do s
   const no = construirCombate(ctx).find((x) => x.id === "combate:arma:montante")!;
   assert.equal(no.nivel, 30); assert.equal(no.estado, "progresso"); assert.equal(no.equipado, true); assert.equal(no.xpNivel, 10);
   assert.ok(no.requisitos[0].includes("grau 2+"), no.requisitos[0]);
-  assert.ok(no.linhas[0].startsWith("Bônus atual: +6"), no.linhas[0]); // 30 níveis × 0,2 + parcela das irmãs
+  assert.ok(no.linhas[0].startsWith("Bônus atual: +1,0"), no.linhas[0]); // 30 níveis × 0,035 + parcela das irmãs
+  const fam = construirCombate(ctx).find((x) => x.id === "combate:armas")!.familia!;
+  assert.ok(fam && fam.parcela === 0.2 && fam.porNivel === 0.007, JSON.stringify(fam)); // regra do shared: 20% de 0,035
+  assert.ok(fam.soma >= 30 && Math.abs(fam.total - fam.soma * 0.007) < 0.001 && fam.max > fam.total);
   assert.ok(no.desbloqueios[0].includes("Tecla E"));
   assert.deepEqual(no.recompensas.map((r) => r.ok), [true, true, false, false, false]);
   const outra = construirCombate(ctx).find((x) => x.id === "combate:arma:espada_larga")!;

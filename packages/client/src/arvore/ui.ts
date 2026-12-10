@@ -46,6 +46,9 @@ const ICONES: Record<string, string> = {
   pessoa: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-5 4-8 8-8s8 3 8 8",
 };
 const CLASSE_NOME: Record<string, string> = { warrior: "Guerreiro", archer: "Arqueiro", cleric: "Clérigo", mage: "Mago" };
+// cor de cada ramo em tons de tinta sobre o pergaminho (contraste com o bege)
+const COR_RAMO: Record<string, string> = { combate: "#a3341c", profissoes: "#3d7a2c", talentos: "#2a5c9a", variacoes: "#6e3a8e", craft: "#9a6410" };
+const corRamo = (id: string) => COR_RAMO[id] ?? "#6b4a26";
 const ESTADO_TXT: Record<string, string> = { bloqueado: "Bloqueado", disponivel: "Disponível", progresso: "Em progresso", completo: "Completo" };
 const quadrado = (r: number) => { const q = r * 0.9, k = r * 0.3; return `M${-q + k} ${-q}H${q - k}Q${q} ${-q} ${q} ${-q + k}V${q - k}Q${q} ${q} ${q - k} ${q}H${-q + k}Q${-q} ${q} ${-q} ${q - k}V${-q + k}Q${-q} ${-q} ${-q + k} ${-q}Z`; };
 const escudo = (r: number) => `M0 ${-r * 1.1}L${r} ${-r * 0.6}L${r * 0.85} ${r * 0.3}L0 ${r * 1.15}L${-r * 0.85} ${r * 0.3}L${-r} ${-r * 0.6}Z`;
@@ -70,16 +73,17 @@ const CSS = `
 .ad-raiz .cx{fill:none;stroke:#5a4024;stroke-width:9;stroke-linecap:round;opacity:.55}
 .ad-raiz .mi{fill:none;stroke:#b3a07a;stroke-width:5;stroke-linecap:round}
 .ad-raiz .nu{fill:none;stroke:#8f7d58;stroke-width:2;stroke-linecap:round}
-.ad-raiz.dp .mi{stroke:#a38a5a}
+.ad-raiz.dp .mi{stroke:var(--rc,#a38a5a);opacity:.55}
 .ad-raiz.dp .nu{stroke:#7d6a45}
-.ad-raiz.on .mi{stroke:#8c1c13}
+.ad-raiz.on .mi{stroke:var(--rc,#8c1c13)}
 .ad-raiz.on .nu{stroke:#e3a52b}
 .ad-raiz.dim,.ad-no.dim{opacity:.2}
 .ad-no{cursor:pointer;outline:none}
 .ad-no .base{fill:#ead9ae;stroke:#6b4a26;stroke-width:3;stroke-linejoin:round}
-.ad-no.disponivel .base{stroke:#8a6a38}
+.ad-no.disponivel .base,.ad-no.progresso .base{stroke:var(--rc,#8a6a38)}
+.ad-no.progresso .ic,.ad-no.completo .ic{stroke:var(--rc,#3a2814)}
 .ad-no.blq .base{fill:#c4b189;stroke:#9b8761}
-.ad-no.completo .base{fill:#f0d58a;stroke:#8c1c13}
+.ad-no.completo .base{fill:#f0d58a;stroke:var(--rc,#8c1c13)}
 .ad-no .ic{fill:none;stroke:#3a2814;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ad-no.blq .ic{stroke:#8f7d58}
 .ad-no .tag{fill:#f1e3bd;stroke:#6b4a26;stroke-width:1}
@@ -108,7 +112,10 @@ const CSS = `
 .ad-tip .est{color:#7a6a4c;font-style:italic}
 .ad-tip .ac{color:#8c1c13}
 .ad-bar{height:5px;border-radius:3px;margin:4px 0;background:#c4b189;overflow:hidden}
-.ad-bar>span{display:block;height:100%;background:#a8351f}
+.ad-bar>span{display:block;height:100%;background:var(--rc,#a8351f)}
+.ad-fam{margin:4px 0;padding:6px 8px;border-radius:6px;background:rgba(107,74,38,.12);border-left:3px solid var(--rc,#6b4a26)}
+.ad-tip .ad-fam .rg{font-weight:700;color:#3a2814}
+.ad-tip .ad-fam .sm{font-size:11px;color:#7a6a4c}
 .ad-tx{position:absolute;top:2px;right:2px;min-width:36px;min-height:36px;border:0;background:transparent;color:#4a2f14;font:700 18px Georgia,serif;cursor:pointer}
 .ad-op{display:flex;flex-direction:column;gap:5px;margin-top:6px}
 .ad-op button{min-height:38px;padding:4px 8px;border-radius:6px;cursor:pointer;text-align:left;background:#ead9ae;color:#3a2814;border:1px solid #8a6a38;font:700 12px "Cinzel",Georgia,serif;touch-action:manipulation}
@@ -272,6 +279,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       if (!q) continue;
       const d = `M${q.x} ${q.y}L${p.x} ${p.y}`;
       const e = svgEl("g", {}, "ad-raiz" + (n.estado === "bloqueado" ? "" : n.estado === "disponivel" ? " dp" : " on") + (buscando && !f.achados.has(n.id) ? " dim" : ""));
+      e.style.setProperty("--rc", corRamo(n.ramo));
       e.append(svgEl("path", { d }, "cx"), svgEl("path", { d }, "mi"), svgEl("path", { d }, "nu"));
       gArestas.append(e);
       elArestas.push({ a: n.id, b: n.pai ?? "", e });
@@ -286,6 +294,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
         "aria-label": `${n.nome}${n.nivel !== undefined ? `, ${n.rank ? "rank" : "nível"} ${n.nivel} de ${n.max}` : ""}, ${ESTADO_TXT[n.estado]}${n.equipado ? ", equipado" : ""}`,
       }, `ad-no ${n.estado === "bloqueado" ? "blq" : n.estado}${buscando && f.achados.has(n.id) ? " ach" : ""}${buscando && !f.achados.has(n.id) ? " dim" : ""}${n.id === sel ? " sel-on" : ""}${subiram.has(n.id) ? " subiu" : ""}`);
       g.dataset.id = n.id;
+      g.style.setProperty("--rc", corRamo(n.ramo));
       const hit = svgEl("circle", { r: raio }, "hit"); g.append(hit); elHits.push({ c: hit, raio });
       if (n.equipado) g.append(svgEl("path", { d: (n.rank ? quadrado : escudo)(raio + 5) }, "eq"));
       g.append(svgEl("path", { d: (n.rank ? quadrado : escudo)(raio) }, "base"));
@@ -311,6 +320,7 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
 
   function renderDetalhe(n: NoDef | null) {
     det.replaceChildren();
+    if (n) det.style.setProperty("--rc", corRamo(n.ramo));
     card.classList.toggle("det", !!n);
     if (!n) return;
     const fechar = el("button", "ad-tx", "×"); fechar.type = "button"; fechar.setAttribute("aria-label", "Fechar detalhes");
@@ -324,6 +334,15 @@ export function mountArvore(opts: ArvoreOpts): ArvoreUi {
       const m = proximoMarco(n);
       if (m) det.append(el("p", "", `Próximo marco: Nv ${m.nivel} · ${m.texto}`));
     } else if (n.estado === "bloqueado") det.append(el("p", "est", n.emBreve ? "Em breve" : n.requisitos[0] ?? "Bloqueado"));
+    if (n.familia) {
+      const fm = n.familia, pc = (v: number) => `${String(Math.round(v * 1000) / 1000).replace(".", ",")}%`;
+      const box = el("div", "ad-fam");
+      box.append(el("p", "rg", `Cada nível numa peça dá +${pc(fm.porNivel)} de poder às irmãs da família (${Math.round(fm.parcela * 100)}% do próprio)`));
+      const lv = el("div", "lv"); lv.append(el("span", "", n.pai === null ? "Famílias dando agora" : "Família dando agora"), el("span", "ac", `+${pc(fm.total)}`));
+      const bar = el("div", "ad-bar"), s2 = el("span"); s2.style.width = `${Math.round(Math.min(1, fm.total / (fm.max || 1)) * 100)}%`; bar.append(s2);
+      box.append(lv, bar, el("p", "sm", `Soma ${fm.soma} níveis · máx. +${pc(fm.max)}`));
+      det.append(box);
+    }
     if (n.id === ID_RESUMO) for (const l of n.linhas.slice(0, 6)) det.append(el("p", "", l));
     if (n.acao) det.append(el("p", "ac", `! ${n.acao}`));
     if (n.opcoes?.length) {
