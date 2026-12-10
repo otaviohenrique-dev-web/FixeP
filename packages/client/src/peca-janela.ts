@@ -1,34 +1,49 @@
 /**
- * Janela da peça equipada (clique numa peça no boneco da Mochila): cabeçalho com ícone, nome e tipo; botão Desequipar;
- * skills da peça como CÍRCULOS (a escolhida acesa, as outras apagadas); atributos em lista curta; durabilidade no rodapé.
+ * Janela do item ("pergaminho"): o ÚNICO lugar com as informações de um item da Mochila (equipado ou não, de qualquer classe).
+ * Seções curtas: cabeçalho (ícone, nome, raridade/tipo, exclusivo), skills da peça, atributos (com comparação), gemas,
+ * conjunto, poder total, durabilidade e os botões de ação (equipar, desequipar, usar, soltar...).
  * Nome e descrição das skills só aparecem na dica (passar o mouse ou segurar o dedo), nunca como texto fixo.
  * O servidor valida a troca (fora de combate): aqui só se envia a intenção.
  */
-import { ARMA_E, CLASS_DEFS, COR_DU, EQUIP_SLOT_NAME, PECA_SLOT, RARITY_COLOR, RARITY_NAME, SLOT_TECLA, armaDaClasse, classAction, duValido, estadoDu, limparEscolhasPeca,
-  opcoesDaPeca, pecaValidaParaSlot, skillTooltip, temDurabilidade, afixoLinha, type CharClass, type EquipSlot, type ItemDef, type SlotPeca } from "@frixep/shared";
+import { ARMA_E, CLASS_DEFS, COR_DU, EQUIP_SLOT_NAME, PECA_SLOT, RARITY_COLOR, RARITY_NAME, SLOT_TECLA, WEAPON_TYPES, GEMA_BY_ID, armaDaClasse, classAction, duValido, espacosDe, estadoDu, limparEscolhasPeca,
+  opcoesDaPeca, pecaValidaParaSlot, setAtivo, setBonusLinhas, setDaPeca, skillTooltip, temDurabilidade, afixoLinha, type CharClass, type EquipSlot, type ItemDef, type SlotPeca } from "@frixep/shared";
+import { linhasAtributo } from "./itemtip";
 import { skillImage } from "./skill-art";
 
+export interface ItemJanelaAcao { label: string; perigo?: boolean; /** texto do segundo toque (pede confirmação) */ confirmar?: string; fn(): void }
 export interface PecaJanelaDados {
-  s: EquipSlot;
   def: ItemDef;
+  /** espaço onde a peça está EQUIPADA (ausente = item da mochila ou de outro lugar) */
+  s?: EquipSlot;
+  qty?: number;
   rf?: number;
   af?: string[];
   du?: number;
-  gm: boolean;
+  /** gemas engastadas */
+  gm?: string[];
   /** JSON das escolhas de peça do personagem (ao vivo) */
   esc: string;
   /** html do ícone grande do item */
   iconHtml: string;
-  /** linhas de atributo do item */
-  stats: string[];
+  /** peça equipada no mesmo espaço, para comparar (só itens da mochila) */
+  cmp?: ItemDef | null;
+  /** prévia do poder total ao equipar */
+  poder?: { now: number; delta: number } | null;
+  /** peças equipadas agora (conta do conjunto) */
+  equip: Partial<Record<EquipSlot, string | null>>;
+  acoes: ItemJanelaAcao[];
 }
 export interface PecaJanelaOpts {
   getClass(): CharClass;
+  getLevel(): number;
   escolher(slot: SlotPeca, i: number): void;
-  desequipar(s: EquipSlot): void;
-  descartarGm(s: EquipSlot): void;
 }
 export interface PecaJanela { abrir(get: () => PecaJanelaDados | null): void; atualizar(): void; fechar(): void; aberta(): boolean }
+
+/** classe dona do item: exclusivo da classe, tipo de arma ou conjunto */
+export function classeDoItem(def: ItemDef): CharClass | null {
+  return def.cls ?? (def.wtype ? WEAPON_TYPES[def.wtype]?.cls ?? null : null) ?? setDaPeca(def.id)?.classe ?? null;
+}
 
 const CSS = `
 .pj-back{position:fixed;inset:0;z-index:21;display:none;align-items:center;justify-content:center;background:rgba(2,5,11,.5);padding:12px;font-family:"Cinzel",Georgia,serif}
@@ -46,13 +61,14 @@ const CSS = `
 .pj-sub{margin:0;font:400 12px/1.35 Georgia,serif;color:#5b4128}
 .pj-btn{margin-top:8px;min-height:34px;padding:0 14px;border-radius:5px;cursor:pointer;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;color:#2a170a;background:#c4a572;border:2px solid #6b4a2a}
 .pj-btn:hover{background:#cfb280;border-color:#8f2a1c}
-.pj-btn.perigo{color:#8f2a1c;border-color:#8f2a1c;margin-top:10px}
+.pj-btn.perigo{color:#8f2a1c;border-color:#8f2a1c}
 .pj-skills{display:flex;gap:10px;align-items:center;justify-content:center;margin:14px 0 4px;padding:10px 6px;border-radius:4px;background:rgba(107,70,30,.14);border:1px solid rgba(90,60,30,.45)}
 .pj-circ{position:relative;width:56px;height:56px;border-radius:10px;padding:0;cursor:pointer;display:grid;place-items:center;overflow:hidden;color:#e8d9b8;
   background:#1d1a15;border:3px solid #6b4a2a;opacity:.55;filter:saturate(.6);transition:opacity .15s,transform .12s,border-color .15s}
 .pj-circ:hover{opacity:.9;transform:scale(1.05)}
 .pj-circ.on{opacity:1;filter:none;border-color:#c9a227;box-shadow:0 0 0 2px #8f2a1c}
 .pj-circ.fixa{cursor:default}
+.pj-circ.consulta{opacity:.8;filter:saturate(.75)}
 .pj-circ.fixa:hover{transform:none}
 .pj-circ img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
 .pj-circ .pj-ini{font:700 22px/1 "Cinzel",Georgia,serif;text-shadow:0 1px 3px #000}
@@ -67,6 +83,19 @@ const CSS = `
   background:#e3d0a6;border:2px solid #6b4a2a;box-shadow:0 6px 18px rgba(0,0,0,.6)}
 .pj-tip b{display:block;font:700 13px/1.2 "Cinzel",Georgia,serif;color:#2a170a}
 .pj-tip small{display:block;margin:1px 0 4px;color:#8f2a1c;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.pj-sec{margin-top:10px;padding-top:8px;border-top:1px solid rgba(90,60,30,.4)}
+.pj-sec h4{margin:0 0 4px;font:700 10px/1 "Cinzel",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#7a2a18}
+.pj-attrs .pj-d{margin-left:auto;font-weight:700}
+.pj-up{color:#2f6b1f}.pj-dn{color:#9a2a1a}.pj-eq{color:#6b5a40}
+.pj-af{color:#4a3a8a;font-style:italic}
+.pj-gem{font:400 12px/1.5 Georgia,serif}.pj-gem.vazio{color:#7a6448;font-style:italic}
+.pj-set{font:400 12px/1.45 Georgia,serif;color:#6b5a40}.pj-set.on{color:#2f6b1f;font-weight:700}
+.pj-linha{display:flex;justify-content:space-between;font:400 13px/1.5 Georgia,serif}
+.pj-excl{margin:4px 0 0;font:700 11px/1.3 Georgia,serif;color:#9a2a1a}
+.pj-nota{margin:3px 0 0;font:italic 400 11px/1.35 Georgia,serif;color:#6b5a40}
+.pj-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pj-acts .pj-btn{margin-top:0;flex:1 1 auto}
+.pj-desc{margin:8px 0 0;font:italic 400 12px/1.4 Georgia,serif;color:#5b4128}
 @media (pointer:coarse){.pj-circ{width:60px;height:60px}.pj-btn{min-height:44px}.pj-x{width:44px;height:44px}}
 @media (prefers-reduced-motion:reduce){.pj-circ{transition:none}}
 `;
@@ -87,7 +116,7 @@ export function mountPecaJanela(opts: PecaJanelaOpts): PecaJanela {
   document.body.append(back, tip);
 
   let get: (() => PecaJanelaDados | null) | null = null;
-  let confirmaGm = false;
+  let confirma = -1; // índice da ação que espera o segundo toque
 
   const esconderTip = () => { tip.style.display = "none"; };
   const mostrarTip = (el: HTMLElement, nome: string, tipo: string, linhas: string[], desc: string) => {
@@ -143,77 +172,138 @@ export function mountPecaJanela(opts: PecaJanelaOpts): PecaJanela {
     return b;
   }
 
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, txt?: string) => { const n = document.createElement(tag); n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+  const secao = (titulo: string) => { const s = el("div", "pj-sec"); s.append(el("h4", "", titulo)); card.append(s); return s; };
+
   function render() {
     const d = get?.();
     if (!d) { fechar(); return; }
     esconderTip();
-    const cls = opts.getClass();
+    const minha = opts.getClass();
     const { def } = d;
+    const dono = classeDoItem(def);
+    const outraClasse = !!dono && dono !== minha;
     card.replaceChildren();
     card.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
     card.setAttribute("aria-label", def.name);
 
-    const x = document.createElement("button");
-    x.type = "button"; x.className = "pj-x"; x.setAttribute("aria-label", "Fechar"); x.innerHTML = "&times;"; x.onclick = fechar;
+    const x = el("button", "pj-x"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.innerHTML = "&times;"; x.onclick = fechar;
 
-    const head = document.createElement("div"); head.className = "pj-head";
-    const ico = document.createElement("div"); ico.className = "pj-ico"; ico.innerHTML = d.iconHtml; // html fixo do próprio código (ícone do item)
-    const info = document.createElement("div");
-    const nome = document.createElement("h3"); nome.className = "pj-nome"; nome.textContent = def.name + (d.rf ? ` +${d.rf}` : "");
-    const sub = document.createElement("p"); sub.className = "pj-sub";
-    sub.textContent = `${RARITY_NAME[def.rarity]} · ${EQUIP_SLOT_NAME[d.s]}${def.hands ? ` · ${def.hands === 2 ? "duas mãos" : "uma mão"}` : ""}`;
-    info.append(nome, sub);
-    const des = document.createElement("button"); des.type = "button"; des.className = "pj-btn"; des.textContent = "Desequipar";
-    des.onclick = () => { fechar(); opts.desequipar(d.s); };
-    info.append(des);
+    // cabeçalho
+    const head = el("div", "pj-head");
+    const ico = el("div", "pj-ico"); ico.innerHTML = d.iconHtml; // html fixo do próprio código (ícone do item)
+    const info = el("div", "");
+    info.append(el("h3", "pj-nome", def.name + (d.rf ? ` +${d.rf}` : "") + ((d.qty ?? 1) > 1 ? ` ×${d.qty}` : "")));
+    const tipo = def.tool ? "Ferramenta" : def.kind === "material" ? "Material" : def.kind === "potion" ? "Poção" : EQUIP_SLOT_NAME[def.kind as EquipSlot] ?? "";
+    const sub = el("p", "pj-sub", `${RARITY_NAME[def.rarity]}${tipo ? ` · ${tipo}` : ""}${def.hands ? ` · ${def.hands === 2 ? "duas mãos" : "uma mão"}` : ""}${d.s ? " · equipado" : ""}`);
+    info.append(sub);
+    if (outraClasse) info.append(el("p", "pj-excl", `Exclusivo: ${CLASS_DEFS[dono!].name}`));
+    else if (def.minLevel > opts.getLevel() && !d.s) info.append(el("p", "pj-excl", `Requer nível ${def.minLevel}`));
     head.append(ico, info);
     card.append(x, head);
 
-    // skills da peça
+    // skills da peça (de outra classe: só para consulta, sem trocar)
+    const cls = dono ?? minha;
     let circs: HTMLElement[] = [];
-    if (d.s === "weapon") {
+    if (def.kind === "weapon") {
       const w = armaDaClasse(def.id, cls), op = w ? ARMA_E[w] : null;
-      if (op) circs = [circulo(cls, op.skill, SLOT_TECLA.e, true, true, !!op.todo2b)];
-    } else if (d.s === "helmet" || d.s === "armor" || d.s === "boots") {
-      const slot: SlotPeca = PECA_SLOT[d.s];
+      if (op) circs = [circulo(cls, op.skill, SLOT_TECLA.e, !outraClasse, true, !!op.todo2b)];
+    } else if (def.kind === "helmet" || def.kind === "armor" || def.kind === "boots") {
+      const slot: SlotPeca = PECA_SLOT[def.kind];
       if (pecaValidaParaSlot(def.id, cls, slot)) {
         const esc = limparEscolhasPeca(d.esc)[slot] ?? 0;
-        circs = opcoesDaPeca(cls, slot).map((o, i) => circulo(cls, o.skill, SLOT_TECLA[slot], i === esc, false, !!o.todo2b, () => opts.escolher(slot, i)));
+        const pode = !!d.s && !outraClasse; // só a peça vestida troca a skill do espaço
+        circs = opcoesDaPeca(cls, slot).map((o, i) => {
+          const c = circulo(cls, o.skill, SLOT_TECLA[slot], !outraClasse && i === esc, !pode, !!o.todo2b, () => opts.escolher(slot, i));
+          if (outraClasse) c.classList.add("consulta");
+          return c;
+        });
       }
     }
     if (circs.length) {
-      const row = document.createElement("div"); row.className = "pj-skills"; row.setAttribute("role", "group"); row.setAttribute("aria-label", "Habilidade da peça");
+      const row = el("div", "pj-skills"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Habilidades da peça");
       row.append(...circs);
       card.append(row);
+      if (outraClasse) card.append(el("p", "pj-nota", "Skills de outra classe: só para consulta."));
     }
 
-    const linhas = [...d.stats, ...(d.af ?? []).map((a) => afixoLinha(a, def.rarity))];
-    if (linhas.length) {
-      const ul = document.createElement("ul"); ul.className = "pj-attrs";
-      for (const l of linhas) { const li = document.createElement("li"); li.textContent = l; ul.append(li); }
-      card.append(ul);
+    // atributos (comparados com o equipado) e afixos
+    const linhas = linhasAtributo(def, d.cmp);
+    if (linhas.length || d.af?.length || def.heal) {
+      const sec = secao(d.cmp && d.cmp.id !== def.id ? `Atributos · vs. ${d.cmp.name}` : "Atributos");
+      const ul = el("ul", "pj-attrs");
+      for (const l of linhas) {
+        const li = el("li", "", l.text);
+        if (l.dif) li.append(el("span", `pj-d pj-${l.tom}`, l.dif));
+        ul.append(li);
+      }
+      if (def.heal) ul.append(el("li", "", `Cura ${def.heal} de vida`));
+      for (const a of d.af ?? []) ul.append(el("li", "pj-af", afixoLinha(a, def.rarity)));
+      sec.append(ul);
+    }
+    if (def.wtype && WEAPON_TYPES[def.wtype]) card.append(el("p", "pj-nota", `Tipo: ${WEAPON_TYPES[def.wtype].name}`));
+
+    // gemas
+    const espacos = espacosDe(def.kind, def.rarity);
+    if (espacos > 0) {
+      const sec = secao("Gemas");
+      for (let i = 0; i < espacos; i++) {
+        const g = GEMA_BY_ID[d.gm?.[i] ?? ""];
+        sec.append(el("div", g ? "pj-gem" : "pj-gem vazio", g ? `◆ ${g.nome} (+${g.valor}${g.stat === "dmgPct" ? "% de dano" : " de vida"})` : "◇ Espaço vazio"));
+      }
     }
 
-    if (temDurabilidade(def.kind)) {
-      const v = duValido(d.du), e = estadoDu(v);
-      const du = document.createElement("div"); du.className = "pj-du";
-      const lb = document.createElement("span"); lb.textContent = e === "quebrado" ? "Quebrado" : `Durabilidade: ${v}%`;
-      if (e !== "ok") lb.style.color = COR_DU[e];
-      const bar = document.createElement("i"), fill = document.createElement("b");
-      fill.style.width = `${v}%`; if (e !== "ok") fill.style.background = COR_DU[e];
-      bar.append(fill); du.append(lb, bar);
-      card.append(du);
+    // conjunto
+    const sd = setDaPeca(def.id);
+    if (sd) {
+      const st = setAtivo(d.equip, sd.classe);
+      const n = st && st.set.id === sd.id ? st.n : 0;
+      const sec = secao(`${sd.nome} (${n}/3)`);
+      for (const [k, b] of [[2, sd.b2], [3, sd.b3]] as const) {
+        const on = !!st && st.set.id === sd.id && st.bonus === b;
+        sec.append(el("div", on ? "pj-set on" : "pj-set", `${on ? "▸ " : ""}${k} peças: ${setBonusLinhas(b).join(", ")}`));
+      }
     }
 
-    if (d.gm) {
-      const g = document.createElement("button"); g.type = "button"; g.className = "pj-btn perigo";
-      g.textContent = confirmaGm ? "Confirmar descarte?" : "Descartar item GM";
-      g.onclick = () => { if (!confirmaGm) { confirmaGm = true; render(); return; } confirmaGm = false; fechar(); opts.descartarGm(d.s); };
-      card.append(g);
+    // poder total e durabilidade
+    if (d.poder || temDurabilidade(def.kind)) {
+      const sec = el("div", "pj-sec"); card.append(sec);
+      if (d.poder) {
+        const r = el("div", "pj-linha"); r.append(el("span", "", "Poder total"));
+        const v = d.poder.delta;
+        r.append(el("b", v > 0 ? "pj-up" : v < 0 ? "pj-dn" : "pj-eq", v ? `${d.poder.now} → ${d.poder.now + v}` : `${d.poder.now} (=)`));
+        sec.append(r);
+      }
+      if (temDurabilidade(def.kind)) {
+        const v = duValido(d.du), e = estadoDu(v);
+        const du = el("div", "pj-du");
+        const lb = el("span", "", e === "quebrado" ? "Quebrado: sem bônus até consertar" : `Durabilidade: ${v}%`);
+        if (e !== "ok") lb.style.color = COR_DU[e];
+        const bar = el("i", ""), fill = el("b", "");
+        fill.style.width = `${v}%`; if (e !== "ok") fill.style.background = COR_DU[e];
+        bar.append(fill); du.append(lb, bar);
+        sec.append(du);
+      }
+    }
+    if (def.desc && !circs.length && !linhas.length) card.append(el("p", "pj-desc", def.desc));
+
+    // ações
+    if (d.acoes.length) {
+      const acts = el("div", "pj-acts");
+      d.acoes.forEach((a, k) => {
+        const b = el("button", "pj-btn" + (a.perigo ? " perigo" : ""), confirma === k && a.confirmar ? a.confirmar : a.label);
+        b.type = "button";
+        b.onclick = () => {
+          if (a.confirmar && confirma !== k) { confirma = k; render(); return; }
+          confirma = -1; fechar(); a.fn();
+        };
+        acts.append(b);
+      });
+      card.append(acts);
     }
   }
 
-  function fechar() { back.classList.remove("open"); esconderTip(); get = null; confirmaGm = false; }
+  function fechar() { back.classList.remove("open"); esconderTip(); get = null; confirma = -1; }
   back.onclick = (e) => { if (e.target === back) fechar(); };
   // captura: ESC fecha só esta janela (a mochila continua aberta)
   window.addEventListener("keydown", (e) => {
@@ -221,7 +311,7 @@ export function mountPecaJanela(opts: PecaJanelaOpts): PecaJanela {
   }, true);
 
   return {
-    abrir(g) { get = g; confirmaGm = false; back.classList.add("open"); render(); card.querySelector<HTMLElement>(".pj-circ.on, .pj-btn")?.focus({ preventScroll: true }); esconderTip(); },
+    abrir(g) { get = g; confirma = -1; back.classList.add("open"); render(); card.querySelector<HTMLElement>(".pj-circ.on:not(.fixa), .pj-btn")?.focus({ preventScroll: true }); esconderTip(); },
     atualizar() { if (back.classList.contains("open")) render(); },
     fechar,
     aberta: () => back.classList.contains("open"),

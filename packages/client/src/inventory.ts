@@ -1,13 +1,13 @@
 import { isTypingTarget } from "./keys";
 import { silhouetteSvg } from "./silhouette";
 import { animatePoder, previewPoderDelta } from "./poder";
-import { bindItemTip, bindDoubleTap, COARSE, hideItemTip, setItemTipContext, compareStats, type ItemTipData } from "./itemtip";
+import { COARSE, hideItemTip, setItemTipContext } from "./itemtip";
 import {
   ITEMS, INV_SLOTS, Msg, setAtivo, setBonusLinhas, COIN_IRON, COIN_OBOL, breakValue, RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOTS, EQUIP_SLOT_NAME, WEAPON_TYPES, gearBonuses, kitLines, statsDoPersonagem, poderTotal, maxHpFor, maxManaFor, dmgMult, CRIT, PLAYER_REGEN_PCT_S, type GearBonuses, type CharClass,
   temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot, arteDoItem } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
-import { mountPecaJanela } from "./peca-janela";
+import { mountPecaJanela, classeDoItem, type ItemJanelaAcao } from "./peca-janela";
 
 export interface InventoryUi {
   /** a escolha de skill das peças (ou a arma) mudou: redesenha o detalhe do item selecionado */
@@ -158,10 +158,6 @@ const CSS = `
 .iv-du b{display:block;height:100%;background:#7bd06a}
 .du-amarelo .iv-du b{background:#f2c230}.du-vermelho .iv-du b,.du-quebrado .iv-du b{background:#e5302a}
 .iv-rf{position:absolute;right:3px;top:2px;font:800 10px/1 "Cinzel",Georgia,serif;color:#ffd08a;text-shadow:0 1px 3px #000,0 0 4px rgba(0,0,0,.9);pointer-events:none}
-.iv-det{margin-top:10px;min-height:92px;padding:10px;border-radius:5px;background:rgba(6,12,20,.7);border:1px solid rgba(160,200,240,.2)}
-.iv-det h3{margin:0 0 2px;font:700 13px/1.2 "Cinzel",Georgia,serif}
-.iv-det p{margin:2px 0;font:400 12px/1.35 Georgia,serif;color:#9fc0e0}
-.iv-det .iv-bad{color:#ff9d8a}
 .iv-acts{display:flex;gap:8px;margin-top:8px}
 .iv-act{flex:1;min-height:40px;border-radius:5px;cursor:pointer;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;color:#eaf4ff;
   background:linear-gradient(180deg,rgba(24,40,60,.85),rgba(7,13,22,.92));border:1px solid rgba(255,150,70,.4)}
@@ -345,7 +341,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       <div class="iv-head"><div class="iv-id"><div class="iv-medal"><canvas width="47" height="47" aria-hidden="true"></canvas></div><div class="iv-tw"><h2 class="iv-title">Mochila</h2><div class="iv-wallet" aria-label="Moedas"></div></div></div><div class="iv-head-r"><button type="button" class="iv-sort" aria-label="Organizar mochila" title="Organizar mochila">${SORT}</button><button type="button" class="iv-x" aria-label="Fechar">&times;</button></div></div>
       <div class="iv-body">
         <div class="iv-left"><div class="iv-doll"></div><div class="iv-acc"></div><div class="iv-poder pw-host" aria-label="Poder total"><span class="iv-pl">Poder</span><b class="pw-n">0</b></div></div>
-        <div><div class="iv-grid" role="group" aria-label="Espaços da mochila"></div><div class="iv-det"></div></div>
+        <div><div class="iv-grid" role="group" aria-label="Espaços da mochila"></div></div>
       </div>
       <details class="iv-stats-d"><summary>Atributos</summary><div class="iv-stats" aria-label="Atributos"></div></details>
     </div>`;
@@ -359,7 +355,6 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
   const accEl = back.querySelector<HTMLElement>(".iv-acc")!;
   const statsEl = back.querySelector<HTMLElement>(".iv-stats")!;
   const gridEl = back.querySelector<HTMLElement>(".iv-grid")!;
-  const detEl = back.querySelector<HTMLElement>(".iv-det")!;
   const walletEl = back.querySelector<HTMLElement>(".iv-wallet")!;
   const poderBox = back.querySelector<HTMLElement>(".iv-poder")!;
   const poderNum = poderBox.querySelector<HTMLElement>(".pw-n")!;
@@ -370,7 +365,6 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
 
   let snap: InventorySnapshot = { inv: Array.from({ length: INV_SLOTS }, () => null), equip: { weapon: null, offhand: null, helmet: null, armor: null, boots: null, cape: null }, iron: 0, obols: 0 };
   let sel: { kind: "slot"; i: number } | { kind: "equip"; s: EquipSlot } | null = null;
-  let confirmDrop = false;
 
   const isOpen = () => back.classList.contains("open");
   const portrait = back.querySelector<HTMLCanvasElement>(".iv-medal canvas")!;
@@ -413,7 +407,6 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     },
   });
   const hideTip = hideItemTip;
-  const attachTip = (b: HTMLElement, get: () => ItemTipData) => bindItemTip(b, get);
 
   // ---- arrastar e soltar (mouse): destaca os espaços compatíveis
   type Drag = { from: "slot"; i: number } | { from: "equip"; s: EquipSlot };
@@ -473,17 +466,51 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
 
   const pecaJanela = mountPecaJanela({
     getClass: () => opts.getClass(),
+    getLevel: () => opts.getLevel(),
     escolher: (slot, i) => opts.send(Msg.SlotEscolha, { slot, i }),
-    desequipar: (s) => opts.send(Msg.InvUnequip, { slot: s }),
-    descartarGm: (s) => opts.send(Msg.InvDiscardGm, { slot: s, confirm: true }),
   });
+  const quick = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.shiftKey; // Ctrl/Shift+clique (PC): ação rápida
+  /** janela do item EQUIPADO: único ponto de informação da peça (o espaço manda: se a peça sair, a janela fecha) */
   function abrirPeca(s: EquipSlot) {
     pecaJanela.abrir(() => {
       const def = equippedDef(s);
       if (!def) return null;
-      return { s, def, rf: snap.equipRf?.[s], af: snap.equipAf?.[s], du: snap.equipDu?.[s], gm: !!snap.equipGmv?.[s], esc: opts.getSlotEsc?.() ?? "{}", iconHtml: icon(def), stats: statLines(def) };
+      const acoes: ItemJanelaAcao[] = [{ label: "Desequipar", fn: () => { sel = null; opts.send(Msg.InvUnequip, { slot: s }); } }];
+      if (snap.equipGmv?.[s]) acoes.push({ label: "Descartar item GM", confirmar: "Confirmar descarte?", perigo: true, fn: () => opts.send(Msg.InvDiscardGm, { slot: s, confirm: true }) });
+      return { s, def, rf: snap.equipRf?.[s], af: snap.equipAf?.[s], du: snap.equipDu?.[s], gm: snap.equipGm?.[s], esc: opts.getSlotEsc?.() ?? "{}", iconHtml: icon(def), equip: snap.equip, acoes };
     });
   }
+  /** janela de um item da MOCHILA: segue o item pelo espaço; se ele sumir ou trocar, a janela fecha */
+  function abrirItem(i: number) {
+    const id0 = snap.inv[i]?.id;
+    pecaJanela.abrir(() => {
+      const st = snap.inv[i];
+      if (!st || st.id !== id0) return null;
+      const def = ITEMS[st.id];
+      if (!def) return null;
+      const equipavel = def.kind in snap.equip;
+      const dono = classeDoItem(def);
+      const acoes: ItemJanelaAcao[] = [];
+      if (def.kind === "potion") acoes.push({ label: "Usar", fn: () => opts.send(Msg.InvUse, { slot: i }) });
+      else if (equipavel && (!dono || dono === opts.getClass())) acoes.push({ label: "Equipar", fn: () => opts.send(Msg.InvEquip, { slot: i }) });
+      if (!st.gmv && def.kind !== "potion" && opts.onBreak) acoes.push({ label: `Quebrar (+${breakValue(def.id) * st.qty})`, perigo: true, fn: () => opts.onBreak!(i) });
+      acoes.push(st.gmv
+        ? { label: "Descartar item GM", confirmar: "Confirmar descarte?", perigo: true, fn: () => { sel = null; opts.send(Msg.InvDiscardGm, { slot: i, confirm: true }); } }
+        : { label: "Soltar", confirmar: "Confirmar soltar?", perigo: true, fn: () => { sel = null; opts.send(Msg.InvDrop, { slot: i, confirm: true }); } });
+      const cmp = equipavel ? equippedDef(def.kind as EquipSlot) : null;
+      const pv = equipavel && (!dono || dono === opts.getClass()) ? previewPoderDelta(opts.getClass(), opts.getLevel(), snap.equip, def) : null;
+      return { def, qty: st.qty, rf: st.rf, af: st.af, du: st.du, gm: st.gm, esc: opts.getSlotEsc?.() ?? "{}", iconHtml: icon(def), cmp, poder: pv === null ? null : { now: poderNow, delta: pv }, equip: snap.equip, acoes };
+    });
+  }
+  /** clique com o mouse: espera um instante para não brigar com o duplo clique (que faz a ação rápida); toque abre na hora */
+  let cliqueT = 0;
+  const abrirDepois = (e: MouseEvent, fn: () => void) => {
+    clearTimeout(cliqueT);
+    const toque = (e as PointerEvent).pointerType === "touch" || COARSE;
+    if (toque || e.detail === 0) { fn(); return; } // toque ou teclado (Enter): abre já
+    if (e.detail > 1) return; // segundo clique do duplo: quem age é o dblclick
+    cliqueT = window.setTimeout(fn, 230);
+  };
 
   function equipSlot(s: EquipSlot): HTMLElement {
     const def = equippedDef(s);
@@ -501,13 +528,13 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.draggable = !COARSE;
       b.ondragstart = (e) => startDrag(e, { from: "equip", s });
       b.ondragend = endDrag;
-      bindDoubleTap(b, `e${s}`, () => opts.send(Msg.InvUnequip, { slot: s }));
-      attachTip(b, () => ({ def, af: snap.equipAf?.[s], rf: snap.equipRf?.[s], gm: snap.equipGm?.[s], du: snap.equipDu?.[s], extra: "Duplo clique: desequipar" }));
+      b.title = `${def.name} · clique: detalhes · Ctrl+clique: desequipar`;
+      b.addEventListener("dblclick", () => { clearTimeout(cliqueT); opts.send(Msg.InvUnequip, { slot: s }); });
     } else b.insertAdjacentHTML("afterbegin", ICONS[s]);
     b.onclick = (e) => {
-      if (e.shiftKey && def) { opts.send(Msg.InvUnequip, { slot: s }); return; } // Shift+clique (PC): tira o equipamento para a mochila
-      if (def) { confirmDrop = false; abrirPeca(s); return; } // peça equipada: janela própria (skills, atributos, durabilidade)
-      sel = null; confirmDrop = false; render();
+      if (quick(e) && def) { clearTimeout(cliqueT); opts.send(Msg.InvUnequip, { slot: s }); return; } // Ctrl/Shift+clique (PC): tira o equipamento para a mochila
+      if (def) { abrirDepois(e, () => abrirPeca(s)); return; } // peça equipada: a janela é o único lugar com os detalhes
+      sel = null; render();
     };
     b.ondragover = (e) => { if (drag?.from === "slot" && dragDef()?.kind === s) e.preventDefault(); };
     b.ondrop = (e) => {
@@ -533,7 +560,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.style.setProperty("--rc", RARITY_COLOR[def.rarity]);
       const q = document.createElement("span"); q.className = "qn"; q.textContent = String(total);
       b.append(q);
-      attachTip(b, () => ({ def, extra: "Clique: usar · tecla C" }));
+      b.title = `${def.name} · clique: usar · tecla C`;
       b.onclick = () => opts.send(Msg.InvUse, { slot: i });
     } else b.insertAdjacentHTML("afterbegin", ICONS.potion);
     b.ondragover = (e) => { if (drag?.from === "slot" && dragDef()?.kind === "potion") e.preventDefault(); };
@@ -681,101 +708,29 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
         b.draggable = !COARSE;
         b.ondragstart = (e) => startDrag(e, { from: "slot", i });
         b.ondragend = endDrag;
-        bindDoubleTap(b, `s${i}`, () => { if (def.kind === "potion") opts.send(Msg.InvUse, { slot: i }); else opts.send(Msg.InvEquip, { slot: i }); });
-        attachTip(b, () => ({ def, af: st.af, rf: st.rf, gm: st.gm, du: st.du, cmp: def.kind !== "potion" ? equippedDef(def.kind as EquipSlot) : null }));
+        b.addEventListener("dblclick", () => { clearTimeout(cliqueT); rapido(i); });
       }
       b.onclick = (e) => {
-        if (e.shiftKey && def) { // Shift+clique (PC): equipa o item, ou usa a poção (mesma ação do duplo clique)
-          if (def.kind === "potion") opts.send(Msg.InvUse, { slot: i }); else opts.send(Msg.InvEquip, { slot: i });
-          return;
+        if (quick(e) && def) { clearTimeout(cliqueT); rapido(i); return; } // Ctrl/Shift+clique (PC): equipa, ou usa a poção
+        const novo = def ? { kind: "slot" as const, i } : null;
+        if (sel?.kind !== novo?.kind || (sel?.kind === "slot" && sel.i !== novo?.i)) {
+          sel = novo;
+          // só a marcação muda: o botão NÃO é refeito (refazer a grade no clique perdia o 2º clique e o Ctrl+clique seguinte)
+          gridEl.querySelectorAll<HTMLElement>(".iv-slot").forEach((n, k) => n.setAttribute("aria-pressed", String(sel?.kind === "slot" && sel.i === k)));
+          renderStats(gearOf(snap.equip, snap.equipAf ?? {}));
         }
-        sel = def ? { kind: "slot", i } : null; confirmDrop = false; render();
+        if (def) abrirDepois(e, () => abrirItem(i));
       };
       gridEl.append(b);
     });
-    renderDetail();
   }
 
-  function renderDetail() {
-    detEl.innerHTML = "";
-    let def: ItemDef | null = null;
-    if (sel?.kind === "slot") def = snap.inv[sel.i] ? ITEMS[snap.inv[sel.i]!.id] : null;
-    if (sel?.kind === "equip") def = snap.equip[sel.s] ? ITEMS[snap.equip[sel.s]!] : null;
-    if (!sel || !def) {
-      detEl.innerHTML = `<p>Selecione um item.</p>`;
-      return;
-    }
-    const level = opts.getLevel();
-    const h = document.createElement("h3");
-    h.textContent = def.name;
-    h.style.color = RARITY_COLOR[def.rarity];
-    const p1 = document.createElement("p");
-    p1.textContent = `${RARITY_NAME[def.rarity]}${def.hands ? ` · ${def.hands === 2 ? "Duas mãos" : "Uma mão"}` : ""}${statLines(def).length ? ` · ${statLines(def).join(" · ")}` : ""}`;
-    const p2 = document.createElement("p");
-    p2.textContent = def.desc;
-    detEl.append(h, p1, p2);
-    if (sel.kind === "slot" && def.kind !== "potion") {
-      const cmp = equippedDef(def.kind as EquipSlot);
-      if (cmp && cmp.id !== def.id) {
-        const pc = document.createElement("p");
-        pc.append(document.createTextNode(`Comparado ao equipado (${cmp.name}): `));
-        const ds = compareStats(def, cmp);
-        if (!ds.length) pc.append(document.createTextNode("igual."));
-        ds.forEach((d, k) => { const sp = document.createElement("span"); sp.textContent = `${k ? " · " : ""}${d.text}`; sp.style.color = d.delta > 0 ? "#7dd68a" : "#ff8f7e"; pc.append(sp); });
-        detEl.append(pc);
-      }
-    }
-    const wtd = def.wtype ? WEAPON_TYPES[def.wtype] : null;
-    if (wtd) {
-      const pk = document.createElement("p");
-      pk.textContent = `Kit (${wtd.name}): ${kitLines(wtd.kit).join(" · ") || "sem modificadores"}`;
-      detEl.append(pk);
-    }
-    if (def.cls && sel.kind === "slot") {
-      const pc = document.createElement("p");
-      pc.textContent = `Exclusivo: ${CLASS_DEFS[def.cls].name}`;
-      if (def.cls !== opts.getClass()) pc.className = "iv-bad";
-      detEl.append(pc);
-    }
-    const needs = def.minLevel > 1 ? def.minLevel : 0;
-    if (needs && sel.kind === "slot") {
-      const p3 = document.createElement("p");
-      p3.textContent = `Requer nível ${needs}`;
-      if (level < needs) p3.className = "iv-bad";
-      detEl.append(p3);
-    }
-    const acts = document.createElement("div");
-    acts.className = "iv-acts";
-    const gmVinculado = sel.kind === "slot" ? !!snap.inv[sel.i]?.gmv : !!snap.equipGmv?.[sel.s];
-    const mk = (label: string, danger: boolean, fn: () => void) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "iv-act" + (danger ? " iv-danger" : "");
-      b.textContent = label;
-      b.onclick = fn;
-      acts.append(b);
-    };
-    if (sel.kind === "slot") {
-      const i = sel.i;
-      if (def.kind === "potion") mk("Usar", false, () => opts.send(Msg.InvUse, { slot: i }));
-      else mk("Equipar", false, () => { opts.send(Msg.InvEquip, { slot: i }); });
-      if (!gmVinculado && def.kind !== "potion" && opts.onBreak) mk(`Quebrar (+${breakValue(def.id) * snap.inv[i]!.qty})`, true, () => opts.onBreak!(i)); // abre o diálogo de confirmação
-      mk(confirmDrop ? (gmVinculado ? "Confirmar descarte?" : "Confirmar?") : (gmVinculado ? "Descartar item GM" : "Soltar"), true, () => {
-        if (!confirmDrop) { confirmDrop = true; renderDetail(); return; }
-        confirmDrop = false;
-        sel = null;
-        opts.send(gmVinculado ? Msg.InvDiscardGm : Msg.InvDrop, { slot: i, confirm: true });
-      });
-    } else {
-      const s = sel.s;
-      mk("Desequipar", false, () => { sel = null; opts.send(Msg.InvUnequip, { slot: s }); });
-      if (gmVinculado) mk(confirmDrop ? "Confirmar descarte?" : "Descartar item GM", true, () => {
-        if (!confirmDrop) { confirmDrop = true; renderDetail(); return; }
-        confirmDrop = false; sel = null;
-        opts.send(Msg.InvDiscardGm, { slot: s, confirm: true });
-      });
-    }
-    detEl.append(acts);
+  /** ação rápida (Ctrl/Shift+clique ou duplo clique): equipa o item, ou usa a poção */
+  function rapido(i: number) {
+    const st = snap.inv[i], def = st ? ITEMS[st.id] : null;
+    if (!def) return;
+    if (def.kind === "potion") opts.send(Msg.InvUse, { slot: i });
+    else if (def.kind in snap.equip) opts.send(Msg.InvEquip, { slot: i });
   }
 
   back.querySelector<HTMLElement>(".iv-sort")!.onclick = () => opts.send(Msg.InvSort, {});
@@ -791,7 +746,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
 
   render();
   return {
-    refreshSlots() { if (isOpen()) renderDetail(); pecaJanela.atualizar(); },
+    refreshSlots() { pecaJanela.atualizar(); },
     setPoder(n) {
       animatePoder(poderNum, poderShown, n, poderBox);
       poderShown = n;

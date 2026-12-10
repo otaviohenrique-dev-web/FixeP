@@ -67,6 +67,22 @@ export function compareStats(a: ItemDef, b: ItemDef): { text: string; delta: num
   return out;
 }
 
+/** linhas de atributo do item (com kit da arma); com `cmp`, cada linha diz se melhora (up), piora (dn) ou fica igual (eq) */
+export function linhasAtributo(d: ItemDef, cmp?: ItemDef | null): { text: string; dif?: string; tom: "up" | "dn" | "eq" | "" }[] {
+  const c = cmp && cmp.id !== d.id ? cmp : null;
+  const rb = c ? rowsOf(c) : null;
+  const out: { text: string; dif?: string; tom: "up" | "dn" | "eq" | "" }[] = [];
+  rowsOf(d).forEach((r, i) => {
+    if (!r.value && !(rb && rb[i].value)) return;
+    const text = r.value ? valueText(r) : `— ${r.label}`;
+    if (!rb) { out.push({ text, tom: "" }); return; }
+    const diff = r.value - rb[i].value;
+    const better = r.up ? diff > 0 : diff < 0;
+    out.push({ text, dif: !diff ? "=" : `${better ? "▲" : "▼"} ${Math.abs(diff)}${r.unit}`, tom: !diff ? "eq" : better ? "up" : "dn" });
+  });
+  return out;
+}
+
 const CSS = `
 .iv-tip{position:fixed;z-index:60;max-width:270px;padding:9px 11px;border-radius:6px;pointer-events:none;color:#dbeaff;font:400 12px/1.4 Georgia,serif;
   background:linear-gradient(180deg,rgba(14,22,34,.97),rgba(6,10,16,.97));border:1px solid var(--rc,#6b7d92);box-shadow:0 6px 18px rgba(0,0,0,.6)}
