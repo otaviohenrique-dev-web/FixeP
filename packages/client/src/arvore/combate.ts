@@ -66,10 +66,17 @@ export function construirCombate(ctx: ContextoArvore): NoDef[] {
     descricao: "Abata criaturas com o equipamento para evoluir a proficiência dele (nível 1 a 100). Cada nível dá mais poder; as proficiências do mesmo grupo se ajudam.",
     requisitos: ["Treino em bonecos não rende XP: só abates reais."], recompensas: [], desbloqueios: [], linhas: [`Soma dos níveis: ${totalProf}`],
   });
+  const raiz = nos[0];
   for (const g of GRUPOS) {
     const doGrupo = entradas.filter((e) => e.grupo === g.id);
     if (!doGrupo.length) continue;
-    nos.push({ id: `combate:${g.id}`, ramo: "combate", pai: "combate", nome: g.nome, icone: g.icone, estado: doGrupo.some((e) => (linha.get(e.chave.chave)?.xp ?? 0) > 0) ? "progresso" : "disponivel", grupo: true, descricao: g.desc, requisitos: [], recompensas: [], desbloqueios: [], linhas: [] });
+    const soma = doGrupo.reduce((s, e) => s + (linha.get(e.chave.chave)?.nivel ?? profNivel(linha.get(e.chave.chave)?.xp ?? 0)), 0);
+    const r2 = (n: number) => Math.round(n * 1000) / 1000;
+    const familia = { porNivel: r2(PROF_BONUS_POR_NIVEL * PROF_PARCELA_IRMAS), parcela: PROF_PARCELA_IRMAS, soma, membros: doGrupo.length,
+      total: r2(soma * PROF_BONUS_POR_NIVEL * PROF_PARCELA_IRMAS), max: r2(doGrupo.length * PROF_NIVEL_MAX * PROF_BONUS_POR_NIVEL * PROF_PARCELA_IRMAS) };
+    nos.push({ id: `combate:${g.id}`, ramo: "combate", pai: "combate", nome: g.nome, icone: g.icone, estado: doGrupo.some((e) => (linha.get(e.chave.chave)?.xp ?? 0) > 0) ? "progresso" : "disponivel", grupo: true, descricao: g.desc, requisitos: [], recompensas: [], desbloqueios: [], linhas: [], familia });
+    const t = raiz.familia ?? { ...familia, total: 0, max: 0, membros: 0, soma: 0 };
+    raiz.familia = { ...t, total: r2(t.total + familia.total), max: r2(t.max + familia.max), membros: t.membros + familia.membros, soma: t.soma + soma };
   }
 
   for (const e of entradas) {

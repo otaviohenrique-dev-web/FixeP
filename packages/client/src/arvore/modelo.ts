@@ -39,6 +39,7 @@ export interface NoDef {
   linhas: string[]; // bônus atual e observações
   opcoes?: OpcaoNo[];
   opcoesTitulo?: string;
+  familia?: { porNivel: number; parcela: number; total: number; max: number; membros: number; soma: number }; // nó de família: bônus compartilhado entre irmãs
   acao?: string; // há algo para fazer agora neste nó (ponto de talento, receita pronta...): vira o selo "!" e entra no filtro "o que posso evoluir"
 }
 
