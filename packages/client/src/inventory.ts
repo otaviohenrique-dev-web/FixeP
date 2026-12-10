@@ -7,7 +7,7 @@ import {
   temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot, arteDoItem } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
-import { PECA_SLOT, SLOT_TECLA, ARMA_E, armaDaClasse, pecaValidaParaSlot, opcoesDaPeca, limparEscolhasPeca, classAction, type SlotPeca } from "@frixep/shared";
+import { mountPecaJanela } from "./peca-janela";
 
 export interface InventoryUi {
   /** a escolha de skill das peças (ou a arma) mudou: redesenha o detalhe do item selecionado */
@@ -166,11 +166,7 @@ const CSS = `
 .iv-act{flex:1;min-height:40px;border-radius:5px;cursor:pointer;font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;color:#eaf4ff;
   background:linear-gradient(180deg,rgba(24,40,60,.85),rgba(7,13,22,.92));border:1px solid rgba(255,150,70,.4)}
 .iv-act:hover{border-color:#ff9a4d}
-.iv-skh{margin:8px 0 4px;font:700 10px/1.2 "Cinzel",Georgia,serif;letter-spacing:.08em;text-transform:uppercase;color:#f0cf86}
-.iv-skopt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.iv-sk{flex:1 1 auto;min-width:0;letter-spacing:.04em}
-.iv-sk.on{border-color:#f0cf86;box-shadow:0 0 0 2px rgba(255,225,160,.35);color:#fff}
-@media (pointer:coarse){.iv-act{min-height:44px}.iv-sk{padding:6px 10px;line-height:1.2}}
+@media (pointer:coarse){.iv-act{min-height:44px}}
 .iv-act.iv-danger{border-color:rgba(255,110,90,.5);color:#ffb3a6}
 .iv-toasts{position:fixed;top:max(70px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 .iv-toast{padding:7px 14px;border-radius:5px;font:700 12px/1.2 "Cinzel",Georgia,serif;letter-spacing:.08em;color:#fff;background:rgba(8,14,24,.88);border:1px solid rgba(255,150,70,.5);
@@ -391,7 +387,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     detStats.open = matchMedia("(min-width: 641px) and (min-height: 600px)").matches;
     back.classList.add("open"); drawPortrait(); render();
   };
-  const close = () => { back.classList.remove("open"); btn.focus(); };
+  const close = () => { pecaJanela.fechar(); back.classList.remove("open"); btn.focus(); };
   const toggle = () => (isOpen() ? close() : open());
 
   function toast(text: string, color = "#ffffff") {
@@ -475,6 +471,20 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     b.insertAdjacentHTML("beforeend", `<span class="iv-du"><b style="width:${v}%"></b></span>`);
   }
 
+  const pecaJanela = mountPecaJanela({
+    getClass: () => opts.getClass(),
+    escolher: (slot, i) => opts.send(Msg.SlotEscolha, { slot, i }),
+    desequipar: (s) => opts.send(Msg.InvUnequip, { slot: s }),
+    descartarGm: (s) => opts.send(Msg.InvDiscardGm, { slot: s, confirm: true }),
+  });
+  function abrirPeca(s: EquipSlot) {
+    pecaJanela.abrir(() => {
+      const def = equippedDef(s);
+      if (!def) return null;
+      return { s, def, rf: snap.equipRf?.[s], af: snap.equipAf?.[s], du: snap.equipDu?.[s], gm: !!snap.equipGmv?.[s], esc: opts.getSlotEsc?.() ?? "{}", iconHtml: icon(def), stats: statLines(def) };
+    });
+  }
+
   function equipSlot(s: EquipSlot): HTMLElement {
     const def = equippedDef(s);
     const b = slotButton(s, EQUIP_SLOT_NAME[s] === "Mão secundária" ? "Secundária" : EQUIP_SLOT_NAME[s]);
@@ -496,7 +506,8 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     } else b.insertAdjacentHTML("afterbegin", ICONS[s]);
     b.onclick = (e) => {
       if (e.shiftKey && def) { opts.send(Msg.InvUnequip, { slot: s }); return; } // Shift+clique (PC): tira o equipamento para a mochila
-      sel = def ? { kind: "equip", s } : null; confirmDrop = false; render();
+      if (def) { confirmDrop = false; abrirPeca(s); return; } // peça equipada: janela própria (skills, atributos, durabilidade)
+      sel = null; confirmDrop = false; render();
     };
     b.ondragover = (e) => { if (drag?.from === "slot" && dragDef()?.kind === s) e.preventDefault(); };
     b.ondrop = (e) => {
@@ -685,36 +696,6 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     renderDetail();
   }
 
-  /** Fase 2A: a arma equipada mostra a skill do E; elmo, peitoral e botas do conjunto mostram as 3 opções (D, R, F) e o clique escolhe (o servidor valida: fora de combate). */
-  function skillDaPeca(s: EquipSlot, def: ItemDef): HTMLElement[] {
-    const cls = opts.getClass(), out: HTMLElement[] = [];
-    const titulo = (t: string) => { const h = document.createElement("p"); h.className = "iv-skh"; h.textContent = t; return h; };
-    if (s === "weapon") {
-      const w = armaDaClasse(def.id, cls), op = w ? ARMA_E[w] : null;
-      if (op) { const p = document.createElement("p"); p.textContent = `Tecla E: ${classAction(cls, op.skill).name}${op.todo2b ? " (provisória)" : ""}`; out.push(p); }
-      return out;
-    }
-    if (s !== "helmet" && s !== "armor" && s !== "boots") return out;
-    const slot: SlotPeca = PECA_SLOT[s];
-    if (!pecaValidaParaSlot(def.id, cls, slot)) return out;
-    const esc = limparEscolhasPeca(opts.getSlotEsc?.() ?? "{}")[slot] ?? 0;
-    out.push(titulo(`Skill desta peça · tecla ${SLOT_TECLA[slot]} (escolha 1; só fora de combate)`));
-    const box = document.createElement("div");
-    box.className = "iv-skopt";
-    opcoesDaPeca(cls, slot).forEach((o, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "iv-act iv-sk" + (i === esc ? " on" : "");
-      b.setAttribute("aria-pressed", String(i === esc));
-      b.textContent = `${classAction(cls, o.skill).name}${o.todo2b ? " *" : ""}`;
-      b.title = o.todo2b ? "Skill provisória: a definitiva chega em breve." : "";
-      b.onclick = () => opts.send(Msg.SlotEscolha, { slot, i });
-      box.append(b);
-    });
-    out.push(box);
-    return out;
-  }
-
   function renderDetail() {
     detEl.innerHTML = "";
     let def: ItemDef | null = null;
@@ -763,7 +744,6 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       if (level < needs) p3.className = "iv-bad";
       detEl.append(p3);
     }
-    if (sel.kind === "equip") detEl.append(...skillDaPeca(sel.s, def));
     const acts = document.createElement("div");
     acts.className = "iv-acts";
     const gmVinculado = sel.kind === "slot" ? !!snap.inv[sel.i]?.gmv : !!snap.equipGmv?.[sel.s];
@@ -811,7 +791,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
 
   render();
   return {
-    refreshSlots() { if (isOpen()) renderDetail(); },
+    refreshSlots() { if (isOpen()) renderDetail(); pecaJanela.atualizar(); },
     setPoder(n) {
       animatePoder(poderNum, poderShown, n, poderBox);
       poderShown = n;
@@ -839,6 +819,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       if (sel?.kind === "slot" && !snap.inv[sel.i]) sel = null;
       if (sel?.kind === "equip" && !snap.equip[sel.s]) sel = null;
       if (isOpen()) render();
+      pecaJanela.atualizar();
     },
     toggle,
     isOpen,
