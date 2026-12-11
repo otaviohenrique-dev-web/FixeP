@@ -5,7 +5,7 @@
 
 /** Habilidades com arte própria: o arquivo é achado pelo nome (sem acento, sublinhado). Ao chegar a arte final de uma skill, basta
  *  mover o nome para cá e soltar o PNG em assets/ui/skills. */
-const ARTE_PROPRIA = new Set([
+export const ARTE_PROPRIA = new Set([
   "Golpe", "Investida", "Correntes", "Queda do Colosso", "Flecha", "Perfurar", "Cilada", "Chuva", "Salva Final", "Raio", "Cura em Área",
   "Compressor de Ar", "Julgamento", "Luz Divina", "Cura Focada", "Dardo Arcano", "Bola de Fogo", "Relâmpago", "Chuva de Fogo", "Meteoro",
 ]);
@@ -15,7 +15,7 @@ const ARTE_PROPRIA = new Set([
  * Cada skill sem arte final tem um par desenho/cor próprio (nada de iniciais). Ao chegar a arte final, mova o nome para
  * ARTE_PROPRIA e solte o PNG em assets/ui/skills: a imagem passa a valer no lugar do desenho.
  */
-const G = {
+export const G = {
   escudo: `<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>`,
   escudoCruz: `<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M12 8v8M8.5 11.5h7"/>`,
   escudoGota: `<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M12 8c2 3 2.5 4 2.5 5a2.5 2.5 0 0 1-5 0c0-1 .5-2 2.5-5z"/>`,

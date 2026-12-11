@@ -8,7 +8,7 @@
 import { ARMA_E, CLASS_DEFS, COR_DU, EQUIP_SLOT_NAME, PECA_SLOT, RARITY_COLOR, RARITY_NAME, SLOT_TECLA, WEAPON_TYPES, GEMA_BY_ID, armaDaClasse, classAction, duValido, espacosDe, estadoDu, limparEscolhasPeca,
   opcoesDaPeca, pecaValidaParaSlot, setAtivo, setBonusLinhas, setDaPeca, skillTooltip, temDurabilidade, afixoLinha, type CharClass, type EquipSlot, type ItemDef, type SlotPeca } from "@frixep/shared";
 import { linhasAtributo } from "./itemtip";
-import { skillImage } from "./skill-art";
+import { skillImage, skillIconeSvg } from "./skill-art";
 
 export interface ItemJanelaAcao { label: string; perigo?: boolean; /** texto do segundo toque (pede confirmação) */ confirmar?: string; fn(): void }
 export interface PecaJanelaDados {
@@ -71,7 +71,8 @@ const CSS = `
 .pj-circ.consulta{opacity:.8;filter:saturate(.75)}
 .pj-circ.fixa:hover{transform:none}
 .pj-circ img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-.pj-circ .pj-ini{font:700 22px/1 "Cinzel",Georgia,serif;text-shadow:0 1px 3px #000}
+.pj-circ .pj-ini{display:grid;place-items:center;width:64%;height:64%;filter:drop-shadow(0 1px 2px #000)}
+.pj-circ .pj-ini svg{width:100%;height:100%}
 .pj-circ .pj-k{position:absolute;bottom:1px;right:3px;z-index:1;font:700 9px/1 "Cinzel",Georgia,serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
 .pj-attrs{list-style:none;margin:10px 0 0;padding:0;font:400 13px/1.5 Georgia,serif;color:#3a2614}
 .pj-attrs li{display:flex;gap:6px}
@@ -141,7 +142,7 @@ export function mountPecaJanela(opts: PecaJanelaOpts): PecaJanela {
     b.className = "pj-circ" + (on ? " on" : "") + (fixa ? " fixa" : "");
     b.setAttribute("aria-label", def.name);
     b.setAttribute("aria-pressed", String(on));
-    const ini = document.createElement("span"); ini.className = "pj-ini"; ini.textContent = def.name.trim().charAt(0).toUpperCase();
+    const ini = document.createElement("span"); ini.className = "pj-ini"; ini.innerHTML = skillIconeSvg(def.name); // mesmo ícone da HUD (skill-art.ts); a arte final, se houver, cobre este desenho
     b.append(ini);
     const src = skillImage(def.name);
     if (src) {

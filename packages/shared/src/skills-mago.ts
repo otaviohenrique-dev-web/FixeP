@@ -18,9 +18,9 @@ export const MAGO_SPECS: Record<MagoSkillId, ActionSpec> = {
   mg_chain: { kind: "chain", name: "Raio em Cadeia", key: "E", cd: 36, cost: 60, range: 9, radius: 4, chainJumps: 3, fx: "lightning", icon: "lightning", effects: [{ t: "damage", amount: 58 }] },
   // Concentração: a mana volta bem mais rápido por 6 s
   mg_focus: { kind: "selfBuff", name: "Concentração", key: "D", cd: 24, cost: 20, buffS: 6, manaRegenPct: 100, icon: "mana" },
-  // Barreira Arcana: -30% de dano recebido por 4 s
+  // Barreira Arcana: -35% de dano recebido por 5 s
   mg_barrier: { kind: "selfBuff", name: "Barreira Arcana", key: "D", cd: 18, cost: 20, buffS: 5, effects: [{ t: "guard", pct: 35, s: 5 }], icon: "shield" },
-  // Mente Clara: -30% de recarga nas skills por 5 s
+  // Mente Clara: -35% de recarga nas skills por 6 s
   mg_clear: { kind: "selfBuff", name: "Mente Clara", key: "D", cd: 25, cost: 20, buffS: 6, cdrPct: 35, icon: "mind" },
   // Nova Arcana: explosão ao redor que empurra e machuca
   mg_nova: { kind: "nova", name: "Nova Arcana", key: "R", cd: 16, cost: 35, radius: 3.4, knock: 3, effects: [{ t: "damage", amount: 26 }] },
