@@ -2761,6 +2761,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   /** Balanceamento: trocar a skill de uma peça põe TODAS as habilidades em recarga de SKILL_TROCA_CD_S (mantém a maior). */
   travarSkillsPorTroca(p: Player) {
+    if (process.env.SEM_TROCA_CD_TEST === "1" && process.env.NODE_ENV !== "production") return; // só em teste: suítes antigas trocam a skill e usam na hora
     const ate = this.t + SKILL_TROCA_CD_S;
     const chaves = new Set<string>([...Object.keys(CLASS_DEFS[p.cls as CharClass]?.actions ?? {}), "slot:e"]);
     for (const s of SLOT_IDS) { const k = this.skillDoSlotDe(p, s); if (k) chaves.add(k); } // a skill de cada slot (peças e arma), venha de onde vier
