@@ -7,7 +7,8 @@ import {
   temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot, arteDoItem } from "@frixep/shared";
 
 /** Mochila + equipamento (DOM). O servidor decide tudo: aqui só mostramos e pedimos. */
-import { mountPecaJanela, classeDoItem, type ItemJanelaAcao } from "./peca-janela";
+import { classeDoItem, type ItemJanelaAcao } from "./peca-janela";
+import { janelaItem, setEscolherPeca } from "./item-janela";
 
 export interface InventoryUi {
   /** a escolha de skill das peças (ou a arma) mudou: redesenha o detalhe do item selecionado */
@@ -186,7 +187,7 @@ const SORT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const BAG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.5 12H4.5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>`;
 
 /** Ícone final em assets/items/item_<id>.png (48x48); se o arquivo ainda não existe, mostra o desenho provisório (SVG). */
-const icon = (d: ItemDef) =>
+export const icon = (d: ItemDef) =>
   `<img class="iv-ic" src="/assets/items/item_${arteDoItem(d.id)}.png" alt="" width="40" height="40" draggable="false" data-fb="${d.kind}" data-c="${RARITY_COLOR[d.rarity]}">`;
 document.addEventListener("error", (e) => {
   const img = e.target;
@@ -464,11 +465,8 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     b.insertAdjacentHTML("beforeend", `<span class="iv-du"><b style="width:${v}%"></b></span>`);
   }
 
-  const pecaJanela = mountPecaJanela({
-    getClass: () => opts.getClass(),
-    getLevel: () => opts.getLevel(),
-    escolher: (slot, i) => opts.send(Msg.SlotEscolha, { slot, i }),
-  });
+  const pecaJanela = janelaItem(); // a MESMA janela serve mercado, baú e ferreira (item-janela.ts)
+  setEscolherPeca((slot, i) => opts.send(Msg.SlotEscolha, { slot, i }));
   const quick = (e: MouseEvent) => e.shiftKey && !COARSE; // Shift+clique (PC): ação rápida; no celular é o duplo toque
   /** janela do item EQUIPADO: único ponto de informação da peça (o espaço manda: se a peça sair, a janela fecha) */
   function abrirPeca(s: EquipSlot) {
