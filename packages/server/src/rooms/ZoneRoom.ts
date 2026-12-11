@@ -14,7 +14,7 @@ import {
   VARIACAO_SLOTS, VARIACAO_NIVEL, type VariacaoSlot, variacaoDesbloqueada, limparEscolhas, modificadoresDaEscolha, variacaoPorId, type EscolhasVariacao,
   limparTalentos, podeSubirTalento, subirTalento, aplicarTalentos, resetCusto, talentoPorId, aplicarSets,
   limparLoadouts, validarLoadout, sanitizarNomeLoadout, loadoutNomePadrao, LOADOUT_SLOTS, LOADOUT_COMBAT_LOCK_S, type Loadouts,
-  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, isTileBloqueado, passoLivre, pontoAndavel, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
+  EQUIP_SLOTS, type EquipBuild, RECURSOS_COLETA, TOOL_IDS, ferramentaId, type Grau, GRAUS, PROFISSOES, PROFISSOES_LISTA, tituloProfissao, ganharXpProfissao, xpValido, type XpProfissoes, type ProfissaoId, type ProfissoesEvent, COLETA_ALCANCE, type ColetaEvent, duracaoControle, fracaoPerfurada, multVelocidadeAfixo, barreiraAoEntrarEmCombate, BARREIRA_DURACAO_S, BARREIRA_RECARGA_S, isTileBloqueado, passoLivre, pontoAndavel, type MapaParseadoFrixeP, entradaPerigosa, type RiscoEvent, type InvStack,
 } from "@frixep/shared";
 import { aplicarEquipBuild } from "../game/loadoutEquip.js";
 import { marcarRecargaRetorno, recargaRetornoRestanteS } from "../game/retorno.js";
@@ -900,7 +900,7 @@ export class ZoneRoom extends Room<ZoneState> {
   /** controle de jogador (PvP), com as mesmas regras dos inimigos: atordoa (não age nem anda), enraíza e puxa. Cancela a canalização de quem é afetado. */
   private stunPlayer(oid: string, o: Player, s: number) {
     if (o.dead || this.t < o.ccImmuneUntil) return;
-    o.stunUntil = Math.max(o.stunUntil, this.t + s);
+    o.stunUntil = Math.max(o.stunUntil, this.t + duracaoControle(s, o.gear.af.ccResist)); // Vontade de Ferro (afixo)
     o.dashLeft = 0; // corta a esquiva ou investida no meio
     this.interruptPvp(oid, o, "damage");
     this.cancelarRetorno(oid, o, "stun");
@@ -908,7 +908,7 @@ export class ZoneRoom extends Room<ZoneState> {
 
   private rootPlayer(oid: string, o: Player, s: number) {
     if (o.dead || this.t < o.ccImmuneUntil) return;
-    o.rootUntil = Math.max(o.rootUntil, this.t + s);
+    o.rootUntil = Math.max(o.rootUntil, this.t + duracaoControle(s, o.gear.af.ccResist)); // Vontade de Ferro (afixo)
     this.interruptPvp(oid, o, "damage");
   }
 
@@ -2526,7 +2526,7 @@ export class ZoneRoom extends Room<ZoneState> {
     const dx = alvo.x - p.x, dy = alvo.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
     const foraDeCombate = this.t - p.combatAt >= PLAYER_REGEN_DELAY_S; // Capa do Andarilho: só fora de combate
-    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.moveHasteUntil ? 1 + p.moveHastePct / 100 : 1) * (this.t < p.speedUntil ? 1 + p.speedPct / 100 : 1) * (foraDeCombate ? 1 + p.gear.moveFora / 100 : 1) * (this.t < p.canalUntil ? 1 - p.canalSlowPct / 100 : 1)); // Modo Deus: velocidade ajustável (1 = normal)
+    const step = Math.min(d, MOVE_SPEED * dt * (p.gm ? p.gmVel : 1) * (this.t < p.moveHasteUntil ? 1 + p.moveHastePct / 100 : 1) * (this.t < p.speedUntil ? 1 + p.speedPct / 100 : 1) * (foraDeCombate ? 1 + p.gear.moveFora / 100 : 1) * (this.t < p.canalUntil ? 1 - p.canalSlowPct / 100 : 1) * multVelocidadeAfixo(p.gear.af.moveSpeed)); // Pés Leves (afixo); Modo Deus: velocidade ajustável (1 = normal)
     if (this.mapaCidade) {
       const ox = p.x, oy = p.y;
       this.moveInTown(p, p.x + (dx / d) * step, p.y + (dy / d) * step);
@@ -2976,7 +2976,7 @@ export class ZoneRoom extends Room<ZoneState> {
           o.pullUntil = until;
           o.pullX = pos.x;
           o.pullY = pos.y;
-          o.stunUntil = Math.max(o.stunUntil, until + (def.stunS ?? 1));
+          o.stunUntil = Math.max(o.stunUntil, until + duracaoControle(def.stunS ?? 1, o.gear.af.ccResist)); // Vontade de Ferro (afixo): encurta só o atordoamento depois da puxada
           this.interruptPvp(oid, o, "damage");
         });
         this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: pos.x, y: pos.y, r, ms: (def.pullS ?? 0.4) * 1000, friendly: true });
@@ -3317,7 +3317,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (attG.af.execute > 0 && e.hp < e.maxHp * 0.25) baseDmg *= 1 + attG.af.execute / 100; // Execução: inimigo com pouca vida
       if (attG.af.bossPct > 0 && enemyKind(e.kind).boss) baseDmg *= 1 + attG.af.bossPct / 100; // Caçador de Chefes
     }
-    if (e.kind === "bone_king" && this.temServo(eid)) baseDmg *= CHEFES.protecaoRei; // protegido pelos servos
+    if (e.kind === "bone_king" && this.temServo(eid)) baseDmg *= fracaoPerfurada(CHEFES.protecaoRei, attG?.af.pierce ?? 0); // Perfuração (afixo): ignora parte da proteção // protegido pelos servos
     const fixo = danoFixo();
     const crit = forceCrit || (!refl && !fixo && Math.random() < this.critChance(by));
     const variance = fixo ? 1 : 1 + (Math.random() * 2 - 1) * DAMAGE_VARIANCE;
@@ -3333,7 +3333,7 @@ export class ZoneRoom extends Room<ZoneState> {
     e.lastHurt = this.t; // o dano recebido SEMPRE conta: nada de regenerar enquanto apanha
     if (!e.fightStart) { e.fightStart = this.t; e.nextPulse = this.t + (enemyKind(e.kind).boss?.pulseEveryS ?? 0); }
     const att = this.state.players.get(by);
-    if (att) { att.combatAt = this.t; this.breakShield(att); }
+    if (att) { this.iniciarBarreira(att); att.combatAt = this.t; this.breakShield(att); }
     if (attG && att && shown > 0 && attG.af.lifesteal > 0) this.healPlayer(by, att, Math.max(1, Math.round(shown * attG.af.lifesteal / 100))); // Roubo de Vida (proc de afixo)
     if (attG && e.hp > 0 && attG.af.burnChance > 0 && Math.random() * 100 < attG.af.burnChance) this.burnEnemy(e, by, Math.max(1, Math.round(dmg * 0.2)), 3); // Queimadura ao Acertar (proc de afixo)
     if (!e.targetId && e.st !== "evade") e.targetId = by; // quem bate chama a atenção (inimigo voltando para casa ignora)
@@ -3426,7 +3426,8 @@ export class ZoneRoom extends Room<ZoneState> {
       }
     }
     if (K.boss) return this.openBossChest(e, bossName, els);
-    const drops = rollMobLoot(this.zone, Math.random, (els[0]?.[1].cls ?? "warrior") as CharClass, e.level, e.kind);
+    const sorte = els.reduce((m, [, pl]) => Math.max(m, pl.gear.af.lootPct), 0); // Sorte do Saque (afixo): vale o melhor entre os elegíveis (e o teto é global)
+    const drops = rollMobLoot(this.zone, Math.random, (els[0]?.[1].cls ?? "warrior") as CharClass, e.level, e.kind, sorte);
     if (!els.length) { this.spawnGround(drops, e.x, e.y, "", 0); return; } // ninguém elegível (ex.: dano de quem já saiu): fica livre
     const per = new Map<string, Drop[]>();
     for (const d of drops) { const [sid] = els[this.lootRr++ % els.length]; per.set(sid, [...(per.get(sid) ?? []), d]); }
@@ -3438,7 +3439,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.broadcast(Evt.Notice, { text: `${name} foi derrotado!` });
     let best: Rarity = "common";
     for (const [pid, pl] of els) {
-      const drops = rollChestLoot(this.zone, Math.random, pl.cls as CharClass, e.tier || 3);
+      const drops = rollChestLoot(this.zone, Math.random, pl.cls as CharClass, e.tier || 3, pl.gear.af.lootPct); // Sorte do Saque (afixo): chance de item extra
       for (const d of drops) if (ITEMS[d.id] && rarityIndex(ITEMS[d.id].rarity) > rarityIndex(best)) best = ITEMS[d.id].rarity;
       this.spawnGround(drops, e.x, e.y, pid, this.lockSeconds(CHEST_LOCK_S), false);
     }
@@ -3949,15 +3950,23 @@ export class ZoneRoom extends Room<ZoneState> {
     e.face = Math.atan2(dy, dx);
   }
 
+  /** Barreira Inicial (afixo): ao ENTRAR em combate (parado há PLAYER_REGEN_DELAY_S) nasce o escudo; recarrega só depois da pausa. Chamar ANTES de atualizar combatAt. */
+  private iniciarBarreira(p: Player) {
+    const v = barreiraAoEntrarEmCombate(p.gear.af.barrier, this.t, p.combatAt, p.barrierReadyAt, PLAYER_REGEN_DELAY_S);
+    if (v <= 0 || p.dead) return;
+    p.barrierHp = v; p.barrierUntil = this.t + BARREIRA_DURACAO_S; p.barrierReadyAt = this.t + BARREIRA_RECARGA_S;
+  }
+
   private damagePlayer(id: string, p: Player, baseDmg: number, by?: string, crit = false, src?: { id: string; e: Enemy }, refletidoDe?: string) {
     if (this.zone.safe && (!by||!this.dueling(by,id))) return; // cidade segura: NINGUÉM leva dano, venha de onde vier (área, armadilha, projétil)
     if (p.dead) return; // morto não apanha de novo (a morte, e a queda da mochila, acontecem uma vez só)
     if (p.shield) return; // bolha de chegada: imune a inimigos, chefes e PvP (também durante o load)
     if (p.gmInvuln || (p.gm && p.gmInvis)) return; // Modo Deus: invulnerável, e invisível não é alvo de nada
     if (p.gear.af.dodge > 0 && Math.random() * 100 < p.gear.af.dodge) return; // Passo Fantasma (afixo): esquivou o golpe
+    this.iniciarBarreira(p);
     p.combatAt = this.t; // em combate: a regeneração de vida recomeça só depois de um tempo
     p.regenAcc = 0;
-    if (by) { const a = this.state.players.get(by); if (a) a.combatAt = this.t; }
+    if (by) { const a = this.state.players.get(by); if (a) { this.iniciarBarreira(a); a.combatAt = this.t; } }
     p.hurtAt = this.t;
     this.interruptPvp(id, p, "damage"); // qualquer dano (inimigo, projétil, habilidade, área) cancela a canalização do PvP
     this.cancelarRetorno(id, p, "damage");
@@ -3968,7 +3977,14 @@ export class ZoneRoom extends Room<ZoneState> {
     const attacker = by ? this.state.players.get(by) : undefined;
     if (by && attacker && by !== id && this.t < p.reflectUntil && p.reflectPct > 0 && !attacker.dead) this.damagePlayer(by, attacker, Math.max(1, baseDmg * p.reflectPct), undefined, false, undefined, id);
     if (by && attacker && by !== id && p.gear.af.reflect > 0 && !attacker.dead) this.damagePlayer(by, attacker, Math.max(1, baseDmg * p.gear.af.reflect / 100), undefined, false, undefined, id); // Espinhos no PvP
-    let dmg = Math.max(1, Math.round((baseDmg * (1 - reduction)) / defenseMult(p.level))); // defesa por nível: quem está mais alto leva menos de cada golpe
+    const passa = fracaoPerfurada((1 - reduction) / defenseMult(p.level), by && by !== id ? attacker?.gear.af.pierce ?? 0 : 0); // Perfuração (afixo): só no PvP, ignora parte da redução do alvo
+    let dmg = Math.max(1, Math.round(baseDmg * passa)); // defesa por nível: quem está mais alto leva menos de cada golpe
+    if (this.t < p.barrierUntil && p.barrierHp > 0) { // Barreira Inicial (afixo): absorve antes de tudo
+      const abs = Math.min(p.barrierHp, dmg);
+      p.barrierHp -= abs; dmg -= abs;
+      if (p.barrierHp <= 0) p.barrierUntil = 0;
+      if (dmg <= 0) return;
+    }
     if (this.t < p.absorbUntil && p.absorb > 0) { // Escudo de Gelo: absorve o golpe (e lentifica o inimigo que bateu)
       const abs = Math.min(p.absorb, dmg);
       p.absorb -= abs; dmg -= abs;
@@ -3985,6 +4001,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (p.hp <= 0) {
       p.dead = true;
       p.stunUntil = p.rootUntil = p.pullUntil = 0; // morto: os controles acabam
+      p.barrierHp = p.barrierUntil = 0;
       p.deadUntil = this.t + (this.corpos.has(id) ? CORPO_MORTO_S : RESPAWN_S);
       p.queda = 0;
       p.quedaPve = !this.zone.safe && !this.zone.pvp && !this.corpos.has(id) && !(by && by !== id && this.state.players.has(by)) && !(refletidoDe && this.state.players.has(refletidoDe));

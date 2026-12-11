@@ -75,6 +75,7 @@ export class Player extends Schema {
   // buffs do Mago (Fase 2B; só no servidor)
   manaRegenUntil = 0; manaRegenPct = 0; // Concentração
   cdrBuffUntil = 0; cdrBuffPct = 0; // Mente Clara
+  barrierHp = 0; barrierUntil = 0; barrierReadyAt = 0; // Barreira Inicial (afixo): escudo, fim dele e quando pode recarregar
   absorbUntil = 0; absorb = 0; absorbSlowPct = 0; // Escudo de Gelo: pontos absorvidos e lentidão em quem bate
   canalUntil = 0; canalSlowPct = 0; // Cura de Emergência (canalizada): até quando canaliza e lentidão de movimento enquanto isso
   doubleUntil = 0; // Duplo Arcano: a próxima skill sai duas vezes até este instante

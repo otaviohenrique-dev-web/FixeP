@@ -28,7 +28,8 @@ export type AfixoAlvo = "arma" | "defesa" | "qualquer";
  */
 export type AfixoStatKey =
   | "hp" | "dmgPct" | "crit" | "critDmg" | "dr" | "cdr" | "mana" | "regen" | "hpRegen" | "dodge" | "reflect" | "atkSpeed"
-  | "goldPct" | "xpPct" | "healPct" | "bossPct" | "lifesteal" | "burnChance" | "hpOnKill" | "manaOnKill" | "execute";
+  | "goldPct" | "xpPct" | "healPct" | "bossPct" | "lifesteal" | "burnChance" | "hpOnKill" | "manaOnKill" | "execute"
+  | "lootPct" | "ccResist" | "pierce" | "barrier" | "moveSpeed";
 
 export interface Afixo {
   id: string;
@@ -50,6 +51,30 @@ const ALVO_KINDS: Record<AfixoAlvo, ItemKind[]> = {
 };
 
 const A = (a: Afixo): Afixo => a;
+
+// ---- Regras dos 5 afixos de efeito "de sistema" (funções PURAS; o servidor só chama): tetos somam entre TODAS as peças equipadas.
+/** Tetos da soma de cada afixo (várias peças com o mesmo afixo não passam daqui). */
+export const AFIXO_TETO = { lootPct: 30, ccResist: 50, pierce: 30, moveSpeed: 25 } as const;
+/** Barreira Inicial: duração do escudo e tempo mínimo até poder recarregar (a recarga só vale fora de combate). */
+export const BARREIRA_DURACAO_S = 12;
+export const BARREIRA_RECARGA_S = 30;
+const teto = (v: number, max: number) => Math.max(0, Math.min(max, v));
+
+/** Sorte do Saque: chance de equipamento (0..1) multiplicada por (1 + bônus%); o bônus é limitado a AFIXO_TETO.lootPct e a chance a 1. */
+export const chanceComSorte = (base: number, lootPct: number): number => Math.min(1, Math.max(0, base) * (1 + teto(lootPct, AFIXO_TETO.lootPct) / 100));
+/** Sorte do Saque no baú do chefe: chance (0..1) de UM equipamento extra. */
+export const chanceExtraBau = (lootPct: number): number => teto(lootPct, AFIXO_TETO.lootPct) / 100;
+/** Vontade de Ferro: duração de atordoamento/enraizamento depois da resistência (nunca zera: o teto é 50%). */
+export const duracaoControle = (s: number, ccResist: number): number => s * (1 - teto(ccResist, AFIXO_TETO.ccResist) / 100);
+/** Perfuração: fração do dano que passa pela proteção do alvo. `fracao` = dano que o alvo deixa passar (1 = sem proteção); com perfuração ela sobe em direção a 1. */
+export const fracaoPerfurada = (fracao: number, pierce: number): number => { const f = Math.min(1, Math.max(0, fracao)); return f + (1 - f) * teto(pierce, AFIXO_TETO.pierce) / 100; };
+/** Pés Leves: multiplicador da velocidade de andar (limitado a +25%). */
+export const multVelocidadeAfixo = (moveSpeed: number): number => 1 + teto(moveSpeed, AFIXO_TETO.moveSpeed) / 100;
+/** Barreira Inicial: quanto de escudo nasce AGORA (0 = nada). Só ao ENTRAR em combate (parado há `delay` s) e com a recarga pronta. */
+export function barreiraAoEntrarEmCombate(barrier: number, agora: number, combatAt: number, prontoEm: number, delay: number): number {
+  if (barrier <= 0 || agora < prontoEm || agora - combatAt < delay) return 0;
+  return barrier;
+}
 
 /** O catálogo. Ordem = ordem de exibição no tooltip. Valores: [comum, incomum, raro, épico, lendário, mítico]. */
 export const AFIXOS: readonly Afixo[] = [
@@ -76,11 +101,11 @@ export const AFIXOS: readonly Afixo[] = [
   A({ id: "barreira_de_brasa", nome: "Barreira de Brasa", descricao: "Aumenta o dano que você causa com habilidades de área.", alvo: "arma", minRaridade: "epic", valores: [0, 0, 0, 6, 9, 12], efeito: { tipo: "stat", campo: "dmgPct" }, unidade: "%" }),
   A({ id: "recuperacao_rapida", nome: "Recuperação Rápida", descricao: "Reduz mais a recarga das habilidades.", alvo: "defesa", minRaridade: "epic", valores: [0, 0, 0, 4, 6, 9], efeito: { tipo: "stat", campo: "cdr" }, unidade: "%" }),
   A({ id: "vida_extra_epica", nome: "Couraça Viva", descricao: "Aumenta bastante a vida máxima.", alvo: "defesa", minRaridade: "epic", valores: [0, 0, 0, 30, 45, 60], efeito: { tipo: "stat", campo: "hp" }, unidade: "" }),
-  A({ id: "sorte_do_saque", nome: "Sorte do Saque", descricao: "Aumenta a chance de cair equipamento dos inimigos.", alvo: "qualquer", minRaridade: "rare", valores: [0, 0, 3, 5, 8, 12], efeito: null, unidade: "%" }),
-  A({ id: "vontade_de_ferro", nome: "Vontade de Ferro", descricao: "Atordoamento e lentidão duram menos em você.", alvo: "defesa", minRaridade: "rare", valores: [0, 0, 5, 10, 15, 20], efeito: null, unidade: "%" }),
-  A({ id: "perfuracao", nome: "Perfuração", descricao: "Ignora parte da defesa do inimigo nos golpes.", alvo: "arma", minRaridade: "epic", valores: [0, 0, 0, 5, 8, 12], efeito: null, unidade: "%" }),
-  A({ id: "barreira_inicial", nome: "Barreira Inicial", descricao: "Cria um escudo ao entrar em combate.", alvo: "defesa", minRaridade: "epic", valores: [0, 0, 0, 15, 25, 40], efeito: null, unidade: " de vida" }),
-  A({ id: "pes_leves", nome: "Pés Leves", descricao: "Você anda mais depressa.", alvo: "defesa", minRaridade: "common", valores: [2, 4, 6, 8, 10, 14], efeito: null, unidade: "%" }),
+  A({ id: "sorte_do_saque", nome: "Sorte do Saque", descricao: "Aumenta a chance de cair equipamento dos inimigos (e a chance de um item extra no baú do chefe).", alvo: "qualquer", minRaridade: "rare", valores: [0, 0, 3, 5, 8, 12], efeito: { tipo: "stat", campo: "lootPct" }, unidade: "%" }),
+  A({ id: "vontade_de_ferro", nome: "Vontade de Ferro", descricao: "Atordoamento e enraizamento duram menos em você.", alvo: "defesa", minRaridade: "rare", valores: [0, 0, 5, 10, 15, 20], efeito: { tipo: "stat", campo: "ccResist" }, unidade: "%" }),
+  A({ id: "perfuracao", nome: "Perfuração", descricao: "Ignora parte da proteção do alvo nos seus golpes (Rei Ossudo protegido pelos servos e redução de dano de outros jogadores).", alvo: "arma", minRaridade: "epic", valores: [0, 0, 0, 5, 8, 12], efeito: { tipo: "stat", campo: "pierce" }, unidade: "%" }),
+  A({ id: "barreira_inicial", nome: "Barreira Inicial", descricao: `Cria um escudo que absorve dano ao entrar em combate (dura ${BARREIRA_DURACAO_S} s; recarrega ${BARREIRA_RECARGA_S} s depois, e só fora de combate).`, alvo: "defesa", minRaridade: "epic", valores: [0, 0, 0, 15, 25, 40], efeito: { tipo: "stat", campo: "barrier" }, unidade: " de vida" }),
+  A({ id: "pes_leves", nome: "Pés Leves", descricao: "Você anda mais depressa (dentro e fora de combate).", alvo: "defesa", minRaridade: "common", valores: [2, 4, 6, 8, 10, 14], efeito: { tipo: "stat", campo: "moveSpeed" }, unidade: "%" }),
   // --- lendários e míticos: os poderosos (roubo de vida, queimadura, execução)
   A({ id: "roubo_de_vida", nome: "Roubo de Vida", descricao: "Cada golpe que acerta cura você por uma parte do dano causado.", alvo: "arma", minRaridade: "legendary", valores: [0, 0, 0, 0, 3, 5], efeito: { tipo: "proc", nome: "lifesteal" }, unidade: "%" }),
   A({ id: "queimadura_ao_acertar", nome: "Queimadura ao Acertar", descricao: "Golpes podem deixar o inimigo em chamas (dano ao longo do tempo).", alvo: "arma", minRaridade: "legendary", valores: [0, 0, 0, 0, 20, 30], efeito: { tipo: "proc", nome: "burn" }, unidade: "%" }),
@@ -190,6 +215,7 @@ export type AfixoStats = Record<AfixoStatKey, number>;
 export const emptyAfixoStats = (): AfixoStats => ({
   hp: 0, dmgPct: 0, crit: 0, critDmg: 0, dr: 0, cdr: 0, mana: 0, regen: 0, hpRegen: 0, dodge: 0, reflect: 0, atkSpeed: 0,
   goldPct: 0, xpPct: 0, healPct: 0, bossPct: 0, lifesteal: 0, burnChance: 0, hpOnKill: 0, manaOnKill: 0, execute: 0,
+  lootPct: 0, ccResist: 0, pierce: 0, barrier: 0, moveSpeed: 0,
 });
 
 /** Soma os efeitos de stat de um item (raridade dada) e, de carona, os procs (lifesteal, burn, execute). */
