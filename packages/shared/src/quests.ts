@@ -5,7 +5,7 @@ export type EstadoQuest = "ativa" | "pronta" | "entregue";
 
 /** Objetivos. `progresso` de cada objetivo fica no mesmo índice do array `objetivos` da quest. */
 export interface ObjetivoAbater { tipo: "abater"; kind: string; qtd: number; zona?: number }
-export interface ObjetivoColetar { tipo: "coletar"; itemId: string; qtd: number }
+export interface ObjetivoColetar { tipo: "coletar"; itemId: string; qtd: number; manter?: boolean } // manter: o item fica com o jogador na entrega (ex.: ferramentas)
 export interface ObjetivoFalar { tipo: "falar"; npc: string }
 export interface ObjetivoChegar { tipo: "chegar"; zona: number; x: number; y: number; raio: number }
 /** Usar uma habilidade (C1.4): conta cada uso bem-sucedido (o servidor só conta quando a habilidade dispara). */
@@ -149,7 +149,7 @@ function validarObjetivo(o: unknown, origem: string, i: number): Objetivo {
     case "coletar":
       if (!isStr(b.itemId)) erro(origem, `${where}: "itemId" é obrigatório`);
       if (!isInt(b.qtd, 1, QUEST_QTD_MAX)) erro(origem, `${where}: "qtd" deve ser inteiro de 1 a ${QUEST_QTD_MAX}`);
-      return { tipo: "coletar", itemId: b.itemId as string, qtd: b.qtd as number };
+      return { tipo: "coletar", itemId: b.itemId as string, qtd: b.qtd as number, ...(b.manter === true ? { manter: true } : {}) };
     case "falar":
       if (!isStr(b.npc)) erro(origem, `${where}: "npc" (id do NPC) é obrigatório`);
       return { tipo: "falar", npc: b.npc as string };

@@ -205,7 +205,8 @@ export function progredirChegada(qs: QuestMap, defs: Defs, zona: number, x: numb
  */
 export function aplicarRecompensa(inv: Inventory, def: QuestDef, cls: CharClass): { ok: true; inv: Inventory } | { ok: false; error: string } {
   const c: Inventory = { ...inv, equip: { ...inv.equip }, slots: inv.slots.map((s) => (s ? { ...s } : null)) };
-  for (const o of def.objetivos) if (o.tipo === "coletar") removerItem(c, o.itemId, o.qtd);
+  // ferramentas (ITEMS[..].tool) e objetivos com `manter` ficam com o jogador: só materiais de entrega são consumidos
+  for (const o of def.objetivos) if (o.tipo === "coletar" && !o.manter && !ITEMS[o.itemId]?.tool) removerItem(c, o.itemId, o.qtd);
   let sobra = 0;
   for (const r of def.recompensa.itens) sobra += addItemNovo(c, resolverItem(r.id, cls), r.qtd);
   if (sobra > 0) return { ok: false, error: "Mochila cheia: libere espaço para receber a recompensa." };
