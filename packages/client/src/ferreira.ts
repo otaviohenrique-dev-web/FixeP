@@ -5,7 +5,7 @@ import {
   faltasReceita, progressoSet, nomeIngrediente, custoRefino, faltasRefino, bonusRefino, isRefinavel, rotuloRefino, materiaisDesmonte, precisaConfirmarDesmonte,
   espacosDe, custoReparo, duValido, estadoDu,
   type CharClass, type EquipSlot, type Grau, type InventorySnapshot, type NpcDef, type PecaCraft, type PecaSet, type ProfissaoId, type Rarity, type Receita, arteDoItem } from "@frixep/shared";
-import { bindItemTip, hideItemTip } from "./itemtip";
+import { bindJanelaItem } from "./item-janela";
 import { mountNpcPanel, el, img, button, title, empty, chips, itemCard, grid, preview, matTile, mats } from "./npcpanel";
 
 /**
@@ -87,7 +87,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
 
   const have = (id: string) => snap.inv.reduce((t, st) => t + (st?.id === id ? st.qty : 0), 0);
   const redraw = () => render(npc, snap);
-  const tip = <T extends HTMLElement>(node: T, id: string): T => { bindItemTip(node, () => ({ def: ITEMS[id] })); return node; };
+  const tip = <T extends HTMLElement>(node: T, id: string, extra?: { rf?: number; du?: number; gm?: string[] }): T => { bindJanelaItem(node, () => ({ def: ITEMS[id], ...extra })); return node; };
   const key = (t: { origem: string; slot: number | EquipSlot }) => `${t.origem}:${t.slot}`;
 
   /** todo equipamento do jogador (mochila e vestido) */
@@ -106,7 +106,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
   /** grade de equipamentos; devolve o escolhido (o primeiro, se nada foi escolhido) */
   function chooser(pick: HTMLElement, label: string, list: Target[], tag: (t: Target) => string): Target {
     const current = list.find((t) => key(t) === selected) ?? list[0];
-    pick.append(title(label), grid(list.map((t) => tip(itemCard({ icon: icon(t.id), name: name(t), color: RARITY_COLOR[ITEMS[t.id].rarity], tag: tag(t), selected: t === current, onClick: () => { selected = key(t); redraw(); } }), t.id))));
+    pick.append(title(label), grid(list.map((t) => itemCard({ icon: icon(t.id), name: name(t), color: RARITY_COLOR[ITEMS[t.id].rarity], tag: tag(t), selected: t === current, onClick: () => { selected = key(t); redraw(); } }))));
     return current;
   }
 
@@ -134,7 +134,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     pick.append(chips<CraftType>([["arma", "Armas"], ["peca", "Armaduras"], ["ferramenta", "Ferramentas"], ["oficio", "Set de coleta"]], craft.tipo, (v) => { craft.tipo = v; where = ""; redraw(); }));
 
     const choice = (recipe: Receita | null, label: string, sel: boolean, set: () => void) =>
-      recipe ? [tip(itemCard({ icon: icon(recipe.item), name: label, color: RARITY_COLOR[recipe.raridade], selected: sel, onClick: () => { set(); where = ""; redraw(); } }), recipe.item)] : [];
+      recipe ? [itemCard({ icon: icon(recipe.item), name: label, color: RARITY_COLOR[recipe.raridade], selected: sel, onClick: () => { set(); where = ""; redraw(); } })] : [];
     const step = craft.tipo === "arma" || craft.tipo === "peca";
     pick.append(title(step ? "1. Qual peça?" : "Qual peça?"));
     if (craft.tipo === "arma") pick.append(grid(weapons.flatMap((f) => choice(receitaArma(f, craft.raridade), nomeFamilia(f), craft.arma === f, () => { craft.arma = f; }))));
@@ -205,10 +205,10 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
       const d = ITEMS[st.id];
       if (d.kind === "potion" || d.kind === "material" || d.tool) return;
       const ok = !f || (d.kind === f.kind && d.rarity === f.rarity && d.cls === f.cls);
-      cards.push(tip(itemCard({
+      cards.push(itemCard({
         icon: icon(st.id), name: d.name, color: RARITY_COLOR[d.rarity], tag: RARITY_NAME[d.rarity], selected: picked.has(i), enabled: ok || picked.has(i),
         onClick: () => { if (picked.has(i)) picked.delete(i); else if (picked.size < MERGE_COUNT) picked.add(i); redraw(); },
-      }), st.id));
+      }));
     });
     pick.append(title(`Toque em ${MERGE_COUNT} peças iguais`), cards.length ? grid(cards) : empty("Você não tem equipamentos na mochila."),
       el("p", "", `Mesmo tipo, raridade e classe. Teto da forja nesta zona: ${RARITY_NAME[zoneRarityCap(opts.getZone())]}.`));
@@ -268,7 +268,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     const fill = el("i");
     fill.style.width = `${(t.rf / MAX_REFINO) * 100}%`;
     bar.append(fill);
-    bench.append(tip(preview(icon(t.id), `${def.name} → +${t.rf + 1}`, [gain], RARITY_COLOR[def.rarity]), t.id), bar);
+    bench.append(tip(preview(icon(t.id), `${def.name} → +${t.rf + 1}`, [gain], RARITY_COLOR[def.rarity]), t.id, { rf: t.rf, du: t.du, gm: t.gm }), bar);
     cost(bench, [...Object.entries(c.mats).map(([id, need]) => [id, have(id), need] as [string, number, number]), [COIN_IRON.id, snap.iron, c.tostoes]]);
     const missing = faltasRefino(c, have, snap.iron);
     action(act, `Refinar para +${t.rf + 1}`, () => opts.send(Msg.Refine, { npc: npc.id, origem: t.origem, slot: t.slot }), !missing.length,
@@ -292,7 +292,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     fill.style.width = `${t.du}%`;
     if (state !== "ok") fill.style.background = COR_DU[state];
     bar.append(fill);
-    bench.append(tip(preview(icon(t.id), name(t), [t.origem === "equip" ? "Vestido" : "Na mochila", state === "quebrado" ? "QUEBRADO" : `Durabilidade ${t.du}%`], RARITY_COLOR[ITEMS[t.id].rarity]), t.id), bar);
+    bench.append(tip(preview(icon(t.id), name(t), [t.origem === "equip" ? "Vestido" : "Na mochila", state === "quebrado" ? "QUEBRADO" : `Durabilidade ${t.du}%`], RARITY_COLOR[ITEMS[t.id].rarity]), t.id, { rf: t.rf, du: t.du, gm: t.gm }), bar);
     cost(bench, [[COIN_IRON.id, snap.iron, price(t)]]);
     action(act, `Consertar · ${num(price(t))}`, () => opts.send(Msg.Repair, { npc: npc.id, origem: t.origem, slot: t.slot }), snap.iron >= price(t));
     act.append(button("np-go alt", `Consertar tudo · ${num(total)}`, () => opts.send(Msg.Repair, { npc: npc.id, todos: true }), snap.iron >= total));
@@ -308,7 +308,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     }
     const t = chooser(pick, "Qual equipamento?", list, (x) => `${x.gm.length}/${slotsOf(x)}`);
     const def = ITEMS[t.id], total = slotsOf(t), free = t.gm.length < total;
-    bench.append(tip(preview(icon(t.id), name(t), [`${total} espaço${total > 1 ? "s" : ""} de gema`], RARITY_COLOR[def.rarity]), t.id), title("Espaços"));
+    bench.append(tip(preview(icon(t.id), name(t), [`${total} espaço${total > 1 ? "s" : ""} de gema`], RARITY_COLOR[def.rarity]), t.id, { rf: t.rf, du: t.du, gm: t.gm }), title("Espaços"));
     for (let k = 0; k < total; k++) {
       const gem = t.gm[k];
       const row = el("div", "np-box np-src");
@@ -338,7 +338,7 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
     const t = chooser(pick, "Peças da mochila", list, (x) => RARITY_NAME[ITEMS[x.id].rarity]);
     const def = ITEMS[t.id];
     const confirm = precisaConfirmarDesmonte(def.rarity);
-    bench.append(tip(preview(icon(t.id), name(t), ["Será destruído."], RARITY_COLOR[def.rarity]), t.id), el("div", "np-arrow"), title("Você recebe"),
+    bench.append(tip(preview(icon(t.id), name(t), ["Será destruído."], RARITY_COLOR[def.rarity]), t.id, { rf: t.rf, du: t.du, gm: t.gm }), el("div", "np-arrow"), title("Você recebe"),
       mats(Object.entries(materiaisDesmonte(t.id, t.rf) ?? {}).map(([id, qty]) => matTile({ icon: icon(id), name: nomeIngrediente(id), qty: `+${num(qty)}` }))));
     action(act, "Desmontar", () => {
       if (confirm && !window.confirm(`Desmontar ${def.name}? O item será destruído e você recebe os materiais. Não pode ser desfeito.`)) return;
@@ -353,7 +353,6 @@ export function createFerreira(opts: { card: HTMLElement; send(type: string, pay
   function render(n: NpcDef, s: InventorySnapshot) {
     npc = n;
     snap = s;
-    hideItemTip(); // a janela é refeita: a ficha de um cartão que sumiu não pode ficar presa na tela
     const current = SERVICES.find((x) => x.id === service)!;
     const panel = mountNpcPanel(opts.card, {
       name: `${n.name}, a ${n.title}`, say: current.say, portrait: "/assets/placeholder/npc_smith.png", services: SERVICES, current: service,

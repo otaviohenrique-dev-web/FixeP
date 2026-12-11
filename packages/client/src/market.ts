@@ -2,7 +2,8 @@ import {
   ITEMS, Msg, RARITY_COLOR, RARITY_NAME, RARITIES, COIN_IRON, COIN_OBOL, MARKET_PRICE, MARKET_CURRENCY_NAME, minListingPrice, MARKET_FEE_PCT, MARKET_DAYS, MARKET_MIN_PRICE, MARKET_MAX_PRICE, MARKET_MAX_ACTIVE, priceHeadline, sortByUnitPrice,
   EQUIP_SLOT_NAME, CLASS_DEFS, itemValue, listingFee, suggestedPrice,
   type InventorySnapshot, type ItemDef, type NpcDef, type MarketPage, type MarketMineEvent, type MarketDoneEvent, type MarketFilter, type MarketPricesEvent, type MyListing, type MarketCurrency, type CharClass, type ItemKind, type Rarity, arteDoItem } from "@frixep/shared";
-import { bindItemTip, openItemTip, hideItemTip, type ItemTipData } from "./itemtip";
+import { type ItemTipData } from "./itemtip";
+import { bindJanelaItem } from "./item-janela";
 import { button, el, empty, grid, itemCard, list, money, mountNpcPanel, setVoltaMissoes, num, preview, row, title, type NpcPanel } from "./npcpanel";
 
 /**
@@ -109,23 +110,20 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   }
   back.onclick = (e) => { if (e.target === back) close(); };
 
-  /** ficha completa do item na prévia: passar o mouse mostra, clicar fixa; no celular, segurar o dedo */
+  /** ficha completa do item: clicar/tocar na prévia abre a janela pergaminho (sem dica escura) */
   function show(bench: HTMLElement, id: string, name: string, lines: string[], extra: Pick<ItemTipData, "af" | "rf" | "gm">) {
     const d = ITEMS[id];
     const p = preview(icon(id), name, lines, color(id));
     bench.append(p);
     if (!d) return;
     const tipData = (): ItemTipData => ({ def: d, af: extra.af, rf: extra.rf, gm: extra.gm, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null });
-    bindItemTip(p, tipData);
-    p.style.cursor = "help";
-    // clique do mouse (não toque: o toque curto não abre, o segurar já faz isso) fixa a ficha
-    p.addEventListener("click", (e) => { if ((e as PointerEvent).pointerType !== "touch") openItemTip(p, tipData()); });
+    p.title = "Clique para ver os detalhes";
+    bindJanelaItem(p, () => ({ ...tipData(), qty: undefined }));
   }
 
   // ---------------------------------------------------------------- estrutura
   function render() {
     if (!npc) return;
-    hideItemTip(); // a lista é recriada: a ficha do elemento antigo ficaria solta na tela
     if (tab !== "sell") formCtx = null;
     // não refaz a tela enquanto o jogador digita num campo (perderia o foco)
     const ae = document.activeElement as HTMLInputElement | null;

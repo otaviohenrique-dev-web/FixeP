@@ -46,7 +46,7 @@ export function classeDoItem(def: ItemDef): CharClass | null {
 }
 
 const CSS = `
-.pj-back{position:fixed;inset:0;z-index:21;display:none;align-items:center;justify-content:center;background:rgba(2,5,11,.5);padding:12px;font-family:"Cinzel",Georgia,serif}
+.pj-back{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(2,5,11,.5);padding:12px;font-family:"Cinzel",Georgia,serif}
 .pj-back.open{display:flex}
 .pj-card{position:relative;width:min(360px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border-radius:6px;color:#3a2614;
   background-color:#d9c397;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .36  0 0 0 0 .24  0 0 0 0 .1  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");

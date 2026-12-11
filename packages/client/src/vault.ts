@@ -1,6 +1,7 @@
 import { isTypingTarget } from "./keys";
 import { ICONS } from "./inventory";
-import { bindItemTip, bindDoubleTap, dicaDeToqueAberta, hideItemTip, type ItemTipData } from "./itemtip";
+import { bindDoubleTap, type ItemTipData } from "./itemtip";
+import { bindJanelaItem } from "./item-janela";
 import { button, el, mountNpcPanel, num, title } from "./npcpanel";
 import { ITEMS,INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, VAULT_PAGE, VAULT_PAGES, VAULT_SLOTS, type InventorySnapshot, type VaultSnapshot, type ItemDef, arteDoItem } from "@frixep/shared";
 
@@ -105,10 +106,13 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
       if (st.qty > 1) b.append(el("span", "vt-qty", String(st.qty)));
       b.draggable = true;
       b.ondragstart = (e) => { e.dataTransfer?.setData("text/plain", `${side}:${i}`); sel = { side, i }; };
-      // inspecionar: a mesma dica da mochila (PC: passar o mouse; celular: segurar)
-      bindItemTip(b, () => tipDo(side, i));
-      // um toque com a dica aberta (celular) só fecha a dica, sem selecionar nem mover o item
-      b.addEventListener("click", (e) => { if (dicaDeToqueAberta(b)) { e.stopImmediatePropagation(); e.preventDefault(); hideItemTip(); } }, true);
+      // detalhes: a janela pergaminho (a mesma da mochila); guardar/retirar fica como botão nela
+      const id0 = st.id;
+      bindJanelaItem(b, () => {
+        const cur = stackOf(side, i);
+        if (!cur || cur.id !== id0) return null;
+        return { ...tipDo(side, i), qty: cur.qty, acoes: [{ label: side === "bag" ? "Guardar no baú" : "Retirar para a mochila", fn: () => move(side, i, cur.qty) }] };
+      }, () => Date.now() - movidoEm < 600);
     }
     // alvo de soltar: bolsa -> baú (espaço escolhido), baú -> bolsa, baú -> baú
     b.ondragover = (e) => { e.preventDefault(); b.classList.add("over"); };
@@ -149,7 +153,7 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
     return b;
   }
 
-  /** dados da dica de um item do baú ou da mochila (na mochila, compara com a peça equipada do mesmo tipo) */
+  /** dados do item (janela pergaminho) do baú ou da mochila (na mochila, compara com a peça equipada do mesmo tipo) */
   function tipDo(side: "bag" | "vault", i: number): ItemTipData {
     const st = stackOf(side, i)!;
     const def = ITEMS[st.id];
@@ -183,7 +187,6 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
 
   function render() {
     if (!isOpen()) return;
-    hideItemTip(); // a grade é refeita: a dica antiga apontaria para um botão que já não existe
     const keep = document.activeElement instanceof HTMLInputElement ? { v: document.activeElement.value, label: document.activeElement.getAttribute("aria-label") } : null;
     const icon = (id: string) => `/assets/items/item_${arteDoItem(id)}.png`;
     const panel = mountNpcPanel(card, {
@@ -223,7 +226,7 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
 
     const st = sel ? stackOf(sel.side, sel.i) : null;
     if (!sel || !st || !ITEMS[st.id]) {
-      act.append(el("p", "", "Toque num item. Duplo toque move a pilha inteira; segure para ver a dica."));
+      act.append(el("p", "", "Toque num item para ver os detalhes. Duplo toque move a pilha inteira."));
       return;
     }
     const d = ITEMS[st.id];

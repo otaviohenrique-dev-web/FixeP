@@ -111,6 +111,7 @@ let ctx: ItemTipCtx = { getClass: () => "warrior", getLevel: () => 1 };
 
 /** quem está jogando (para a classe e o nível da dica): ligado uma vez, ao montar a mochila */
 export function setItemTipContext(c: ItemTipCtx): void { ctx = c; }
+export const getItemTipContext = (): ItemTipCtx => ctx;
 
 function ensure(): HTMLDivElement {
   if (tip) return tip;
