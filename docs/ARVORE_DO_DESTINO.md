@@ -1,6 +1,6 @@
 # Árvore do Destino
 
-Tela única (tecla **K** ou botão **Destino** do menu) que reúne a evolução do personagem em volta dele: **Combate**, **Profissões**, **Talentos**, **Variações** e **Craft e Produção**. Código em `packages/client/src/arvore/`. O cliente só mostra: XP, nível, receitas e regras vêm do servidor e do `packages/shared`.
+Tela única (tecla **K** ou botão **Destino** do menu) que reúne a evolução do personagem em volta dele: **Combate**, **Profissões** e **Craft e Produção**. Regra: a árvore mostra só níveis e progressão (arma, equipamentos, ferramentas de ofício), nunca tarefas, contagens de itens ou chamadas de ação ("vá até..."). Os ramos Talentos e Variações saíram em 11/12/2026 (obsoletos: as skills variam por arma e peça). Código em `packages/client/src/arvore/`. O cliente só mostra: XP, nível, receitas e regras vêm do servidor e do `packages/shared`.
 
 ## Como funciona
 
@@ -8,7 +8,7 @@ Tela única (tecla **K** ou botão **Destino** do menu) que reúne a evolução 
 |---|---|
 | `modelo.ts` | Motor puro (sem DOM): tipos `NoDef`/`RamoProvedor`/`ContextoArvore`, layout radial, zoom/arrastar, culling, busca e filtros. |
 | `ramos.ts` | Lista `RAMOS` na ordem em volta do personagem (o primeiro fica no topo). |
-| `combate.ts`, `profissoes.ts`, `talentos.ts`, `variacoes.ts`, `craft.ts` | Um **provedor** por ramo: recebe o contexto e devolve nós. |
+| `combate.ts`, `profissoes.ts`, `craft.ts` | Um **provedor** por ramo: recebe o contexto e devolve nós. |
 | `resumo.ts` | Painel "Resumo" (toque no personagem), arma favorita, próximos marcos, selo de marco novo. |
 | `ui.ts` | DOM + SVG: desenha, trata gestos e teclado, visual limpo: nós em escudo com contador `n/max`, raízes cinza (bloqueado/sem progresso) ou douradas (em evolução) e um tooltip curto ao tocar no nó (nome, nível, próximo marco, botões de escolha; folha inferior no celular). Não há lista lateral. |
 | `packages/client/test/arvore.test.ts` | Testes puros (`npm.cmd run test:arvore -w @frixep/client`). |
@@ -28,9 +28,9 @@ Campos úteis do `NoDef`: `nivel`/`max`/`xpNivel`/`xpProx` (anel e barra), `rank
 
 ## Ramo Craft e Produção
 
-Nós: armas (por família da classe), peças de set (3 conjuntos) e capas, secundárias, ferramentas de coleta (graus 1–3) e conjunto de ofício, e "Melhorar" (Refino, Engaste, Conserto, Desmontar), mais Materiais e moedas com **onde conseguir**. O "nível" de uma receita é a **prontidão**: quantas raridades o jogador consegue pagar agora (nível mínimo, ingredientes, Tostões e Óbolos, via `faltasReceita`). O atalho **Abrir a Ferreira** só habilita a até `NPC_REACH` da Brasa.
+Nós: armas (por família da classe), peças de set (3 conjuntos) e capas, e ferramentas de ofício (graus 1–3) com o conjunto de coleta. Secundárias ficam só no ramo Combate. Saíram em 11/12/2026: "Melhorar" (refino, engaste, conserto, desmontar), "Materiais e moedas" e o atalho "Abrir a Ferreira", por não mostrarem progressão. O "nível" de uma receita é a **prontidão**: quantas raridades o jogador consegue pagar agora (nível mínimo, ingredientes, Tostões e Óbolos, via `faltasReceita`).
 
-**Lacuna de dados:** o servidor não guarda quantos itens o jogador já criou nem receitas aprendidas; por isso não existe "progresso de craft" histórico, só prontidão e o estado do equipamento vestido (refino, gemas, durabilidade).
+**Lacuna de dados:** o servidor não guarda quantos itens o jogador já criou nem receitas aprendidas; por isso não existe "progresso de craft" histórico, só prontidão.
 
 ## Celular e acessibilidade
 

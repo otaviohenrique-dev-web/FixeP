@@ -13,7 +13,6 @@ import {
 import type { ContextoArvore, NoDef, RamoDef, RamoProvedor, EstadoNo, OpcaoNo, InvArvore } from "./modelo";
 
 export const RAMO_CRAFT: RamoDef = { id: "craft", nome: "Craft e Produção", cor: "#e0b04a" };
-export const OPCAO_FERREIRA = "abrir:ferreira";
 
 const num = (n: number): string => n.toLocaleString("pt-BR");
 const INV_VAZIO: InvArvore = { itens: {}, tostoes: 0, obolos: 0 };
@@ -79,20 +78,10 @@ function noReceitas(base: Pick<NoDef, "id" | "pai" | "nome" | "icone" | "subtitu
     acao: prontas > 0 ? `Você já pode criar ${prontas} ${prontas === 1 ? "versão" : "versões"}` : undefined,
     requisitos: prontas >= validas.length ? ["Você já pode pagar todas as receitas."] : [
       faltaN ? `Próxima: ${faltaN.l.rotulo} · falta ${faltaN.s.faltas.join(", ")}.` : "",
-      "Leve os materiais e as moedas até a Ferreira (Brasa), em Brasalume.",
     ].filter(Boolean),
     recompensas: [],
     desbloqueios: [],
     linhas: [...sit.map(({ l, s }) => (s.ok ? `✓ ${l.rotulo}: pronto (${custoTexto(l.r!)})` : `✗ ${l.rotulo}: falta ${s.faltas.join(", ")}`)), ...extra],
-    ...opcoesFerreira(ctx),
-  };
-}
-
-/** Atalho para abrir a Ferreira: só habilita perto da Brasa (o servidor confere a distância de novo ao atender). */
-export function opcoesFerreira(ctx: ContextoArvore): { opcoes: OpcaoNo[]; opcoesTitulo: string } {
-  return {
-    opcoesTitulo: "Ferreira",
-    opcoes: [{ id: OPCAO_FERREIRA, rotulo: "Abrir a Ferreira (Brasa)", ativa: false, desativada: !ctx.pertoFerreira, motivo: ctx.pertoFerreira ? undefined : "Vá até a Brasa, na praça de Brasalume." }],
   };
 }
 
@@ -113,15 +102,10 @@ export function construirCraft(ctx: ContextoArvore): NoDef[] {
   // raiz
   nos.push({
     id: "craft", ramo: "craft", pai: null, nome: "Craft e Produção", icone: "martelo", grupo: true, estado: "disponivel",
-    subtitulo: "Ferreira · refino · engaste · desmontar",
-    descricao: "Tudo que se faz na Ferreira (Brasa, em Brasalume): criar equipamento, melhorar o que você já tem e transformar sobras em material. Aqui você vê o que já pode pagar e o que falta.",
+    subtitulo: "Armas · peças · ferramentas de ofício",
+    descricao: "Receitas de equipamento e de ferramentas de ofício, por raridade e grau.",
     requisitos: [], recompensas: [], desbloqueios: [],
-    linhas: [
-      `Moedas: ${num(inv.tostoes)} Tostões · ${num(inv.obolos)} Óbolos de Sangue`,
-      `Materiais de craft: ${[MAT_FERRO, MAT_COURO, MAT_ESSENCIA].map((id) => `${nomeIngrediente(id)} ${num(inv.itens[id] ?? 0)}`).join(" · ")}`,
-      "Épico, lendário e mítico não caem de inimigos: só saem de craft.",
-    ],
-    ...opcoesFerreira(ctx),
+    linhas: ["Épico, lendário e mítico não caem de inimigos: só saem de craft."],
   });
 
   // armas
@@ -138,12 +122,6 @@ export function construirCraft(ctx: ContextoArvore): NoDef[] {
   });
   nos.push(noReceitas(folha("craft:capas", "craft:pecas", "Capas", "escudo", "Servem a todas as classes"), CAPE_FAMILIAS.flatMap((f) => raridades.map((r) => ({ rotulo: `${ITEMS[idCapa(f, r)]?.name ?? f}`, r: receitaPeca("capa", r, cls, f) }))), ctx));
 
-  // secundárias
-  nos.push(grupo("craft:secundarias", "Secundárias", "escudo", "Escudos, adagas, aljavas, tomos e orbes: uma receita padrão para todos."));
-  for (const fam of familiasSecundaria(cls)) {
-    nos.push(noReceitas(folha(`craft:sec:${fam}`, "craft:secundarias", nomeFamilia(fam), "escudo", "Mão secundária"), raridades.map((r) => ({ rotulo: rot(r), r: receitaPeca("secundaria", r, cls, fam) })), ctx));
-  }
-
   // coleta
   nos.push(grupo("craft:coleta", "Ferramentas e ofício", "ofic", "Ferramentas de coleta (graus 1 a 3) e o conjunto comum feito só com materiais coletados."));
   for (const grau of [1, 2, 3] as const) {
@@ -152,64 +130,6 @@ export function construirCraft(ctx: ContextoArvore): NoDef[] {
   }
   nos.push(noReceitas(folha("craft:oficio", "craft:coleta", "Conjunto de coleta", "peitoral", "3 peças comuns, sem forja"), PECAS_SET.map((p) => ({ rotulo: PECA_NOME[p], r: receitaOficio(p, cls) })), ctx));
 
-  // melhorar: refino, engaste, conserto, desmontar
-  nos.push(grupo("craft:melhorar", "Melhorar", "martelo", "O que dá para fazer com o equipamento que você já tem."));
-  const vestidos = EQUIP_SLOTS.filter((s) => ctx.equip && (ctx.equip as Record<string, string | null | undefined>)[s]) as EquipSlot[];
-  const idEq = (s: EquipSlot) => (ctx.equip as Record<string, string | null | undefined>)[s] ?? "";
-  const lRef: string[] = [], lEng: string[] = [], lCon: string[] = [];
-  let maiorRf = 0, gemasUsadas = 0, espacosTotal = 0, prontosRef = 0, precisaConserto = 0;
-  for (const s of vestidos) {
-    const def = ITEMS[idEq(s)]; if (!def) continue;
-    const rf = inv.equipRf?.[s] ?? 0, gm = inv.equipGm?.[s] ?? [], du = duValido(inv.equipDu?.[s]);
-    maiorRf = Math.max(maiorRf, rf);
-    const c = custoRefino(rf, def.kind, def.rarity);
-    if (c) {
-      const f = faltasRefino(c, (id) => inv.itens[id] ?? 0, inv.tostoes);
-      if (!f.length) prontosRef++;
-      lRef.push(`${NOME_SLOT[s] ?? s} (${def.name}): +${rf} de +${MAX_REFINO} · próximo passo: ${custoTexto(c)}${f.length ? ` · falta ${f.map((x) => `${num(x.precisa - x.tem)} ${nomeIngrediente(x.id)}`).join(", ")}` : " · pronto"}`);
-    } else lRef.push(`${NOME_SLOT[s] ?? s} (${def.name}): refino no máximo (+${rf}).`);
-    const esp = espacosDe(def.kind, def.rarity);
-    if (esp) { espacosTotal += esp; gemasUsadas += gm.length; lEng.push(`${NOME_SLOT[s] ?? s} (${def.name}): ${gm.length} de ${esp} espaços usados.`); }
-    const rep = custoReparo(du, def.kind, def.rarity), est = estadoDu(du);
-    if (rep) { precisaConserto++; lCon.push(`${NOME_SLOT[s] ?? s}: ${du}% de durabilidade${est !== "ok" ? ` (${est === "amarelo" ? "gasta" : "crítica"})` : ""} · conserto ${num(rep)} Tostões.`); }
-  }
-  const passos = Array.from({ length: MAX_REFINO }, (_, i) => `+${i + 1}`).join(" · ");
-  nos.push({
-    ...folha("craft:refino", "craft:melhorar", "Refino", "martelo", `Níveis ${passos}`, "Sobe o nível de refino (+1 a +5) de qualquer equipamento. Nunca quebra o item: não há sorteio. Cada passo custa mais que o anterior."),
-    ramo: "craft", estado: vestidos.length ? (maiorRf >= MAX_REFINO ? "completo" : maiorRf > 0 ? "progresso" : "disponivel") : "bloqueado", nivel: maiorRf, max: MAX_REFINO, rank: true, xpNivel: maiorRf, xpProx: maiorRf >= MAX_REFINO ? 0 : MAX_REFINO,
-    acao: prontosRef > 0 ? `${prontosRef} peça${prontosRef === 1 ? "" : "s"} pronta${prontosRef === 1 ? "" : "s"} para refinar` : undefined,
-    requisitos: vestidos.length ? ["Ferro Bruto (e Essência Arcana do épico em diante) + Tostões, por passo."] : ["Vista um equipamento para ver o custo de cada passo."],
-    recompensas: [], desbloqueios: [], linhas: lRef.length ? lRef : ["Nada equipado."], ...opcoesFerreira(ctx),
-  });
-  nos.push({
-    ...folha("craft:engaste", "craft:melhorar", "Engaste", "estrela", `${gemasUsadas} de ${espacosTotal} espaços usados`, "Encaixa gemas em espaços do equipamento: a Gema de Força soma dano (armas) e a Gema de Vida soma vida (defesa). Custa Óbolos de Sangue; ao remover, a gema se perde."),
-    ramo: "craft", estado: espacosTotal === 0 ? "bloqueado" : gemasUsadas >= espacosTotal ? "completo" : gemasUsadas > 0 ? "progresso" : "disponivel", nivel: gemasUsadas, max: Math.max(1, espacosTotal), rank: true, xpNivel: gemasUsadas, xpProx: gemasUsadas >= espacosTotal ? 0 : espacosTotal,
-    requisitos: espacosTotal === 0 ? ["Equipamento comum não tem espaço. Do incomum em diante há 1 espaço ou mais."] : [`Cada gema custa ${GEMAS[0].obolos} Óbolo de Sangue (você: ${num(inv.obolos)}).`],
-    recompensas: [], desbloqueios: GEMAS.map((g) => `${g.nome}: +${g.valor}${g.stat === "dmgPct" ? "% de dano" : " de vida"}`), linhas: lEng.length ? lEng : ["Nada equipado com espaço de gema."], ...opcoesFerreira(ctx),
-  });
-  nos.push({
-    ...folha("craft:conserto", "craft:melhorar", "Conserto", "escudo", precisaConserto ? `${precisaConserto} peça${precisaConserto === 1 ? "" : "s"} gasta${precisaConserto === 1 ? "" : "s"}` : "Tudo em dia", "Cair para inimigos gasta durabilidade do que você veste; a peça que chega a 0% se perde. Só a Ferreira conserta."),
-    ramo: "craft", estado: precisaConserto ? "progresso" : "disponivel",
-    acao: vestidos.some((s) => estadoDu(inv.equipDu?.[s]) !== "ok") ? "Há peça com durabilidade baixa" : undefined,
-    requisitos: [], recompensas: [], desbloqueios: [], linhas: lCon.length ? lCon : ["Nenhuma peça danificada."], ...opcoesFerreira(ctx),
-  });
-  nos.push({
-    ...folha("craft:desmontar", "craft:melhorar", "Desmontar", "ofic", "Equipamento vira material", "Transforma um equipamento da mochila em materiais. Quanto mais raro, mais material, mas sempre menos do que custou criar: não dá para lucrar em círculo. Raro ou melhor pede confirmação."),
-    ramo: "craft", estado: "disponivel", requisitos: [], recompensas: [], desbloqueios: [],
-    linhas: [...RARITIES.map((r, i) => { const d = DESMONTAR_MATS[i]; return `${nomeRar(r)}: Ferro ${d.ferro}${d.couro ? ` · Couro ${d.couro}` : ""}${d.essencia ? ` · Essência ${d.essencia}` : ""}`; }), "Item refinado devolve +1 Ferro a cada 2 níveis de refino."],
-    ...opcoesFerreira(ctx),
-  });
-
-  // materiais
-  nos.push(grupo("craft:materiais", "Materiais e moedas", "ofic", "O que a Ferreira cobra e onde conseguir cada coisa."));
-  for (const id of [MAT_FERRO, MAT_COURO, MAT_ESSENCIA, COIN_IRON.id, COIN_OBOL.id]) {
-    const tem = id === COIN_IRON.id ? inv.tostoes : id === COIN_OBOL.id ? inv.obolos : inv.itens[id] ?? 0;
-    const onde = ondeObter(id);
-    nos.push({
-      ...folha(`craft:mat:${id}`, "craft:materiais", nomeIngrediente(id), "ofic", `Você tem ${num(tem)}`, ITEMS[id]?.desc ?? ""),
-      ramo: "craft", estado: tem > 0 ? "progresso" : "disponivel", requisitos: onde.length ? [] : ["Sem fonte registrada."], recompensas: [], desbloqueios: [], linhas: onde.length ? ["Onde conseguir:", ...onde] : [],
-    });
-  }
   return nos;
 }
 
