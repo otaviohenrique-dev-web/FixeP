@@ -17,7 +17,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  type ActionId, type SlotId, slotAction, slotProvisorio, limparEscolhasPeca, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
+  type ActionId, type SlotId, slotAction, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -663,6 +663,7 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.worldMap.open(); } });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
     room.onMessage(Evt.Risco, (m: RiscoEvent) => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.avisoRisco.open(m.zone); } });
+    room.onMessage(Evt.SkillTrocaCd, (m: { s?: number }) => this.hud.lockAll(Number(m?.s) || 0)); // trocou a skill de uma peça: tudo em recarga
     room.onMessage(Evt.ActDenied, (m: { a: SlotId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
     room.onMessage(Evt.TravelDenied, () => { // recusado (em combate): não houve load; só o aviso discreto do servidor
       if (this.entering) return;
@@ -2134,7 +2135,8 @@ class WorldScene extends Phaser.Scene {
   private act(a: SlotId) {
     const me = this.me();
     if (!me || me.dead || !this.room || this.busy) return;
-    this.cancelarAndar();
+    const chave = this.slotKey(a, me);
+    if (!(chave && mantemMovimento(classAction(this.cls, chave as SkillKey)))) this.cancelarAndar(); // buffs de corrida (botas) não param o andar
     // ataque básico com o alvo travado fora do alcance: anda até ele e ataca ao chegar (o joystick cancela)
     if (a === "attack" && this.lockKey && this.touchMode) {
       const t = this.targets().find((q) => q.key === this.lockKey);

@@ -32,6 +32,21 @@ export const SLOT_FIXO: Partial<Record<SlotId, ActionId>> = { attack: "attack", 
 /** Segundos sem causar nem receber dano para poder trocar a escolha de uma peça (ajustável). O servidor valida. */
 export const SLOT_TROCA_FORA_COMBATE_S = 8;
 
+/**
+ * Balanceamento: ao ESCOLHER/TROCAR a skill de uma peça, TODAS as habilidades do personagem (Q, W, E, D, R, F)
+ * entram em recarga por este tempo (a recarga já maior é mantida). Evita trocar de skill para reusar no meio da luta.
+ */
+export const SKILL_TROCA_CD_S = 6;
+
+/**
+ * Skills que NÃO interrompem o movimento (buffs de corrida/rastro, normalmente das botas): o personagem segue
+ * para o mesmo destino ao usá-las. As que deslocam (esquiva, salto, piscar) continuam cortando o destino.
+ */
+export function mantemMovimento(def: Pick<ActionDef, "kind" | "moveHastePct" | "speedPct"> | null | undefined): boolean {
+  if (!def) return false;
+  return def.kind === "trail" || ((def.kind === "selfBuff" || def.kind === "support") && !!(def.moveHastePct || def.speedPct));
+}
+
 export interface SkillOpt { skill: SkillKey; todo2b?: boolean }
 
 /** Ultimate (E) de cada tipo de arma. TODO-2B: as marcadas com `todo2b` são provisórias (a 2B cria a skill própria da arma). */

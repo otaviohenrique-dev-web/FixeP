@@ -1,7 +1,7 @@
 import { CANAL_TICK_S, RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
-  Msg, Evt, MoveToPayload, ActPayload, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
+  Msg, Evt, MoveToPayload, ActPayload, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SKILL_TROCA_CD_S, mantemMovimento, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
   TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
   CLASS_DEFS, type ClassDef, type CharClass, MOVE_SPEED, RESPAWN_S, SHARE_RADIUS,
   PLAYER_RADIUS, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
@@ -101,7 +101,7 @@ interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy
 /** Skills que a 'Duplo Arcano' repete (as que lançam algo; buffs e deslocamentos não). */
 const DUPLICAVEIS = new Set<string>(["projectile", "blast", "rain", "chain", "nova", "trap"]);
 interface Trilha { owner: string; x: number; y: number; r: number; until: number; slowPct: number; slowS: number }
-interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number }
+interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number; stealPct?: number; stealS?: number }
 interface Trade { a: string; b: string; offer: Record<string, TradeOffer>; ready: Record<string, boolean>; rev: number; seq: Record<string, number> }
 interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Inventory; quests: QuestMap; profissoes: XpProfissoes; proficiencia: XpProficiencia; assumir?: boolean }
 
@@ -2754,7 +2754,18 @@ export class ZoneRoom extends Room<ZoneState> {
     const json = JSON.stringify(esc);
     p.slotEsc = json;
     if (p.charId) this.repo.setSlotsSkill(p.charId, json).catch((err) => console.error("[db] falha ao gravar a skill da peça:", (err as Error).message));
+    this.travarSkillsPorTroca(p);
+    this.sendTo(id, Evt.SkillTrocaCd, { s: SKILL_TROCA_CD_S });
     this.notifyOk(id, `${slot.toUpperCase()}: ${classAction(cls, opcoesDaPeca(cls, slot)[i].skill).name}`);
+  }
+
+  /** Balanceamento: trocar a skill de uma peça põe TODAS as habilidades em recarga de SKILL_TROCA_CD_S (mantém a maior). */
+  travarSkillsPorTroca(p: Player) {
+    if (process.env.SEM_TROCA_CD_TEST === "1" && process.env.NODE_ENV !== "production") return; // só em teste: suítes antigas trocam a skill e usam na hora
+    const ate = this.t + SKILL_TROCA_CD_S;
+    const chaves = new Set<string>([...Object.keys(CLASS_DEFS[p.cls as CharClass]?.actions ?? {}), "slot:e"]);
+    for (const s of SLOT_IDS) { const k = this.skillDoSlotDe(p, s); if (k) chaves.add(k); } // a skill de cada slot (peças e arma), venha de onde vier
+    for (const k of chaves) if (k !== "attack" && (p.cdUntil[k] ?? 0) < ate) p.cdUntil[k] = ate;
   }
 
   private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: SkillKey, repeat = false) {
@@ -2811,8 +2822,10 @@ export class ZoneRoom extends Room<ZoneState> {
       p.doubleUntil = 0;
       this.pending.push({ at: this.t + 0.45, run: () => { if (!p.dead && this.state.players.get(id) === p) this.doAction(id, p, slot, ax, ay, a, true); } });
     } // a habilidade disparou (quests "usar")
-    p.tx = p.x; // ação interrompe o movimento
-    p.ty = p.y;
+    if (!mantemMovimento(def)) { // ação interrompe o movimento (buffs de corrida das botas não: segue para o mesmo destino)
+      p.tx = p.x;
+      p.ty = p.y;
+    }
 
     if (!repeat) this.broadcast(Evt.Swing, { id, a, s: slot, x: p.x, y: p.y, dir: p.face });
 
@@ -2919,7 +2932,7 @@ export class ZoneRoom extends Room<ZoneState> {
           this.removeTrap(old, "gone");
         }
         const pos = place();
-        const tr: Trap = { id: `t${++this.seq}`, owner: id, x: pos.x, y: pos.y, r: def.radius ?? 1.5, dmg, armAt: this.t + (def.armS ?? 0.5), expireAt: this.t + (def.lifeS ?? 20), slowPct: def.slowPct, slowS: def.slowS };
+        const tr: Trap = { id: `t${++this.seq}`, owner: id, x: pos.x, y: pos.y, r: def.radius ?? 1.5, dmg, armAt: this.t + (def.armS ?? 0.5), expireAt: this.t + (def.lifeS ?? 20), slowPct: def.slowPct, slowS: def.slowS, stealPct: def.stealSpeedPct, stealS: def.stealSpeedS };
         this.traps.push(tr);
         this.broadcast(Evt.Trap, { id: tr.id, s: "set", x: tr.x, y: tr.y, r: tr.r });
         break;
@@ -3277,12 +3290,19 @@ export class ZoneRoom extends Room<ZoneState> {
       this.state.players.forEach((o, oid) => { if (this.canPvpHit(tr.owner, o, oid) && dist(o.x, o.y, tr.x, tr.y) <= tr.r + PLAYER_RADIUS) trigger = true; });
       if (!trigger) continue;
       this.removeTrap(tr, "boom");
+      let pegou = false;
       this.hitEnemies(tr.owner, tr.dmg, (e) => {
         const hit = dist(e.x, e.y, tr.x, tr.y) <= tr.r + enemyKind(e.kind).radius;
         if (hit && tr.slowPct) this.slowEnemy(e, tr.slowPct, tr.slowS ?? 4);
+        if (hit) pegou = true;
         return hit;
       });
-      this.hitPlayers(tr.owner, tr.dmg, (o) => dist(o.x, o.y, tr.x, tr.y) <= tr.r + PLAYER_RADIUS);
+      this.hitPlayers(tr.owner, tr.dmg, (o) => { const hit = dist(o.x, o.y, tr.x, tr.y) <= tr.r + PLAYER_RADIUS; if (hit) pegou = true; return hit; });
+      const dono = this.state.players.get(tr.owner);
+      if (pegou && tr.stealPct && dono && !dono.dead) { // Cilada: rouba velocidade (o dono corre mais rápido por um tempo)
+        dono.moveHastePct = this.t < dono.moveHasteUntil ? Math.max(dono.moveHastePct, tr.stealPct) : tr.stealPct;
+        dono.moveHasteUntil = Math.max(dono.moveHasteUntil, this.t + (tr.stealS ?? 3));
+      }
     }
   }
 
