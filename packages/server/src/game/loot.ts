@@ -1,4 +1,4 @@
-import { ITEMS, RARITIES, GEAR_CLASSES, COIN_IRON, COIN_OBOL, coinZone, mobIron, bossIron, sortearAfixos, rarityLiberada, mulDrop, mulTostoes, tabelaDrops, tierDe, type CharClass, type Rarity, type ZoneDef, type ItemKind, type MaterialId } from "@frixep/shared";
+import { ITEMS, RARITIES, GEAR_CLASSES, COIN_IRON, COIN_OBOL, coinZone, mobIron, bossIron, sortearAfixos, chanceComSorte, chanceExtraBau, rarityLiberada, mulDrop, mulTostoes, tabelaDrops, tierDe, type CharClass, type Rarity, type ZoneDef, type ItemKind, type MaterialId } from "@frixep/shared";
 
 export interface Drop { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; du?: number } // af: afixos; rf e gm: refino e gemas de item que já existia (solto ou caído da mochila)
 export type Rng = () => number;
@@ -49,7 +49,7 @@ export function gearDrop(rarity: Rarity, rng: Rng): Drop {
 export const econTest = () => process.env.ECON_TEST === "1" && process.env.NODE_ENV !== "production";
 
 /** O que um inimigo comum solta (chance de equipamento, poção e moedas baixas; a raridade respeita o teto da zona). `cls` só vale no modo de teste. */
-export function rollMobLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClass = "warrior", level = 1, kind = "skeleton"): Drop[] {
+export function rollMobLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClass = "warrior", level = 1, kind = "skeleton", sorte = 0): Drop[] {
   if (testMode()) {
     // AFIXO_TEST=1 (só fora de produção): a arma de teste traz "afiado" e a armadura traz "vigor" (testa o caminho dos afixos)
     const afixoTest = process.env.AFIXO_TEST === "1";
@@ -63,7 +63,7 @@ export function rollMobLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClas
   const tm = mulTostoes(kind); // tostões deste tipo x geral (1 = padrão)
   if (rng() < c.bag) out.push({ id: COIN_IRON.id, qty: Math.max(1, Math.round(mobIron(level, rng) * (4 + rng() * 4) * tm)) }); // sacola de tostões
   if (rng() < c.obol) out.push({ id: COIN_OBOL.id, qty: 1 }); // Óbolo de Sangue: raríssimo
-  if (rng() < Math.min(1, zone.drops.gear * dm)) out.push(gearDrop(pickRarity(zone.drops.weights, rng), rng));
+  if (rng() < chanceComSorte(Math.min(1, zone.drops.gear * dm), sorte)) out.push(gearDrop(pickRarity(zone.drops.weights, rng), rng));
   if (rng() < Math.min(1, zone.drops.potion * dm)) out.push({ id: "pocao_de_vida", qty: 1 });
   if (rng() < Math.min(1, zone.drops.material * dm)) { const m = pickMaterial(zone.drops.materials, rng); if (m) out.push({ id: m, qty: 1 }); } // material de craft: frequente
   // tabela de drops do tipo (balanceamento ao vivo): cada item tem a sua chance (%), quantidade min..max
@@ -80,7 +80,7 @@ export function rollMobLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClas
 }
 
 /** Baú do chefe: `count` equipamentos; o primeiro é no mínimo da raridade `min`. Só aqui saem as raridades mais altas da zona. */
-export function rollChestLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClass = "warrior", tier = 3): Drop[] {
+export function rollChestLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharClass = "warrior", tier = 3, sorte = 0): Drop[] {
   if (!zone.boss) return []; // a cidade segura não tem chefe
   const T = tierDe(tier), base = zone.boss.chest;
   const c = { weights: base.weights, count: Math.max(1, base.count + T.itens), min: T.minimoIncomum ? "uncommon" as Rarity : base.min };
@@ -92,6 +92,7 @@ export function rollChestLoot(zone: ZoneDef, rng: Rng = Math.random, cls: CharCl
     if (i === 0 && RARITIES.indexOf(rar) < RARITIES.indexOf(c.min)) rar = c.min;
     out.push(gearDrop(rar, rng));
   }
+  if (rng() < chanceExtraBau(sorte)) out.push(gearDrop(pickRarity(c.weights, rng, { chefe: zone.boss.level }), rng)); // Sorte do Saque (afixo): um equipamento extra, com o teto de 30%
   out.push({ id: "pocao_de_vida", qty: 2 });
   return out;
 }
