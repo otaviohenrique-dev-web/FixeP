@@ -281,11 +281,10 @@ export function bindItemTip(el: HTMLElement, get: () => ItemTipData): void {
 /** celular/tablet (toque principal): sem arrastar nativo, que cancela o segurar e o toque */
 export const COARSE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
-/** duplo toque no celular (o dblclick nativo não é confiável no toque); no mouse o dblclick normal continua valendo */
+/** duplo toque no celular (o dblclick nativo não é confiável no toque); no mouse a ação rápida é só Shift+clique */
 let toque = { k: "", t: 0 }, acao = 0; // estado global: o inventário recria os botões a cada toque, então a chave (não o elemento) identifica o item
 export function bindDoubleTap(el: HTMLElement, key: string, fn: () => void): void {
   const rodar = () => { const n = Date.now(); if (n - acao < 500) return; acao = n; fn(); };
-  el.addEventListener("dblclick", rodar);
   el.addEventListener("pointerup", (e) => {
     if (e.pointerType !== "touch") return;
     const n = Date.now();

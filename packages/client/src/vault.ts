@@ -144,7 +144,7 @@ export function mountVault(opts: { send(type: string, payload: unknown): void })
       qty = st ? st.qty : 1;
       render();
     };
-    // duplo toque (celular) ou duplo clique (PC) move a pilha inteira; a chave identifica o espaço mesmo com o botão recriado
+    // duplo toque (celular) move a pilha inteira; a chave identifica o espaço mesmo com o botão recriado
     bindDoubleTap(b, `${side}:${i}`, () => { if (st) move(side, i, st.qty); });
     return b;
   }
