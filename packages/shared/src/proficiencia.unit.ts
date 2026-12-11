@@ -5,7 +5,7 @@ const ok = (c: boolean, m: string) => { if (!c) { console.error("FALHOU:", m); p
 
 ok(profNivel(0) === 1 && profNivel(profXpAcumulado(50)) === 50 && profNivel(profXpAcumulado(50) - 1) === 49, "nível é inverso do acumulado");
 ok(profNivel(1e9) === PROF_NIVEL_MAX, "teto no nível 100");
-ok(profXpParaProximo(50) > profXpParaProximo(10) && profXpParaProximo(2) > profXpParaProximo(1), "cada nível pede mais XP");
+ok(profXpParaProximo(50) > profXpParaProximo(10) && profXpParaProximo(5) > profXpParaProximo(1) && [...Array(98)].every((_, i) => profXpParaProximo(i + 2) >= profXpParaProximo(i + 1)), "cada nível pede mais (ou igual) XP");
 ok(profGrauMinimo(1) === 1 && profGrauMinimo(20) === 2 && profGrauMinimo(99) === 5, "grau mínimo cresce com o nível");
 ok(grauDoInimigo(1) === 1 && grauDoInimigo(5) === 2 && grauDoInimigo(10) === 3 && grauDoInimigo(30) === 5, "grau do inimigo pelo nível");
 ok(profXpDoAbate(0, 1, false) > 0, "nível 1 ganha com inimigo de grau 1");
@@ -31,3 +31,5 @@ const g = gearBonuses(eq, "warrior");
 ok(aplicarProficiencia(g, eq, xp, "warrior").dmgPct > g.dmgPct && g.dmgPct === gearBonuses(eq, "warrior").dmgPct, "aplica sem mutar");
 ok(poderDoEquipamento("warrior", 10, eq, xp) > poderDoEquipamento("warrior", 10, eq), "poder cresce com proficiência");
 ok(PROF_MARCOS.join() === "1,25,50,75,100" && profLinha("arma:montante", profXpAcumulado(30)).marcos.join() === "1,25", "marcos expostos");
+ok(profXpParaProximo(1) <= 4 && profXpParaProximo(99) > 300 * profXpParaProximo(1), "curva exponencial: 1→2 rápido, 99→100 muito mais lento");
+ok([2, 10, 50, 98].every((n) => profXpParaProximo(n + 1) / profXpParaProximo(n) > 1.03), "cada nível cresce por fator");

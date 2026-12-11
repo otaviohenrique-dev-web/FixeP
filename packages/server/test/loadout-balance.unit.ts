@@ -57,7 +57,7 @@ for (const cls of PLAYABLE_CLASSES) {
 }
 
 console.log("\n== Proficiência: curva e teto de poder");
-check("nível 100 em ~35–50 mil XP", profXpAcumulado(PROF_NIVEL_MAX) >= 35000 && profXpAcumulado(PROF_NIVEL_MAX) <= 50000, String(profXpAcumulado(PROF_NIVEL_MAX)));
+check("nível 100 em ~25–40 mil XP (curva exponencial)", profXpAcumulado(PROF_NIVEL_MAX) >= 25000 && profXpAcumulado(PROF_NIVEL_MAX) <= 40000, String(profXpAcumulado(PROF_NIVEL_MAX)));
 check("marco 25 em até 3 mil XP (cedo)", profXpAcumulado(25) <= 3000, String(profXpAcumulado(25)));
 check("marco 50 em até 12 mil XP", profXpAcumulado(50) <= 12000, String(profXpAcumulado(50)));
 check("marco 75 em até 28 mil XP", profXpAcumulado(75) <= 28000, String(profXpAcumulado(75)));

@@ -75,7 +75,7 @@ import { registrarEvento } from "../telemetria.js";
 import { isAdmin, parseComandoAdmin, type ComandoAdmin, sancaoEmCache, guardarSancao, silenciadoAte, horaLegivel, MOTIVO_MAX } from "../moderacao.js";
 import { travasAtivas, velocidadeValida, validarItemGm, bloqueioGm } from "../gm/modoDeus.js";
 import { GM_VEL_MIN, GM_VEL_MAX, MAX_COINS } from "@frixep/shared";
-import { aplicarProficiencia, chaveProficiencia, profXpDoAbate, profNivel, profLinha, PROF_MARCOS, type XpProficiencia, type ProficienciaEvent } from "@frixep/shared";
+import { aplicarProficiencia, chaveProficiencia, profXpDoAbate, profNivel, profLinha, PROF_MARCOS, type XpProficiencia, type ProficienciaEvent, type ProfSubida } from "@frixep/shared";
 import { Market } from "../game/market.js";
 import { snapshot, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, equipAtivo, validSlot, sortInventory, type Inventory } from "../game/inventory.js";
 import { rollMobLoot, rollChestLoot, econTest, type Drop } from "../game/loot.js";
@@ -1086,32 +1086,31 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Estado das proficiências do que está equipado + o que já tem XP (só para o dono). */
-  private sendProficiencia(sid: string, p: Player, subiu?: ProficienciaEvent["subiu"]) {
+  private sendProficiencia(sid: string, p: Player, subiram?: ProfSubida[]) {
     const chaves = new Set(Object.keys(p.prof));
     for (const id of Object.values(equipAtivo(p.inv))) { const c = chaveProficiencia(id); if (c) chaves.add(c.chave); }
-    this.clients.getById(sid)?.send(Evt.Proficiencia, { itens: [...chaves].map((c) => profLinha(c, p.prof[c] ?? 0)), marcos: PROF_MARCOS, ...(subiu ? { subiu } : {}) } satisfies ProficienciaEvent);
+    this.clients.getById(sid)?.send(Evt.Proficiencia, { itens: [...chaves].map((c) => profLinha(c, p.prof[c] ?? 0)), marcos: PROF_MARCOS, ...(subiram?.length ? { subiu: subiram[subiram.length - 1], subiram } : {}) } satisfies ProficienciaEvent);
   }
 
-  /** XP de proficiência de um ABATE REAL (nunca boneco de treino): arma e mão secundária equipadas, se o grau do inimigo atende ao mínimo do nível. */
+  /** XP de proficiência de um ABATE REAL (nunca boneco de treino): arma, mão secundária e peças (elmo, peitoral, botas) equipadas, se o grau do inimigo atende ao mínimo do nível. */
   private darXpProficiencia(sid: string, p: Player, nivelInimigo: number, chefe: boolean) {
-    let subiu: ProficienciaEvent["subiu"];
+    const subiram: ProfSubida[] = [];
     let mudou = false;
-    for (const slot of ["weapon", "offhand"] as const) {
-      const c = chaveProficiencia(equipAtivo(p.inv)[slot]);
-      if (!c || c.cls !== p.cls) continue;
+    for (const slot of ["weapon", "offhand", "helmet", "armor", "boots"] as const) {
+      const itemId = equipAtivo(p.inv)[slot], c = chaveProficiencia(itemId);
+      if (!itemId || !c || c.cls !== p.cls) continue;
       const antes = p.prof[c.chave] ?? 0, base = profXpDoAbate(antes, nivelInimigo, chefe);
       if (base <= 0) continue;
       const bruto = base * (1 + p.gear.profXp / 100), g = Math.floor(bruto) + (Math.random() < bruto - Math.floor(bruto) ? 1 : 0); // Capa do Estudioso: +% de XP (arredonda sorteando a fração, sem viés)
       p.prof[c.chave] = antes + g;
       mudou = true;
-      if (profNivel(antes + g) > profNivel(antes)) subiu = { chave: c.chave, nivel: profNivel(antes + g) };
+      if (profNivel(antes + g) > profNivel(antes)) subiram.push({ chave: c.chave, nivel: profNivel(antes + g), itemId });
     }
     if (!mudou) return;
     p.proficienciaDirty = true;
-    if (subiu) {
+    if (subiram.length) {
       this.refreshStats(p); // o bônus novo vale já
-      this.notifyOk(sid, `Proficiência: nível ${subiu.nivel}!`);
-      this.sendProficiencia(sid, p, subiu);
+      this.sendProficiencia(sid, p, subiram); // o cliente mostra a animação no centro da tela
       void this.save(p);
     }
   }

@@ -18,8 +18,12 @@ export const PROF_XP_ABATE = 2;
 export const PROF_XP_CHEFE = 20;
 export const PROF_XP_POR_GRAU_EXTRA = 1;
 
-/** XP para sair do nível `n` e ir a n+1 (n de 1 a 99). Total até o 100 ≈ 39,5 mil XP (≈ 20 mil abates no grau mínimo; 25 → ~1,8 mil, 50 → ~8,5 mil, 75 → ~21 mil). */
-export const profXpParaProximo = (n: number): number => Math.round(3.5 * Math.pow(Math.max(1, n), 1.2));
+/** Curva EXPONENCIAL: XP para sair do nível `n` e ir a n+1 = PROF_XP_BASE × PROF_XP_FATOR^(n−1).
+ *  1→2: 4 XP (2 abates); 50→51: ~87; 99→100: ~1,9 mil (~950 abates de 2 XP). Total até o 100 ≈ 31,3 mil XP
+ *  (até o 25: ~220; 50: ~1,3 mil; 75: ~6,4 mil). Tabela completa no PR / migração 028. */
+export const PROF_XP_BASE = 4;
+export const PROF_XP_FATOR = 1.065;
+export const profXpParaProximo = (n: number): number => Math.round(PROF_XP_BASE * Math.pow(PROF_XP_FATOR, Math.max(1, n) - 1));
 /** XP acumulado necessário para ESTAR no nível n (nível 1 = 0). */
 export function profXpAcumulado(n: number): number {
   let t = 0;
@@ -91,7 +95,9 @@ export function aplicarProficiencia(gear: GearBonuses, equip: Partial<Record<Equ
 
 /** Linha de estado de uma chave, para o cliente. */
 export interface ProfLinha { chave: string; xp: number; nivel: number; proximo: number; grauMin: number; marcos: number[] }
-export interface ProficienciaEvent { itens: ProfLinha[]; marcos: readonly number[]; subiu?: { chave: string; nivel: number } }
+/** Subida de nível de um item: `itemId` é o item equipado que subiu (ícone e nome no aviso do cliente). */
+export interface ProfSubida { chave: string; nivel: number; itemId: string }
+export interface ProficienciaEvent { itens: ProfLinha[]; marcos: readonly number[]; subiu?: ProfSubida; subiram?: ProfSubida[] }
 export function profLinha(chave: string, xp: number): ProfLinha {
   const n = profNivel(xp);
   return { chave, xp, nivel: n, proximo: n >= PROF_NIVEL_MAX ? 0 : profXpAcumulado(n + 1) - xp, grauMin: profGrauMinimo(n), marcos: PROF_MARCOS.filter((m) => n >= m) };

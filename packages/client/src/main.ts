@@ -62,7 +62,7 @@ import { lerOpcaoSlot } from "./arvore/combate";
 import type { InvArvore } from "./arvore/modelo";
 import { mountMedidor, type Medidor } from "./medidor";
 import { modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
-import type { ProficienciaEvent } from "@frixep/shared";
+import { PROF_NIVEL_MAX, type ProficienciaEvent } from "@frixep/shared";
 import { limparTalentos, pontosLivres, podeSubirTalento, talentosDaClasse, VARIACAO_SLOTS, VARIACAO_NIVEL } from "@frixep/shared";
 import { mountTutorial, type TutorialUi } from "./tutorial";
 import { mountRastreador, type RastreadorUi } from "./rastreador";
@@ -73,6 +73,7 @@ import { drawTown, type TownLayer } from "./town";
 import { loadTownAssets } from "./townassets";
 import { revealItem, showRarityReveal } from "./loot-fx";
 import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
+import { mostrarSubidaProficiencia } from "./prof-levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
 import { mountParty, type PartyUi } from "./party";
 import { checkGpu } from "./gpucheck";
@@ -733,7 +734,11 @@ class WorldScene extends Phaser.Scene {
     });
     room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
     room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => { this.profissoes.onEvent(m); this.arvore.onProfissoes(m); });
-    room.onMessage(Evt.Proficiencia, (m: ProficienciaEvent) => this.arvore.onProficiencia(m));
+    room.onMessage(Evt.Proficiencia, (m: ProficienciaEvent) => {
+      this.arvore.onProficiencia(m);
+      const sub = m.subiram ?? (m.subiu ? [m.subiu] : []);
+      if (sub.length) { mostrarSubidaProficiencia(sub); if (sub.some((x) => x.nivel >= PROF_NIVEL_MAX)) sfx.levelUp(); }
+    });
     room.send(Msg.ProfSync, {});
     this.gathering?.sync();
     room.onMessage(Evt.Chest, (m: ChestEvent) => this.onChest(m));
