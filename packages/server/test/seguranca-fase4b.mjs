@@ -35,7 +35,7 @@ async function entrar() {
   S.tirar = async (slot) => { room.send("inv_unequip", { slot }); return until(() => !S.inv.equip[slot], 4000); };
   S.usos = (k) => S.swing.filter((s) => s.id === room.sessionId && s.a === k).length;
   S.esc = () => JSON.parse(S.me().slotEsc || "{}");
-  S.profXp = async () => { S.prof = null; room.send("proficiencia_sync", {}); await until(() => S.prof, 3000); return (S.prof?.itens ?? []).reduce((a, i) => a + i.xp, 0); };
+  S.profXp = async () => { S.prof = null; room.send("proficiencia_sync", {}); await until(() => S.prof, 3000); return (S.prof?.itens ?? []).filter((i) => /^(arma|sec):/.test(i.chave)).reduce((a, i) => a + i.xp, 0); };
   S.total = () => [...S.inv.inv.filter(Boolean).map((x) => `${x.id}`), ...Object.values(S.inv.equip).filter(Boolean)].sort().join();
   return S;
 }
