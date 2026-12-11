@@ -43,7 +43,7 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   // Clérigo
   "Raio": { desc: "Raio de luz em linha reta.", tip: "Ataque básico barato: ajuda a regenerar a mana entre curas." },
   "Cura em Área": { desc: "Cura todos os aliados em volta, devolve mana a você e dá um escudo leve (menos dano por alguns segundos).", tip: "Ótima para grupos. Para um aliado ferido, Cura Focada cura mais." },
-  "Cura Focada": { desc: "Cura UM aliado. Cada uso nele soma um acúmulo (até 3, por 8 s): cada acúmulo aumenta as suas curas nesse aliado.", tip: "Repita no mesmo aliado para acumular; cada cura seguinte fica mais forte enquanto dura." },
+  "Cura Focada": { desc: "Cura UM aliado. Cada uso nele soma um acúmulo (dura um tempo): cada acúmulo aumenta as suas curas nesse aliado.", tip: "Repita no mesmo aliado para acumular; cada cura seguinte fica mais forte enquanto dura." },
   "Compressor de Ar": { desc: "Puxa os inimigos da área para o centro e os atordoa.", tip: "Puxe os inimigos e depois use Julgamento para acertar todos juntos." },
   "Julgamento": { desc: "Luz sagrada cai na área marcada, depois de um breve atraso.", tip: "Combine com o Compressor de Ar para acertar o grupo inteiro." },
   "Martelo Sagrado": { desc: "Um martelo de luz cai na área marcada: dano em área, e os aliados próximos recebem parte do dano causado como cura.", tip: "Use no meio do grupo: causa dano e cura ao mesmo tempo." },
@@ -63,16 +63,16 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Relâmpago": { desc: "Raio cai na área marcada quase na hora e atordoa por pouco quem é atingido.", tip: "Controle rápido: atordoa alvos que estão se movendo ou chegando perto." },
   "Chuva de Fogo": { desc: "Chuva de chamas em área ampla, depois de um atraso. Quem for atingido fica enraizado.", tip: "Jogue sobre o grupo: enraizados, eles não fogem da área." },
   "Meteoro": { desc: "Um meteoro desaba na área marcada: dano alto em área e enraíza por mais tempo.", tip: "Telegrafado: use em grupos que não podem fugir; chefes resistem ao controle." },
-  "Raio em Cadeia": { desc: "Raio que acerta o inimigo mais perto da mira e salta para até 2 vizinhos (3 no total).", tip: "Ótimo contra grupos juntos; chefes sozinhos só levam um golpe." },
-  "Concentração": { desc: "Sua mana volta muito mais rápido por 6 s.", tip: "Use antes de uma sequência de magias caras." },
-  "Barreira Arcana": { desc: "Reduz em 30% o dano que você recebe por 4 s.", tip: "Ative ao ver o aviso vermelho de um golpe forte." },
-  "Mente Clara": { desc: "As recargas das suas skills ficam 30% menores por 5 s.", tip: "Abra com ela e solte tudo em sequência." },
+  "Raio em Cadeia": { desc: "Raio que acerta o inimigo mais perto da mira e salta entre os inimigos vizinhos.", tip: "Ótimo contra grupos juntos; chefes sozinhos só levam um golpe." },
+  "Concentração": { desc: "Sua mana volta muito mais rápido por alguns segundos.", tip: "Use antes de uma sequência de magias caras." },
+  "Barreira Arcana": { desc: "Uma barreira arcana reduz o dano que você recebe por alguns segundos.", tip: "Ative ao ver o aviso vermelho de um golpe forte." },
+  "Mente Clara": { desc: "As recargas das suas skills ficam menores por alguns segundos.", tip: "Abra com ela e solte tudo em sequência." },
   "Nova Arcana": { desc: "Explosão ao seu redor: dano e empurrão nos inimigos (chefes não são empurrados).", tip: "Saída de emergência quando cercado; depois use Piscar para fugir." },
-  "Escudo de Gelo": { desc: "Absorve uma boa quantidade de dano por 6 s e deixa lento o inimigo que te acerta.", tip: "Quem bate fica lento: dá tempo de recuar e conjurar." },
-  "Duplo Arcano": { desc: "A próxima skill de ataque que você usar (em até 8 s) sai duas vezes.", tip: "Combine com Meteoro ou Chuva de Fogo para dano dobrado." },
+  "Escudo de Gelo": { desc: "Absorve uma boa quantidade de dano por alguns segundos e deixa lento o inimigo que te acerta.", tip: "Quem bate fica lento: dá tempo de recuar e conjurar." },
+  "Duplo Arcano": { desc: "A próxima skill de ataque que você usar (a tempo) sai duas vezes.", tip: "Combine com Meteoro ou Chuva de Fogo para dano dobrado." },
   "Piscar": { desc: "Teleporte curto na direção da mira; para antes de paredes e obstáculos.", tip: "Mire para onde quer ir; não funciona enraizado." },
-  "Rastro Gélido": { desc: "Por 4 s, o chão por onde você passa lentifica quem pisar.", tip: "Corra em volta dos inimigos para segurar a perseguição." },
-  "Impulso Arcano": { desc: "+30% de velocidade de movimento por 4 s.", tip: "Para reposicionar ou fugir; combina com Rastro Gélido." },
+  "Rastro Gélido": { desc: "Por alguns segundos, o chão por onde você passa lentifica quem pisar.", tip: "Corra em volta dos inimigos para segurar a perseguição." },
+  "Impulso Arcano": { desc: "Você anda mais rápido por alguns segundos.", tip: "Para reposicionar ou fugir; combina com Rastro Gélido." },
 };
 
 /** Texto de cada variação (C2.2): chave = id da variação em variacoes.ts. */
@@ -161,13 +161,18 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.pierce) s.push("Atravessa inimigos");
   if (d.knock) s.push(`Empurra: ${f(d.knock)} tiles`);
   if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s`);
-  if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 0)} s`);
+  if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 3)} s`);
   if (d.stealSpeedPct) s.push(`Rouba velocidade: você corre +${d.stealSpeedPct}% por ${f(d.stealSpeedS ?? 0)} s`);
   if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
   if (d.selfHeal) s.push(`Cura ao usar: ${d.selfHeal}`);
   if (d.hitHeal) s.push(`Cura por golpe que acerta: ${d.hitHeal}`);
+  if (d.chainJumps) s.push(`Atinge até ${d.chainJumps} inimigos (salta entre eles)`);
+  if (d.manaRegenPct) s.push(`Regeneração de ${resourceName}: +${d.manaRegenPct}% por ${f(d.buffS ?? 0)} s`);
+  if (d.cdrPct) s.push(`Recargas das suas skills: -${d.cdrPct}% por ${f(d.buffS ?? 0)} s`);
+  if (d.absorb) s.push(`Absorve ${d.absorb} de dano por ${f(d.buffS ?? 0)} s`);
+  if (d.doubleS) s.push(`A próxima skill de ataque sai 2 vezes (vale ${f(d.doubleS)} s)`);
   if (d.manaGain) s.push(`Devolve ${d.manaGain} de ${resourceName} ao curar`);
-  if (d.guardPct) s.push(`Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
+  if (d.guardPct) s.push(d.heal || d.kind === "healAoe" ? `Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s` : d.kind === "selfBuff" ? `Dano recebido: -${d.guardPct}% por ${f(d.guardS ?? 0)} s` : `Aliado protegido: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
   if (d.stackMax) s.push(`Acúmulos no aliado: até ${d.stackMax}, +${d.stackPct ?? 0}% nas curas do Clérigo cada, por ${f(d.stackS ?? 0)} s`);
   if (d.allyHealPct) s.push(`Cura os aliados na área por ${d.allyHealPct}% do dano causado`);
   if (d.moveHastePct) s.push(`Velocidade de movimento: +${d.moveHastePct}% por ${f(d.buffS ?? 0)} s`);
