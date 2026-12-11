@@ -59,9 +59,6 @@ import { mountTalentos, type TalentosUi } from "./talentos";
 import { mountBuilds, type BuildsUi } from "./builds";
 import { mountArvore, type ArvoreUi } from "./arvore/ui";
 import { lerOpcaoSlot } from "./arvore/combate";
-import { lerOpcaoTalento, OPCAO_TALENTO_RESET } from "./arvore/talentos";
-import { lerOpcaoVariacao } from "./arvore/variacoes";
-import { OPCAO_FERREIRA } from "./arvore/craft";
 import type { InvArvore } from "./arvore/modelo";
 import { mountMedidor, type Medidor } from "./medidor";
 import { modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
@@ -205,10 +202,6 @@ class WorldScene extends Phaser.Scene {
   private builds!: BuildsUi;
   private arvore!: ArvoreUi;
   private lastInv: InventorySnapshot | null = null;
-  /** Ferreira (Brasa) ao alcance do jogador, ou null. Só para habilitar o atalho da árvore; o servidor confere a distância ao atender. */
-  private ferreiraPerto(me: { x: number; y: number }): NpcDef | null {
-    return zoneNpcs(this.zoneId).find((n) => n.kind === "smith" && Math.hypot(me.x - n.x, me.y - n.y) <= NPC_REACH) ?? null;
-  }
   /** Mochila e equipamento no formato que o ramo Craft lê (somente leitura). */
   private invArvore(): InvArvore {
     const s = this.lastInv, itens: Record<string, number> = {};
@@ -454,16 +447,12 @@ class WorldScene extends Phaser.Scene {
       resetar: () => this.room?.send(Msg.TalentoResetar, {}),
     });
     this.arvore = mountArvore({ // Árvore do Destino (Fase 3A): só mostra o que o servidor manda; a escolha de skill de peça reaproveita Msg.SlotEscolha
-      contexto: () => { const me = this.me(); return me ? { cls: this.cls, nivel: Number(me.level) || 1, nome: this.meuNome || "Portador", equip: this.lastEquip as any, slotEsc: String(me.slotEsc ?? "{}"), cidade: !!ZONES[this.zoneId]?.safe, talentosJson: String(me.talentos ?? "{}"), talentosResets: Number(me.talentosResets) || 0, variacoesJson: String(me.variacoes ?? "{}"), poder: Number(me.poder) || undefined, inv: this.invArvore(), pertoFerreira: !!this.ferreiraPerto(me) } : null; },
+      contexto: () => { const me = this.me(); return me ? { cls: this.cls, nivel: Number(me.level) || 1, nome: this.meuNome || "Portador", equip: this.lastEquip as any, slotEsc: String(me.slotEsc ?? "{}"), cidade: !!ZONES[this.zoneId]?.safe, poder: Number(me.poder) || undefined, inv: this.invArvore() } : null; },
       pedirSync: () => this.room?.send(Msg.ProficienciaSync, {}),
       opcao: (id) => { // mesmas mensagens dos painéis antigos; o servidor confere tudo de novo
-        const o = lerOpcaoSlot(id), t = lerOpcaoTalento(id), v = lerOpcaoVariacao(id);
+        const o = lerOpcaoSlot(id);
         if (o) this.room?.send(Msg.SlotEscolha, o);
-        else if (t) this.room?.send(Msg.Talento, { id: t });
-        else if (id === OPCAO_TALENTO_RESET) this.room?.send(Msg.TalentoResetar, {});
-        else if (v) this.room?.send(Msg.Variacao, v);
-        else if (id === OPCAO_FERREIRA) { const me = this.me(), npc = me ? this.ferreiraPerto(me) : null; if (npc) { this.arvore.close(); this.econ.openNpc(npc); } }
-        else if (id.startsWith("abrir:")) { const p = ({ profissoes: this.profissoes, talentos: this.talentos, variacoes: this.variacoes } as unknown as Record<string, { open(): void } | undefined>)[id.slice(6)]; if (p) { this.arvore.close(); p.open(); } }
+        else if (id.startsWith("abrir:")) { const p = ({ profissoes: this.profissoes } as unknown as Record<string, { open(): void } | undefined>)[id.slice(6)]; if (p) { this.arvore.close(); p.open(); } }
       },
     });
     this.builds = mountBuilds({ // builds (C2.4): o servidor valida e grava; o painel só mostra e pede

@@ -147,7 +147,16 @@ function pintarChao(v: Vista, z: ZoneDef, t: Terreno | null) {
 
 const bola = (g: CanvasRenderingContext2D, q: { x: number; y: number }, r: number, cor: string, px: number) => { g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fillStyle = cor; g.fill(); g.lineWidth = px; g.strokeStyle = "#000"; g.stroke(); };
 
-function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt: { prender?: number; rotulos?: boolean; escala: number }) {
+interface AlvoPortal { x: number; y: number; to: number }
+/** saída do mapa: plaquinha pequena e discreta (poste + tábua) */
+function plaquinha(g: CanvasRenderingContext2D, q: { x: number; y: number }, k: number, px: number) {
+  const w = 7 * k, h = 4.5 * k;
+  g.save(); g.lineWidth = 1.5 * px; g.strokeStyle = "#000";
+  g.fillStyle = "#6b4a2b"; g.fillRect(q.x - 1 * k, q.y - h, 2 * k, h + 3 * k); g.strokeRect(q.x - 1 * k, q.y - h, 2 * k, h + 3 * k);
+  g.fillStyle = "#cfa86a"; g.beginPath(); g.moveTo(q.x - w, q.y - h * 2); g.lineTo(q.x + w * 0.7, q.y - h * 2); g.lineTo(q.x + w, q.y - h * 1.5); g.lineTo(q.x + w * 0.7, q.y - h); g.lineTo(q.x - w, q.y - h); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
+function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt: { prender?: number; rotulos?: boolean; escala: number }): AlvoPortal[] {
   const { g, px } = v, k = opt.escala;
   const cx = v.W / 2, cy = v.H / 2;
   const prende = (q: { x: number; y: number }) => {
@@ -159,10 +168,11 @@ function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt
     g.font = `700 ${12 * px}px Georgia,serif`; g.textAlign = "center"; g.textBaseline = "bottom"; g.lineJoin = "round"; g.lineWidth = 4 * px; g.strokeStyle = "#000"; g.fillStyle = cor;
     g.strokeText(t, q.x, q.y); g.fillText(t, q.x, q.y);
   };
+  const alvos: AlvoPortal[] = [];
   for (const o of z.portals) { // na janela pequena, portais fora do alcance ficam presos na borda: dão a direção
     const q = prende(proj(v, o.x, o.y));
-    g.save(); g.translate(q.x, q.y); g.rotate(Math.PI / 4); g.fillStyle = "#6fe0ff"; const r = 6 * k; g.fillRect(-r, -r, r * 2, r * 2); g.lineWidth = 2 * px; g.strokeStyle = "#000"; g.strokeRect(-r, -r, r * 2, r * 2); g.restore();
-    if (opt.rotulos) texto(ZONES[o.to]?.name ?? "Portal", { x: q.x, y: q.y - 9 * k }, "#bff1ff");
+    plaquinha(g, q, k, px);
+    alvos.push({ x: q.x, y: q.y, to: o.to }); // o nome do destino só aparece no passar do mouse / segurar (mapa grande)
   }
   if (z.vault) {
     const q = proj(v, z.vault.x, z.vault.y);
@@ -188,6 +198,7 @@ function pintarMarcas(v: Vista, z: ZoneDef, eu: EuMapa, pontos: PontoMapa[], opt
   g.beginPath(); g.moveTo(L, 0); g.lineTo(-L * 0.7, L * 0.7); g.lineTo(-L * 0.3, 0); g.lineTo(-L * 0.7, -L * 0.7); g.closePath();
   g.fillStyle = "#6fe08a"; g.fill(); g.lineWidth = 2 * px; g.strokeStyle = "#000"; g.lineJoin = "round"; g.stroke(); g.restore();
   if (opt.rotulos) texto("Você", { x: q.x, y: q.y - 13 * k }, "#b8ffc9");
+  return alvos;
 }
 
 function pintarRosa(g: CanvasRenderingContext2D, C: number, raio: number, tam: number, px: number) {
@@ -238,7 +249,9 @@ const CSS = `
 .mw-top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:min(1100px,100%);font-size:13px}
 .mw-top>span{flex:1 1 180px}
 .mw-x{flex:none;padding:7px 12px;background:#3a2b20;color:inherit;border:1px solid #8a6a45;border-radius:6px;cursor:pointer;font:inherit}
-.mz-q{flex:1;min-height:0;width:min(1100px,100%);border:2px solid #8a6a45;border-radius:8px;overflow:hidden;background:#0a0d12}
+.mz-q{position:relative;flex:1;min-height:0;width:min(1100px,100%);border:2px solid #8a6a45;border-radius:8px;overflow:hidden;background:#0a0d12}
+.mz-dica{position:absolute;transform:translate(-50%,calc(-100% - 22px));padding:5px 9px;border-radius:6px;background:rgba(20,14,10,.92);border:1px solid #8a6a45;color:#f1e6c4;font:12px/1.35 Georgia,serif;white-space:nowrap;pointer-events:none;display:flex;flex-direction:column;align-items:center;z-index:2}
+.mz-dica[hidden]{display:none}
 .mz-q canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .mz-leg{width:min(1100px,100%);font-size:11px;color:#cdbd94}
 .mw-rol{max-width:100%;max-height:calc(100dvh - 76px);overflow:auto;border:2px solid #8a6a45;border-radius:8px}
@@ -305,8 +318,12 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   const zQuadro = mk("div", "mz-q");
   const zCanvas = mk("canvas");
   zQuadro.append(zCanvas);
-  const zLeg = mk("div", "mz-leg", "◆ portal · ▮ baú · seta verde = você · ! = missão · azul = grupo · vermelho = PvP ligado · arraste para mover, role para aproximar");
+  const zLeg = mk("div", "mz-leg", "plaquinha = saída (passe o mouse ou segure) · ▮ baú · seta verde = você · ! = missão · azul = grupo · vermelho = PvP ligado · arraste para mover, role para aproximar");
+  const zDica = mk("div", "mz-dica");
+  zDica.hidden = true;
+  zQuadro.append(zDica);
   zonaEl.append(zTopo, zQuadro, zLeg);
+  let alvosZona: AlvoPortal[] = [];
 
   // ---- mapa-múndi
   const mundo = mk("div", "mw");
@@ -371,7 +388,7 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
     const v: Vista = { g: gz, W, H, cx: zcx, cy: zcy, s: encaixe(W, H, z) * zm, px: dpr };
     gz.fillStyle = "#0a0d12"; gz.fillRect(0, 0, W, H);
     pintarChao(v, z, terr);
-    pintarMarcas(v, z, euAtual, pontosAtuais, { rotulos: true, escala: dpr * 1.1 });
+    alvosZona = pintarMarcas(v, z, euAtual, pontosAtuais, { rotulos: true, escala: dpr * 1.1 });
     // rosa fixa no canto: N sempre em cima
     const raio = 34 * dpr;
     gz.fillStyle = "rgba(10,13,18,.7)"; gz.beginPath(); gz.arc(raio + 14 * dpr, raio + 14 * dpr, raio + 4 * dpr, 0, Math.PI * 2); gz.fill();
@@ -398,10 +415,36 @@ export function mountMinimapa(digitando: () => boolean): Minimapa {
   zonaEl.addEventListener("pointerdown", (e) => { if (e.target === zonaEl) fecharZona(); });
   zCanvas.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); zoomZona(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
   let arrasto: { x: number; y: number } | null = null;
-  zCanvas.addEventListener("pointerdown", (e) => { arrasto = { x: e.clientX, y: e.clientY }; zCanvas.setPointerCapture(e.pointerId); zCanvas.style.cursor = "grabbing"; });
-  zCanvas.addEventListener("pointerup", () => { arrasto = null; zCanvas.style.cursor = "grab"; });
+  /** saída sob o ponteiro (em pixels de tela) e a dica com nome e grau do destino */
+  const saidaEm = (e: PointerEvent) => {
+    const r = zCanvas.getBoundingClientRect(), dpr = zCanvas.width / Math.max(1, r.width);
+    const x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr, lim = (e.pointerType === "touch" ? 22 : 12) * dpr;
+    let melhor: AlvoPortal | null = null, d0 = lim;
+    for (const a of alvosZona) { const d = Math.hypot(a.x - x, a.y - 7 * dpr - y); /* a plaquinha fica acima do ponto */ if (d < d0) { d0 = d; melhor = a; } }
+    return melhor ? { a: melhor, x: melhor.x / dpr, y: melhor.y / dpr } : null;
+  };
+  const mostrarDica = (h: { a: AlvoPortal; x: number; y: number } | null) => {
+    const dz = h ? ZONES[h.a.to] : null;
+    if (!h || !dz) { zDica.hidden = true; return; }
+    const gr = grauDaZona(dz);
+    zDica.innerHTML = "";
+    zDica.append(mk("b", "", `Saída: ${nomeMapa(dz)}`), mk("span", "", `${gr.simbolo} ${gr.nome}`));
+    (zDica.lastChild as HTMLElement).style.color = gr.cor;
+    zDica.style.left = `${h.x}px`; zDica.style.top = `${h.y}px`;
+    zDica.hidden = false;
+  };
+  let segurarT = 0;
+  zCanvas.addEventListener("pointerdown", (e) => {
+    arrasto = { x: e.clientX, y: e.clientY }; zCanvas.setPointerCapture(e.pointerId); zCanvas.style.cursor = "grabbing";
+    clearTimeout(segurarT); zDica.hidden = true;
+    if (e.pointerType !== "mouse") { const h = saidaEm(e); if (h) segurarT = window.setTimeout(() => mostrarDica(h), 900); } // segurar ~1 s (toque)
+  });
+  zCanvas.addEventListener("pointerup", (e) => { arrasto = null; zCanvas.style.cursor = "grab"; clearTimeout(segurarT); if (e.pointerType !== "mouse") window.setTimeout(() => { zDica.hidden = true; }, 1800); });
+  zCanvas.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") zDica.hidden = true; });
   zCanvas.addEventListener("pointermove", (e) => {
     const z = ZONES[zonaAtual];
+    if (!arrasto && e.pointerType === "mouse") { mostrarDica(saidaEm(e)); return; }
+    if (arrasto && Math.hypot(e.clientX - arrasto.x, e.clientY - arrasto.y) > 4) clearTimeout(segurarT);
     if (!arrasto || !z) return;
     const dpr = zCanvas.width / Math.max(1, zCanvas.getBoundingClientRect().width), s = encaixe(zCanvas.width, zCanvas.height, z) * zm;
     const dX = (e.clientX - arrasto.x) * dpr, dY = (e.clientY - arrasto.y) * dpr;

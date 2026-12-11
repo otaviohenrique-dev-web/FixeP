@@ -4,8 +4,6 @@
 import type { RamoProvedor, NoDef } from "./modelo";
 import { PROVEDOR_COMBATE } from "./combate";
 import { PROVEDOR_PROFISSOES } from "./profissoes";
-import { PROVEDOR_TALENTOS } from "./talentos";
-import { PROVEDOR_VARIACOES } from "./variacoes";
 import { PROVEDOR_CRAFT } from "./craft";
 
 /** Ramo ainda sem conteúdo: um único nó bloqueado "em breve". */
@@ -22,7 +20,5 @@ export function ramoEmBreve(id: string, nome: string, cor: string, fase: string,
 export const RAMOS: RamoProvedor[] = [
   PROVEDOR_COMBATE,
   PROVEDOR_PROFISSOES,
-  PROVEDOR_TALENTOS,
-  PROVEDOR_VARIACOES,
   PROVEDOR_CRAFT,
 ];

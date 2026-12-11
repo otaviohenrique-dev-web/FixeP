@@ -1,7 +1,7 @@
 import { isTypingTarget } from "./keys";
 import { silhouetteSvg } from "./silhouette";
 import { animatePoder, previewPoderDelta } from "./poder";
-import { COARSE, hideItemTip, setItemTipContext } from "./itemtip";
+import { COARSE, bindDoubleTap, hideItemTip, setItemTipContext } from "./itemtip";
 import {
   ITEMS, INV_SLOTS, Msg, setAtivo, setBonusLinhas, COIN_IRON, COIN_OBOL, breakValue, RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOTS, EQUIP_SLOT_NAME, WEAPON_TYPES, gearBonuses, kitLines, statsDoPersonagem, poderTotal, maxHpFor, maxManaFor, dmgMult, CRIT, PLAYER_REGEN_PCT_S, type GearBonuses, type CharClass,
   temDurabilidade, duValido, estadoDu, type InventorySnapshot, type ItemDef, type EquipSlot, arteDoItem } from "@frixep/shared";
@@ -139,13 +139,13 @@ const CSS = `
 @keyframes iv-gain-pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
 @keyframes iv-gain-out{to{opacity:0;transform:translateY(-14px)}}
 @media (prefers-reduced-motion: reduce){.iv-gain-in{animation:none}}
-.iv-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.iv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;justify-items:stretch}
 .iv-slot{position:relative;aspect-ratio:1;border-radius:5px;cursor:pointer;display:grid;place-items:center;padding:0;color:inherit;--rc:rgba(160,200,240,.2);
-  background:radial-gradient(circle at 50% 35%,rgba(20,30,46,.9),rgba(5,9,15,.9));border:1.5px solid var(--rc);transition:border-color .15s,transform .12s}
+  background:radial-gradient(circle at 50% 35%,rgba(20,30,46,.9),rgba(5,9,15,.9));border:1.5px solid var(--rc);transition:border-color .15s,box-shadow .15s}
 .iv-slot.full{box-shadow:0 0 6px var(--rc);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rc) 30%,#0c1220),#05080e)} /* fundo do tier: mesma cor para todo item da raridade */
 .iv-slot .iv-ic{width:86%;height:86%}
 .iv-slot.drop{border-color:#7dd68a}
-.iv-slot:hover{border-color:#ff9a4d;transform:scale(1.04)}
+.iv-slot:hover{border-color:#ff9a4d;box-shadow:inset 0 0 0 1px #ff9a4d,inset 0 0 12px rgba(255,154,77,.35)} /* destaque interno: o hover não muda o tamanho nem estoura o painel */
 .iv-slot[aria-pressed=true]{border-color:#ffd08a;box-shadow:0 0 14px rgba(255,170,80,.4)}
 .iv-slot svg,.iv-eqs svg{width:70%;height:70%}
 .iv-eqs svg{width:34px;height:34px;flex:none}
@@ -469,7 +469,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     getLevel: () => opts.getLevel(),
     escolher: (slot, i) => opts.send(Msg.SlotEscolha, { slot, i }),
   });
-  const quick = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.shiftKey; // Ctrl/Shift+clique (PC): ação rápida
+  const quick = (e: MouseEvent) => e.shiftKey && !COARSE; // Shift+clique (PC): ação rápida; no celular é o duplo toque
   /** janela do item EQUIPADO: único ponto de informação da peça (o espaço manda: se a peça sair, a janela fecha) */
   function abrirPeca(s: EquipSlot) {
     pecaJanela.abrir(() => {
@@ -502,15 +502,18 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       return { def, qty: st.qty, rf: st.rf, af: st.af, du: st.du, gm: st.gm, esc: opts.getSlotEsc?.() ?? "{}", iconHtml: icon(def), cmp, poder: pv === null ? null : { now: poderNow, delta: pv }, equip: snap.equip, acoes };
     });
   }
-  /** clique com o mouse: espera um instante para não brigar com o duplo clique (que faz a ação rápida); toque abre na hora */
-  let cliqueT = 0;
+  /** mouse abre na hora; toque espera um instante para não brigar com o duplo toque (que faz a ação rápida) */
+  let cliqueT = 0, rapidoEm = 0;
   const abrirDepois = (e: MouseEvent, fn: () => void) => {
     clearTimeout(cliqueT);
+    if (Date.now() - rapidoEm < 450) return; // 2º toque do duplo toque: a ação rápida já rodou
     const toque = (e as PointerEvent).pointerType === "touch" || COARSE;
-    if (toque || e.detail === 0) { fn(); return; } // toque ou teclado (Enter): abre já
-    if (e.detail > 1) return; // segundo clique do duplo: quem age é o dblclick
-    cliqueT = window.setTimeout(fn, 230);
+    if (!toque || e.detail === 0) { fn(); return; }
+    cliqueT = window.setTimeout(fn, 320);
   };
+  /** duplo toque (celular): cancela a abertura pendente e faz a ação rápida */
+  const duploToque = (b: HTMLElement, key: string, fn: () => void) =>
+    bindDoubleTap(b, key, () => { clearTimeout(cliqueT); rapidoEm = Date.now(); fn(); });
 
   function equipSlot(s: EquipSlot): HTMLElement {
     const def = equippedDef(s);
@@ -528,11 +531,11 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
       b.draggable = !COARSE;
       b.ondragstart = (e) => startDrag(e, { from: "equip", s });
       b.ondragend = endDrag;
-      b.title = `${def.name} · clique: detalhes · Ctrl+clique: desequipar`;
-      b.addEventListener("dblclick", () => { clearTimeout(cliqueT); opts.send(Msg.InvUnequip, { slot: s }); });
+      b.title = `${def.name} · clique: detalhes · Shift+clique: desequipar`;
+      duploToque(b, `eq:${s}`, () => opts.send(Msg.InvUnequip, { slot: s }));
     } else b.insertAdjacentHTML("afterbegin", ICONS[s]);
     b.onclick = (e) => {
-      if (quick(e) && def) { clearTimeout(cliqueT); opts.send(Msg.InvUnequip, { slot: s }); return; } // Ctrl/Shift+clique (PC): tira o equipamento para a mochila
+      if (quick(e) && def) { clearTimeout(cliqueT); opts.send(Msg.InvUnequip, { slot: s }); return; } // Shift+clique (PC): tira o equipamento para a mochila
       if (def) { abrirDepois(e, () => abrirPeca(s)); return; } // peça equipada: a janela é o único lugar com os detalhes
       sel = null; render();
     };
@@ -708,14 +711,14 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
         b.draggable = !COARSE;
         b.ondragstart = (e) => startDrag(e, { from: "slot", i });
         b.ondragend = endDrag;
-        b.addEventListener("dblclick", () => { clearTimeout(cliqueT); rapido(i); });
+        duploToque(b, `inv:${i}`, () => rapido(i));
       }
       b.onclick = (e) => {
-        if (quick(e) && def) { clearTimeout(cliqueT); rapido(i); return; } // Ctrl/Shift+clique (PC): equipa, ou usa a poção
+        if (quick(e) && def) { clearTimeout(cliqueT); rapido(i); return; } // Shift+clique (PC): equipa, ou usa a poção
         const novo = def ? { kind: "slot" as const, i } : null;
         if (sel?.kind !== novo?.kind || (sel?.kind === "slot" && sel.i !== novo?.i)) {
           sel = novo;
-          // só a marcação muda: o botão NÃO é refeito (refazer a grade no clique perdia o 2º clique e o Ctrl+clique seguinte)
+          // só a marcação muda: o botão NÃO é refeito (refazer a grade no clique perdia o 2º clique e o Shift+clique seguinte)
           gridEl.querySelectorAll<HTMLElement>(".iv-slot").forEach((n, k) => n.setAttribute("aria-pressed", String(sel?.kind === "slot" && sel.i === k)));
           renderStats(gearOf(snap.equip, snap.equipAf ?? {}));
         }
@@ -725,7 +728,7 @@ export function mountInventory(opts: { send(type: string, payload: unknown): voi
     });
   }
 
-  /** ação rápida (Ctrl/Shift+clique ou duplo clique): equipa o item, ou usa a poção */
+  /** ação rápida (Shift+clique ou duplo toque): equipa o item, ou usa a poção */
   function rapido(i: number) {
     const st = snap.inv[i], def = st ? ITEMS[st.id] : null;
     if (!def) return;
