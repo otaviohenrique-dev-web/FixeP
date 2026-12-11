@@ -196,8 +196,9 @@ export function mountQuests(opts: {
     if ((estado === "ativa" || estado === "pronta") && temConversa(d) && !falaLida.has(d.id)) {
       const falas = d.fala!;
       const i = Math.min(falaPos.get(d.id) ?? 0, falas.length - 1);
-      const box = el("div", "np-box");
-      box.append(el("b", "", `${npc!.name} · ${i + 1}/${falas.length}`), el("p", "np-text", `“${falas[i]}”`));
+      const box = el("div", "np-box np-fala");
+      box.append(el("b", "", npc!.name), el("span", "np-fala-n", `Fala ${i + 1} de ${falas.length}`), el("p", "np-text", `“${falas[i]}”`));
+      bench.classList.add("np-conversa");
       bench.prepend(box);
       const ultima = i >= falas.length - 1;
       act.append(button("np-go", ultima ? "Encerrar conversa" : "Continuar", () => { if (ultima) falaLida.add(d.id); else falaPos.set(d.id, i + 1); render(); }));

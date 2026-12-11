@@ -100,6 +100,15 @@ const CSS = `
 .np-fields>*{flex:1 1 110px}
 .np-fields label{display:flex;flex-direction:column;gap:2px;font:700 11px/1.2 "Cinzel",Georgia,serif;color:var(--mut)}
 .np-text{margin:6px 0;font-size:13px;line-height:1.45}
+.np-fala{position:relative;padding:16px 18px 18px;margin-bottom:12px;border:3px solid var(--brass);border-radius:6px;background:#fff4d6;box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #0003;animation:np-fala-in .35s ease-out}
+.np-fala>b{display:inline-block;font:700 17px/1.2 "Cinzel",Georgia,serif;letter-spacing:.06em;color:var(--ac)}
+.np-fala-n{float:right;padding:2px 10px;border-radius:10px;background:var(--wood);color:#f4e6b8;font:700 12px/1.6 "Cinzel",Georgia,serif;letter-spacing:.05em}
+.np-fala .np-text{clear:both;margin:12px 0 0;font:italic 20px/1.55 Georgia,serif;color:var(--tx)}
+.np-conversa>h3,.np-conversa>.np-box:not(.np-fala),.np-conversa>.np-text{opacity:.7;font-size:12px}
+.np-conversa>.np-text{font-size:12px}
+@keyframes np-fala-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.np-fala{animation:none}}
+@media (max-width:620px){.np-fala{padding:12px 12px 14px}.np-fala .np-text{font-size:18px}.np-fala>b{font-size:15px}}
 .np-btns{display:flex;gap:6px}
 .np-btns>*{flex:1}
 .np-act p.ok{color:#c4f0a8}
