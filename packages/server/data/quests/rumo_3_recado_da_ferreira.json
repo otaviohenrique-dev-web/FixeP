@@ -1,0 +1,31 @@
+{
+  "id": "rumo_3_recado_da_ferreira",
+  "nome": "Recado da Ferreira",
+  "texto": "A ferreira quer trocar uma palavra sobre o ferro que você trouxe. Fale com ela.",
+  "nivelMin": 6,
+  "npc": "smith",
+  "preRequisitos": [
+    "rumo_2_ferro_da_forja"
+  ],
+  "objetivos": [
+    {
+      "tipo": "falar",
+      "npc": "smith"
+    }
+  ],
+  "fala": [
+    "O ferro veio limpo. Pouca gente tem a paciência de garimpar entre os ossos.",
+    "Continue assim. O que vem depois das Cinzas não perdoa equipamento ruim.",
+    "Pegue isto e volte vivo."
+  ],
+  "recompensa": {
+    "xp": 45,
+    "ferro": 20,
+    "itens": [
+      {
+        "id": "mat_ferro_bruto",
+        "qtd": 3
+      }
+    ]
+  }
+}

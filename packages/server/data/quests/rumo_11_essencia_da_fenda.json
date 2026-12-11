@@ -1,0 +1,31 @@
+{
+  "id": "rumo_11_essencia_da_fenda",
+  "nome": "Essência da Fenda",
+  "texto": "A essência dos espectros da Fenda é a mais pura que existe. Traga 10 Essência Arcana para a cidade.",
+  "nivelMin": 17,
+  "npc": "merchant",
+  "preRequisitos": [
+    "fenda_2_sombras"
+  ],
+  "objetivos": [
+    {
+      "tipo": "coletar",
+      "itemId": "mat_essencia_arcana",
+      "qtd": 10
+    }
+  ],
+  "recompensa": {
+    "xp": 570,
+    "ferro": 60,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 3
+      },
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 4
+      }
+    ]
+  }
+}

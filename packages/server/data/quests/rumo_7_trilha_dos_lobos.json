@@ -1,0 +1,32 @@
+{
+  "id": "rumo_7_trilha_dos_lobos",
+  "nome": "Trilha dos Lobos",
+  "texto": "Os lobos do centro do bosque estão maiores e mais teimosos. Abata 10 deles para abrir caminho ao norte.",
+  "nivelMin": 11,
+  "npc": "merchant",
+  "preRequisitos": [
+    "bosque_3_caca_solitaria"
+  ],
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "wolf",
+      "qtd": 10,
+      "zona": 7
+    }
+  ],
+  "recompensa": {
+    "xp": 150,
+    "ferro": 45,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      },
+      {
+        "id": "mat_couro_curtido",
+        "qtd": 3
+      }
+    ]
+  }
+}

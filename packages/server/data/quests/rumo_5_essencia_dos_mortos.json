@@ -1,0 +1,31 @@
+{
+  "id": "rumo_5_essencia_dos_mortos",
+  "nome": "Essência dos Mortos",
+  "texto": "Os mortos deixam um resíduo que brilha no escuro. Junte 4 Essência Arcana; a cidade paga bem por ela.",
+  "nivelMin": 7,
+  "npc": "merchant",
+  "preRequisitos": [
+    "rumo_4_campo_de_ossadas"
+  ],
+  "objetivos": [
+    {
+      "tipo": "coletar",
+      "itemId": "mat_essencia_arcana",
+      "qtd": 4
+    }
+  ],
+  "recompensa": {
+    "xp": 70,
+    "ferro": 30,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 1
+      },
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 2
+      }
+    ]
+  }
+}
