@@ -176,8 +176,11 @@ export function mountQuests(opts: {
     if (d) detalhe(d, panel.bench, panel.act);
     if (msg.text) panel.act.prepend(el("p", msg.ok ? "ok" : "bad", msg.text));
     panel.restoreScroll();
+    if (panel.bench.classList.contains("np-conversa")) panel.bench.scrollTop = 0; // a fala fica sempre à vista
     (card.querySelector(".np-act .np-go:not(:disabled)") as HTMLElement | null)?.focus({ preventScroll: true });
   }
+
+  const falaDigitada = new Set<string>();
 
   function detalhe(d: QuestDef, bench: HTMLElement, act: HTMLElement) {
     const q = estados.get(d.id);
@@ -196,8 +199,16 @@ export function mountQuests(opts: {
     if ((estado === "ativa" || estado === "pronta") && temConversa(d) && !falaLida.has(d.id)) {
       const falas = d.fala!;
       const i = Math.min(falaPos.get(d.id) ?? 0, falas.length - 1);
-      const box = el("div", "np-box");
-      box.append(el("b", "", `${npc!.name} · ${i + 1}/${falas.length}`), el("p", "np-text", `“${falas[i]}”`));
+      const box = el("div", "np-box np-fala");
+      const texto = `“${falas[i]}”`, chave = `${d.id}#${i}`, p = el("p", "np-text", texto);
+      box.append(el("b", "", npc!.name), el("span", "np-fala-n", `Fala ${i + 1} de ${falas.length}`), p);
+      if (!falaDigitada.has(chave) && !matchMedia("(prefers-reduced-motion:reduce)").matches) { // texto aparecendo: só na 1ª vez de cada fala
+        falaDigitada.add(chave);
+        let n = 0;
+        p.textContent = "";
+        const t = setInterval(() => { n += 2; p.textContent = texto.slice(0, n); if (n >= texto.length || !p.isConnected) { clearInterval(t); p.textContent = texto; } }, 18);
+      }
+      bench.classList.add("np-conversa");
       bench.prepend(box);
       const ultima = i >= falas.length - 1;
       act.append(button("np-go", ultima ? "Encerrar conversa" : "Continuar", () => { if (ultima) falaLida.add(d.id); else falaPos.set(d.id, i + 1); render(); }));
