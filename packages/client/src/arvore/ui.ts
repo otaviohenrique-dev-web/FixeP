@@ -47,7 +47,7 @@ const ICONES: Record<string, string> = {
 };
 const CLASSE_NOME: Record<string, string> = { warrior: "Guerreiro", archer: "Arqueiro", cleric: "Clérigo", mage: "Mago" };
 // cor de cada ramo em tons de tinta sobre o pergaminho (contraste com o bege)
-const COR_RAMO: Record<string, string> = { combate: "#a3341c", profissoes: "#3d7a2c", talentos: "#2a5c9a", variacoes: "#6e3a8e", craft: "#9a6410" };
+const COR_RAMO: Record<string, string> = { combate: "#a3341c", profissoes: "#3d7a2c", craft: "#9a6410" };
 const corRamo = (id: string) => COR_RAMO[id] ?? "#6b4a26";
 const ESTADO_TXT: Record<string, string> = { bloqueado: "Bloqueado", disponivel: "Disponível", progresso: "Em progresso", completo: "Completo" };
 const quadrado = (r: number) => { const q = r * 0.9, k = r * 0.3; return `M${-q + k} ${-q}H${q - k}Q${q} ${-q} ${q} ${-q + k}V${q - k}Q${q} ${q} ${q - k} ${q}H${-q + k}Q${-q} ${q} ${-q} ${q - k}V${-q + k}Q${-q} ${-q} ${-q + k} ${-q}Z`; };

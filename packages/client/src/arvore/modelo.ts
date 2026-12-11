@@ -52,14 +52,10 @@ export interface ContextoArvore {
   slotEsc: string; // JSON das escolhas das peças (me.slotEsc)
   prof: { chave: string; xp: number; nivel: number; proximo: number; grauMin: number; marcos: number[] }[];
   emCombate?: boolean;
-  cidade?: boolean; // zona segura (troca de variação e reset de talento só aqui)
+  cidade?: boolean; // zona segura 
   profissoesXp?: Record<string, number>; // XP de coleta por profissão (Evt.Profissoes)
-  talentosJson?: string; // me.talentos
-  talentosResets?: number;
-  variacoesJson?: string; // me.variacoes
   poder?: number; // poder total (me.poder, oficial do servidor)
   inv?: InvArvore; // mochila e equipamento (Evt.Inv), para o ramo Craft
-  pertoFerreira?: boolean; // dentro do alcance da Brasa (NPC_REACH): libera o atalho "Abrir a Ferreira"
 }
 
 /** O que o ramo Craft lê do inventário: quantidades por item, moedas, refino/gemas/durabilidade do que está vestido. */
