@@ -104,6 +104,7 @@ const CSS = `
 .np-fala>b{display:inline-block;font:700 17px/1.2 "Cinzel",Georgia,serif;letter-spacing:.06em;color:var(--ac)}
 .np-fala-n{float:right;padding:2px 10px;border-radius:10px;background:var(--wood);color:#f4e6b8;font:700 12px/1.6 "Cinzel",Georgia,serif;letter-spacing:.05em}
 .np-fala .np-text{clear:both;margin:12px 0 0;font:italic 20px/1.55 Georgia,serif;color:var(--tx)}
+.np-body:has(.np-conversa){grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr)}
 .np-conversa>h3,.np-conversa>.np-box:not(.np-fala),.np-conversa>.np-text{opacity:.7;font-size:12px}
 .np-conversa>.np-text{font-size:12px}
 @keyframes np-fala-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
