@@ -120,6 +120,7 @@ export const Evt = {
   Proj: "proj", // projétil criado (o cliente anima o voo)
   ProjEnd: "projend", // projétil terminou (acertou ou acabou o alcance)
   Trap: "trap", // armadilha: colocada, disparou ou sumiu
+  SkillTrocaCd: "skill_troca_cd", // { s }: trocou a skill de uma peça; todas as habilidades entram em recarga de s segundos
   ActDenied: "act_denied", // { a }: o servidor não executou a ação (recurso, recarga, atordoado...): o cliente devolve a recarga que mostrou
   TravelDenied: "travel_denied", // {}: o servidor recusou a travessia (em combate): o cliente tira a tela de load que mostrou ao pisar no portão
   Shield: "shield", // { ms }: a bolha de chegada começou a contar (só para o dono; o cliente mostra o tempo restante)
@@ -351,6 +352,8 @@ export interface ActionDef {
   shredS?: number;
   slowPct?: number; // lentidão (Cilada): inimigos atingidos andam -% mais devagar por slowS (chefes resistem)
   slowS?: number;
+  stealSpeedPct?: number; // Cilada: ao pegar alguém, o dono ganha +% de velocidade de movimento por stealSpeedS (rouba metade da lentidão)
+  stealSpeedS?: number;
   hasteAtkPct?: number; // Chuva: ao acertar ao menos um inimigo, o ataque básico do dono fica +% mais rápido por hasteS
   hasteS?: number;
   stunS?: number; // tempo que os inimigos ficam atordoados depois de puxados
@@ -429,6 +432,7 @@ export type ActionEffect =
   | { t: "pull"; s: number } // tempo da puxada (Compressor de Ar)
   | { t: "shred"; pct: number; s: number } // quebra armadura: +pct% de dano recebido por s
   | { t: "slow"; pct: number; s: number } // lentidão: -pct% de velocidade por s
+  | { t: "stealSpeed"; pct: number; s: number } // rouba velocidade: ao acertar alguém, o DONO corre +pct% por s (Cilada)
   | { t: "hasteAttack"; pct: number; s: number } // ataque básico do dono +pct% mais rápido por s
   | { t: "selfHeal"; amount: number } // cura o próprio jogador ao usar
   | { t: "hitHeal"; amount: number } // cura o próprio jogador por golpe que acerta
@@ -464,6 +468,7 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
     case "pull": out.pullS = e.s; break;
     case "shred": out.shredPct = e.pct; out.shredS = e.s; break;
     case "slow": out.slowPct = e.pct; out.slowS = e.s; break;
+    case "stealSpeed": out.stealSpeedPct = e.pct; out.stealSpeedS = e.s; break;
     case "hasteAttack": out.hasteAtkPct = e.pct; out.hasteS = e.s; break;
     case "selfHeal": out.selfHeal = e.amount; break;
     case "hitHeal": out.hitHeal = e.amount; break;
@@ -512,7 +517,7 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
     actions: {
       attack: { kind: "projectile", name: "Flecha", key: "ESPAÇO", cd: 0.5, speed: 15, range: 9, radius: 0.35, effects: [{ t: "damage", amount: 9 }] },
       skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 20, speed: 20, range: 12, radius: 0.5, pierce: true, effects: [{ t: "damage", amount: 15 }, { t: "shred", pct: 20, s: 6 }] },
-      skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 25, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }] },
+      skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 25, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }, { t: "stealSpeed", pct: 25, s: 3 }] }, // rouba metade da lentidão (50% -> +25%) por 3 s
       skill3: { kind: "rain", name: "Chuva", key: "E", cd: 36, cost: 45, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 36 }, { t: "hasteAttack", pct: 60, s: 5 }] },
       ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 46 }] },
       // ---- Fase 2B: skills de arma (E) e de peça (D/R/F) do Arqueiro (chaves x_*; ver OPCOES_PECA e ARMA_E em slots.ts)

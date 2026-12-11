@@ -125,7 +125,9 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "lifeS": 20,
     "maxActive": 3,
     "slowPct": 50,
-    "slowS": 5
+    "slowS": 5,
+    "stealSpeedPct": 25,
+    "stealSpeedS": 3
    },
    "skill3": {
     "kind": "rain",

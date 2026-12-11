@@ -70,10 +70,14 @@ S.room.send("slot_escolha", { slot: "d", i: 1 }); await until(() => S.esc().d ==
 check("escolher a 2ª opção do Elmo (fora de combate) grava no estado do personagem", S.esc().d === 1, JSON.stringify(S.esc()));
 check("opção inexistente e slot inválido são ignorados", (S.room.send("slot_escolha", { slot: "d", i: 7 }), S.room.send("slot_escolha", { slot: "e", i: 1 }), S.room.send("slot_escolha", { slot: "r", i: "1" }), await sleep(300), JSON.stringify(S.esc()) === '{"d":1}'));
 check("escolher a skill das Botas sem botas equipadas é recusado", (S.room.send("slot_escolha", { slot: "f", i: 2 }), await sleep(300), S.esc().f === undefined));
+S.denied.length = 0; S.act("w", 125, 235); await sleep(250); S.act("d"); await sleep(300);
+check("trocar a skill da peça põe TODAS as habilidades em recarga de 6 s (W e D recusados)", S.denied.includes("w") && S.denied.includes("d"), JSON.stringify(S.denied));
+await sleep(6000);
 await furia(30);
 S.act("d"); await sleep(300);
 check("depois da escolha, o D dispara a skill escolhida (Olhar Aterrador)", S.usos("w_olhar") === 1, String(S.usos("w_olhar")));
 S.room.send("slot_escolha", { slot: "r", i: 2 }); await until(() => S.esc().r === 2, 2000); // Fúria Sanguinária
+await sleep(6100); // recarga global da troca (SKILL_TROCA_CD_S)
 await furia(20);
 S.act("r", 125, 235); await sleep(300);
 check("escolhendo a 3ª opção do Peitoral, o R dispara a skill escolhida (Fúria Sanguinária)", S.usos("w_furia") === 1, JSON.stringify(S.esc()));

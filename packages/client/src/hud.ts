@@ -37,6 +37,8 @@ export interface Hud {
   setSlots(defs: Partial<Record<SlotId, ActionDef | null>>, prov?: Partial<Record<SlotId, boolean>>): void;
   /** o servidor não executou a ação: devolve a recarga que o botão mostrou */
   clearCd(a: SlotId): void;
+  /** recarga global (troca de skill de peça): todas as habilidades ficam s segundos em recarga, mantendo a maior */
+  lockAll(s: number): void;
   /** barra de vida vermelha (com a sombra que desce devagar ao levar dano) e os números "67/170" */
   setHp(hp: number, max: number): void;
   /** cura recebida: "+N" verde sobe ao lado da barra de vida */
@@ -393,6 +395,7 @@ export function mountHud(opts: HudOptions): Hud {
   const VAZIO_NOME: Partial<Record<SlotId, string>> = { e: "Arma", d: "Elmo", r: "Peitoral", f: "Botas" };
   let qMode: 0 | 1 = 0;
   const cdUntil: Partial<Record<SlotId, number>> = {};
+  const cdTotal: Partial<Record<SlotId, number>> = {}; // duração total da recarga mostrada (para a barra)
   const els = new Map<SlotId, { btn: HTMLElement; cd: HTMLElement; n: HTMLElement }>();
   let swEl: HTMLElement | null = null; // ⇄ do Clérigo (vive dentro do botão do Q)
   let curRes = Infinity;
@@ -625,6 +628,7 @@ export function mountHud(opts: HudOptions): Hud {
       return;
     }
     cdUntil[a] = now + d.cd * 1000;
+    cdTotal[a] = d.cd * 1000;
     opts.onAction(a);
   }
 
@@ -647,7 +651,7 @@ export function mountHud(opts: HudOptions): Hud {
     }
     for (const [a, e] of els) {
       const left = a === "attack" ? 0 : (cdUntil[a] ?? 0) - now; // o ataque básico não tem recarga na tela: só o ritmo (velocidade de ataque), sem relógio no botão
-      const total = (defs[a]?.cd ?? 1) * 1000;
+      const total = cdTotal[a] ?? (defs[a]?.cd ?? 1) * 1000;
       if (left > 0) {
         e.btn.classList.add("cool");
         e.cd.style.height = `${Math.min(100, (left / total) * 100)}%`;
@@ -666,6 +670,14 @@ export function mountHud(opts: HudOptions): Hud {
   return {
     trigger,
     clearCd(a) { delete cdUntil[a]; },
+    lockAll(s) {
+      const now = performance.now(), ate = now + s * 1000;
+      for (const a of order) {
+        if (a === "attack" || (cdUntil[a] ?? 0) >= ate) continue;
+        cdUntil[a] = ate;
+        cdTotal[a] = s * 1000;
+      }
+    },
     setSlots(d, p) {
       for (const a of order) {
         if (!(a in d)) continue;

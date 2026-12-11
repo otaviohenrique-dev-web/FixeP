@@ -25,7 +25,7 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   // Arqueiro
   "Flecha": { desc: "Dispara uma flecha em linha reta.", tip: "Mantenha distância e atire entre as habilidades." },
   "Perfurar": { desc: "Flecha veloz que atravessa os inimigos da linha e quebra a armadura deles: todo o grupo passa a causar mais dano neles.", tip: "Abra a luta com ela: aliados e você aproveitam o dano extra. Alinhe os inimigos para acertar vários." },
-  "Cilada": { desc: "Planta uma armadilha que dispara quando um inimigo pisa nela: dano baixo e lentidão forte nos atingidos.", tip: "Coloque atrás de você ao recuar: quem pisar fica lento e não alcança você." },
+  "Cilada": { desc: "Planta uma armadilha que dispara quando um inimigo pisa nela: dano baixo e lentidão forte nos atingidos. Rouba parte da velocidade: quando pega alguém, você corre mais rápido por alguns segundos.", tip: "Coloque atrás de você ao recuar: quem pisar fica lento e você ganha velocidade para abrir distância." },
   "Chuva": { desc: "Chuva de flechas na área marcada, depois de um breve atraso. Ao acertar, seu ataque básico fica bem mais rápido.", tip: "Use em grupos e siga com ataques básicos enquanto a velocidade está alta." },
   "Salva Final": { desc: "Saraivada gigante de flechas sobre a área marcada.", tip: "Guarde para chefes e grupos cercados; o atraso é curto." },
   "Virote Explosivo": { desc: "Virote pesado da besta que explode ao acertar, ferindo todos em volta com dano alto.", tip: "Mire em grupos agrupados ou no chefe; é a sua ultimate de besta." },
@@ -162,6 +162,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.knock) s.push(`Empurra: ${f(d.knock)} tiles`);
   if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s`);
   if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 0)} s`);
+  if (d.stealSpeedPct) s.push(`Rouba velocidade: você corre +${d.stealSpeedPct}% por ${f(d.stealSpeedS ?? 0)} s`);
   if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
   if (d.selfHeal) s.push(`Cura ao usar: ${d.selfHeal}`);
   if (d.hitHeal) s.push(`Cura por golpe que acerta: ${d.hitHeal}`);
