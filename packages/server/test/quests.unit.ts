@@ -315,6 +315,24 @@ console.log("\n== Tutorial (C1.4): cadeia, objetivos usar/equipar e recompensa p
   check("contrato em andamento não é aceito duas vezes", !aceitar(qs, todas, c.id, 10, emptyInventory()).ok);
 }
 
+// regressão: entregar a missão de ofício NÃO consome as ferramentas craftadas (só materiais de entrega saem)
+{
+  const todas = carregarQuests();
+  const q = todas.get("oficio_1_ferramentas")!;
+  const inv = emptyInventory();
+  for (const o of q.objetivos) if (o.tipo === "coletar") addItem(inv, o.itemId, o.qtd);
+  const r = aplicarRecompensa(inv, q, "warrior");
+  check("oficio_1: após entregar, as 4 ferramentas continuam na mochila", r.ok && q.objetivos.every((o) => o.tipo !== "coletar" || contarItem(r.inv, o.itemId) === o.qtd));
+  const m = base({ id: "mat", objetivos: [{ tipo: "coletar", itemId: "pocao_de_vida", qtd: 2 }], recompensa: { xp: 1, ferro: 0, itens: [] } });
+  const i2 = emptyInventory(); addItem(i2, "pocao_de_vida", 2);
+  const r2 = aplicarRecompensa(i2, m, "warrior");
+  check("material de entrega comum ainda é consumido", r2.ok && contarItem(r2.inv, "pocao_de_vida") === 0);
+  const t = base({ id: "tool", objetivos: [{ tipo: "coletar", itemId: "ferr_picareta_t1", qtd: 1 }], recompensa: { xp: 1, ferro: 0, itens: [] } });
+  const i3 = emptyInventory(); addItem(i3, "ferr_picareta_t1", 1);
+  const r3 = aplicarRecompensa(i3, t, "warrior");
+  check("ferramenta nunca é consumida, mesmo sem a flag manter", r3.ok && contarItem(r3.inv, "ferr_picareta_t1") === 1);
+}
+
 const falhas = results.filter((r) => !r).length;
 console.log(`\n${results.length - falhas}/${results.length} verificações passaram`);
 if (falhas) process.exit(1);
