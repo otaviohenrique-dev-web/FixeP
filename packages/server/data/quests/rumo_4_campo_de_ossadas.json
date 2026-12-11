@@ -1,0 +1,32 @@
+{
+  "id": "rumo_4_campo_de_ossadas",
+  "nome": "Campo de Ossadas",
+  "texto": "O campo de ossadas, ao norte das Cinzas, voltou a se mexer. Abata 12 esqueletos. Eles ficam mais fortes quanto mais longe da cidade.",
+  "nivelMin": 7,
+  "npc": "merchant",
+  "preRequisitos": [
+    "rumo_3_recado_da_ferreira"
+  ],
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "skeleton",
+      "qtd": 12,
+      "zona": 6
+    }
+  ],
+  "recompensa": {
+    "xp": 70,
+    "ferro": 30,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      },
+      {
+        "id": "mat_ferro_bruto",
+        "qtd": 2
+      }
+    ]
+  }
+}

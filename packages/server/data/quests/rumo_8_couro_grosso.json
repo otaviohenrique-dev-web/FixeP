@@ -1,0 +1,31 @@
+{
+  "id": "rumo_8_couro_grosso",
+  "nome": "Couro Grosso",
+  "texto": "Os lobos do norte têm couro grosso, bom para armadura de verdade. Junte 8 Couro Curtido.",
+  "nivelMin": 12,
+  "npc": "merchant",
+  "preRequisitos": [
+    "rumo_7_trilha_dos_lobos"
+  ],
+  "objetivos": [
+    {
+      "tipo": "coletar",
+      "itemId": "mat_couro_curtido",
+      "qtd": 8
+    }
+  ],
+  "recompensa": {
+    "xp": 185,
+    "ferro": 50,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      },
+      {
+        "id": "mat_ferro_bruto",
+        "qtd": 3
+      }
+    ]
+  }
+}

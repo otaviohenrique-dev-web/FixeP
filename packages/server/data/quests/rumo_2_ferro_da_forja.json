@@ -1,0 +1,31 @@
+{
+  "id": "rumo_2_ferro_da_forja",
+  "nome": "Ferro para a Forja",
+  "texto": "A forja não esfria e o ferro acaba. Traga 6 Ferro Bruto; os esqueletos das Cinzas carregam sucata boa.",
+  "nivelMin": 6,
+  "npc": "merchant",
+  "preRequisitos": [
+    "rumo_1_ossos_do_farol"
+  ],
+  "objetivos": [
+    {
+      "tipo": "coletar",
+      "itemId": "mat_ferro_bruto",
+      "qtd": 6
+    }
+  ],
+  "recompensa": {
+    "xp": 55,
+    "ferro": 25,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 1
+      },
+      {
+        "id": "mat_couro_curtido",
+        "qtd": 2
+      }
+    ]
+  }
+}

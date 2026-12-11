@@ -1,0 +1,31 @@
+{
+  "id": "rumo_6_aviso_do_leiloeiro",
+  "nome": "Aviso do Leiloeiro",
+  "texto": "O leiloeiro tem um aviso sobre o Bosque Retorcido, ao norte. Ouça-o antes de seguir.",
+  "nivelMin": 7,
+  "npc": "auctioneer",
+  "preRequisitos": [
+    "rumo_5_essencia_dos_mortos"
+  ],
+  "objetivos": [
+    {
+      "tipo": "falar",
+      "npc": "auctioneer"
+    }
+  ],
+  "fala": [
+    "O Bosque Retorcido é amarelo: lá, quem quiser pode ligar o PvP e levar a mochila de quem cair.",
+    "Lobos andam em bando, e o couro deles vale ouro neste leilão.",
+    "Entre pronto. E não vá sozinho se puder evitar."
+  ],
+  "recompensa": {
+    "xp": 60,
+    "ferro": 25,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      }
+    ]
+  }
+}

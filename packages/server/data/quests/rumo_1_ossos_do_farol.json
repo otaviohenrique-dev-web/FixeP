@@ -1,0 +1,32 @@
+{
+  "id": "rumo_1_ossos_do_farol",
+  "nome": "Ossos do Farol",
+  "texto": "Garrick ouviu rangidos perto do farol, nas Cinzas. Abata 8 esqueletos por lá antes que cheguem às muralhas.",
+  "nivelMin": 6,
+  "npc": "merchant",
+  "preRequisitos": [
+    "cadeia_08_habilidade_1"
+  ],
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "skeleton",
+      "qtd": 8,
+      "zona": 6
+    }
+  ],
+  "recompensa": {
+    "xp": 50,
+    "ferro": 25,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 1
+      },
+      {
+        "id": "mat_ferro_bruto",
+        "qtd": 2
+      }
+    ]
+  }
+}

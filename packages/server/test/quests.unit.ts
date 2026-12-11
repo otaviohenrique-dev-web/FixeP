@@ -85,6 +85,19 @@ console.log("== Cadeia de quests 1 a 10 (C1.5) ==");
   }
 }
 
+console.log("== Trilha de progressão (sem níveis vazios do 3 ao 17) ==");
+{
+  const todas = [...carregarQuests(QUESTS_DIR).values()].filter((d) => !d.repetivel);
+  for (let nivel = 3; nivel <= 17; nivel++) {
+    check(`nível ${nivel}: há quest não repetível com nivelMin ${nivel}`, todas.some((d) => d.nivelMin === nivel), todas.filter((d) => d.nivelMin === nivel).map((d) => d.id).join(","));
+  }
+  const rumo = todas.filter((d) => d.id.startsWith("rumo_"));
+  check("trilha rumo_: cadeia linear (um pré-requisito existente cada, sem ciclo)", rumo.length >= 10 && rumo.every((d) => d.preRequisitos.length === 1 && todas.some((o) => o.id === d.preRequisitos[0])));
+  check("trilha rumo_: nivelMin nunca menor que o do pré-requisito", rumo.every((d) => (todas.find((o) => o.id === d.preRequisitos[0])?.nivelMin ?? 99) <= d.nivelMin));
+  check("trilha rumo_: XP de 10% a 35% do XP do nível", rumo.every((d) => d.recompensa.xp >= xpToNext(d.nivelMin) * 0.1 && d.recompensa.xp <= xpToNext(d.nivelMin) * 0.35), rumo.map((d) => `${d.id}:${d.recompensa.xp}/${xpToNext(d.nivelMin)}`).join(" "));
+  check("trilha rumo_: textos até 200 caracteres", rumo.every((d) => d.texto.length <= 200));
+}
+
 console.log("== Validação do formato (falha com mensagem clara) ==");
 {
   const tmp = mkdtempSync(path.join(tmpdir(), "quests-"));
