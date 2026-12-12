@@ -19,6 +19,7 @@ export * from "./profissoes";
 export * from "./proficiencia";
 export * from "./tmj-loader";
 export * from "./brasalume";
+export * from "./chat_canais";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
 // MAP_W/MAP_H/SPAWN são os padrões antigos; cada zona tem os seus em ZONES (zones.ts).
 export const MAP_W = 40;
@@ -40,7 +41,7 @@ export const Msg = {
   InvSort: "inv_sort", // {}: organiza a mochila (junta pilhas e ordena por tipo e raridade)
   Pickup: "pickup", // { id }: pega um item do chão (o servidor valida distância, dono e tempo de reserva; andar até o item também pega)
   InvSync: "inv_sync", // pede a fotografia do inventário (o cliente pede depois de registrar os receptores)
-  Chat: "chat", // { text }: mensagem para toda a zona (o servidor limpa o texto e usa o nome do personagem)
+  Chat: "chat", // { text, canal?, para? }: canal global (padrão) | local | grupo | sussurro (para = nome); o servidor limpa o texto, roteia e usa o nome do personagem
   Pvp: "pvp", // { on: boolean }: pede para entrar (true) ou sair (false) do modo PvP; o servidor canaliza e decide
   Retorno: "retorno", // {confirmar?}: T. Sem confirmar, o servidor responde o custo (Evt.Retorno "info"); confirmando, inicia a canalização de retorno à cidade
   Travel: "travel", // { to }: pede para atravessar o portal da zona `to` (o servidor valida a distância; andar até o portal já basta)
@@ -202,7 +203,8 @@ export interface PvpEvent { s: "start" | "cancel" | "stop" | "on" | "off"; why?:
 /** Limites do chat (valem no servidor; o cliente só os repete para avisar cedo). */
 export const CHAT_MAX_LEN = 200;
 export const TRADE_CHAT_MAX_LEN = 120; // chat privado da troca: mensagens curtas
-export interface ChatEvent { id: string; name: string; text: string }
+/** canal ausente = global (avisos do sistema); `para` só no sussurro (nome do destinatário, no eco ao remetente) */
+export interface ChatEvent { id: string; name: string; text: string; canal?: "global" | "local" | "grupo" | "sussurro"; para?: string }
 export interface InspectEvent {
   name: string;
   cls: CharClass;
