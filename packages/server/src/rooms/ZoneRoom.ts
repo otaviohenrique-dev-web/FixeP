@@ -1,7 +1,7 @@
 import { CANAL_TICK_S, RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDoEquipamento, type RetornoEvent, type InspectEvent, BRASALUME_DUMMIES, TRAINING_RESET_S, TRAINING_HP_FLOOR, desvioDoChafariz, COMBAT_LOGOUT_S, NOME_OCULTO, nomeOculto, type NomesEvent } from "@frixep/shared";
 import { Room, Client, ServerError } from "colyseus";
 import {
-  Msg, Evt, MoveToPayload, ActPayload, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SKILL_TROCA_CD_S, mantemMovimento, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
+  Msg, Evt, MoveToPayload, ActPayload, ALVO_ALCANCE, ATAQUE_ALVO_FOLGA, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SKILL_TROCA_CD_S, mantemMovimento, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
   TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
   CLASS_DEFS, type ClassDef, type CharClass, MOVE_SPEED, RESPAWN_S, SHARE_RADIUS,
   PLAYER_RADIUS, aplicarResistenciaCc, raizEmJogador, lentidaoEfetiva, quebraEfetiva, combinarMaior, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
@@ -134,6 +134,8 @@ const QUEDA_GRUPO_LUTANDO_S = 30; // em grupo, com o grupo ainda lutando: barra 
 const QUEDA_GRUPO_LIVRE_S = 3; // luta acabou (inimigo morto ou reiniciado): levanta rápido
 const QUEDA_VIDA_PCT = 0.4;
 /** SLOTS_LEGADO_TEST=1 (só fora de produção): suítes antigas mandam a skill (skill3, ultimate...) direto, sem exigir arma nem peça equipada. */
+/** ATAQUE_SEM_ALVO_TEST=1 (só fora de produção): suítes antigas ainda mandam o ataque básico sem alvo; a suíte ataque-alvo.mjs roda com 0 e testa a regra real. */
+const ATAQUE_SEM_ALVO = process.env.ATAQUE_SEM_ALVO_TEST === "1" && process.env.NODE_ENV !== "production";
 const SLOTS_LEGADO = process.env.SLOTS_LEGADO_TEST === "1" && process.env.NODE_ENV !== "production";
 const QUEDA_RAPIDA = !!process.env.QUEDA_RAPIDA_TEST && process.env.NODE_ENV !== "production"; // suítes antigas: levanta em 1 s com a vida cheia
 const CORPO_MORTO_S = 3; // o corpo abatido de quem saiu fica este tempo caído antes de sumir
@@ -367,7 +369,13 @@ export class ZoneRoom extends Room<ZoneState> {
       const legado = SLOTS_LEGADO && (ACTION_IDS.includes(p?.a as unknown as ActionId) || (typeof p?.a === "string" && !!CLASS_DEFS[pl.cls as CharClass]?.actions[p.a as ActionId] && p.a.startsWith("x_")));
       if ((!legado && !SLOT_IDS.includes(p?.a)) || !Number.isFinite(p?.ax) || !Number.isFinite(p?.ay)) return;
       // a mira é só uma direção: limita a valores sensatos (evita overflow em contas)
-      this.doAction(client.sessionId, pl, p.a, clamp(p.ax, -100, this.zone.w + 100), clamp(p.ay, -100, this.zone.h + 100), legado ? (p.a as unknown as ActionId) : undefined);
+      let ax = clamp(p.ax, -100, this.zone.w + 100), ay = clamp(p.ay, -100, this.zone.h + 100);
+      if (p.a === "attack" && !ATAQUE_SEM_ALVO) { // ataque básico: SÓ com alvo válido (sem alvo não há animação, projétil nem golpe); a mira é a posição do alvo, não a do cliente
+        const al = this.alvoDoBasico(client.sessionId, pl, p.t);
+        if (!al) return;
+        ax = al.x; ay = al.y;
+      }
+      this.doAction(client.sessionId, pl, p.a, ax, ay, legado ? (p.a as unknown as ActionId) : undefined);
     });
 
     // Inventário: o cliente pede, o servidor valida e devolve a fotografia completa.
@@ -2829,6 +2837,22 @@ export class ZoneRoom extends Room<ZoneState> {
     const chaves = new Set<string>([...Object.keys(CLASS_DEFS[p.cls as CharClass]?.actions ?? {}), "slot:e"]);
     for (const s of SLOT_IDS) { const k = this.skillDoSlotDe(p, s); if (k) chaves.add(k); } // a skill de cada slot (peças e arma), venha de onde vier
     for (const k of chaves) if (k !== "attack" && (p.cdUntil[k] ?? 0) < ate) p.cdUntil[k] = ate;
+  }
+
+  /** alvo do ataque básico: "e:<id>" (inimigo vivo) ou "p:<id>" (jogador que as regras de PvP/duelo/zona permitem ferir), dentro do alcance de seleção; senão null */
+  private alvoDoBasico(id: string, p: Player, t: unknown): { x: number; y: number } | null {
+    if (typeof t !== "string" || t.length > 64 || t.length < 3 || t[1] !== ":") return null;
+    const chave = t.slice(2);
+    let alvo: { x: number; y: number } | null = null;
+    if (t[0] === "e") {
+      const e = this.state.enemies.get(chave);
+      if (e && e.st !== "dead") alvo = e;
+    } else if (t[0] === "p") {
+      const o = this.state.players.get(chave);
+      if (o && this.canPvpHit(id, o, chave)) alvo = o;
+    }
+    if (!alvo || dist(p.x, p.y, alvo.x, alvo.y) > ALVO_ALCANCE + ATAQUE_ALVO_FOLGA) return null;
+    return { x: alvo.x, y: alvo.y };
   }
 
   private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: SkillKey, repeat = false) {

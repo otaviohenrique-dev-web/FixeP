@@ -11,6 +11,7 @@ export * from "./diario";
 export * from "./missoes_npc";
 export * from "./dicas";
 export * from "./poder";
+export * from "./alvo_basico";
 export * from "./sets";
 export * from "./mercado_precos";
 export * from "./coleta";
@@ -241,7 +242,13 @@ export interface ActPayload {
   a: SlotId; // o SLOT apertado (Q, W, E, D, R, F, ataque); o servidor resolve a skill pelo equipamento (Fase 2A)
   ax: number;
   ay: number;
+  /** alvo do ATAQUE BÁSICO ("e:<id>" inimigo ou "p:<id>" jogador). Sem alvo válido o servidor ignora o ataque básico; as habilidades não usam este campo */
+  t?: string;
 }
+
+/** Alcance (tiles) para SELECIONAR/mirar um alvo: bem maior que o golpe. Além dele a seleção cai. O servidor aceita um pouco mais (ATAQUE_ALVO_FOLGA) por causa do movimento e da rede */
+export const ALVO_ALCANCE = 14;
+export const ATAQUE_ALVO_FOLGA = 2;
 
 export interface SwingEvent { id: string; a: SkillKey; s?: SlotId; x: number; y: number; dir: number }
 export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido" | "brasas"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance

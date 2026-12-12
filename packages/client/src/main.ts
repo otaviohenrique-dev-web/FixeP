@@ -17,7 +17,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
+  ALVO_ALCANCE, passoAtaqueBasico, type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -85,7 +85,7 @@ import { TILE_W, TILE_H, chaoH, toScreen, toGrid, altura, setAlturas } from "./i
 const AIM_DEAD_PX = 24; // arrasto menor que isso mantém a mira automática no alvo travado
 const AIM_FULL_PX = 110; // arrasto que chega ao alcance máximo
 /** alcance máximo (tiles) para manter o foco e a seleção: mais longe que isso, o alvo se solta */
-const TARGET_RANGE = 14;
+const TARGET_RANGE = ALVO_ALCANCE; // alcance de seleção/mira (tiles), bem maior que o golpe; além dele a seleção cai
 /** prioridade do alvo sem foco: "low" = menos vida em % (padrão); "near" = mais próximo. Fica salva neste navegador */
 const TMODE_KEY = "frixep.tmode";
 function savedTargetMode(): "low" | "near" { try { return localStorage.getItem(TMODE_KEY) === "near" ? "near" : "low"; } catch { return "low"; } }
@@ -532,20 +532,23 @@ class WorldScene extends Phaser.Scene {
         return;
       }
       if (ptr.wasTouch || this.touchMode) { // no celular quem anda é o joystick; tocar num inimigo trava a mira nele, tocar no vazio solta
-        this.lockKey = this.enemyAt(ptr.worldX, ptr.worldY) ?? "";
-        this.chase = null;
+        const alvoT = this.enemyAt(ptr.worldX, ptr.worldY) ?? "";
+        this.lockKey = alvoT;
+        this.chase = alvoT ? { key: alvoT } : null; // tocar no inimigo: seleciona, anda até o alcance do golpe e ataca em loop; tocar no vazio solta
+        this.chaseMoveAt = 0;
         if (this.selId) this.deselect();
         return;
       }
       // no computador: clicar num inimigo trava o foco nele (sem andar até ele); clicar no chão mantém o foco (Esc solta)
       const foe = this.enemyAt(ptr.worldX, ptr.worldY);
-      if (foe) { this.lockKey = foe; this.chase = null; return; } // travar um inimigo não tira o foco do aliado (o curador segue com ele)
+      if (foe) { this.lockKey = foe; this.chase = { key: foe }; this.chaseMoveAt = 0; return; } // clicar no inimigo: seleciona, persegue e ataca em loop (mover à mão cancela a perseguição, não a seleção) // travar um inimigo não tira o foco do aliado (o curador segue com ele)
       // clicar no chão só anda: o aliado selecionado continua em foco (Esc ou clicar em outro jogador troca)
       const { x, y } = toGrid(ptr.worldX, ptr.worldY);
       const near = this.ground.nearest(x, y, 0.9); // clicar num item no chão também pede para pegá-lo (se estiver ao alcance)
       const me = this.me();
       if (near && me) { const g = this.state.items.get(near); if (g && Math.hypot(g.x - me.x, g.y - me.y) <= 2.6) this.room.send(Msg.Pickup, { id: near }); }
       this.autoAndar = false; // clicar no chão retoma o controle
+      this.chase = null; // andar à mão interrompe a perseguição e o auto-ataque, mas MANTÉM a seleção (e a linha de mira)
       this.room.send(Msg.MoveTo, { x, y });
       this.moveMarker(x, y);
     });
@@ -1886,10 +1889,9 @@ class WorldScene extends Phaser.Scene {
       const s = this.state.players.get(this.selId);
       if (!s || (!this.selGrupo && Math.hypot(s.x - me.x, s.y - me.y) > TARGET_RANGE)) this.deselect(); // foco num membro do grupo vale na zona toda
     }
-    if (!this.lockKey) { if (this.touchMode) this.assistTarget("attack"); return; } // sem foco: no celular já mostra o mais próximo ao alcance do ataque
+    if (!this.lockKey) return; // a seleção só nasce do clique/toque (ou do botão ⟳): nada é escolhido sozinho
     const t = this.targets().find((x) => x.key === this.lockKey);
-    if (!me || !t) { this.lockKey = ""; if (me) this.assistTarget("attack"); return; } // morreu (ou saiu do PvP): pega o próximo
-    if (Math.hypot(t.x - me.x, t.y - me.y) > TARGET_RANGE) this.lockKey = "";
+    if (!me || !t || me.dead || Math.hypot(t.x - me.x, t.y - me.y) > TARGET_RANGE) { this.lockKey = ""; this.chase = null; } // morreu, saiu do PvP/zona ou passou do alcance de seleção: a seleção cai
   }
 
   /** botão ⟳ (celular): passa para o próximo alvo, do mais perto ao mais longe; clérigo com a Cura Focada percorre os aliados */
@@ -1932,15 +1934,16 @@ class WorldScene extends Phaser.Scene {
   private updateChase(time: number) {
     if (!this.chase) return;
     const me = this.me();
+    if (!me || me.dead) { this.chase = null; return; }
     const t = this.targets().find((q) => q.key === this.chase!.key);
-    if (!me || me.dead || !t || this.lockKey !== this.chase.key || this.joy?.vector()) { this.chase = null; return; }
+    if (this.lockKey !== this.chase.key) { this.chase = null; return; } // trocou ou soltou a seleção
     const reach = this.reach("attack");
-    const d = Math.hypot(t.x - me.x, t.y - me.y);
-    if (d <= reach) {
-      if (performance.now() >= this.nextBasicAt) { this.chase = null; this.act("attack"); }
-      return;
-    }
-    if (time >= this.chaseMoveAt) { // reenvia o destino (o alvo também anda): para a uma distância de ataque
+    const d = t ? Math.hypot(t.x - me.x, t.y - me.y) : Infinity;
+    const passo = passoAtaqueBasico({ estado: "perseguindo", alvoExiste: !!t, distancia: d, alcanceGolpe: reach, alcanceSelecao: TARGET_RANGE, recargaPronta: performance.now() >= this.nextBasicAt, moveuAMao: !!this.joy?.vector() });
+    if (passo === "soltar_alvo") { this.lockKey = ""; this.chase = null; return; }
+    if (passo === "parar_perseguicao") { this.chase = null; return; } // mover à mão: a perseguição acaba, a seleção (e a linha de mira) ficam
+    if (passo === "bater") this.act("attack"); // no alcance: bate em loop, no ritmo da arma
+    else if (passo === "andar" && t && time >= this.chaseMoveAt) { // reenvia o destino (o alvo também anda): para a uma distância de ataque
       this.chaseMoveAt = time + 250;
       const k = (reach * 0.8) / d;
       this.room.send(Msg.MoveTo, { x: t.x - (t.x - me.x) * k, y: t.y - (t.y - me.y) * k });
@@ -2061,6 +2064,8 @@ class WorldScene extends Phaser.Scene {
         const ft = this.targets().find((q) => q.key === this.lockKey);
         const inR = !!me && !!ft && Math.hypot(ft.x - me.x, ft.y - me.y) <= this.reach("attack");
         const col = inR ? 0xff5a4a : 0x9aa3b0, alpha = inR ? 1 : 0.5;
+        const mineL = this.sprites.get(`p:${this.room.sessionId}`);
+        if (mineL?.obj.visible) this.selG.lineStyle(2.5, col, inR ? 0.9 : 0.7).lineBetween(mineL.obj.x, mineL.obj.y, v.obj.x, v.obj.y); // linha de mira fina até o alvo selecionado
         this.selG.lineStyle(3, col, 0.9 * alpha).strokeEllipse(v.obj.x, v.obj.y, 54 * k, chaoH(54 * k)).fillStyle(col, 0.12 * alpha).fillEllipse(v.obj.x, v.obj.y, 54 * k, chaoH(54 * k));
       }
     }
@@ -2144,18 +2149,21 @@ class WorldScene extends Phaser.Scene {
     if (!me || me.dead || !this.room || this.busy) return;
     const chave = this.slotKey(a, me);
     if (!(chave && mantemMovimento(classAction(this.cls, chave as SkillKey)))) this.cancelarAndar(); // buffs de corrida (botas) não param o andar
-    // ataque básico com o alvo travado fora do alcance: anda até ele e ataca ao chegar (o joystick cancela)
-    if (a === "attack" && this.lockKey && this.touchMode) {
-      const t = this.targets().find((q) => q.key === this.lockKey);
+    // ataque básico: NUNCA sai sem alvo selecionado (sem animação, projétil nem golpe). Com alvo, ESPAÇO/botão libera a perseguição + auto-ataque em loop
+    let alvoBasico: { key: string; x: number; y: number } | undefined;
+    if (a === "attack") {
+      alvoBasico = this.lockKey ? this.targets().find((q) => q.key === this.lockKey) : undefined;
+      if (!alvoBasico) return;
+      this.chase = { key: alvoBasico.key };
       const reach = this.reach("attack");
-      if (t && reach > 0 && Math.hypot(t.x - me.x, t.y - me.y) > reach) { this.chase = { key: this.lockKey }; this.chaseMoveAt = 0; return; }
+      if (reach > 0 && Math.hypot(alvoBasico.x - me.x, alvoBasico.y - me.y) > reach) { this.chaseMoveAt = 0; return; } // fora do alcance do golpe: anda até ele (updateChase)
     }
     if (a !== "attack") { this.chase = null; if (this.touchMode) navigator.vibrate?.(10); }
     if (a === "attack") this.dicas.gatilho("primeiro_ataque");
     else this.dicas.gatilho("primeira_skill");
     if (a === "attack") this.nextBasicAt = performance.now() + classAction(this.cls, "attack", Number(me.qMode) || 0, this.modsDe(me)).cd * 1000;
-    const { x, y } = this.aimA === a && this.aimScreen ? this.aimGrid() : this.aim(a);
-    const payload: ActPayload = { a, ax: x, ay: y };
+    const { x, y } = alvoBasico ? alvoBasico : this.aimA === a && this.aimScreen ? this.aimGrid() : this.aim(a);
+    const payload: ActPayload = alvoBasico ? { a, ax: x, ay: y, t: alvoBasico.key } : { a, ax: x, ay: y };
     this.room.send(Msg.Act, payload);
     const key = this.slotKey(a, me);
     if (!key) return; // slot vazio (sem a arma/peça): o servidor recusa e avisa; nada de animação aqui
@@ -2191,6 +2199,7 @@ class WorldScene extends Phaser.Scene {
     }
     this.checkLock();
     this.updateChase(time);
+    this.hud.setAtaqueAtivo(!!this.lockKey); // botão do ataque básico apagado sem alvo selecionado
     timed("marcas", () => this.drawMarks(time));
     this.wild?.update(this.cameras.main);
     this.gathering?.update(this.time.now, this.me());
