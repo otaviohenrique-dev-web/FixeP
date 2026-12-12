@@ -171,7 +171,7 @@ class WorldScene extends Phaser.Scene {
   private joyMoving = false;
   private deadUntil = 0;
   private cls: CharClass = "warrior";
-  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; pierce?: boolean; obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics }>();
+  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; pierce?: boolean; homing?: string; obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics }>();
   private traps = new Map<string, Phaser.GameObjects.Shape[]>();
   private zoneId = 1;
   private tutorial!: TutorialUi; // bandeira do tutorial (C1.4)
@@ -1366,7 +1366,7 @@ class WorldScene extends Phaser.Scene {
     if (arrow && pierce) { const o = toScreen(m.x, m.y); pierceMuzzle(this, o.sx, o.sy - 22, Math.atan2(d.y, d.x)); }
     obj.setRotation(Math.atan2(d.y, d.x)).setDepth(1e5);
     if (m.look === "bolt") this.tweens.add({ targets: obj, scale: { from: 0.8, to: 1.45 }, duration: 90, yoyo: true, repeat: -1 });
-    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce });
+    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce, homing: m.t });
   }
 
   private onProjEnd(m: ProjEndEvent) {
@@ -2211,6 +2211,10 @@ class WorldScene extends Phaser.Scene {
     const dts = delta / 1000;
     for (const [id, pr] of this.projs) {
       const step = Math.min(pr.speed * dts, pr.left);
+      if (pr.homing) { // teleguiado: curva até o alvo (o servidor decide o impacto e manda o ProjEnd)
+        const al = pr.homing[0] === "e" ? this.state.enemies.get(pr.homing.slice(2)) : this.state.players.get(pr.homing.slice(2));
+        if (al) { const d = Math.hypot(al.x - pr.x, al.y - pr.y) || 1; pr.dx = (al.x - pr.x) / d; pr.dy = (al.y - pr.y) / d; pr.obj.setRotation(Math.atan2(dirScreen(Math.atan2(pr.dy, pr.dx)).y, dirScreen(Math.atan2(pr.dy, pr.dx)).x)); }
+      }
       pr.x += pr.dx * step;
       pr.y += pr.dy * step;
       pr.left -= step;

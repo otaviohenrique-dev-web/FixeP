@@ -219,7 +219,8 @@ function conjurar(m: Mundo, a: Ag, slot: SlotId | "attack", key: SkillKey, def: 
     const alvos = def.kind === "pull" || def.kind === "nova" ? alvosOrd.slice(0, AREA_ALIADOS + 2) : efeitoAlvos(def, alvosOrd);
     let acertou = 0, causado = 0;
     alvos.forEach((al, i) => {
-      if (m.rng() >= acerto(m, def, al)) return;
+      const sorte = m.rng(); // o auto-ataque NUNCA erra (projétil teleguiado / golpe garantido): só a invulnerabilidade o anula; o sorteio é consumido para manter a sequência estável
+      if (ataque ? m.t < al.invulnAte : sorte >= acerto(m, def, al)) return;
       acertou++;
       for (let v = 0; v < vezes; v++) {
         const salto = def.kind === "chain" && def.chainFalloff ? def.chainFalloff ** i : 1;
