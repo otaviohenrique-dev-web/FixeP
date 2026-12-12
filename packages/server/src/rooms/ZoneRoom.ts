@@ -98,7 +98,11 @@ const DEFS = carregarQuests(questsDoServidor());
 import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } from "../game/vault.js";
 
 import { DUPLO_COPIA_PVP, recargaMenteClara } from "@frixep/shared";
-interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number; shredPvpPct?: number; rootS?: number; pvpMult?: number /* fração do dano contra jogadores (cópia do Duplo Arcano) */ }
+/** auto-ataque: velocidade mínima do projétil teleguiado (tiles/s) e distância máxima que ele persegue antes de sumir */
+const PROJ_TELEGUIADO_VEL_MIN = 16, PROJ_TELEGUIADO_ALCANCE = 40;
+/** folga (tiles) do golpe corpo a corpo do auto-ataque, pela rede e pelo movimento do alvo */
+const MELEE_FOLGA = 1.5;
+interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; homing?: string /* ataque básico: chave do alvo ("e:id"/"p:id"); o projétil persegue só ele e nunca erra */; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number; shredPvpPct?: number; rootS?: number; pvpMult?: number /* fração do dano contra jogadores (cópia do Duplo Arcano) */ }
 /** Skills que a 'Duplo Arcano' repete (as que lançam algo; buffs e deslocamentos não; armadilha fica de fora: a cópia nunca ativa nem planta armadilha). */
 const DUPLICAVEIS = new Set<string>(["projectile", "blast", "rain", "chain", "nova"]);
 /** Intervalo (s) entre os tiques da zona de fogo (Chuva de Fogo). */
@@ -374,6 +378,7 @@ export class ZoneRoom extends Room<ZoneState> {
         const al = this.alvoDoBasico(client.sessionId, pl, p.t);
         if (!al) return;
         ax = al.x; ay = al.y;
+        return this.doAction(client.sessionId, pl, p.a, ax, ay, legado ? (p.a as unknown as ActionId) : undefined, false, p.t as string);
       }
       this.doAction(client.sessionId, pl, p.a, ax, ay, legado ? (p.a as unknown as ActionId) : undefined);
     });
@@ -2855,7 +2860,7 @@ export class ZoneRoom extends Room<ZoneState> {
     return { x: alvo.x, y: alvo.y };
   }
 
-  private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: SkillKey, repeat = false) {
+  private doAction(id: string, p: Player, slot: SlotId, ax: number, ay: number, forcada?: SkillKey, repeat = false, alvoBasico?: string) {
     const a = forcada ?? this.skillDoSlotDe(p, slot); // chave da skill no pool da classe (o cooldown e os kits de arma usam esta chave)
     if (!a) { // slot vazio: sem a arma ou a peça do conjunto equipada
       this.sendTo(id, Evt.ActDenied, { a: slot });
@@ -2948,6 +2953,11 @@ export class ZoneRoom extends Room<ZoneState> {
       }
       case "melee":
       case "ring": {
+        if (a === "attack" && alvoBasico && def.kind === "melee") { // auto-ataque: o golpe SEMPRE acerta o alvo selecionado dentro do alcance (sem cone nem checagem de ângulo)
+          const alvo = this.golpeNoAlvo(id, p, alvoBasico, dmg, (def.offset ?? 0) + (def.radius ?? 1));
+          if (alvo && alvo.inimigo && def.hitHeal) this.healPlayer(id, p, Math.round(def.hitHeal * power));
+          break;
+        }
         const cx = p.x + dx * (def.offset ?? 0), cy = p.y + dy * (def.offset ?? 0);
         const n = this.hitEnemies(id, dmg, (e) => {
           const hit = dist(e.x, e.y, cx, cy) <= (def.radius ?? 1) + enemyKind(e.kind).radius;
@@ -3017,8 +3027,10 @@ export class ZoneRoom extends Room<ZoneState> {
         const look = def.kind === "blast" ? "fire" : def.pierce ? "pierce" : p.cls === "mage" ? "arcane" : p.cls === "cleric" ? "bolt" : "arrow";
         const blast = def.kind === "blast" ? def.blast ?? 2 : 0;
         const alcance = (def.range ?? 8) * (a === "attack" && this.t < p.critUntil ? 1 + p.rangeBonus : 1); // Olhar de Águia
-        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: alcance, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: fx.shredPct, shredS: fx.shredS, shredPvpPct: def.shredPvpPct, rootS: def.rootS, burnDmg: fx.burnPct ? Math.max(1, Math.round((dmg * fx.burnPct) / 100)) : undefined, burnS: fx.burnS, slowPct: fx.slowPct, slowS: fx.slowS, pvpMult: repeat ? pvpMult : undefined });
-        this.broadcast(Evt.Proj, { id: pid, x: sx, y: sy, dir: p.face, speed: def.speed ?? 12, range: alcance, look, blast: blast || undefined });
+        const homing = a === "attack" && alvoBasico && !blast && !def.pierce ? alvoBasico : undefined; // auto-ataque à distância: teleguiado
+        const vel = homing ? Math.max(def.speed ?? 12, PROJ_TELEGUIADO_VEL_MIN) : def.speed ?? 12;
+        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: vel, left: homing ? PROJ_TELEGUIADO_ALCANCE : alcance, homing, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: fx.shredPct, shredS: fx.shredS, shredPvpPct: def.shredPvpPct, rootS: def.rootS, burnDmg: fx.burnPct ? Math.max(1, Math.round((dmg * fx.burnPct) / 100)) : undefined, burnS: fx.burnS, slowPct: fx.slowPct, slowS: fx.slowS, pvpMult: repeat ? pvpMult : undefined });
+        this.broadcast(Evt.Proj, { id: pid, x: sx, y: sy, dir: p.face, speed: vel, range: homing ? PROJ_TELEGUIADO_ALCANCE : alcance, look, blast: blast || undefined, t: homing });
         break;
       }
       case "trap": {
@@ -3347,6 +3359,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private updateProjectiles(dt: number) {
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const pr = this.projs[i];
+      if (pr.homing) { this.passoTeleguiado(pr, i, dt); continue; }
       const step = Math.min(pr.speed * dt, pr.left);
       const nx = pr.x + pr.dx * step, ny = pr.y + pr.dy * step;
       // alvos no trecho percorrido neste tick (teste por segmento: a flecha rápida não "atravessa" sem acertar)
@@ -3371,8 +3384,7 @@ export class ZoneRoom extends Room<ZoneState> {
       }
       for (const [, eid, e] of cands) {
         pr.hit.add(eid);
-        if (e instanceof Player) { this.damagePvp(pr.owner, eid, e, pr.dmg * (pr.pvpMult ?? 1)); if (!(this.zone.safe && !this.dueling(pr.owner, eid))) this.debuffsEmJogador(eid, e, { rootS: pr.rootS, slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPvpPct ?? pr.shredPct, shredS: pr.shredS }); }
-        else { this.damageEnemy(pr.owner, eid, e, pr.dmg); if (pr.rootS) this.rootEnemy(e, pr.rootS); if (pr.shredPct) this.shredEnemy(e, pr.shredPct, pr.shredS ?? 5); if (pr.burnDmg) this.burnEnemy(e, pr.owner, pr.burnDmg, pr.burnS ?? 0); if (pr.slowPct) this.slowEnemy(e, pr.slowPct, pr.slowS ?? 3); }
+        this.acertoProj(pr, eid, e);
         if (!pr.pierce) { ended = true; break; } // flecha comum para no primeiro alvo
       }
       pr.x = nx;
@@ -3384,6 +3396,52 @@ export class ZoneRoom extends Room<ZoneState> {
         this.broadcast(Evt.ProjEnd, { id: pr.id, x: pr.x, y: pr.y, hit: ended });
       }
     }
+  }
+
+  /** alvo de um projétil teleguiado/golpe: inimigo vivo ou jogador que as regras de PvP ainda permitem ferir (senão null) */
+  private resolverAlvoBasico(by: string, t: string): { eid: string; ent: Enemy | Player; inimigo: boolean } | null {
+    const chave = t.slice(2);
+    if (t[0] === "e") { const e = this.state.enemies.get(chave); return e && e.st !== "dead" ? { eid: chave, ent: e, inimigo: true } : null; }
+    const o = this.state.players.get(chave);
+    return o && this.canPvpHit(by, o, chave) ? { eid: chave, ent: o, inimigo: false } : null;
+  }
+
+  /** aplica o acerto de um projétil comum num alvo (dano e efeitos de controle) */
+  private acertoProj(pr: Proj, eid: string, e: Enemy | Player) {
+    if (e instanceof Player) { this.damagePvp(pr.owner, eid, e, pr.dmg * (pr.pvpMult ?? 1)); if (!(this.zone.safe && !this.dueling(pr.owner, eid))) this.debuffsEmJogador(eid, e, { rootS: pr.rootS, slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPvpPct ?? pr.shredPct, shredS: pr.shredS }); }
+    else { this.damageEnemy(pr.owner, eid, e, pr.dmg); if (pr.rootS) this.rootEnemy(e, pr.rootS); if (pr.shredPct) this.shredEnemy(e, pr.shredPct, pr.shredS ?? 5); if (pr.burnDmg) this.burnEnemy(e, pr.owner, pr.burnDmg, pr.burnS ?? 0); if (pr.slowPct) this.slowEnemy(e, pr.slowPct, pr.slowS ?? 3); }
+  }
+
+  /** Auto-ataque corpo a corpo: acerta SEMPRE o alvo selecionado se ele está no alcance do golpe (+folga de rede); fora disso o golpe passa em falso. */
+  golpeNoAlvo(id: string, p: Player, t: string, dmg: number, alcance: number): { inimigo: boolean } | null {
+    const al = this.resolverAlvoBasico(id, t);
+    if (!al) return null;
+    const r = al.inimigo ? enemyKind((al.ent as Enemy).kind).radius : PLAYER_RADIUS;
+    if (dist(p.x, p.y, al.ent.x, al.ent.y) > alcance + r + MELEE_FOLGA) return null;
+    if (al.ent instanceof Player) this.damagePvp(id, al.eid, al.ent, dmg);
+    else this.damageEnemy(id, al.eid, al.ent as Enemy, dmg);
+    return { inimigo: al.inimigo };
+  }
+
+  /** Projétil TELEGUIADO do auto-ataque: a cada tick vira para o alvo selecionado e o acerta sempre (ignora cenário e outros inimigos no caminho).
+   *  Alvo morto, fora da zona, invulnerável/fora das regras de PvP ou dono que saiu/morreu: o projétil é descartado sem dano (ProjEnd hit:false). */
+  private passoTeleguiado(pr: Proj, i: number, dt: number) {
+    const dono = this.state.players.get(pr.owner);
+    const al = dono && !dono.dead ? this.resolverAlvoBasico(pr.owner, pr.homing!) : null;
+    if (!al) { this.projs.splice(i, 1); this.broadcast(Evt.ProjEnd, { id: pr.id, x: pr.x, y: pr.y, hit: false }); return; }
+    const r = pr.radius + (al.inimigo ? enemyKind((al.ent as Enemy).kind).radius : PLAYER_RADIUS);
+    const d = dist(pr.x, pr.y, al.ent.x, al.ent.y);
+    const step = Math.min(pr.speed * dt, pr.left);
+    if (d <= r + step) { // impacto (o servidor decide: sempre acerta)
+      this.projs.splice(i, 1);
+      pr.x = al.ent.x; pr.y = al.ent.y;
+      this.acertoProj(pr, al.eid, al.ent);
+      this.broadcast(Evt.ProjEnd, { id: pr.id, x: pr.x, y: pr.y, hit: true });
+      return;
+    }
+    pr.dx = (al.ent.x - pr.x) / d; pr.dy = (al.ent.y - pr.y) / d;
+    pr.x += pr.dx * step; pr.y += pr.dy * step; pr.left -= step;
+    if (pr.left <= 0.001) { this.projs.splice(i, 1); this.broadcast(Evt.ProjEnd, { id: pr.id, x: pr.x, y: pr.y, hit: false }); }
   }
 
   /** explosão de um projétil "blast": fere inimigos e (em PvP) jogadores numa área ao redor do ponto final */
