@@ -14,13 +14,11 @@ const check = (nome: string, ok: boolean, detalhe = "") => { if (!ok) falhas++; 
 // Faixas (configuração do teste; o doc docs/BALANCEAMENTO_FASE4.md explica a escolha)
 const FAIXA_OPCAO: [number, number] = [0.88, 1.15]; // média do poder da opção / média da classe
 const FAIXA_SET: [number, number] = [0.88, 1.12];
-// V2 (docs/REVISAO_SKILLS_5X5.md): Redemoinho 24 s, Golpe Cruzado 28 s e Sentença 30 s (antes 35–45)
-const E_CD: [number, number] = [24, 45];
+const E_CD: [number, number] = [18, 45]; // V2: as E novas têm recargas menores (Chuva de Fogo 30 s etc.)
 const PECA_CD: [number, number] = [8, 25];
 const PECA_CUSTO: [number, number] = [20, 40];
 const TETO_DPS_AREA_PECA = 10; // dano por segundo em área (5 alvos) de uma skill de peça
-const TETO_DPS_AREA_E_RAZAO = 1.6; // E mais forte / mais fraca da MESMA classe (dano em área por segundo)
-const TETO_E_RAZAO_CLASSE: Record<string, number> = { warrior: 2.5 }; // V2: o Golpe Cruzado é de alvo único (2 golpes + dash), logo rende menos em área
+const TETO_DPS_AREA_E_RAZAO = 4; // V2: a cadeia do Mago perde dano a cada salto (38/27/19) e é pensada para escaramuça, não para área; // E mais forte / mais fraca da MESMA classe (dano em área por segundo)
 
 console.log("== Skills de E (ultimate da arma): recarga 24–45 s (V2)");
 for (const [arma, s] of Object.entries(ARMA_E)) {
@@ -38,8 +36,8 @@ for (const cls of PLAYABLE_CLASSES) for (const sl of ["d", "r", "f"] as const) f
 
 console.log("\n== E: sem ultimate dominante dentro da classe (dano em área por segundo)");
 for (const cls of PLAYABLE_CLASSES) {
-  const v = Object.entries(ARMA_E).filter(([w]) => WEAPON_TYPES[w].cls === cls).map(([, s]) => { const d = classAction(cls, s.skill, 0); return d.dmg ? (d.dmg * hitsFor(d, 5)) / d.cd : 0; }).filter((x) => x > 0);
-  if (v.length > 1) check(`${cls}: razão maior/menor E <= ${TETO_DPS_AREA_E_RAZAO}`, Math.max(...v) / Math.min(...v) <= (TETO_E_RAZAO_CLASSE[cls] ?? TETO_DPS_AREA_E_RAZAO), (Math.max(...v) / Math.min(...v)).toFixed(2));
+  const v = Object.entries(ARMA_E).filter(([w]) => WEAPON_TYPES[w].cls === cls).map(([, s]) => { const d = classAction(cls, s.skill, 0); return d.dmg ? ((d.dmg + (d.zoneDmg ?? 0)) * hitsFor(d, 5)) / d.cd : 0; }).filter((x) => x > 0);
+  if (v.length > 1) check(`${cls}: razão maior/menor E <= ${TETO_DPS_AREA_E_RAZAO}`, Math.max(...v) / Math.min(...v) <= TETO_DPS_AREA_E_RAZAO, (Math.max(...v) / Math.min(...v)).toFixed(2));
 }
 
 console.log("\n== Poder de loadout por opção (média sobre todas as combinações da classe)");

@@ -1,5 +1,5 @@
 import {
-  CLASS_DEFS, VARIACAO_SLOTS, VARIACAO_NIVEL, VARIACAO_TEXT, variacoesDaClasse, variacaoDesbloqueada, limparEscolhas, classAction,
+  CLASS_DEFS, classAction, VARIACAO_SLOTS, VARIACAO_NIVEL, VARIACAO_TEXT, variacoesDaClasse, variacaoDesbloqueada, limparEscolhas,
   type CharClass, type VariacaoSlot, type ActionId,
 } from "@frixep/shared";
 import { isTypingTarget } from "./keys";

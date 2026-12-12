@@ -15,15 +15,15 @@ const check = (nome: string, ok: boolean, detalhe = "") => {
 };
 
 console.log("== Catálogo");
-check("54 variações no total (Q, W e E da arma; V2: Guerreiro tem 3 por E de arma, 4 Es)", VARIACOES.length === 54, `${VARIACOES.length}`);
+check("57 variações no total (Q, W e E da arma; V2: Guerreiro 18, Mago 15)", VARIACOES.length === 57, `${VARIACOES.length}`);
 check("ids únicos", new Set(VARIACOES.map((v) => v.id)).size === VARIACOES.length);
 for (const c of PLAYABLE_CLASSES) {
   const lista = variacoesDaClasse(c);
-  const esperado = c === "warrior" ? 18 : 12;
+  const esperado = c === "warrior" ? 18 : c === "mage" ? 15 : 12;
   check(`${c}: ${esperado} variações`, lista.length === esperado, `${lista.length}`);
   for (const s of VARIACAO_SLOTS) {
     const n = lista.filter((v) => v.slot === s).length;
-    const alvo = s === "e" ? (c === "warrior" ? 12 : 6) : 3;
+    const alvo = s === "e" ? (c === "warrior" ? 12 : c === "mage" ? 9 : 6) : 3;
     check(`${c}.${s}: ${alvo} variações`, n === alvo, `${n}`);
   }
 }
