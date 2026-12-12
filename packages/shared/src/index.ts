@@ -1,13 +1,26 @@
+import type { SlotId } from "./slots";
+import { CLERIC_EXTRA } from "./skills-cleric";
+import { MAGO_SPECS } from "./skills-mago";
+import { SKILLS_PECA_COMUNS } from "./skills-peca";
+import { SKILLS_GUERREIRO } from "./skillsGuerreiro";
 import { ZONES, type EnemyKind } from "./zones";
-import type { Rarity } from "./items";
+import type { Rarity, EquipSlot } from "./items";
+import { PERFURAR_SHRED_PVP_PCT } from "./skills-arqueiro";
 export * from "./quests";
 export * from "./diario";
+export * from "./missoes_npc";
 export * from "./dicas";
 export * from "./poder";
+export * from "./alvo_basico";
 export * from "./sets";
 export * from "./mercado_precos";
+export * from "./coleta";
+export * from "./profissoes";
+export * from "./proficiencia";
+export * from "./tmj-loader";
+export * from "./brasalume";
 // Simulação em grade ortogonal (servidor). Isométrico é só projeção no cliente.
-// MAP_W/MAP_H/SPAWN são os da zona 1; cada zona tem os seus em ZONES (zones.ts).
+// MAP_W/MAP_H/SPAWN são os padrões antigos; cada zona tem os seus em ZONES (zones.ts).
 export const MAP_W = 40;
 export const MAP_H = 40;
 export const TICK_RATE = 20; // Hz
@@ -22,12 +35,14 @@ export const Msg = {
   InvUnequip: "inv_unequip", // { slot: "weapon" | "armor" }
   InvUse: "inv_use", // { slot }
   InvDrop: "inv_drop", // { slot }: solta o item no chão (qualquer um pode pegar; quem soltou não o pega sozinho por alguns segundos)
+  InvDiscardGm: "inv_discard_gm", // { slot, confirm: true }: destrói um item vinculado ao GM sem criar drop ou moedas
   InvBreak: "inv_break", // { slot, confirm: true }: quebra (desmancha) um equipamento por tostões; de raro para cima o servidor exige confirm
   InvSort: "inv_sort", // {}: organiza a mochila (junta pilhas e ordena por tipo e raridade)
   Pickup: "pickup", // { id }: pega um item do chão (o servidor valida distância, dono e tempo de reserva; andar até o item também pega)
   InvSync: "inv_sync", // pede a fotografia do inventário (o cliente pede depois de registrar os receptores)
   Chat: "chat", // { text }: mensagem para toda a zona (o servidor limpa o texto e usa o nome do personagem)
   Pvp: "pvp", // { on: boolean }: pede para entrar (true) ou sair (false) do modo PvP; o servidor canaliza e decide
+  Retorno: "retorno", // {confirmar?}: T. Sem confirmar, o servidor responde o custo (Evt.Retorno "info"); confirmando, inicia a canalização de retorno à cidade
   Travel: "travel", // { to }: pede para atravessar o portal da zona `to` (o servidor valida a distância; andar até o portal já basta)
   Ping: "ping", // { t }: o servidor devolve o mesmo t em Evt.Pong (o cliente mede a ida e volta)
   PartyInvite: "party_invite", // { name }: convida o jogador (pelo nome do personagem) para o seu grupo; quem convida sem grupo vira líder
@@ -46,6 +61,7 @@ export const Msg = {
   Craft: "craft", // { npc, tipo: "arma"|"peca", familia?, peca?, raridade }: craft de arma ou peça (Ferreira, aba Craftar); consome ingredientes/moedas e gera o item (ver crafting.ts)
   Socket: "socket", // { npc, origem: "mochila" | "equip", slot, gema }: engasta uma gema num espaço livre do equipamento (Ferreira, aba Engastar); custa Óbolos (ver engaste.ts)
   Unsocket: "unsocket", // { npc, origem, slot, idx }: remove a gema do espaço (o espaço volta; a gema é perdida)
+  Repair: "repair", // { npc, origem: "mochila" | "equip", slot } ou { npc, todos: true }: conserta na Ferreira por Tostões (ver durabilidade.ts)
   Refine: "refine", // { npc, origem: "mochila" | "equip", slot }: sobe +1 o refino de um equipamento (Ferreira, aba Refinar); custa Tostões e material; nunca quebra o item (ver refino.ts)
   Dismantle: "dismantle", // { npc, slot, confirm }: desmonta um equipamento da mochila em materiais (Ferreira, aba Desmontar); troca atômica (ver desmontar.ts)
   TradeInvite: "trade_invite", // { name }: convida um jogador da zona, por perto, para uma troca
@@ -62,7 +78,7 @@ export const Msg = {
   VaultCoins: "vault_coins", // { coin: "iron" | "obols", amount, dir: "in" | "out" }: deposita ou retira moedas
   MarketBrowse: "market_browse", // { npc, filter }: pede uma página de listagens (Evt.MarketPage)
   MarketMy: "market_my", // { npc }: pede as minhas listagens e vendas a recolher (Evt.MarketMine)
-  MarketList: "market_list", // { npc, slot, qty, price, currency: "iron" | "obols" }: põe um item da mochila à venda (cobra a taxa de listagem)
+  MarketList: "market_list", // { npc, slot, qty, unitPrice, currency: "iron" | "obols" }: põe um item da mochila à venda; unitPrice = preço de UMA unidade (o servidor calcula o total do lote e cobra a taxa de listagem sobre ele)
   MarketBuy: "market_buy", // { npc, id }: compra uma listagem
   MarketCancel: "market_cancel", // { npc, id }: cancela uma listagem ativa (o item volta; a taxa não)
   MarketPrices: "market_prices", // { npc, itemId, currency }: pede as listagens ativas de um item (Evt.MarketPrices), para comparar preços ao listar
@@ -77,18 +93,28 @@ export const Msg = {
   LoadoutEquipSalvar: "loadout_equip_salvar", // { slot }: grava as peças vestidas no slot (C3.6); só na cidade e fora de combate
   LoadoutEquipAplicar: "loadout_equip_aplicar", // { slot }: veste o conjunto salvo no slot (C3.6); só na cidade e fora de combate
   AutoPot: "auto_pot", // { at }: limiar da auto-poção em % de vida (0 = desligada); o servidor limita a 0..90, grava e sincroniza
+  SlotEscolha: "slot_escolha", // { slot: "d"|"r"|"f", i: 0|1|2 }: escolhe a skill da peça equipada; só fora de combate (Fase 2A)
   QMode: "q_mode",// { mode: 0 | 1 }: o Clérigo escolhe o Q (0 = cura em área, 1 = cura focada); só fora de combate
   QuestAccept: "quest_aceitar", // { id }: aceita uma quest (o servidor valida nível, pré-requisitos e se já aceitou)
   QuestDeliver: "quest_entregar", // { id }: entrega uma quest pronta (perto do NPC dela, se houver); a recompensa sai na mesma transação
   QuestTalk: "quest_falar", // { npc }: conversa com um NPC da zona (conta para objetivos "falar"; o servidor confere a distância)
   QuestSync: "quest_sync", // {}: pede o estado das quests (o cliente pede depois de registrar os receptores)
   DicaVista: "dica_vista", // { id }: o personagem viu esta dica (C1.6); o servidor valida o id e grava (uma vez por personagem)
+  ProficienciaSync: "proficiencia_sync", // {}: pede o estado das proficiências
   DicasSync: "dicas_sync", // {}: pede a lista de dicas já vistas (o cliente pede depois de registrar os receptores)
+  Coletar: "coletar", // { id }: começa a coletar o nó do mapa (o servidor confere distância, ferramenta e carga; mover ou levar dano interrompe)
+  ProfSync: "prof_sync", // {}: pede o XP das profissões de coleta deste personagem
+  ColetaSync: "coleta_sync", // {}: pede os nós que este personagem esgotou
+  Inspect: "inspect", // { id } ou { name }: pede os equipamentos, IP e atributos de outro jogador na mesma zona
+  NomesSync: "nomes_sync", // pede de novo os nomes dos jogadores da zona (depois de registrar o receptor)
 } as const;
 
 /** Eventos enviados pelo servidor. */
 export const Evt = {
+  Profissoes: "profissoes", // ProfissoesEvent: XP das profissões e aviso de nível novo (só para o dono)
+  Coleta: "coleta", // ColetaEvent: início/fim da canalização e nós esgotados (só para o dono)
   Swing: "swing", // alguém executou uma ação (visual)
+  Basico: "basico", // inimigo bateu o ataque básico (animação)
   Telegraph: "telegraph", // área que vai ser atingida (inimigo ou chuva de flechas)
   Hit: "hit", // dano aplicado
   Died: "died",
@@ -97,12 +123,14 @@ export const Evt = {
   Proj: "proj", // projétil criado (o cliente anima o voo)
   ProjEnd: "projend", // projétil terminou (acertou ou acabou o alcance)
   Trap: "trap", // armadilha: colocada, disparou ou sumiu
+  SkillTrocaCd: "skill_troca_cd", // { s }: trocou a skill de uma peça; todas as habilidades entram em recarga de s segundos
   ActDenied: "act_denied", // { a }: o servidor não executou a ação (recurso, recarga, atordoado...): o cliente devolve a recarga que mostrou
   TravelDenied: "travel_denied", // {}: o servidor recusou a travessia (em combate): o cliente tira a tela de load que mostrou ao pisar no portão
   Shield: "shield", // { ms }: a bolha de chegada começou a contar (só para o dono; o cliente mostra o tempo restante)
   Buffs: "buffs", // BuffsEvent { list }: buffs positivos ativos do próprio jogador (só para o dono; ver buffs.ts)
   WorldMap: "world_map", // {}: o jogador pisou no portão da cidade: o cliente abre o mapa-mundo (escolher a zona); a escolha volta em Msg.Travel { to }
   Travel: "travel", // { zone }: travessia aprovada; o cliente sai da sala e entra na da nova zona
+  Risco: "risco", // { zone }: o portal leva a uma zona mais perigosa; o cliente mostra o aviso e confirma com Msg.Travel { to, risco: true }
   Pong: "pong", // resposta ao ping, só para quem perguntou
   Inv: "inv", // fotografia completa do inventário (só para o dono)
   Loot: "loot", // item recebido
@@ -110,6 +138,7 @@ export const Evt = {
   Chest: "chest", // ChestEvent: o baú do chefe abriu (animação) naquele ponto
   Notice: "notice", // aviso de texto para o dono
   Chat: "chat", // { id, name, text }: mensagem de chat de um jogador, para toda a zona
+  Retorno: "retorno", // RetornoEvent: custo, canalização, cancelamento (motivo), conclusão e recarga (só para o dono)
   Pvp: "pvp", // { s: "start" | "cancel" | "stop" | "on" | "off" }: andamento do modo PvP, só para o dono
   Party: "party", // PartyEvent: estado do grupo (lista vazia = sem grupo); enviado só aos membros, de qualquer zona
   PartyInvite: "party_invite", // PartyInviteEvent: convite ou pedido recebido (expira em PARTY_INVITE_S)
@@ -128,7 +157,10 @@ export const Evt = {
   Quests: "quest_estado", // QuestEvent: estado completo das quests do personagem (ao entrar e a cada mudança)
   QuestDefs: "quest_defs", // QuestDefsEvent: definições das quests (nome, texto, objetivos, recompensa); vai ao pedir quest_sync
   DicasVistas: "dicas_vistas", // DicasVistasEvent: ids de dicas já vistas pelo personagem (ao entrar e a cada dicas_sync)
+  Proficiencia: "proficiencia", // ProficienciaEvent: nível/XP de proficiência por arma, secundária e peça (só para o dono; o cliente nunca envia XP)
   Balance: "balance", // BalanceEvent: valores efetivos do balanceamento ao vivo (ao entrar e a cada mudança do admin)
+  Inspect: "inspect_res", // InspectEvent: equipamentos, IP e atributos de outro jogador
+  Nomes: "nomes", // NomesEvent: nome de cada jogador COMO ESTE destinatário pode vê-lo (o estado da sala não leva nomes)
 } as const;
 
 // ------------------------------------------------------------ troca entre jogadores
@@ -171,6 +203,26 @@ export interface PvpEvent { s: "start" | "cancel" | "stop" | "on" | "off"; why?:
 export const CHAT_MAX_LEN = 200;
 export const TRADE_CHAT_MAX_LEN = 120; // chat privado da troca: mensagens curtas
 export interface ChatEvent { id: string; name: string; text: string }
+export interface InspectEvent {
+  name: string;
+  cls: CharClass;
+  level: number;
+  poder: number;
+  equip: Partial<Record<EquipSlot, string | null>>;
+  equipAf?: Partial<Record<string, unknown[]>>;
+  equipRf?: Partial<Record<string, number>>;
+  equipDu?: Partial<Record<string, number>>;
+  equipGm?: Partial<Record<string, string[]>>;
+  stats: {
+    hp: number;
+    mana: number;
+    dano: number;
+    defesaPct: number;
+    criticoPct: number;
+    cdrPct: number;
+    velocidade: number;
+  };
+}
 
 export interface MoveToPayload {
   stop?: boolean; // true: para no ponto onde o personagem está AGORA, no servidor (ignora x e y)
@@ -178,25 +230,37 @@ export interface MoveToPayload {
   y: number;
 }
 
-export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | "dodge";
-export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+/** Skills extras da Fase 2B (Elmo/Peitoral/Botas/arma): chaves `x_...` no pool da classe, além das 6 de sempre. */
+export type ExtraActionId = `x_${string}`;
+export type ActionId = "attack" | "skill1" | "skill2" | "skill3" | "ultimate" | ExtraActionId;
+export const ACTION_IDS: readonly ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate"];
+/** Chave de uma skill no pool da classe: as 6 de sempre (ActionId) ou uma skill nova da Fase 2B (ex.: "cl_bencao"; ver skills-cleric.ts). */
+export type SkillKey = ActionId | (string & {});
 
 /** O cliente manda INTENÇÃO: qual ação e para onde mira (ponto em tiles). */
 export interface ActPayload {
-  a: ActionId;
+  a: SlotId; // o SLOT apertado (Q, W, E, D, R, F, ataque); o servidor resolve a skill pelo equipamento (Fase 2A)
   ax: number;
   ay: number;
+  /** alvo do ATAQUE BÁSICO ("e:<id>" inimigo ou "p:<id>" jogador). Sem alvo válido o servidor ignora o ataque básico; as habilidades não usam este campo */
+  t?: string;
 }
 
-export interface SwingEvent { id: string; a: ActionId; x: number; y: number; dir: number }
-export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx }
+/** Alcance (tiles) para SELECIONAR/mirar um alvo: bem maior que o golpe. Além dele a seleção cai. O servidor aceita um pouco mais (ATAQUE_ALVO_FOLGA) por causa do movimento e da rede */
+export const ALVO_ALCANCE = 14;
+export const ATAQUE_ALVO_FOLGA = 2;
+
+export interface SwingEvent { id: string; a: SkillKey; s?: SlotId; x: number; y: number; dir: number }
+export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido" | "brasas"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
+/** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
+export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
 export interface HitEvent { k: "e" | "p"; id: string; dmg: number; crit: boolean; x: number; y: number; by?: string; refl?: boolean } // refl: dano devolvido pelo Escudo Refletor
 export interface DiedEvent { k: "e" | "p"; id: string }
 export interface ChestEvent { x: number; y: number; rarity: Rarity; boss: string }
 export interface XpEvent { amount: number; x: number; y: number }
 export interface LevelUpEvent { id: string; level: number }
 export interface HealEvent { id: string; amount: number; x: number; y: number; revive?: boolean; from?: string; by?: string; excesso?: number } // excesso: cura de habilidade num alvo de vida cheia (amount 0) // from: quem curou (a cura focada desenha o raio até o alvo)
-export interface ProjEvent { id: string; x: number; y: number; dir: number; speed: number; range: number; look: "arrow" | "pierce" | "bolt" | "fire" | "arcane"; blast?: number }
+export interface ProjEvent { id: string; x: number; y: number; dir: number; speed: number; range: number; look: "arrow" | "pierce" | "bolt" | "fire" | "arcane"; blast?: number; t?: string /* auto-ataque teleguiado: "e:<id>" | "p:<id>" */ }
 export interface ProjEndEvent { id: string; x: number; y: number; hit: boolean }
 export interface TrapEvent { id: string; s: "set" | "boom" | "gone"; x: number; y: number; r: number }
 
@@ -224,7 +288,7 @@ export const BOSS_GROUP_MIN = 3; // tanque + curandeiro + dano
 export const BOSS_ENRAGE_S = 150; // depois de 150 s de luta o chefe enfurece (dano cresce +50% a cada 30 s, até x4)
 export const BOSS_COUNT_RADIUS = 24; // jogadores elegíveis vivos a até 24 tiles do chefe contam para o tamanho do grupo
 /** Multiplicador do dano do chefe (golpe, pancada e pulso) pelo nº de jogadores elegíveis: solo x2,5, dupla x1,75, trio ou mais x1. */
-export const bossDmgMult = (n: number) => 1 + 0.75 * Math.max(0, BOSS_GROUP_MIN - Math.max(1, n));
+export const bossDmgMult = (n: number, min = BOSS_GROUP_MIN) => 1 + 0.75 * Math.max(0, min - Math.max(1, n));
 /** Fúria por tempo de luta (s): x1 até BOSS_ENRAGE_S, depois +0,5 a cada 30 s, teto x4. */
 export const bossEnrageMult = (fightS: number) => Math.min(4, 1 + 0.5 * Math.max(0, (fightS - BOSS_ENRAGE_S) / 30));
 
@@ -256,8 +320,16 @@ export type ActionKind =
   | "pull" // puxa os inimigos de uma área para o centro (controle)
   | "healAoe" // cura aliados em volta
   | "healFocus" // cura UM aliado (o mais próximo da mira, o selecionado ou o próprio)
+  | "selfBuff" // reforço só em si mesmo (aceleração de ataque, crítico e alcance temporários)
   | "emberBuff" // aliados causam mais dano por um tempo
-  | "revive"; // levanta um aliado caído
+  | "revive" // levanta um aliado caído
+  | "chain" // raio que salta entre inimigos (Mago)
+  | "nova" // explosão ao redor que empurra (Mago)
+  | "blink" // teleporte curto (Mago)
+  | "trail" // deixa um rastro no chão que lentifica (Mago)
+  | "support" // reforço em volta (aliados): escudo, purificação, dano, velocidade, imunidade a controle, mana (Clérigo, 2B)
+  | "dashAlly" // avanço até um aliado (Passo Sagrado)
+  | "channel"; // canalização: cura o próprio jogador em pulsos enquanto dura; anda bem devagar (Cura de Emergência)
 
 export interface ActionDef {
   kind: ActionKind;
@@ -287,8 +359,11 @@ export interface ActionDef {
   pullS?: number; // tempo da puxada (Compressor de Ar)
   shredPct?: number; // quebra de armadura (Perfurar): inimigos atingidos recebem +% de dano de TODAS as fontes por shredS
   shredS?: number;
+  shredPvpPct?: number; // quebra de armadura usada contra JOGADORES (se ausente vale shredPct): o PvP pode ser balanceado à parte (Perfurar)
   slowPct?: number; // lentidão (Cilada): inimigos atingidos andam -% mais devagar por slowS (chefes resistem)
   slowS?: number;
+  stealSpeedPct?: number; // Cilada: ao pegar alguém, o dono ganha +% de velocidade de movimento por stealSpeedS (rouba metade da lentidão)
+  stealSpeedS?: number;
   hasteAtkPct?: number; // Chuva: ao acertar ao menos um inimigo, o ataque básico do dono fica +% mais rápido por hasteS
   hasteS?: number;
   stunS?: number; // tempo que os inimigos ficam atordoados depois de puxados
@@ -299,6 +374,12 @@ export interface ActionDef {
   heal?: number;
   dmgPct?: number; // bônus de dano da Brasa (%)
   hpPct?: number; // vida com que o aliado volta
+  allyHealPct?: number; // cura os aliados na área por esta % do dano EFETIVAMENTE causado a monstros ou jogadores (Martelo Sagrado)
+  allyHealTargets?: number; // teto por uso da cura acima: o dano de, no máximo, tantos alvos (vezes o dano base do golpe) conta para a cura
+  dashFree?: number; // dashAlly: avanço (tiles) quando NÃO há aliado para alcançar; nunca passa do ponto mirado (Passo Sagrado)
+  speedPct?: number; // +% de velocidade de movimento dos aliados na área por speedS (Pés Alados)
+  speedS?: number;
+  ccImmuneS?: number; // imune a atordoamento, raiz e puxada por este tempo (Âncora Santa)
   // controle e reflexão (inimigos; os chefes resistem: BOSS_CC_RESIST)
   rootS?: number; // enraíza (não anda, mas ainda ataca de perto)
   reflect?: number; // fração do dano recebido de inimigos que volta a eles (kind "reflectBuff")
@@ -309,12 +390,33 @@ export interface ActionDef {
   manaGain?: number; // recurso recuperado ao conjurar a cura (Clérigo)
   guardPct?: number; // aliados curados recebem -guardPct% de dano por guardS
   guardS?: number;
+  chainJumps?: number; // chain: nº de inimigos atingidos (o raio salta entre eles)
+  knock?: number; // nova: distância do empurrão (tiles)
+  manaRegenPct?: number; // selfBuff: +% de regeneração do recurso por buffS
+  cdrPct?: number; // selfBuff: -% de recarga das skills por buffS
+  absorb?: number; // selfBuff: pontos de dano absorvidos por buffS (lentifica quem bate, via slow)
+  doubleS?: number; // selfBuff: a próxima skill sai duas vezes (vale por doubleS)
+  moveHastePct?: number; // selfBuff: +% de velocidade de movimento por buffS
+  chainFalloff?: number; // chain: fração do dano que sobra a cada salto (0,71 => 38 / 27 / 19); sem o campo, todos os saltos levam o dano inteiro
+  zoneS?: number; // rain: depois do impacto o chão queima por zoneS s (Chuva de Fogo do Mago)
+  zoneDmg?: number; // rain: dano periódico TOTAL da zona (dano base) em quem ficar nela até o fim, em tiques de 1 s
+  rootPvpS?: number; // enraíza: duração máxima contra JOGADORES (teto próprio da skill, abaixo do teto do sistema); contra monstros vale rootS
   stackMax?: number; // acúmulos máximos no aliado (Cura Focada)
   stackPct?: number; // +% por acúmulo nas curas do Clérigo naquele aliado
   stackS?: number; // duração dos acúmulos, renovada a cada uso
   burnPct?: number; // queimadura: % do dano base por segundo
   burnS?: number; // duração da queimadura (renova, não acumula)
-  cleanse?: boolean; // purifica: remove atordoamento e enraizamento dos aliados curados
+  cleanse?: boolean; // purifica: remove atordoamento e enraizamento dos aliados curados (e, em avanço/esquiva, as raízes de quem usa)
+  critPct?: number; // selfBuff: +pontos de chance de crítico por critS (Olhar de Águia)
+  critS?: number;
+  selfDmgPct?: number; // selfBuff: +% de dano causado pelo próprio jogador por selfDmgS (Fúria Sanguinária)
+  selfDmgS?: number;
+  hpCostPct?: number; // gasta esta % da vida máxima ao usar (nunca mata: recusa se a vida não cobrir)
+  hpKeepPct?: number; // com hpCostPct: depois de pagar, precisa SOBRAR esta % da vida máxima (margem de reação da Fúria Sanguinária); sem o campo vale 1 de vida
+  twinCrit?: boolean; // dashHit: 2º golpe logo depois, com crítico garantido (Golpe Cruzado)
+  landing?: boolean; // dashHit: o dano vem no ponto de chegada (pulo), em área (Salto Sísmico)
+  rangePct?: number; // selfBuff: +% de alcance do ataque básico durante critS
+  channelSlowPct?: number; // channel: -% de velocidade de movimento enquanto canaliza
 }
 
 export interface ClassDef {
@@ -347,6 +449,7 @@ export type ActionEffect =
   | { t: "pull"; s: number } // tempo da puxada (Compressor de Ar)
   | { t: "shred"; pct: number; s: number } // quebra armadura: +pct% de dano recebido por s
   | { t: "slow"; pct: number; s: number } // lentidão: -pct% de velocidade por s
+  | { t: "stealSpeed"; pct: number; s: number } // rouba velocidade: ao acertar alguém, o DONO corre +pct% por s (Cilada)
   | { t: "hasteAttack"; pct: number; s: number } // ataque básico do dono +pct% mais rápido por s
   | { t: "selfHeal"; amount: number } // cura o próprio jogador ao usar
   | { t: "hitHeal"; amount: number } // cura o próprio jogador por golpe que acerta
@@ -354,10 +457,16 @@ export type ActionEffect =
   | { t: "guard"; pct: number; s: number } // aliados curados recebem -pct% de dano por s
   | { t: "stacks"; max: number; pct: number; s: number } // cada uso no aliado soma 1 acúmulo (até max); cada acúmulo dá +pct% às curas do Clérigo nele por s desde o último uso
   | { t: "burn"; pct: number; s: number } // queimadura: pct% do dano base por segundo, por s (inimigos; renova, não acumula)
+  | { t: "crit"; pct: number; s: number } // selfBuff: +pct pontos de crítico por s
+  | { t: "selfDmg"; pct: number; s: number } // selfBuff: +pct% de dano do dono por s
+  | { t: "hpCost"; pct: number } // gasta pct% da vida máxima ao usar
+  | { t: "twin" } // dashHit: 2º golpe com crítico garantido
+  | { t: "landing" } // dashHit: dano em área no ponto de chegada
+  | { t: "range"; pct: number } // selfBuff: +pct% de alcance do ataque básico (dura o mesmo que o crit)
   | { t: "cleanse" }; // purifica: remove atordoamento e enraizamento dos aliados curados
 /** Campos da ActionDef que vêm dos efeitos (nunca são escritos direto na spec). */
 type EffectField = "dmg" | "heal" | "stunS" | "rootS" | "pullS" | "shredPct" | "shredS" | "slowPct" | "slowS" | "hasteAtkPct" | "hasteS"
-  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse";
+  | "selfHeal" | "hitHeal" | "manaGain" | "guardPct" | "guardS" | "stackMax" | "stackPct" | "stackS" | "burnPct" | "burnS" | "cleanse" | "critPct" | "critS" | "rangePct" | "selfDmgPct" | "selfDmgS" | "hpCostPct" | "twinCrit" | "landing";
 /** Forma declarativa de uma habilidade: os dados fixos da ação (tecla, recarga, custo, visual...) + a lista de efeitos. */
 export type ActionSpec = Omit<ActionDef, EffectField> & { effects?: ActionEffect[] };
 type NumericActionKey = { [K in keyof ActionDef]-?: NonNullable<ActionDef[K]> extends number ? K : never }[keyof ActionDef];
@@ -376,6 +485,7 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
     case "pull": out.pullS = e.s; break;
     case "shred": out.shredPct = e.pct; out.shredS = e.s; break;
     case "slow": out.slowPct = e.pct; out.slowS = e.s; break;
+    case "stealSpeed": out.stealSpeedPct = e.pct; out.stealSpeedS = e.s; break;
     case "hasteAttack": out.hasteAtkPct = e.pct; out.hasteS = e.s; break;
     case "selfHeal": out.selfHeal = e.amount; break;
     case "hitHeal": out.hitHeal = e.amount; break;
@@ -384,10 +494,19 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
     case "stacks": out.stackMax = e.max; out.stackPct = e.pct; out.stackS = e.s; break;
     case "burn": out.burnPct = e.pct; out.burnS = e.s; break;
     case "cleanse": out.cleanse = true; break;
+    case "crit": out.critPct = e.pct; out.critS = e.s; break;
+    case "selfDmg": out.selfDmgPct = e.pct; out.selfDmgS = e.s; break;
+    case "hpCost": out.hpCostPct = e.pct; break;
+    case "twin": out.twinCrit = true; break;
+    case "landing": out.landing = true; break;
+    case "range": out.rangePct = e.pct; break;
   }
 };
 
-const dodge = (dash: number, cd: number): ActionSpec => ({ kind: "dodge", name: "Esquiva", key: "SHIFT", cd, dash, dashTime: 0.25, invulnS: 0.3 });
+/** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
+export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = {
+  cleric: { ...CLERIC_EXTRA, ...SKILLS_PECA_COMUNS }, mage: { ...MAGO_SPECS, ...SKILLS_PECA_COMUNS }, warrior: { ...SKILLS_GUERREIRO, ...SKILLS_PECA_COMUNS }, archer: SKILLS_PECA_COMUNS,
+};
 
 interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<ActionId, ActionSpec>; skill1Alt?: ActionSpec }
 
@@ -395,64 +514,87 @@ interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: R
 export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
   warrior: {
     id: "warrior", name: "Guerreiro", role: "Tanque", maxHp: 120, color: 0xff8a3d,
-    resource: { name: "Fúria", icon: "flame", color: 0xe0742a, max: 100, regen: 5, perLevel: 3 },
+    resource: { name: "Fúria", icon: "flame", color: 0xe0742a, max: 100, regen: 6.5, perLevel: 3 },
     actions: {
       // ataque básico: dano baixo (sem cura por golpe: roubo de vida é atributo de item, ver afixos.ts)
       attack: { kind: "melee", name: "Golpe", key: "ESPAÇO", cd: 0.55, offset: 1.0, radius: 1.25, effects: [{ t: "damage", amount: 10 }] },
       // Q: avanço com o escudo à frente; quem estiver no caminho leva mais dano e fica ATORDOADO por pouco (sem cura: recuperação de vida é afixo de item, ver afixos.ts)
-      skill1: { kind: "dashHit", name: "Investida", key: "Q", cd: 7, cost: 25, dash: 4.5, dashTime: 0.25, radius: 1.2, icon: "charge", effects: [{ t: "damage", amount: 14 }, { t: "stun", s: 1.2 }] },
+      skill1: { kind: "dashHit", name: "Investida", key: "Q", cd: 7, cost: 22, dash: 4.5, dashTime: 0.25, radius: 1.2, icon: "charge", effects: [{ t: "damage", amount: 14 }, { t: "stun", s: 1.2 }] },
       // W: correntes brotam do chão e ENRAIZAM os inimigos da área, que ainda ficam lentos
-      skill2: { kind: "rain", name: "Correntes", key: "W", cd: 10, cost: 30, radius: 2.8, placeRange: 6, delayS: 0.45, fx: "chains", icon: "chains", effects: [{ t: "damage", amount: 10 }, { t: "root", s: 3.5 }, { t: "slow", pct: 30, s: 3 }] },
+      skill2: { kind: "rain", name: "Correntes", key: "W", cd: 10, cost: 27, radius: 2.8, placeRange: 6, delayS: 0.45, fx: "chains", icon: "chains", effects: [{ t: "damage", amount: 10 }, { t: "root", s: 3.5 }, { t: "slow", pct: 30, s: 3 }] },
       // E: PROVOCA (inimigos próximos passam a mirar nele) e ergue o Escudo de Aço: menos dano recebido (sem reflexo: Espinhos é afixo de item)
       skill3: { kind: "reflectBuff", name: "Escudo de Aço", key: "E", cd: 14, cost: 35, buffS: 5, reduction: 0.5, tauntRadius: 7, tauntS: 4, icon: "shield" },
       // R: um colosso de aço desaba do céu (telegrafado): dano médio em área e atordoamento curto (ultimate de controle, não de dano)
       ultimate: { kind: "rain", name: "Queda do Colosso", key: "R", cd: 40, cost: 80, radius: 4.2, placeRange: 6, delayS: 1.5, fx: "colossus", icon: "hammer", effects: [{ t: "damage", amount: 40 }, { t: "stun", s: 1.8 }] },
-      dodge: dodge(3, 1.4),
     },
   },
   archer: {
     id: "archer", name: "Arqueiro", role: "Dano à distância", maxHp: 90, color: 0x6fcf6f,
-    resource: { name: "Foco", icon: "eye", color: 0x6fcf6f, max: 100, regen: 6, perLevel: 3 },
+    resource: { name: "Foco", icon: "eye", color: 0x6fcf6f, max: 100, regen: 7.5, perLevel: 3 },
     actions: {
-      attack: { kind: "projectile", name: "Flecha", key: "ESPAÇO", cd: 0.5, speed: 15, range: 9, radius: 0.35, effects: [{ t: "damage", amount: 9 }] },
-      skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 20, speed: 20, range: 12, radius: 0.5, pierce: true, effects: [{ t: "damage", amount: 15 }, { t: "shred", pct: 20, s: 6 }] },
-      skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 25, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }] },
-      skill3: { kind: "rain", name: "Chuva", key: "E", cd: 10, cost: 35, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 17 }, { t: "hasteAttack", pct: 60, s: 5 }] },
-      ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 26 }] },
-      dodge: dodge(5, 1.6), // rolamento longo
+      attack: { kind: "projectile", name: "Flecha", key: "ESPAÇO", cd: 0.5, speed: 15, range: 9, radius: 0.35, effects: [{ t: "damage", amount: 10 }] },
+      // Q (V2): a vulnerabilidade (20% por 6 s) vale também contra jogadores (valor de PvP em skills-arqueiro.ts); vários Perfurar não acumulam (maior efeito, sem soma)
+      skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 18, speed: 20, range: 12, radius: 0.5, pierce: true, shredPvpPct: PERFURAR_SHRED_PVP_PCT, effects: [{ t: "damage", amount: 17 }, { t: "shred", pct: 20, s: 6 }] },
+      // W (V2): armadilha de antecipação (0,6 s para armar, até 3, lentidão de 50% = teto); vale contra monstros E jogadores, e quem a arma corre mais ao pegar qualquer alvo
+      skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 22, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }, { t: "stealSpeed", pct: 25, s: 3 }] }, // rouba metade da lentidão (50% -> +25%) por 3 s
+      // E do Arco Curto (V2): ciclo curto de escaramuça (24 s, 35 de Foco, 26 de dano); ao acertar monstro OU jogador o ataque básico acelera por 4 s
+      skill3: { kind: "rain", name: "Chuva", key: "E", cd: 24, cost: 35, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 26 }, { t: "hasteAttack", pct: 60, s: 4 }] },
+      // E do Arco Longo (V2: mantida): área ampla, alcance longo, 40 s, sem controle adicional
+      ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 46 }] },
+      // ---- Fase 2B: skills de arma (E) e de peça (D/R/F) do Arqueiro (chaves x_*; ver OPCOES_PECA e ARMA_E em slots.ts)
+      // E da Besta (V2: mantida): 48 de dano e explosão menor que a da Salva; é um tiro, então ACERTO e trajetória importam (o primeiro corpo na linha, monstro ou jogador, detona o virote)
+      x_virote: { kind: "blast", name: "Virote Explosivo", key: "E", cd: 38, cost: 70, speed: 16, range: 11, radius: 0.5, blast: 2.6, icon: "bolt", effects: [{ t: "damage", amount: 54 }] },
+      x_olhar_aguia: { kind: "selfBuff", name: "Olhar de Águia", key: "D", cd: 22, cost: 25, icon: "eye", effects: [{ t: "crit", pct: 20, s: 5 }, { t: "range", pct: 30 }] },
+      x_marca: { kind: "projectile", name: "Marca do Caçador", key: "D", cd: 14, cost: 20, speed: 20, range: 12, radius: 0.5, icon: "eye", effects: [{ t: "damage", amount: 6 }, { t: "shred", pct: 15, s: 6 }] },
+      // Disparo de Aviso (D, V2): atordoamento curto em pequena área (o atordoamento em jogador passa pela resistência progressiva); outra função que a Rede
+      x_aviso: { kind: "rain", name: "Disparo de Aviso", key: "D", cd: 12, cost: 20, radius: 1.3, placeRange: 9, delayS: 0.3, fx: "arrows", icon: "bolt", effects: [{ t: "damage", amount: 8 }, { t: "stun", s: 0.8 }] },
+      x_tiro_certeiro: { kind: "projectile", name: "Tiro Certeiro", key: "R", cd: 18, cost: 40, speed: 26, range: 13, radius: 0.4, icon: "bolt", effects: [{ t: "damage", amount: 70 }] },
+      x_rajada: { kind: "selfBuff", name: "Rajada Rápida", key: "R", cd: 20, cost: 30, icon: "bolt", effects: [{ t: "hasteAttack", pct: 80, s: 4 }] },
+      // Cobertura de Folhas (R, V2; antes Camuflagem): só mitigação (40% por 3 s); NÃO concede furtividade e não provoca (sem tauntRadius)
+      x_cobertura_folhas: { kind: "tauntBuff", name: "Cobertura de Folhas", key: "R", cd: 25, cost: 30, buffS: 3, reduction: 0.4, icon: "shield" },
+      // Rolamento Longo (F, V2: mantido): deslocamento longo com uma janela curta de invulnerabilidade (enraizado, a invulnerabilidade vale mas o corpo não sai do lugar)
+      x_rolamento: { kind: "dodge", name: "Rolamento Longo", key: "F", cd: 12, cost: 20, dash: 7.5, dashTime: 0.3, invulnS: 0.4 },
+      // Passo Fantasma: não é mais um 2º rolamento; vira fuga sustentada (corre mais rápido e solta raízes). V2: pode ser usado ENRAIZADO (solta a raiz antes de agir, sem recusar nem cancelar a ação)
+      x_passo: { kind: "selfBuff", name: "Passo Fantasma", key: "F", cd: 16, cost: 20, buffS: 3, moveHastePct: 45, icon: "haste", effects: [{ t: "cleanse" }] },
+      // Flecha de Rede (D): projétil que ENRAÍZA o primeiro alvo (o Arqueiro não tinha raiz; Cilada só lentifica). V2: enraizamento de precisão; em jogador dura no máximo RAIZ_MAX_PVP_S (2 s) e passa pela resistência progressiva
+      x_rede: { kind: "projectile", name: "Flecha de Rede", key: "D", cd: 15, cost: 25, speed: 18, range: 10, radius: 0.5, icon: "chains", effects: [{ t: "damage", amount: 6 }, { t: "root", s: 2 }] },
+      // Estrepes (F): espalha estrepes pelo caminho por onde corre (rastro que lentifica monstros E jogadores), em vez de uma 2ª armadilha
+      x_estrepes: { kind: "trail", name: "Estrepes", key: "F", cd: 16, cost: 25, buffS: 3, radius: 1.2, lifeS: 4, icon: "trap", effects: [{ t: "slow", pct: 40, s: 1.5 }] },
+      x_armadilha: { kind: "trap", name: "Armadilha Veloz", key: "F", cd: 10, cost: 25, radius: 1.6, placeRange: 0, armS: 0, lifeS: 12, maxActive: 3, effects: [{ t: "damage", amount: 12 }, { t: "slow", pct: 50, s: 4 }] },
     },
   },
   cleric: {
     id: "cleric", name: "Clérigo", role: "Suporte", maxHp: 100, color: 0xf2e6a0,
-    resource: { name: "Mana", icon: "drop", color: 0x4aa8ff, max: 120, regen: 6, perLevel: 4 },
+    resource: { name: "Mana", icon: "drop", color: 0x4aa8ff, max: 120, regen: 7.5, perLevel: 4 },
     actions: {
       attack: { kind: "projectile", name: "Raio", key: "ESPAÇO", cd: 0.7, cost: 4, speed: 12, range: 8, radius: 0.4, effects: [{ t: "damage", amount: 8 }] },
       // Q (A): cura todos em volta (mais que antes); cada uso devolve um pouco de mana ao Clérigo e dá um escudo leve (-15% de dano por 3 s) aos curados
-      skill1: { kind: "healAoe", name: "Cura em Área", key: "Q", cd: 5, cost: 26, radius: 5, icon: "healAoe", effects: [{ t: "heal", amount: 26 }, { t: "mana", amount: 8 }, { t: "guard", pct: 15, s: 3 }] },
-      // W: puxa o grupo para o centro e atordoa
-      skill2: { kind: "pull", name: "Compressor de Ar", key: "W", cd: 12, cost: 30, radius: 4.5, placeRange: 6, effects: [{ t: "pull", s: 0.45 }, { t: "stun", s: 1.2 }] },
-      skill3: { kind: "rain", name: "Julgamento", key: "E", cd: 7, cost: 30, radius: 3, placeRange: 7, delayS: 0.6, fx: "holy", effects: [{ t: "damage", amount: 26 }] },
+      skill1: { kind: "healAoe", name: "Cura em Área", key: "Q", cd: 5, cost: 30, radius: 5, icon: "healAoe", effects: [{ t: "heal", amount: 26 }, { t: "mana", amount: 8 }, { t: "guard", pct: 15, s: 3 }] },
+      // W: puxa os inimigos para o centro, causa dano (V2: dá rotação ao Clérigo solo) e atordoa. Em PvP, puxão e atordoamento são UM controle (resistência progressiva)
+      skill2: { kind: "pull", name: "Compressor de Ar", key: "W", cd: 12, cost: 27, radius: 4.5, placeRange: 6, effects: [{ t: "damage", amount: 12 }, { t: "pull", s: 0.45 }, { t: "stun", s: 1.2 }] },
+      // E (Cetro): V2, pressão periódica de recarga curta (antes 36 s / 55 de Mana / 44 de dano / raio 3)
+      skill3: { kind: "rain", name: "Julgamento", key: "E", cd: 18, cost: 35, radius: 2.6, placeRange: 7, delayS: 0.6, fx: "holy", effects: [{ t: "damage", amount: 28 }] },
       // R: cura em área grande, escudo curto (-25% de dano por 4 s) e purifica atordoamento e raízes dos aliados
       ultimate: { kind: "healAoe", name: "Luz Divina", key: "R", cd: 45, cost: 90, radius: 6, icon: "healAoe", effects: [{ t: "heal", amount: 80 }, { t: "guard", pct: 25, s: 4 }, { t: "cleanse" }] },
-      dodge: dodge(3, 1.4),
     },
     // Q (B): cura focada em UM jogador (o selecionado, o mais próximo da mira ou o próprio). Cada uso no mesmo aliado soma um acúmulo (até 3, 8 s): cada acúmulo dá +10% às curas do Clérigo nele
-    skill1Alt: { kind: "healFocus", name: "Cura Focada", key: "Q", cd: 4, cost: 30, range: 9, icon: "healFocus", effects: [{ t: "heal", amount: 30 }, { t: "stacks", max: 3, pct: 10, s: 8 }] },
+    skill1Alt: { kind: "healFocus", name: "Cura Focada", key: "Q", cd: 4, cost: 27, range: 9, icon: "healFocus", effects: [{ t: "heal", amount: 30 }, { t: "stacks", max: 3, pct: 10, s: 8 }] },
   },
   mage: {
     id: "mage", name: "Mago", role: "Dano explosivo", maxHp: 75, color: 0xa070ff,
-    resource: { name: "Mana", icon: "drop", color: 0xa070ff, max: 140, regen: 7, perLevel: 5 },
+    resource: { name: "Mana", icon: "drop", color: 0xa070ff, max: 140, regen: 9, perLevel: 5 },
     actions: {
       attack: { kind: "projectile", name: "Dardo Arcano", key: "ESPAÇO", cd: 0.8, cost: 4, speed: 13, range: 9, radius: 0.4, effects: [{ t: "damage", amount: 13 }] },
       // Q (fogo): explode ao acertar, ferindo uma área, e LENTIFICA quem é atingido (controle básico; queimadura é afixo de item)
-      skill1: { kind: "blast", name: "Bola de Fogo", key: "Q", cd: 5, cost: 30, speed: 11, range: 10, radius: 0.45, blast: 2.3, effects: [{ t: "damage", amount: 24 }, { t: "slow", pct: 30, s: 3 }] },
+      skill1: { kind: "blast", name: "Bola de Fogo", key: "Q", cd: 5, cost: 27, speed: 11, range: 10, radius: 0.45, blast: 2.3, effects: [{ t: "damage", amount: 24 }, { t: "slow", pct: 30, s: 3 }] },
       // W (raio): dano em área menor e ATORDOA por pouco (garantido; chefes resistem)
-      skill2: { kind: "rain", name: "Relâmpago", key: "W", cd: 7, cost: 28, radius: 1.7, placeRange: 9, delayS: 0.35, fx: "lightning", effects: [{ t: "damage", amount: 20 }, { t: "stun", s: 0.8 }] },
-      // E (fogo): chuva de chamas em área ampla que ENRAIZA quem for atingido (controle de grupo)
-      skill3: { kind: "rain", name: "Chuva de Fogo", key: "E", cd: 11, cost: 45, radius: 3.1, placeRange: 8, delayS: 0.9, fx: "firerain", effects: [{ t: "damage", amount: 36 }, { t: "root", s: 1.5 }] },
-      // R: meteoro com dano médio-alto em área e ENRAIZA por mais tempo
-      ultimate: { kind: "rain", name: "Meteoro", key: "R", cd: 45, cost: 100, radius: 4.2, placeRange: 9, delayS: 1.5, fx: "meteor", effects: [{ t: "damage", amount: 56 }, { t: "root", s: 2 }] },
-      dodge: dodge(4, 1.5), // passo arcano curto: o Mago tem pouco sustain, depende de manter distância
+      skill2: { kind: "rain", name: "Relâmpago", key: "W", cd: 7, cost: 25, radius: 1.7, placeRange: 9, delayS: 0.35, fx: "lightning", effects: [{ t: "damage", amount: 20 }, { t: "stun", s: 0.8 }] },
+      // E do Cajado Arcano (V2): chuva de chamas em área ampla. Dano inicial de 28 e depois o chão queima por 4 s (dano periódico total de até 24), SEM raiz:
+      // controla a área por permanência (quem sai da zona para de queimar), em vez de prender como o Meteoro. 30 s de recarga, 65 de Mana.
+      skill3: { kind: "rain", name: "Chuva de Fogo", key: "E", cd: 30, cost: 65, radius: 3.1, placeRange: 8, delayS: 0.9, fx: "firerain", zoneS: 4, zoneDmg: 24, effects: [{ t: "damage", amount: 28 }] },
+      // E do Orbe Instável (V2): meteoro telegrafado (1,5 s), o maior pico do Mago. Enraíza monstros por 2 s; contra jogadores a raiz inicial é de até 1,5 s
+      // (e ainda passa pela resistência progressiva a controle)
+      ultimate: { kind: "rain", name: "Meteoro", key: "R", cd: 45, cost: 100, radius: 4.2, placeRange: 9, delayS: 1.5, fx: "meteor", rootPvpS: 1.5, effects: [{ t: "damage", amount: 56 }, { t: "root", s: 2 }] },
     },
   },
 };
@@ -461,9 +603,9 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
  * Função pura: a ação EFETIVA de uma classe num slot. Aplica os efeitos da spec sobre os campos planos e depois
  * os modificadores (em ordem). Sem modificadores devolve exatamente os valores de sempre.
  */
-export function resolveAction(cls: CharClass, slot: ActionSlot, mods: readonly ActionModifier[] = []): ActionDef {
+export function resolveAction(cls: CharClass, slot: ActionSlot | SkillKey, mods: readonly ActionModifier[] = []): ActionDef {
   const spec = CLASS_SPECS[cls] ?? CLASS_SPECS.warrior;
-  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? spec.actions[slot as ActionId];
+  const s = (slot === "skill1Alt" ? spec.skill1Alt : undefined) ?? EXTRA_SPECS[cls]?.[slot] ?? spec.actions[slot as ActionId];
   const { effects, ...fixed } = s;
   const out = { ...fixed } as ActionDef;
   for (const e of effects ?? []) applyEffect(out, e);
@@ -509,6 +651,11 @@ export const TRAVEL_COOLDOWN_S = 8;
 /** A bolha de chegada por portal só vem de novo depois deste tempo (s): atravessar várias vezes não renova a proteção. */
 export const ARRIVAL_SHIELD_CD_S = 60;
 
+/** Ataque básico dos inimigos: acerta sempre quem está ao alcance (a esquiva não evita). */
+export const MOB_BASICO = { everyS: 1.6, mul: 0.6, especialEveryS: 5, ajudaRaio: 6 };
+/** Inimigo muito acima do nível do jogador bate mais forte (+10% por nível além de 3 de diferença, até +60%). */
+export const bonusPorNivel = (mob: number, jogador: number) => 1 + Math.min(0.6, Math.max(0, mob - jogador - 3) * 0.1);
+
 export const SKELETON = {
   name: "Esqueleto",
   maxHp: 60,
@@ -521,7 +668,7 @@ export const SKELETON = {
   strikeRadius: 1.3,
   dmg: 14,
   recoverS: 1.0,
-  respawnS: 8,
+  respawnS: 45, // monstros comuns (chefes têm o próprio tempo); ajustável no painel de balanceamento
   radius: 0.45,
 };
 
@@ -551,8 +698,6 @@ ENEMY_KINDS.crypt_lord = { ...base, name: "Soberano das Catacumbas", hpMul: 18, 
   scale: 1.8, boss: { xpMul: 2, slamEveryS: 8, slamRadius: 4, slamMul: 1.5, ...bossBase } }; // xpMul: o dev mudou a regra (antes 10)
 export const enemyKind = (k: string): EnemyKindDef => ENEMY_KINDS[k as EnemyKind] ?? ENEMY_KINDS.skeleton;
 
-/** Spawns da zona 1 (compatibilidade): os de cada zona ficam em ZONES. */
-export const ENEMY_SPAWNS = ZONES[1].enemies;
 
 /** Vida, dano e XP do inimigo por nível (o nível 1 é o Esqueleto base). Vida cresce 25% por nível (antes 40%). */
 export const enemyHp = (level: number, kind: string = "skeleton") => Math.round(SKELETON.maxHp * enemyKind(kind).hpMul * (1 + ENEMY_HP_PER_LEVEL * (level - 1)));
@@ -601,15 +746,21 @@ export const NAME_MAX = 16;
 export const MAX_CHARACTERS_PER_ACCOUNT = 4;
 export interface CharacterInfo { id: string; name: string; class: CharClass; level: number; xp: number; zone?: number }
 export interface TravelEvent { zone: number }
+export interface RiscoEvent { zone: number }
 
 /** A ação como a classe a tem agora: o Clérigo troca o Q conforme a escolha (0 = cura em área, 1 = cura focada). */
-export function classAction(cls: CharClass, a: ActionId, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
+export function classAction(cls: CharClass, a: SkillKey, qMode = 0, mods: readonly ActionModifier[] = []): ActionDef {
   // a ação efetiva vem de resolveAction (servidor e cliente usam esta função; sem modificadores = valores de CLASS_DEFS)
   const alt = a === "skill1" && qMode === 1 && CLASS_SPECS[cls]?.skill1Alt;
   return resolveAction(cls, alt ? "skill1Alt" : a, mods);
 }
 
 export * from "./items";
+export * from "./skills-mago";
+export * from "./slots";
+export * from "./skills-cleric";
+export * from "./skills-peca";
+export * from "./skills-arqueiro";
 export * from "./afixos";
 export * from "./balance";
 export * from "./economy";
@@ -618,6 +769,7 @@ export * from "./zones";
 export * from "./vault";
 export * from "./skilltips";
 export * from "./variacoes";
+export * from "./efeitos";
 export * from "./talentos";
 export * from "./loadouts";
 export * from "./buffs";
@@ -625,7 +777,22 @@ export * from "./crafting";
 export * from "./refino";
 export * from "./desmontar";
 export * from "./engaste";
+export * from "./retorno";
+export * from "./tiers";
 export * from "./refino_stats";
+export * from "./durabilidade";
 export * from "./modo_deus";
 export * from "./simulacao";
 export * from "./ajustes";
+
+// ------------------------------------------------------------ nome oculto e saída em combate
+/** Quem sai (fecha a página) em combate deixa o personagem no mapa até passar este tempo sem causar nem receber dano. */
+export const COMBAT_LOGOUT_S = 15;
+export const NOME_OCULTO = "Player Suspeito";
+export interface NomesEvent { nomes: { id: string; nome: string; oculto: boolean }[] }
+/** O nome do alvo fica oculto para quem olha? Zona preta: todo hostil (fora do grupo). Amarela: quem ligou o PvP. Membro do mesmo grupo sempre vê. */
+export function nomeOculto(risco: "azul" | "amarela" | "preta" | undefined, olha: { party: string }, alvo: { party: string; pvp: boolean }): boolean {
+  if (olha.party && olha.party === alvo.party) return false;
+  return risco === "preta" || (risco === "amarela" && alvo.pvp);
+}
+export * from "./golpes";

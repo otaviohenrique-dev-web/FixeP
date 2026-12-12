@@ -5,7 +5,7 @@ export type EstadoQuest = "ativa" | "pronta" | "entregue";
 
 /** Objetivos. `progresso` de cada objetivo fica no mesmo índice do array `objetivos` da quest. */
 export interface ObjetivoAbater { tipo: "abater"; kind: string; qtd: number; zona?: number }
-export interface ObjetivoColetar { tipo: "coletar"; itemId: string; qtd: number }
+export interface ObjetivoColetar { tipo: "coletar"; itemId: string; qtd: number; manter?: boolean } // manter: o item fica com o jogador na entrega (ex.: ferramentas)
 export interface ObjetivoFalar { tipo: "falar"; npc: string }
 export interface ObjetivoChegar { tipo: "chegar"; zona: number; x: number; y: number; raio: number }
 /** Usar uma habilidade (C1.4): conta cada uso bem-sucedido (o servidor só conta quando a habilidade dispara). */
@@ -22,6 +22,14 @@ export const objetivoContavel = (o: Objetivo): boolean => o.tipo === "abater" ||
 /** Marcador do id de classe em uma recompensa de item: "{classe}_armor_common" vira, p.ex., "mage_armor_common" para um mago. */
 export const CLASSE_PLACEHOLDER = "{classe}";
 
+/** Nome para a tela de uma recompensa que depende da classe ("{classe}_armor_common"); null se o id é um item comum. */
+export function nomeRecompensaDeClasse(id: string): string | null {
+  if (!id.startsWith(CLASSE_PLACEHOLDER)) return null;
+  const [, peca, raridade] = id.split("_");
+  const nomes: Record<string, string> = { armor: "Armadura", helmet: "Elmo", boots: "Botas", cape: "Capa", common: "comum", uncommon: "incomum", rare: "rara" };
+  return `${nomes[peca] ?? peca} da sua classe (${nomes[raridade] ?? raridade})`;
+}
+
 /** Dica do tutorial: a instrução do passo atual, um texto para toque (celular) e outro para teclado/mouse (PC). */
 export interface DicaQuest { toque: string; teclado: string }
 
@@ -34,6 +42,7 @@ export interface QuestDef {
   nivelMin: number;
   npc: string | null; // quem dá e recebe a quest (id do NPC da zona); null = sem NPC
   preRequisitos: string[]; // ids de quests que precisam estar entregues antes
+  npcEntrega?: string; // quem recebe, quando não é quem dá. A trilha não aponta o lugar exato (é preciso procurar)
   objetivos: Objetivo[];
   recompensa: RecompensaQuest;
   repetivel?: boolean; // contrato: depois de entregue pode ser aceito de novo
@@ -118,6 +127,7 @@ export function validarFormatoQuest(raw: unknown, origem: string): QuestDef {
     nivelMin: q.nivelMin as number,
     npc: (q.npc as string | null) ?? null,
     preRequisitos: pre as string[],
+    ...(typeof q.npcEntrega === "string" ? { npcEntrega: q.npcEntrega } : {}),
     objetivos,
     recompensa: { xp: rec.xp as number, ferro: rec.ferro as number, itens },
     ...(q.repetivel === true ? { repetivel: true } : {}),
@@ -139,7 +149,7 @@ function validarObjetivo(o: unknown, origem: string, i: number): Objetivo {
     case "coletar":
       if (!isStr(b.itemId)) erro(origem, `${where}: "itemId" é obrigatório`);
       if (!isInt(b.qtd, 1, QUEST_QTD_MAX)) erro(origem, `${where}: "qtd" deve ser inteiro de 1 a ${QUEST_QTD_MAX}`);
-      return { tipo: "coletar", itemId: b.itemId as string, qtd: b.qtd as number };
+      return { tipo: "coletar", itemId: b.itemId as string, qtd: b.qtd as number, ...(b.manter === true ? { manter: true } : {}) };
     case "falar":
       if (!isStr(b.npc)) erro(origem, `${where}: "npc" (id do NPC) é obrigatório`);
       return { tipo: "falar", npc: b.npc as string };

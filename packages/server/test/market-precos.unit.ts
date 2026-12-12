@@ -1,11 +1,12 @@
-// Testes da janela de preços do mercado (consulta ao banco, PGlite em memória, relógio falso): ordem pelo preço por unidade,
-// mais barato e mais caro por moeda, mine, item sem listagens, entrada inválida e listagens vencidas.
+// Testes da janela de preços do mercado (consulta ao banco, PGlite em memória, relógio falso): ordem pelo preço por unidade
+// (o que o vendedor definiu; o total do lote é unidade x quantidade), mais barato e mais caro por moeda, mine, item sem listagens,
+// entrada inválida e listagens vencidas.
 // Uso (em packages/server): npx tsx test/market-precos.unit.ts
 process.env.PGLITE_DIR = "memory";
 process.env.NODE_ENV = "test";
 
 import { randomUUID } from "node:crypto";
-import { ITEMS, MARKET_DAYS, minListingPrice } from "@frixep/shared";
+import { ITEMS, MARKET_DAYS, minUnitPrice } from "@frixep/shared";
 import { emptyInventory, addItem, type Inventory } from "../src/game/inventory.js";
 import { Market, type MarketActor } from "../src/game/market.js";
 import { openDb } from "../src/db/index.js";
@@ -43,21 +44,22 @@ if (!ITEMS[MAT] || !ITEMS[OTHER]) throw new Error("itens de craft ausentes");
 console.log("\n== Preparo: listagens de Couro Curtido (Tostões e Óbolos) ==");
 const s1 = await mk([[MAT, 30]]);
 const s2 = await mk([[MAT, 30], [OTHER, 5]]);
-const put = async (a: MarketActor, qty: number, price: number, cur: "iron" | "obols" = "iron") => {
-  const r = await market.list(a, slotOf(a.inv, MAT), qty, price, cur);
+const put = async (a: MarketActor, qty: number, unit: number, cur: "iron" | "obols" = "iron") => {
+  const r = await market.list(a, slotOf(a.inv, MAT), qty, unit, cur);
   if (!r.ok) throw new Error("listar falhou: " + (r as any).error);
 };
-await put(s1, 1, 3000); // unidade 3000
-await put(s1, 10, 20000); // unidade 2000 (pilha; preço total maior que o de 1 unidade)
-await put(s2, 4, 4000); // unidade 1000 (a mais barata)
-await put(s2, 2, 2400); // unidade 1200
-const obolPrice = Math.max(minListingPrice(MAT, 2, "obols"), 200);
-await put(s2, 2, obolPrice, "obols"); // Óbolos: unidade obolPrice/2, nunca comparada com Tostões
+await put(s1, 1, 3000); // unidade 3000 (total 3000)
+await put(s1, 10, 2000); // unidade 2000 (pilha; total 20000, maior que o de 1 unidade)
+await put(s2, 4, 1000); // unidade 1000 (a mais barata; total 4000)
+await put(s2, 2, 1200); // unidade 1200 (total 2400)
+const obolUnit = Math.max(minUnitPrice(MAT, 2, "obols"), 100);
+await put(s2, 2, obolUnit, "obols"); // Óbolos: nunca comparada com Tostões
 
 console.log("\n== Janela de preços (Tostões) ==");
 const iron = await market.prices(MAT, "iron", s2.charId);
 check("devolve as listagens da moeda pedida, com total", iron !== null && iron.total === 4 && iron.rows.length === 4, JSON.stringify(iron?.total));
 check("ordem do mais barato por unidade (1000, 1200, 2000, 3000)", iron!.rows.map((r) => r.unit).join(",") === "1000,1200,2000,3000", iron!.rows.map((r) => r.unit).join(","));
+check("cada linha traz o total do lote (unidade x quantidade)", iron!.rows.every((r) => r.price === r.unit * r.qty) && iron!.rows.map((r) => r.price).join(",") === "4000,2400,20000,3000", iron!.rows.map((r) => r.price).join(","));
 check("mais barato e mais caro por unidade (Tostões)", iron!.cheapest === 1000 && iron!.dearest === 3000, `${iron!.cheapest}/${iron!.dearest}`);
 check("Óbolos não entram na lista de Tostões", iron!.rows.every((r) => r.currency === "iron"));
 check("a linha do próprio vendedor vem marcada como mine (e as outras não)", iron!.rows.filter((r) => r.mine).length === 2 && iron!.rows.every((r) => r.mine === (r.seller === s2.name)));
@@ -65,7 +67,7 @@ check("expõe só o nome do vendedor (sem id do personagem)", iron!.rows.every((
 
 console.log("\n== Óbolos e casos vazios ==");
 const obols = await market.prices(MAT, "obols", s1.charId);
-check("Óbolos têm resumo próprio (uma só listagem: mais barato = mais caro)", obols !== null && obols.total === 1 && obols.cheapest === obolPrice / 2 && obols.dearest === obolPrice / 2, JSON.stringify(obols?.cheapest));
+check("Óbolos têm resumo próprio (uma só listagem: mais barato = mais caro)", obols !== null && obols.total === 1 && obols.cheapest === obolUnit && obols.dearest === obolUnit && obols.rows[0].price === obolUnit * 2, JSON.stringify(obols?.cheapest));
 const none = await market.prices(OTHER, "iron", s1.charId);
 check("item sem listagens: lista vazia e mais barato/mais caro nulos", none !== null && none.rows.length === 0 && none.total === 0 && none.cheapest === null && none.dearest === null);
 check("item inexistente é recusado (null)", (await market.prices("nao_existe", "iron", s1.charId)) === null);

@@ -18,7 +18,7 @@ async function spawn(cls) {
   const name = "Gu" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { hits: [], tele: [], swing: [], notice: [], died: [], left: null };
   room.onMessage("hit", (m) => ev.hits.push(m));
@@ -31,7 +31,7 @@ async function spawn(cls) {
   await sleep(250);
   return {
     room, ev, id: room.sessionId, me: () => room.state.players.get(room.sessionId),
-    act: (a, ax = 25, ay = 20) => room.send("act", { a, ax, ay }), go: (x, y) => room.send("move_to", { x, y }),
+    act: (a, ax = 120, ay = 235) => room.send("act", { a, ax, ay }), go: (x, y) => room.send("move_to", { x, y }),
     mine: (a) => ev.swing.filter((s) => s.id === room.sessionId && s.a === a).length,
   };
 }
@@ -42,18 +42,18 @@ console.log("\n== Q Investida: avanço que machuca e ATORDOA; W Correntes: ENRA�
   const W = await spawn("warrior");
   const e = W.room.state.enemies.get("e1"); // (30,16) nível 1, 60 de vida
   check("o Guerreiro tem 120 de vida e 100 de Fúria (continua o tanque do grupo)", W.me().maxHp === 120 && W.me().maxMana === 100, `${W.me().maxHp}/${W.me().maxMana}`);
-  check("chegou perto do esqueleto", await arrive(W, 25.6, 16.2));
+  check("chegou perto do esqueleto", await arrive(W, e.x - 4.4, e.y + 0.2));
   const hp0 = e.hp;
   W.act("skill1", e.x, e.y);
   check("a Investida atordoa o inimigo (stunned) e o fere", await until(() => e.stunned && e.hp < hp0, 1200), `stunned=${e.stunned} hp ${hp0}->${e.hp}`);
-  check("a Investida custa 25 de Fúria", W.me().mana >= 74 && W.me().mana <= 80, `mana ${W.me().mana}`);
+  check("a Investida custa 22 de Fúria", W.me().mana >= 75 && W.me().mana <= 83, `mana ${W.me().mana}`);
   const x0 = e.x, y0 = e.y;
   await sleep(600);
   check("atordoado, ele não sai do lugar", Math.hypot(e.x - x0, e.y - y0) < 0.05, `moveu ${Math.hypot(e.x - x0, e.y - y0).toFixed(2)}`);
   check("o atordoamento passa (cerca de 1,5 s)", await until(() => !e.stunned, 2500));
 
   // Correntes: afasta-se e enraíza (o esqueleto estaria perseguindo)
-  await arrive(W, 23.5, 16.2, 4000);
+  await arrive(W, 131.5, 220.2, 4000);
   await until(() => e.st === "chase" || e.st === "windup" || e.st === "recover", 2000);
   const hp1 = e.hp;
   W.act("skill2", e.x, e.y);
@@ -62,7 +62,7 @@ console.log("\n== Q Investida: avanço que machuca e ATORDOA; W Correntes: ENRA�
   const rx = e.x, ry = e.y;
   await sleep(1800);
   check("enraizado, ele não anda atrás do jogador (que está fora do alcance dele)", Math.hypot(e.x - rx, e.y - ry) < 0.05 && dist(W.me(), e) > 2, `moveu ${Math.hypot(e.x - rx, e.y - ry).toFixed(2)}, dist ${dist(W.me(), e).toFixed(1)}`);
-  check("as Correntes custam 30 de Fúria", W.me().mana < 78, `mana ${W.me().mana}`);
+  check("as Correntes custam 27 de Fúria", W.me().mana < 88, `mana ${W.me().mana}`);
   check("a raiz acaba (cerca de 3,5 s)", await until(() => !e.rooted, 3000));
   W.room.leave();
 }
@@ -74,7 +74,7 @@ console.log("\n== E Escudo de Aço: provoca e reduz o dano (SEM reflexo) ==");
 {
   const W = await spawn("warrior");
   const e = W.room.state.enemies.get("e2"); // (31,24) nível 1
-  check("chegou perto do esqueleto", await arrive(W, 29.6, 23.8));
+  check("chegou perto do esqueleto", await arrive(W, e.x - 1.4, e.y - 0.2));
   W.act("skill3");
   check("o escudo liga (buff sincronizado)", await until(() => W.me().buff, 800), `buff=${W.me().buff}`);
   check("o Escudo de Aço custa 35 de Fúria", W.me().mana >= 60 && W.me().mana <= 66, `mana ${W.me().mana}`);
@@ -90,7 +90,7 @@ console.log("\n== R Queda do Colosso: telegrafada, dano enorme em área e atordo
 {
   const W = await spawn("warrior");
   const e = W.room.state.enemies.get("e3"); // (26,30) nível 1, 60 de vida
-  check("chegou perto do esqueleto", await arrive(W, 24.5, 26.8));
+  check("chegou perto do esqueleto", await arrive(W, e.x - 1.5, e.y - 3.2));
   W.act("ultimate", e.x, e.y);
   check("telégrafo da ultimate com o visual 'colossus' e raio grande", await until(() => W.ev.tele.some((t) => t.fx === "colossus" && t.r >= 4 && t.ms >= 1400), 800), JSON.stringify(W.ev.tele.at(-1)));
   check("ela custa 80 de Fúria", await until(() => W.me().mana >= 18 && W.me().mana <= 26, 1500, 50), `mana ${W.me().mana}`); // o estado chega por sincronização: espera em vez de ler na hora

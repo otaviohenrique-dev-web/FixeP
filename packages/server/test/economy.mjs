@@ -7,6 +7,8 @@ const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 let ROOM = "zone4"; // as lojas ficam na cidade; a seção do abate vai às Cinzas (zona 1)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// sair da sala logo depois da travessia: o servidor pode já ter fechado a conexão e o leave() nunca resolveria
+const sairDaSala = (r, ...a) => Promise.race([r.leave(...a), new Promise((ok) => setTimeout(ok, 2000))]);
 async function until(cond, ms = 3000, step = 60) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(step); } return cond(); }
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -62,7 +64,7 @@ console.log("\n== 2. Comerciante (distância, saldo, espaço) ==");
   A.room.send("shop_buy", { npc: NPC, id: "pocao_de_vida", qty: 1 }); // longe: nasce a 5 tiles dele
   await sleep(300);
   check("longe do comerciante não compra", A.st.snap.iron === 50000 && /perto/i.test(lastNotice(A.st)), lastNotice(A.st));
-  await goto(A, 19, 25.5);
+  await goto(A, 19, 21);
   A.room.send("shop_buy", { npc: NPC, id: "pocao_de_vida", qty: 3 });
   await sleep(300);
   check("perto: compra 3 poções pelo preço (14 cada)", A.st.snap.iron === 50000 - 42 && count(A.st.snap, "pocao_de_vida") === 8, `iron ${A.st.snap.iron}`);
@@ -87,7 +89,7 @@ console.log("\n== 2. Comerciante (distância, saldo, espaço) ==");
   const poor = await account("Pobre");
   const P = await enter(poor);
   P.room.send("shop_sell", { npc: NPC, slot: 0, qty: 1 });
-  await goto(P, 19, 25.5);
+  await goto(P, 19, 21);
   for (let i = 0; i < 9; i++) { const s = slotOf(P.st.snap, "warrior_armor_rare"); if (s >= 0) P.room.send("shop_sell", { npc: NPC, slot: s, qty: 1 }); }
   // esvazia o saldo vendendo e comprando não é possível; usa troca: manda tudo para A
   await P.room.leave();
@@ -118,16 +120,12 @@ console.log("\n== 3. Quebrar (confirmação) ==");
 
 console.log("\n== 4. Ferreira (fusão) ==");
 {
-  await goto(A, 29, 25.5); // a ferreira está em (29, 24)
+  await goto(A, 34, 22); // a ferreira está em (29, 24)
   const base = count(A.st.snap, "warrior_armor_common");
   A.room.send("smith_merge", { npc: "merchant", slots: [0, 1, 2] }); // NPC errado
   await sleep(250);
   check("NPC errado não funde", count(A.st.snap, "warrior_armor_common") === base);
-  // as armaduras comuns estão nos espaços 4..; acha 3 iguais (restam 2 depois de quebrar 1: compra mais uma)
-  await goto(A, 19, 25.5);
-  A.room.send("shop_buy", { npc: "merchant", id: "warrior_armor_common", qty: 1 });
-  await sleep(300);
-  await goto(A, 29, 25.5);
+  // 3 armaduras comuns iguais (o kit de teste traz 4: uma é quebrada antes)
   const slots = A.st.snap.inv.flatMap((s, i) => (s?.id === "warrior_armor_common" ? [i] : [])).slice(0, 3);
   const ironB = A.st.snap.iron, tot = totalItems(A.st.snap);
   A.room.send("smith_merge", { npc: "smith", slots });
@@ -261,7 +259,7 @@ console.log("\n== 6. Troca entre jogadores ==");
     await sleep(250);
     A.room.send("trade_chat", { text: "  fechamos <b>por</b> 500?  " });
     await sleep(300);
-    const ok1 = A.st.tchat.length === 1 && B.st.tchat.length === 1 && B.st.tchat[0].name === A.me().name && !/[<>]/.test(B.st.tchat[0].text) && /fechamos/.test(B.st.tchat[0].text);
+    const ok1 = A.st.tchat.length === 1 && B.st.tchat.length === 1 && B.st.tchat[0].name === accA.name && !/[<>]/.test(B.st.tchat[0].text) && /fechamos/.test(B.st.tchat[0].text);
     check("a mensagem chega ao parceiro e ecoa ao remetente, já sanitizada", ok1, JSON.stringify(B.st.tchat));
     B.room.send("trade_chat", { text: "fechado" });
     await sleep(250);
@@ -301,11 +299,11 @@ console.log("\n== 7. Abate: tostões garantidos, sacola e Óbolo no chão ==");
   // vai às Cinzas pelo portal leste da cidade (A anda até lá e o servidor aprova a travessia)
   A.room.send("move_to", { x: 24, y: 0 });
   for (let t = 0; t < 200 && Math.hypot(A.me().x - 24, A.me().y - 0) > 0.5; t++) await sleep(100);
-  A.room.send("travel", { to: 1 });
+  A.room.send("travel", { to: 6 });
   for (let t = 0; t < 150 && !A.st.travel?.length; t++) await sleep(100);
-  await A.room.leave();
+  await sairDaSala(A.room);
   await sleep(500);
-  ROOM = "zone";
+  ROOM = "zone6";
   A = await enter(accA);
   const e1 = A.room.state.enemies.get("e1");
   const ironAntes = A.st.snap.iron, obolAntes = A.st.snap.obols;
@@ -342,7 +340,7 @@ console.log("\n== 7. Abate: tostões garantidos, sacola e Óbolo no chão ==");
 console.log("\n== 8. Persistência do saldo ==");
 {
   const saldo = A.st.snap.iron, obols = A.st.snap.obols;
-  await A.room.leave();
+  await sairDaSala(A.room);
   await sleep(800);
   A = await enter(accA);
   check("o saldo e os itens sobrevivem a sair e entrar de novo", A.st.snap.iron === saldo && A.st.snap.obols === obols, `${A.st.snap.iron}/${A.st.snap.obols} (esperado ${saldo}/${obols})`);
@@ -350,5 +348,5 @@ console.log("\n== 8. Persistência do saldo ==");
 
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} passaram`);
-await A.room.leave();
+await sairDaSala(A.room);
 process.exit(failed ? 1 : 0);

@@ -38,7 +38,7 @@ async function entrar(acc) {
     said: (frag) => ev.notice.some((t) => t.includes(frag)),
     quest: () => ev.quests?.quests?.find((q) => q.id === QID),
     potions: () => (ev.inv?.inv ?? []).reduce((a, s) => a + (s && s.id === "pocao_de_vida" ? s.qty : 0), 0),
-    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); },
+    async walk(x, y) { r.send("move_to", { x, y }); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.6, 12000); await until(() => Math.hypot(P.me().x - x, P.me().y - y) < 0.1, 2000); }, // espera chegar de fato: a 0,6 ainda pode estar fora do alcance do NPC
     async sair() { ev.left = false; r.leave(); await until(() => ev.left, 3000); await sleep(400); }, // dá tempo do servidor gravar ao sair
   };
   r.send("inv_sync", {});
@@ -63,7 +63,7 @@ check("aceitar longe do NPC é recusado", !P.quest() && P.said("Chegue mais pert
 P.r.send("quest_aceitar", { id: "nao_existe" });
 await until(() => P.said("não existe"));
 check("quest inexistente é recusada", P.said("não existe"));
-await P.walk(20.5, 24); // comerciante Garrick (19, 24)
+await P.walk(19, 21); // comerciante Garrick (19, 24)
 P.r.send("quest_aceitar", { id: QID });
 check("perto do NPC, aceita e a quest aparece como ativa", await until(() => P.quest()?.estado === "ativa"), JSON.stringify(P.quest()));
 P.r.send("quest_aceitar", { id: QID });
@@ -72,20 +72,20 @@ check("aceitar de novo é recusado", P.said("já aceitou"));
 P.r.send("quest_entregar", { id: QID });
 await until(() => P.said("ainda não está pronta"));
 check("não entrega sem completar", P.said("ainda não está pronta") && P.quest()?.estado === "ativa");
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
 check("dois abates contam (progresso 2)", await until(() => P.quest()?.progresso[0] === 2), JSON.stringify(P.quest()));
 
 console.log("\n== Persistência: sair e voltar ==");
 await P.sair();
 P = await entrar(acc);
 check("depois de reconectar, o progresso (2) continua", await until(() => P.quest()?.progresso[0] === 2 && P.quest()?.estado === "ativa"), JSON.stringify(P.quest()));
-await P.walk(20.5, 24);
-P.r.send("quest_teste_abate", { kind: "wolf", zona: 1 });
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 2 });
+await P.walk(19, 21);
+P.r.send("quest_teste_abate", { kind: "wolf", zona: 6 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 7 });
 await sleep(250);
 check("abate de outro tipo ou zona não conta", P.quest()?.progresso[0] === 2);
-P.r.send("quest_teste_abate", { kind: "skeleton", zona: 1 });
+P.r.send("quest_teste_abate", { kind: "skeleton", zona: 6 });
 check("terceiro abate: a quest fica pronta", await until(() => P.quest()?.estado === "pronta"), JSON.stringify(P.quest()));
 
 console.log("\n== Entrega ==");

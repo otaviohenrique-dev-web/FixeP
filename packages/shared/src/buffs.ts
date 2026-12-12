@@ -4,7 +4,7 @@
  *
  * `ate` = segundos restantes (o servidor manda; o cliente conta daí). `stacks` só existe em buffs com acúmulo.
  */
-export type BuffId = "haste" | "heal_stacks" | "reflect" | "guard" | "provoke" | "ember";
+export type BuffId = "haste" | "heal_stacks" | "reflect" | "guard" | "provoke" | "ember" | "speed" | "anchor" | "mira" | "fury" | "canal";
 
 export interface BuffDef {
   name: string;
@@ -22,6 +22,11 @@ export const BUFFS: Record<BuffId, BuffDef> = {
   reflect: { name: "Escudo Refletor", icon: "shield", color: "#9fc4ff", desc: "Recebe menos dano e devolve parte do golpe ao inimigo." },
   guard: { name: "Guarda", icon: "hex", color: "#8fd3ff", desc: "Escudo leve da cura: recebe menos dano por um tempo." },
   provoke: { name: "Provocação", icon: "horn", color: "#ff8a3d", desc: "Os inimigos próximos miram você." },
+  fury: { name: "Fúria Sanguinária", icon: "flame", color: "#ff5a3d", desc: "Causa mais dano por um tempo." },
+  mira: { name: "Olhar de Águia", icon: "bolt", color: "#e6d36f", desc: "Mais chance de crítico e alcance do ataque básico." },
+  speed: { name: "Pés Alados", icon: "bolt", color: "#9fe3ff", desc: "Anda mais rápido por um tempo." },
+  anchor: { name: "Âncora Santa", icon: "hex", color: "#f2e6a0", desc: "Imune a atordoamento, raiz e puxada." },
+  canal: { name: "Cura de Emergência", icon: "plus", color: "#7fe08a", desc: "Canalizando: cura em pulsos e anda bem devagar. Atacar, usar skill, ser atordoado ou puxado interrompe." },
   ember: { name: "Brasa do Clérigo", icon: "flame", color: "#ffb072", desc: "Causa mais dano por um tempo." },
 };
 

@@ -24,7 +24,7 @@ async function guest() {
   return token;
 }
 async function join(token) {
-  const room = await new Client(WS).joinOrCreate("zone", { token: token ?? (await guest()) });
+  const room = await new Client(WS).joinOrCreate("zone6", { token: token ?? (await guest()) });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const log = { swing: [], hit: [], left: null };
   room.onMessage("swing", (m) => log.swing.push(m));
@@ -34,7 +34,7 @@ async function join(token) {
 }
 const rejected = async (opts) => {
   try {
-    const r = await new Client(WS).joinOrCreate("zone", opts);
+    const r = await new Client(WS).joinOrCreate("zone6", opts);
     r.leave();
     return false;
   } catch {
@@ -89,7 +89,7 @@ console.log("\n== 3. Movimento ==");
   c.room.send("move_to", { x: 1e308, y: -1e308 });
   await sleep(300);
   const m = c.me();
-  check("coordenadas absurdas não saem do mapa nem viram NaN", Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.x <= 39 && m.y >= 0 && m.y <= 39, `pos ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
+  check("coordenadas absurdas não saem do mapa nem viram NaN", Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.x <= 240 && m.y >= 0 && m.y <= 240, `pos ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
   c.room.leave();
 }
 
@@ -99,22 +99,22 @@ console.log("\n== 4. Combate ==");
   const c = await join();
   // spam de ataque: cooldown de 0,55 s => em ~1,2 s no máximo 3 golpes
   const t0 = Date.now();
-  while (Date.now() - t0 < 1200) { c.room.send("act", { a: "attack", ax: 21, ay: 20 }); await sleep(40); }
+  while (Date.now() - t0 < 1200) { c.room.send("act", { a: "attack", ax: 121, ay: 235 }); await sleep(40); }
   await sleep(200);
   check("spam de ataque respeita o cooldown", c.log.swing.length <= 3, `${c.log.swing.length} golpes em 1,2 s (máx 3)`);
 
   // skills: cada uma só pode sair 1x dentro do cooldown
   c.log.swing.length = 0;
   await sleep(700); // deixa o cooldown do ataque e do teste anterior fechar
-  for (let i = 0; i < 8; i++) { for (const a of ["skill1", "skill2", "skill3", "dodge"]) c.room.send("act", { a, ax: 25, ay: 25 }); await sleep(160); }
+  for (let i = 0; i < 8; i++) { for (const a of ["skill1", "skill2", "skill3"]) c.room.send("act", { a, ax: 125, ay: 240 }); await sleep(160); }
   await sleep(300);
-  const counts = Object.fromEntries(["skill1", "skill2", "skill3", "dodge"].map((a) => [a, c.log.swing.filter((s) => s.a === a).length]));
+  const counts = Object.fromEntries(["skill1", "skill2", "skill3"].map((a) => [a, c.log.swing.filter((s) => s.a === a).length]));
   check("cada skill sai no máximo 1x dentro do cooldown", Object.values(counts).every((n) => n <= 1), JSON.stringify(counts));
 
   // dano injetado no payload é ignorado: vai até um esqueleto e bate com dmg falso
   const e = c.room.state.enemies.get("e1");
   c.room.send("move_to", { x: e.x - 1.2, y: e.y });
-  await sleep(4200);
+  for (let t = 0; t < 300 && Math.hypot(c.me().x - e.x, c.me().y - e.y) > 2.6; t++) await sleep(100); // andar leva mais tempo no CI; atacar antes de chegar interrompe a caminhada
   let before = e.hp;
   const hitsBefore = c.log.hit.length;
   await sleep(600);
@@ -157,8 +157,8 @@ console.log("\n== 5. Payloads malformados ==");
   const t0 = Date.now();
   let n = 0;
   while (Date.now() - t0 < 6000) {
-    c.room.send("move_to", { x: 20 + (n % 5), y: 20 });
-    if (n % 3 === 0) c.room.send("act", { a: "attack", ax: 21, ay: 20 });
+    c.room.send("move_to", { x: 120 + (n % 5), y: 235 });
+    if (n % 3 === 0) c.room.send("act", { a: "attack", ax: 121, ay: 235 });
     n++;
     await sleep(66);
   }
@@ -191,7 +191,7 @@ console.log("\n== 6. Mensagem gigante e flood ==");
   let kicked = null;
   c.room.onLeave((code) => (kicked = code));
   const t0 = Date.now();
-  for (let i = 0; i < 20000; i++) c.room.send(i % 2 ? "act" : "move_to", { a: "attack", ax: 20, ay: 20, x: 20, y: 20 });
+  for (let i = 0; i < 20000; i++) c.room.send(i % 2 ? "act" : "move_to", { a: "attack", ax: 120, ay: 235, x: 120, y: 235 });
   await sleep(1500);
   const ping = Date.now();
   const ok = await alive();

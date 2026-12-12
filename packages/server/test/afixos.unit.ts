@@ -95,7 +95,7 @@ check("item antigo (sem afixo) dá exatamente o mesmo status de antes", JSON.str
 const comAfixo = gearBonuses({ weapon: "espada_1m_common", offhand: null, helmet: null, armor: "warrior_armor_common", boots: null, cape: null }, "warrior", { weapon: ["afiado"], armor: ["vigor"] });
 check("equipar com afixo soma o status (Afiado +2% de dano, Vigor +5 de vida)", comAfixo.dmgPct === semAfixo.dmgPct + 2 && comAfixo.hp === semAfixo.hp + 5, `dano ${comAfixo.dmgPct} vida ${comAfixo.hp}`);
 check("afixo de OUTRA classe não conta (item de outra classe é ignorado)", gearBonuses({ weapon: "arco_curto_common", offhand: null, helmet: null, armor: null, boots: null, cape: null }, "warrior", { weapon: ["afiado"] }).dmgPct === 0);
-check("redução de dano com afixo respeita o teto (60%)", gearBonuses({ weapon: null, offhand: null, helmet: "warrior_helmet_epic", armor: "warrior_armor_mythic", boots: "warrior_boots_mythic", cape: "warrior_cape_mythic" }, "warrior", { armor: ["couro_reforcado"], boots: ["couro_reforcado"], cape: ["couro_reforcado"] }).dr <= 60);
+check("redução de dano com afixo respeita o teto (60%)", gearBonuses({ weapon: null, offhand: null, helmet: "warrior_helmet_epic", armor: "warrior_armor_mythic", boots: "warrior_boots_mythic", cape: "cape_sobrevivente_mythic" }, "warrior", { armor: ["couro_reforcado"], boots: ["couro_reforcado"], cape: ["couro_reforcado"] }).dr <= 60);
 check("emptyBonuses tem o bloco de afixos zerado", emptyBonuses().af.lifesteal === 0 && emptyBonuses().af.hp === 0);
 check("todo slot de equipamento existe no catálogo de itens (sanidade)", EQUIP_SLOTS.length === 6 && Object.keys(ITEMS).length > 0);
 

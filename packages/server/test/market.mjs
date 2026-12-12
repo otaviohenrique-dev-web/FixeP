@@ -1,5 +1,6 @@
 // Teste de ponta a ponta do mercado (leiloeiro) com 3 jogadores. Exige o servidor de teste com ECON_TEST=1 LOOT_TEST=1 MARKET_TTL_S=4
 // (kit inicial: 50000 tostões, armaduras de guerreiro, elmo épico, poções; listagens que vencem em 4 s).
+// O preço enviado em market_list é POR UNIDADE (campo unitPrice); o total do lote (unidade x quantidade) e a taxa saem dele no servidor.
 // Uso: SERVER=http://localhost:2999 node test/market.mjs
 import { Client } from "colyseus.js";
 
@@ -39,7 +40,7 @@ async function goto(c, x, y, tol = 0.6) {
   while (Math.hypot(c.me().x - x, c.me().y - y) > tol && Date.now() - t < 9000) await sleep(100);
 }
 const NPC = "auctioneer";
-const AX = 24, AY = 20;
+const AX = 19, AY = 12;
 
 const accA = await account("MkA");
 let A = await enter(accA);
@@ -49,21 +50,21 @@ console.log("\n== Distância e leitura ==");
 A.room.send("market_browse", { npc: NPC, filter: {} });
 await sleep(300);
 check("longe do leiloeiro não consulta", A.st.page === null && /perto/i.test(last(A.st.notices) ?? ""));
-A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_armor_rare"), qty: 1, price: 1000 });
+A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_armor_rare"), qty: 1, unitPrice: 1000 });
 await sleep(300);
 check("longe do leiloeiro, listar é recusado e o item fica na mochila", count(A.st.snap, "warrior_armor_rare") === 1 && A.st.done.length === 0);
 await Promise.all([goto(A, AX, AY), goto(B, AX + 1.5, AY), goto(C, AX, AY + 1)]);
 
 console.log("\n== Listar ==");
 const iron0 = A.st.snap.iron;
-A.room.send("market_list", { npc: "merchant", slot: slotOf(A.st.snap, "warrior_armor_rare"), qty: 1, price: 1000 }); // NPC errado
+A.room.send("market_list", { npc: "merchant", slot: slotOf(A.st.snap, "warrior_armor_rare"), qty: 1, unitPrice: 1000 }); // NPC errado
 await sleep(300);
 check("NPC errado não vale", count(A.st.snap, "warrior_armor_rare") === 1);
-A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_armor_rare"), qty: 1, price: 1000 });
+A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_armor_rare"), qty: 1, unitPrice: 1000 });
 await sleep(700);
 check("listar tira o item e cobra 4% de taxa (40)", count(A.st.snap, "warrior_armor_rare") === 0 && A.st.snap.iron === iron0 - 40 && last(A.st.done)?.ok === true, JSON.stringify(last(A.st.done)));
 check("o servidor devolve as minhas listagens", A.st.mine?.listings.length === 1 && A.st.mine.listings[0].status === "active" && A.st.mine.listings[0].fee === 40);
-for (const bad of [{ slot: 0, qty: 1, price: 1 }, { slot: 0, qty: 1, price: 1e12 }, { slot: 0, qty: -1, price: 100 }, { slot: "x", qty: 1, price: 100 }, { slot: 0, qty: 1, price: NaN }, null, 5]) A.room.send("market_list", { npc: NPC, ...(bad ?? {}) });
+for (const bad of [{ slot: 0, qty: 1, unitPrice: 1 }, { slot: 0, qty: 1, unitPrice: 1e12 }, { slot: 0, qty: -1, unitPrice: 100 }, { slot: "x", qty: 1, unitPrice: 100 }, { slot: 0, qty: 1, unitPrice: NaN }, null, 5]) A.room.send("market_list", { npc: NPC, ...(bad ?? {}) });
 await sleep(400);
 check("pedidos malformados não criam listagem", A.st.mine.listings.length === 1);
 
@@ -71,7 +72,7 @@ console.log("\n== Comprar ==");
 B.room.send("market_browse", { npc: NPC, filter: { kind: "armor", rarity: "rare", sort: "price_asc" } });
 await sleep(400);
 const l = B.st.page?.items.find((i) => i.itemId === "warrior_armor_rare");
-check("outro jogador encontra a listagem pelos filtros", !!l && l.price === 1000 && !l.mine);
+check("outro jogador encontra a listagem pelos filtros (preço por unidade e total do lote)", !!l && l.unit === 1000 && l.price === 1000 && !l.mine);
 const ironB = B.st.snap.iron;
 B.room.send("market_buy", { npc: NPC, id: l.id });
 await sleep(700);
@@ -91,7 +92,7 @@ await sleep(400);
 check("recolher de novo não paga outra vez", A.st.snap.iron === ironA + 1000);
 
 console.log("\n== Concorrência: B e C compram o mesmo item ao mesmo tempo ==");
-A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_helmet_epic"), qty: 1, price: 1500 });
+A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_helmet_epic"), qty: 1, unitPrice: 1500 });
 await sleep(600);
 B.room.send("market_browse", { npc: NPC, filter: { kind: "helmet" } });
 await sleep(400);
@@ -106,13 +107,13 @@ check("só um dos dois leva o elmo (sem duplicar)", gotB + gotC === 1, `B+${gotB
 check("só quem levou o elmo pagou (1500); o outro mantém os tostões", (gotB ? ib - B.st.snap.iron === 1500 && C.st.snap.iron === ic : ic - C.st.snap.iron === 1500 && B.st.snap.iron === ib));
 
 console.log("\n== Vencer e devolver ==");
-A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_armor_common"), qty: 1, price: 50 });
+A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "warrior_armor_common"), qty: 1, unitPrice: 50 });
 await sleep(600);
 const cA = count(A.st.snap, "warrior_armor_common");
 await sleep(4600);
 B.room.send("market_browse", { npc: NPC, filter: { rarity: "common", kind: "armor" } });
 await sleep(400);
-check("depois do prazo a listagem some da busca", !B.st.page.items.some((i) => i.seller === A.me().name));
+check("depois do prazo a listagem some da busca", !B.st.page.items.some((i) => i.seller === accA.name));
 A.room.send("market_my", { npc: NPC });
 await sleep(300);
 check("o vendedor a vê como vencida", A.st.mine.listings.some((x) => x.status === "expired"));
@@ -122,15 +123,15 @@ check("recolher tudo devolve o item vencido", count(A.st.snap, "warrior_armor_co
 
 console.log("\n== Cancelar e persistência ==");
 const pots0 = count(A.st.snap, "pocao_de_vida");
-A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "pocao_de_vida"), qty: 2, price: 300 });
+A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "pocao_de_vida"), qty: 2, unitPrice: 150 });
 await sleep(600);
 const ironP = A.st.snap.iron;
-check("listar parte de uma pilha deixa o resto na mochila", count(A.st.snap, "pocao_de_vida") === pots0 - 2);
+check("listar parte de uma pilha deixa o resto na mochila (2 a 150 cada = total 300)", count(A.st.snap, "pocao_de_vida") === pots0 - 2 && A.st.mine.listings[0]?.unit === 150 && A.st.mine.listings[0]?.price === 300 && A.st.mine.listings[0]?.qty === 2);
 const idP = A.st.mine.listings[0].id;
 A.room.send("market_cancel", { npc: NPC, id: idP });
 await sleep(600);
 check("cancelar devolve o item e não devolve a taxa", count(A.st.snap, "pocao_de_vida") === pots0 && A.st.snap.iron === ironP);
-A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "pocao_de_vida"), qty: 1, price: 100 });
+A.room.send("market_list", { npc: NPC, slot: slotOf(A.st.snap, "pocao_de_vida"), qty: 1, unitPrice: 100 });
 await sleep(600);
 const potsAfter = count(A.st.snap, "pocao_de_vida"), ironAfter = A.st.snap.iron;
 await A.room.leave();

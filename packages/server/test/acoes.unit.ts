@@ -33,7 +33,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Investida",
     "key": "Q",
     "cd": 7,
-    "cost": 25,
+    "cost": 22,
     "dash": 4.5,
     "dashTime": 0.25,
     "radius": 1.2,
@@ -46,7 +46,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Correntes",
     "key": "W",
     "cd": 10,
-    "cost": 30,
+    "cost": 27,
     "radius": 2.8,
     "placeRange": 6,
     "delayS": 0.45,
@@ -82,15 +82,6 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "icon": "hammer",
     "dmg": 40,
     "stunS": 1.8
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.4,
-    "dash": 3,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": null
@@ -102,7 +93,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Flecha",
     "key": "ESPAÇO",
     "cd": 0.5,
-    "dmg": 9,
+    "dmg": 10,
     "speed": 15,
     "range": 9,
     "radius": 0.35
@@ -112,21 +103,22 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Perfurar",
     "key": "Q",
     "cd": 4,
-    "cost": 20,
-    "dmg": 15,
+    "cost": 18,
+    "dmg": 17,
     "speed": 20,
     "range": 12,
     "radius": 0.5,
     "pierce": true,
     "shredPct": 20,
-    "shredS": 6
+    "shredS": 6,
+    "shredPvpPct": 20
    },
    "skill2": {
     "kind": "trap",
     "name": "Cilada",
     "key": "W",
     "cd": 8,
-    "cost": 25,
+    "cost": 22,
     "dmg": 10,
     "radius": 1.6,
     "placeRange": 6,
@@ -134,21 +126,23 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "lifeS": 20,
     "maxActive": 3,
     "slowPct": 50,
-    "slowS": 5
+    "slowS": 5,
+    "stealSpeedPct": 25,
+    "stealSpeedS": 3
    },
    "skill3": {
     "kind": "rain",
     "name": "Chuva",
     "key": "E",
-    "cd": 10,
+    "cd": 24,
     "cost": 35,
-    "dmg": 17,
+    "dmg": 26,
     "radius": 2.4,
     "placeRange": 8,
     "delayS": 0.8,
     "fx": "arrows",
     "hasteAtkPct": 60,
-    "hasteS": 5
+    "hasteS": 4
    },
    "ultimate": {
     "kind": "rain",
@@ -156,20 +150,11 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "key": "R",
     "cd": 40,
     "cost": 80,
-    "dmg": 26,
+    "dmg": 46,
     "radius": 3.6,
     "placeRange": 9,
     "delayS": 1,
     "fx": "arrows"
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.6,
-    "dash": 5,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": null
@@ -192,7 +177,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Cura em Área",
     "key": "Q",
     "cd": 5,
-    "cost": 26,
+    "cost": 30,
     "radius": 5,
     "icon": "healAoe",
     "heal": 26,
@@ -205,23 +190,24 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Compressor de Ar",
     "key": "W",
     "cd": 12,
-    "cost": 30,
+    "cost": 27,
     "radius": 4.5,
     "placeRange": 6,
     "pullS": 0.45,
-    "stunS": 1.2
+    "stunS": 1.2,
+    "dmg": 12
    },
    "skill3": {
     "kind": "rain",
     "name": "Julgamento",
     "key": "E",
-    "cd": 7,
-    "cost": 30,
-    "radius": 3,
+    "cd": 18,
+    "cost": 35,
+    "radius": 2.6,
     "placeRange": 7,
     "delayS": 0.6,
     "fx": "holy",
-    "dmg": 26
+    "dmg": 28
    },
    "ultimate": {
     "kind": "healAoe",
@@ -235,15 +221,6 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "guardPct": 25,
     "guardS": 4,
     "cleanse": true
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.4,
-    "dash": 3,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": {
@@ -251,7 +228,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
    "name": "Cura Focada",
    "key": "Q",
    "cd": 4,
-   "cost": 30,
+   "cost": 27,
    "range": 9,
    "icon": "healFocus",
    "heal": 30,
@@ -278,7 +255,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Bola de Fogo",
     "key": "Q",
     "cd": 5,
-    "cost": 30,
+    "cost": 27,
     "speed": 11,
     "range": 10,
     "radius": 0.45,
@@ -292,7 +269,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "name": "Relâmpago",
     "key": "W",
     "cd": 7,
-    "cost": 28,
+    "cost": 25,
     "radius": 1.7,
     "placeRange": 9,
     "delayS": 0.35,
@@ -304,14 +281,15 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "kind": "rain",
     "name": "Chuva de Fogo",
     "key": "E",
-    "cd": 11,
-    "cost": 45,
+    "cd": 30,
+    "cost": 65,
     "radius": 3.1,
     "placeRange": 8,
     "delayS": 0.9,
     "fx": "firerain",
-    "dmg": 36,
-    "rootS": 1.5
+    "zoneS": 4,
+    "zoneDmg": 24,
+    "dmg": 28
    },
    "ultimate": {
     "kind": "rain",
@@ -323,17 +301,9 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "placeRange": 9,
     "delayS": 1.5,
     "fx": "meteor",
+    "rootPvpS": 1.5,
     "dmg": 56,
     "rootS": 2
-   },
-   "dodge": {
-    "kind": "dodge",
-    "name": "Esquiva",
-    "key": "SHIFT",
-    "cd": 1.5,
-    "dash": 4,
-    "dashTime": 0.25,
-    "invulnS": 0.3
    }
   },
   "skill1Alt": null
@@ -341,7 +311,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
 };
 
 const CLASSES: CharClass[] = ["warrior", "archer", "cleric", "mage"];
-const SLOTS: ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate", "dodge"];
+const SLOTS: ActionId[] = ["attack", "skill1", "skill2", "skill3", "ultimate"];
 /** Compara campo a campo (um campo ausente conta como undefined). */
 const same = (a: ActionDef, b: ActionDef) => {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);

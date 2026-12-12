@@ -1,12 +1,12 @@
 import { isTypingTarget } from "./keys";
 import { mountMarket } from "./market";
 import { mountQuests } from "./quests";
-import { bindItemTip } from "./itemtip";
+import { setVoltaMissoes } from "./npcpanel";
+import { bindItemTip, hideItemTip } from "./itemtip";
+import { createFerreira } from "./ferreira";
+import { brief, createComerciante } from "./comerciante";
 import {
-  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, MERGE_COUNT, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS,
-  rarityIndex, itemValue, buyPrice, sellPrice, breakValue, shopStock, checkMerge, zoneRarityCap, coinName, CLASS_DEFS, type CharClass,
-  TRADE_CHAT_MAX_LEN, RARITIES, RARIDADES_CRAFT, PECA_NOME, PECAS_CRAFT, familiasArma, familiasSecundaria, nomeFamilia, receitaArma, receitaPeca, faltasReceita, materiaisDesmonte, precisaConfirmarDesmonte, progressoSet, nomeIngrediente, custoRefino, faltasRefino, bonusRefino, isRefinavel, rotuloRefino, MAX_REFINO, GEMAS, GEMA_BY_ID, espacosDe, EQUIP_SLOTS, type EquipSlot, type PecaCraft, type Rarity, type Receita, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent,
-} from "@frixep/shared";
+  ITEMS, INV_SLOTS, Msg, RARITY_COLOR, RARITY_NAME, COIN_IRON, COIN_OBOL, TRADE_MAX_ITEMS, BREAK_CONFIRM_FROM, BREAK_STRONG_FROM, MAX_COINS, rarityIndex, breakValue, coinName, type CharClass, TRADE_CHAT_MAX_LEN, type InventorySnapshot, type ItemDef, type NpcDef, type TradeEvent, type TradeOfferSide, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type QuestEvent, type QuestDefsEvent, arteDoItem } from "@frixep/shared";
 
 /**
  * Interface da economia (DOM): saldo de moedas, comerciante, ferreira, troca entre jogadores e confirmação de quebrar.
@@ -34,6 +34,8 @@ export interface EconomyUi {
   /** quests (C1.2): estado e definições vindos do servidor, e recusas/avisos para a caixa do NPC */
   setQuests(ev: QuestEvent): void;
   setQuestDefs(ev: QuestDefsEvent): void;
+  /** refaz a lista de missões aberta (o nível mudou e pode ter liberado missões) */
+  refreshQuests(): void;
   questNotice(text: string, ok: boolean): void;
 }
 
@@ -107,14 +109,6 @@ const CSS = `
 .ec-offer .ec-chip{cursor:pointer;color:inherit}
 .ec-grid .ec-chip{width:auto;height:auto;aspect-ratio:1;cursor:pointer;color:inherit}
 .ec-grid .ec-chip[aria-pressed=true]{border-color:#ffd08a;box-shadow:0 0 10px rgba(255,170,80,.4)}
-.ec-seg{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 6px}
-.ec-seg .ec-tab{flex:0 0 auto;min-width:86px;padding:0 10px;min-height:34px}
-.ec-craft-lbl{padding:6px 14px 0;font:700 10px/1.2 "Cinzel",Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:#7fa6cc}
-.ec-req{display:flex;align-items:center;gap:8px;margin:0 14px;padding:4px 8px;border-radius:5px;background:rgba(6,12,20,.7);border:1px solid rgba(160,200,240,.18);font:700 12px/1.2 "Cinzel",Georgia,serif;color:#dbeaff}
-.ec-req img{width:24px;height:24px;image-rendering:pixelated;flex:none}
-.ec-req span{flex:1;min-width:0}
-.ec-req b{font-weight:700}
-.ec-req.ok b{color:#7dd68a}.ec-req.no b{color:#ff9d8a}
 .ec-coinrow{display:flex;align-items:center;gap:6px;font:700 11px/1 "Cinzel",Georgia,serif}
 .ec-coinrow input{width:92px;min-height:30px;box-sizing:border-box;padding:0 6px;border-radius:5px;border:1px solid rgba(160,200,240,.3);background:rgba(6,12,20,.9);color:#fff;font:700 12px/1 "Cinzel",Georgia,serif}
 .ec-invite{position:fixed;left:50%;bottom:calc(max(96px,env(safe-area-inset-bottom)) + 64px);transform:translateX(-50%);z-index:24;display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:10px 14px;border-radius:8px;max-width:calc(100vw - 24px);
@@ -138,33 +132,13 @@ const num = (n: number) => n.toLocaleString("pt-BR");
 
 function itemImg(id: string, cls = "ec-ic"): HTMLImageElement {
   const i = el("img", cls);
-  i.src = `/assets/items/item_${id}.png`;
+  i.src = `/assets/items/item_${arteDoItem(id)}.png`;
   i.alt = "";
   i.draggable = false;
   i.onerror = () => { i.style.visibility = "hidden"; };
   return i;
 }
 const coinImg = (kind: "iron" | "obols") => itemImg(kind === "iron" ? COIN_IRON.id : COIN_OBOL.id, "ec-coin");
-
-function price(n: number, bad = false): HTMLElement {
-  const p = el("span", "ec-price" + (bad ? " bad" : ""));
-  p.append(coinImg("iron"), document.createTextNode(num(n)));
-  return p;
-}
-
-/** resumo curto dos atributos de um item */
-function brief(d: ItemDef): string {
-  const o: string[] = [];
-  if (d.dmgPct) o.push(`+${d.dmgPct}% poder`);
-  if (d.hp) o.push(`+${d.hp} vida`);
-  if (d.crit) o.push(`+${d.crit}% crít.`);
-  if (d.dr) o.push(`−${d.dr}% dano`);
-  if (d.cdr) o.push(`−${d.cdr}% recarga`);
-  if (d.mana) o.push(`+${d.mana} rec.`);
-  if (d.regen) o.push(`+${d.regen}/s`);
-  if (d.heal) o.push(`cura ${d.heal}`);
-  return `${RARITY_NAME[d.rarity]} · nv ${d.minLevel}${o.length ? " · " + o.join(" · ") : ""}`;
-}
 
 export function mountEconomy(opts: { send(type: string, payload: unknown): void; getClass(): CharClass; getZone(): number; getLevel(): number; toast(text: string, color?: string): void; onNpc?(npc: NpcDef): void }): EconomyUi {
   const style = el("style");
@@ -199,33 +173,34 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
   back.append(card);
   document.body.append(back);
   let npc: NpcDef | null = null;
-  let tab: "buy" | "sell" = "buy";
-  const picked = new Set<number>(); // ferreira: espaços escolhidos
-  const confirmSell = new Set<number>(); // venda de item raro: pede um segundo clique
-  let smithTab: "merge" | "craft" | "refine" | "socket" | "dismantle" = "merge"; // ferreira: fundir, craftar, refinar, engastar ou desmontar
-  // craft (aba Craftar): escolha atual; as famílias guardam a última escolha de cada tipo
-  const craftSel: { tipo: "arma" | "peca"; peca: PecaCraft; raridade: Rarity; arma: string; sec: string } = { tipo: "arma", peca: "armor", raridade: "common", arma: "", sec: "" };
 
   const market = mountMarket({ send: opts.send, toast: opts.toast, getClass: opts.getClass });
-  const closeNpc = () => { back.classList.remove("open"); market.close(); npc = null; picked.clear(); confirmSell.clear(); };
+  const closeNpc = () => { back.classList.remove("open"); market.close(); npc = null; hideItemTip(); };
   // caixa de quests do NPC (C1.2): abre antes do comércio quando o NPC dá ou recebe quest; "Comércio" dentro dela abre a loja
-  const quest = mountQuests({ send: opts.send, getLevel: opts.getLevel, onTrade: (n) => { if (n.kind === "auctioneer") { closeNpc(); market.open(n); } else openShop(n); } });
+  const quest = mountQuests({ send: opts.send, getLevel: opts.getLevel, onTrade: (n) => { if (n.kind === "auctioneer") { closeNpc(); market.open(n, voltar(n)); } else openShop(n); } });
+  /** aba "Missões" dentro da loja, só para quem tem missão */
+  const voltar = (n: NpcDef) => (quest.temMissoes(n) ? () => { closeNpc(); quest.open(n); } : undefined);
   function openNpc(n: NpcDef) {
     if (tradeOpen) return;
     opts.onNpc?.(n);
     opts.send("quest_falar", { npc: n.id }); // objetivos "falar": o servidor confere a distância
     if (quest.open(n)) return; // quem tem missão a dar/receber (inclusive o leiloeiro) mostra a caixa de missões primeiro
-    if (n.kind === "auctioneer") { closeNpc(); market.open(n); return; }
+    if (n.kind === "auctioneer") { closeNpc(); market.open(n, voltar(n)); return; }
+    if (n.kind === "ferido") { opts.toast(`${n.name}: "Preciso de uma poção... fale com o Garrick."`); return; }
     openShop(n);
   }
   function openShop(n: NpcDef) {
     if (tradeOpen) return;
     market.close();
-    npc = n; tab = "buy"; smithTab = "merge"; picked.clear(); confirmSell.clear();
+    npc = n; ferreira.reset(); comerciante.reset();
+    setVoltaMissoes(card, voltar(n));
     back.classList.add("open");
     renderNpc();
   }
   back.onclick = (e) => { if (e.target === back) closeNpc(); };
+  const ferreira = createFerreira({ card, send: opts.send, getClass: opts.getClass, getZone: opts.getZone, getLevel: opts.getLevel, onClose: closeNpc });
+
+  const comerciante = createComerciante({ card, send: opts.send, getClass: opts.getClass, onClose: closeNpc });
 
   function head(title: string, sub: string, onClose: () => void) {
     const h = el("div", "ec-head");
@@ -238,425 +213,10 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     h.append(t, x);
     return h;
   }
-  const balance = () => {
-    const b = el("div", "ec-bal");
-    const a = el("span"); a.append(coinImg("iron"), document.createTextNode(`${num(snap.iron)} ${COIN_IRON.short}`));
-    const c = el("span"); c.style.color = COIN_OBOL.color; c.append(coinImg("obols"), document.createTextNode(`${num(snap.obols)} ${COIN_OBOL.short}`));
-    b.append(a, c);
-    return b;
-  };
-
   function renderNpc() {
     if (!npc) return;
-    card.replaceChildren();
-    if (npc.kind === "merchant") renderMerchant(npc); else renderSmith(npc);
-  }
-
-  function renderMerchant(n: NpcDef) {
-    card.append(head(`${n.name} · ${n.title}`, "Compro barato, vendo caro. Nada é de graça no submundo.", closeNpc), balance());
-    const tabs = el("div", "ec-tabs");
-    tabs.setAttribute("role", "tablist");
-    for (const [k, label] of [["buy", "Comprar"], ["sell", "Vender"]] as const) {
-      const b = el("button", "ec-tab", label);
-      b.type = "button";
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", String(tab === k));
-      b.onclick = () => { tab = k; confirmSell.clear(); renderNpc(); };
-      tabs.append(b);
-    }
-    card.append(tabs);
-    const list = el("div", "ec-list");
-    if (tab === "buy") {
-      for (const id of shopStock(opts.getClass())) {
-        const d = ITEMS[id];
-        const p = buyPrice(id);
-        const row = el("div", "ec-row" + (snap.iron < p ? " dis" : ""));
-        const info = el("div", "ec-info");
-        const nm = el("b", "", d.name);
-        nm.style.color = RARITY_COLOR[d.rarity];
-        info.append(nm, el("small", "", d.kind === "potion" ? d.desc : brief(d)));
-        const b = el("button", "ec-btn", "Comprar");
-        b.type = "button";
-        b.disabled = snap.iron < p;
-        b.onclick = () => opts.send(Msg.ShopBuy, { npc: n.id, id, qty: 1 });
-        const ic = itemImg(id);
-        // ficha completa do item (atributos, classe, nível), igual à da mochila; no toque, o botão Comprar não abre a ficha
-        const tipData = () => ({ def: d, cmp: d.kind !== "potion" ? equippedOf(d.kind) : null });
-        bindItemTip(ic, tipData);
-        bindItemTip(info, tipData);
-        row.append(ic, info, price(p, snap.iron < p), b);
-        if (d.kind === "potion") {
-          const b5 = el("button", "ec-btn", "×5");
-          b5.type = "button";
-          b5.disabled = snap.iron < p * 5;
-          b5.onclick = () => opts.send(Msg.ShopBuy, { npc: n.id, id, qty: 5 });
-          row.append(b5);
-        }
-        list.append(row);
-      }
-      card.append(list, el("p", "ec-note", `O comerciante só vende o equipamento da sua classe (${CLASS_DEFS[opts.getClass()].name}) até a raridade ${RARITY_NAME.rare.toLowerCase()}. O resto vem dos chefes e da forja.`));
-    } else {
-      let any = false;
-      snap.inv.forEach((st, i) => {
-        if (!st || !ITEMS[st.id]) return;
-        any = true;
-        const d = ITEMS[st.id];
-        const each = sellPrice(st.id);
-        const row = el("div", "ec-row");
-        const info = el("div", "ec-info");
-        const nm = el("b", "", d.name + (st.qty > 1 ? ` ×${st.qty}` : ""));
-        nm.style.color = RARITY_COLOR[d.rarity];
-        info.append(nm, el("small", "", `Valor médio ${num(itemValue(st.id))} · ${d.kind === "potion" ? d.desc : brief(d)}`));
-        const strong = rarityIndex(d.rarity) >= BREAK_CONFIRM_FROM;
-        const b = el("button", "ec-btn" + (confirmSell.has(i) ? " danger" : ""), confirmSell.has(i) ? "Confirmar?" : "Vender");
-        b.type = "button";
-        b.onclick = () => {
-          if (strong && !confirmSell.has(i)) { confirmSell.add(i); renderNpc(); return; }
-          confirmSell.delete(i);
-          opts.send(Msg.ShopSell, { npc: n.id, slot: i, qty: 1 });
-        };
-        row.append(itemImg(st.id), info, price(each), b);
-        if (st.qty > 1) {
-          const all = el("button", "ec-btn", "Tudo");
-          all.type = "button";
-          all.onclick = () => opts.send(Msg.ShopSell, { npc: n.id, slot: i, qty: st.qty });
-          row.append(all);
-        }
-        list.append(row);
-      });
-      if (!any) list.append(el("div", "ec-empty", "Sua mochila está vazia."));
-      card.append(list, el("p", "ec-note", "Só o que está na mochila se vende (equipado, não). O comerciante paga bem menos que o valor médio."));
-    }
-  }
-
-  function renderSmith(n: NpcDef) {
-    const craft = smithTab === "craft";
-    const textoAba = smithTab === "dismantle" ? "Desmonta um equipamento da mochila em materiais de craft. Raro para cima pede confirmação." : smithTab === "socket" ? "Engasta uma gema num espaço livre do equipamento, pagando Óbolos de Sangue. Remover libera o espaço (a gema se perde)." : smithTab === "refine" ? "Sobe o refino (+1 por vez) de um equipamento com Tostões e material. Nunca quebra o item." : craft ? "Cria arma ou peça de set com ingredientes e moedas. Épico para cima pede Óbolos de Sangue." : `Funde ${MERGE_COUNT} equipamentos iguais num de raridade superior. Pode falhar.`;
-    card.append(head(`${n.name} · ${n.title}`, textoAba, closeNpc), balance());
-    const tabs = el("div", "ec-tabs");
-    tabs.setAttribute("role", "tablist");
-    for (const [k, label] of [["merge", "Fundir"], ["craft", "Craftar"], ["refine", "Refinar"], ["socket", "Engastar"], ["dismantle", "Desmontar"]] as const) {
-      const b = el("button", "ec-tab", label);
-      b.type = "button";
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", String(smithTab === k));
-      b.onclick = () => { smithTab = k; picked.clear(); renderNpc(); };
-      tabs.append(b);
-    }
-    card.append(tabs);
-    if (craft) { renderCraft(n); return; }
-    if (smithTab === "refine") { renderRefine(n); return; }
-    if (smithTab === "dismantle") { renderDismantle(n); return; }
-    if (smithTab === "socket") { renderSocket(n); return; }
-    const cap = zoneRarityCap(opts.getZone());
-    // só equipamentos da mochila; depois da primeira escolha, só os compatíveis
-    const first = [...picked][0];
-    const f = first !== undefined && snap.inv[first] ? ITEMS[snap.inv[first]!.id] : null;
-    const list = el("div", "ec-list");
-    let any = false;
-    snap.inv.forEach((st, i) => {
-      if (!st || !ITEMS[st.id] || ITEMS[st.id].kind === "potion") return;
-      const d = ITEMS[st.id];
-      const ok = !f || (d.kind === f.kind && d.rarity === f.rarity && d.cls === f.cls);
-      any = true;
-      const row = el("button", "ec-row" + (picked.has(i) ? " sel" : "") + (ok ? "" : " dis"));
-      row.type = "button";
-      row.style.cssText = "cursor:pointer;color:inherit;text-align:left;font:inherit";
-      row.disabled = !ok && !picked.has(i);
-      const info = el("div", "ec-info");
-      const nm = el("b", "", d.name);
-      nm.style.color = RARITY_COLOR[d.rarity];
-      info.append(nm, el("small", "", brief(d)));
-      row.append(itemImg(st.id), info);
-      row.onclick = () => { if (picked.has(i)) picked.delete(i); else if (picked.size < MERGE_COUNT) picked.add(i); renderNpc(); };
-      list.append(row);
-    });
-    if (!any) list.append(el("div", "ec-empty", "Você não tem equipamentos na mochila."));
-    card.append(list);
-    const ids = [...picked].map((i) => snap.inv[i]?.id ?? "");
-    const foot = el("div", "ec-foot");
-    const note = el("p", "ec-note");
-    const go = el("button", "ec-btn go", "Fundir");
-    go.type = "button";
-    go.disabled = true;
-    if (picked.size < MERGE_COUNT) note.textContent = `Escolha ${MERGE_COUNT} itens iguais (mesmo tipo, raridade e classe). Teto da forja nesta zona: ${RARITY_NAME[cap]}.`;
-    else {
-      const c = checkMerge(ids, opts.getZone());
-      if (!c.ok) { note.textContent = c.error; note.classList.add("bad"); } else {
-        const need = c.fee;
-        note.textContent = `Resultado: ${RARITY_NAME[c.to]} · chance ${Math.round(c.chance * 100)}% · custo ${num(need)} Tostões. Se falhar, a taxa e 1 dos itens se perdem.`;
-        if (snap.iron < need) { note.classList.add("bad"); note.textContent += " Tostões insuficientes."; } else go.disabled = false;
-      }
-    }
-    go.onclick = () => { opts.send(Msg.SmithMerge, { npc: n.id, slots: [...picked] }); picked.clear(); };
-    foot.append(note, go);
-    card.append(foot);
-  }
-
-  /** aba Craftar da ferreira: escolhe tipo, família, raridade; mostra ingredientes e moedas (verde = tem, vermelho = falta) e o progresso do set */
-  function renderCraft(n: NpcDef) {
-    const cls = opts.getClass();
-    const armas = familiasArma(cls), secs = familiasSecundaria(cls);
-    if (!craftSel.arma) craftSel.arma = armas[0];
-    if (!craftSel.sec) craftSel.sec = secs[0] ?? "";
-    const list = el("div", "ec-list");
-    list.style.paddingTop = "6px";
-    const seg = <T extends string>(opcoes: [T, string][], atual: T, pick: (v: T) => void) => {
-      const w = el("div", "ec-seg");
-      w.setAttribute("role", "tablist");
-      for (const [v, label] of opcoes) {
-        const b = el("button", "ec-tab", label);
-        b.type = "button";
-        b.setAttribute("role", "tab");
-        b.setAttribute("aria-selected", String(atual === v));
-        b.onclick = () => { pick(v); renderNpc(); };
-        w.append(b);
-      }
-      return w;
-    };
-    const lbl = (t: string) => el("div", "ec-craft-lbl", t);
-    list.append(lbl("Tipo"), seg<"arma" | "peca">([["arma", "Arma"], ["peca", "Peça de set"]], craftSel.tipo, (v) => { craftSel.tipo = v; }));
-    if (craftSel.tipo === "arma") {
-      list.append(lbl("Arma da sua classe"), seg(armas.map((f) => [f, nomeFamilia(f)] as [string, string]), craftSel.arma, (v) => { craftSel.arma = v; }));
-    } else {
-      list.append(lbl("Peça"), seg(PECAS_CRAFT.map((p) => [p, PECA_NOME[p]] as [PecaCraft, string]), craftSel.peca, (v) => { craftSel.peca = v; }));
-      if (craftSel.peca === "secundaria") list.append(lbl("Mão secundária"), seg(secs.map((f) => [f, nomeFamilia(f)] as [string, string]), craftSel.sec, (v) => { craftSel.sec = v; }));
-    }
-    list.append(lbl("Raridade"), seg(RARIDADES_CRAFT.map((r) => [r, RARITY_NAME[r]] as [Rarity, string]), craftSel.raridade, (v) => { craftSel.raridade = v; }));
-
-    const pecaSet = craftSel.tipo === "peca" && craftSel.peca !== "secundaria";
-    const r: Receita | null = craftSel.tipo === "arma"
-      ? receitaArma(craftSel.arma, craftSel.raridade)
-      : receitaPeca(craftSel.peca, craftSel.raridade, cls, craftSel.peca === "secundaria" ? craftSel.sec : undefined);
-    const foot = el("div", "ec-foot");
-    const note = el("p", "ec-note");
-    const go = el("button", "ec-btn go", "Craftar");
-    go.type = "button";
-    go.disabled = true;
-    if (!r) {
-      list.append(el("div", "ec-empty", "Não há receita para essa escolha."));
-      note.textContent = "Escolha outra família ou raridade.";
-      note.classList.add("bad");
-    } else {
-      const item = ITEMS[r.item];
-      list.append(lbl(`Custo de ${item.name}`));
-      const have = (id: string) => snap.inv.reduce((t, st) => t + (st?.id === id ? st.qty : 0), 0);
-      const reqs: [string, HTMLElement | null, number, number][] = [
-        ...Object.entries(r.mats).map(([id, need]) => [id, itemImg(id, "ec-ic"), have(id), need] as [string, HTMLElement, number, number]),
-        [COIN_IRON.id, coinImg("iron"), snap.iron, r.tostoes],
-        ...(r.obolos ? [[COIN_OBOL.id, coinImg("obols"), snap.obols, r.obolos] as [string, HTMLElement, number, number]] : []),
-      ];
-      for (const [id, img, tem, precisa] of reqs) {
-        const ok = tem >= precisa;
-        const row = el("div", "ec-req " + (ok ? "ok" : "no"));
-        const nome = el("span", "", nomeIngrediente(id));
-        const q = el("b", "", `${num(tem)} / ${num(precisa)}`);
-        row.append(img ?? el("span"), nome, q);
-        list.append(row);
-      }
-      list.append(el("p", "ec-note", `Nível ${r.minLevel} · ${RARITY_NAME[r.raridade]} · ${item.desc}`));
-      if (pecaSet) {
-        const owned = (id: string) => snap.inv.some((st) => st?.id === id) || Object.values(snap.equip).includes(id);
-        const pr = progressoSet(cls, craftSel.raridade, owned);
-        list.append(lbl(`Set ${RARITY_NAME[craftSel.raridade]} de ${CLASS_DEFS[cls].name}: ${pr.tem} de ${pr.total} peças`));
-        for (const p of pr.pecas) {
-          const row = el("div", "ec-req " + (p.tem ? "ok" : "no"));
-          row.append(el("span", "", p.nome), el("b", "", p.tem ? "tem" : "falta"));
-          list.append(row);
-        }
-      }
-      const faltas = faltasReceita(r, have, snap.iron, snap.obols);
-      if (opts.getLevel() < r.minLevel) {
-        note.textContent = `Requer nível ${r.minLevel} (você está no ${opts.getLevel()}).`;
-        note.classList.add("bad");
-      } else if (faltas.length) {
-        note.textContent = "Faltam: " + faltas.map((f) => nomeIngrediente(f.id)).join(", ") + ".";
-        note.classList.add("bad");
-      } else {
-        note.textContent = "Pronto. O item sai com afixos sorteados; a receita é sempre a mesma.";
-        go.disabled = false;
-      }
-      go.onclick = () => {
-        opts.send(Msg.Craft, { npc: n.id, tipo: craftSel.tipo, familia: craftSel.tipo === "arma" ? craftSel.arma : craftSel.peca === "secundaria" ? craftSel.sec : undefined, peca: craftSel.tipo === "peca" ? craftSel.peca : undefined, raridade: craftSel.raridade });
-      };
-    }
-    foot.append(note, go);
-    card.append(list, foot);
-  }
-
-  /** aba Refinar da ferreira: escolhe um equipamento (mochila ou vestido); mostra o custo do próximo nível (verde = tem, vermelho = falta) e o que sobe. Nunca quebra o item. */
-  let refineSel: { origem: "mochila" | "equip"; slot: number | EquipSlot } | null = null;
-  function renderRefine(n: NpcDef) {
-    const list = el("div", "ec-list");
-    list.style.paddingTop = "6px";
-    const lbl = (t: string) => el("div", "ec-craft-lbl", t);
-    type Alvo = { origem: "mochila" | "equip"; slot: number | EquipSlot; id: string; rf: number };
-    const alvos: Alvo[] = [];
-    snap.inv.forEach((st, i) => { if (st && isRefinavel(ITEMS[st.id].kind, ITEMS[st.id].rarity)) alvos.push({ origem: "mochila", slot: i, id: st.id, rf: st.rf ?? 0 }); });
-    for (const s of EQUIP_SLOTS) {
-      const id = snap.equip[s];
-      if (id && isRefinavel(ITEMS[id].kind, ITEMS[id].rarity)) alvos.push({ origem: "equip", slot: s, id, rf: snap.equipRf?.[s] ?? 0 });
-    }
-    const foot = el("div", "ec-foot");
-    const note = el("p", "ec-note");
-    const go = el("button", "ec-btn go", "Refinar");
-    go.type = "button";
-    go.disabled = true;
-    if (!alvos.length) {
-      list.append(el("div", "ec-empty", "Nenhum equipamento para refinar. Traga um da mochila ou vista um."));
-      note.textContent = "Refinável: arma, mão secundária, elmo, armadura, botas e capa.";
-    } else {
-      const atual = alvos.find((a) => refineSel && a.origem === refineSel.origem && a.slot === refineSel.slot) ?? alvos[0];
-      list.append(lbl("Equipamento"));
-      const w = el("div", "ec-seg");
-      w.setAttribute("role", "tablist");
-      for (const a of alvos) {
-        const rot = rotuloRefino(a.rf);
-        const b = el("button", "ec-tab", (a.origem === "equip" ? "Vestido: " : "") + ITEMS[a.id].name + (rot ? " " + rot : ""));
-        b.type = "button";
-        b.setAttribute("role", "tab");
-        b.setAttribute("aria-selected", String(a === atual));
-        b.onclick = () => { refineSel = { origem: a.origem, slot: a.slot }; renderNpc(); };
-        w.append(b);
-      }
-      list.append(w);
-      const def = ITEMS[atual.id];
-      const c = custoRefino(atual.rf, def.kind, def.rarity);
-      if (!c) {
-        list.append(el("div", "ec-empty", def.name + " já está no refino máximo (+" + MAX_REFINO + ")."));
-        note.textContent = "Não dá para refinar mais.";
-      } else {
-        const have = (id: string) => snap.inv.reduce((t, st) => t + (st?.id === id ? st.qty : 0), 0);
-        list.append(lbl("Custo para +" + (atual.rf + 1)));
-        const reqs: [string, HTMLElement, number, number][] = [
-          ...Object.entries(c.mats).map(([id, need]) => [id, itemImg(id, "ec-ic"), have(id), need] as [string, HTMLElement, number, number]),
-          [COIN_IRON.id, coinImg("iron"), snap.iron, c.tostoes],
-        ];
-        for (const [id, img, tem, precisa] of reqs) {
-          const row = el("div", "ec-req " + (tem >= precisa ? "ok" : "no"));
-          row.append(img ?? el("span"), el("span", "", nomeIngrediente(id)), el("b", "", num(tem) + " / " + num(precisa)));
-          list.append(row);
-        }
-        const antes = bonusRefino(atual.rf, def.kind, def.rarity), depois = bonusRefino(atual.rf + 1, def.kind, def.rarity);
-        const ganho = depois.dmgPct > antes.dmgPct ? "+" + (depois.dmgPct - antes.dmgPct) + "% de dano" : "+" + (depois.hp - antes.hp) + " de vida";
-        list.append(el("p", "ec-note", def.name + " sobe para +" + (atual.rf + 1) + ": " + ganho + "."));
-        const faltas = faltasRefino(c, have, snap.iron);
-        if (faltas.length) {
-          note.textContent = "Faltam: " + faltas.map((f) => nomeIngrediente(f.id)).join(", ") + ".";
-          note.classList.add("bad");
-        } else {
-          note.textContent = "Pronto. Refinar não tem chance de falha.";
-          go.disabled = false;
-        }
-        const origem = atual.origem, slot = atual.slot;
-        go.onclick = () => opts.send(Msg.Refine, { npc: n.id, origem, slot });
-      }
-    }
-    foot.append(note, go);
-    card.append(list, foot);
-  }
-
-  // aba Desmontar (C3.5): um equipamento da mochila vira materiais de craft; raro ou melhor pede confirmação
-  let dismantleSel: number | null = null;
-  function renderDismantle(n: NpcDef) {
-    const list = el("div", "ec-list");
-    list.style.paddingTop = "6px";
-    const foot = el("div", "ec-foot");
-    const note = el("p", "ec-note");
-    const go = el("button", "ec-btn go", "Desmontar");
-    go.type = "button";
-    go.disabled = true;
-    const alvos: number[] = [];
-    snap.inv.forEach((st, i) => { if (st && materiaisDesmonte(st.id, st.rf ?? 0)) alvos.push(i); });
-    if (!alvos.length) {
-      list.append(el("div", "ec-empty", "Nada para desmontar. Traga um equipamento da mochila."));
-      note.textContent = "Desmontável: arma, mão secundária, elmo, armadura, botas e capa.";
-    } else {
-      const atual = alvos.find((i) => i === dismantleSel) ?? alvos[0];
-      list.append(el("div", "ec-craft-lbl", "Equipamento da mochila"));
-      const w = el("div", "ec-seg");
-      w.setAttribute("role", "tablist");
-      for (const i of alvos) {
-        const st = snap.inv[i]!;
-        const d = ITEMS[st.id];
-        const b = el("button", "ec-tab", d.name + (rotuloRefino(st.rf ?? 0) ? " " + rotuloRefino(st.rf ?? 0) : ""));
-        b.type = "button";
-        b.setAttribute("role", "tab");
-        b.setAttribute("aria-selected", String(i === atual));
-        b.onclick = () => { dismantleSel = i; renderNpc(); };
-        w.append(b);
-      }
-      list.append(w);
-      const st = snap.inv[atual]!;
-      const d = ITEMS[st.id];
-      const mats = materiaisDesmonte(st.id, st.rf ?? 0) ?? {};
-      list.append(el("div", "ec-craft-lbl", "Você recebe"));
-      for (const [id, qtd] of Object.entries(mats)) {
-        const row = el("div", "ec-req ok");
-        row.append(itemImg(id, "ec-ic") ?? el("span"), el("span", "", nomeIngrediente(id)), el("b", "", "+" + num(qtd)));
-        list.append(row);
-      }
-      if (precisaConfirmarDesmonte(d.rarity)) list.append(el("p", "ec-note bad", `Este é um item ${RARITY_NAME[d.rarity].toLowerCase()}: vai pedir confirmação.`));
-      note.textContent = "Troca tudo ou nada: se a mochila não tiver espaço para os materiais, o item fica.";
-      go.disabled = false;
-      go.onclick = () => {
-        if (precisaConfirmarDesmonte(d.rarity) && !window.confirm(`Desmontar ${d.name}? O item será destruído e você recebe os materiais. Não pode ser desfeito.`)) return;
-        opts.send(Msg.Dismantle, { npc: n.id, slot: atual, confirm: true });
-      };
-    }
-    foot.append(note, go);
-    card.append(list, foot);
-  }
-
-  /** aba Engastar da ferreira (C3.3): escolhe um equipamento (mochila ou vestido); mostra os espaços e as gemas.
-   *  Põe gema num espaço livre (paga em Óbolos) ou tira uma (o espaço volta; a gema se perde). O servidor confere tudo. */
-  let socketSel: { origem: "mochila" | "equip"; slot: number | EquipSlot } | null = null;
-  function renderSocket(n: NpcDef) {
-    const list = el("div", "ec-list");
-    list.style.paddingTop = "6px";
-    type Alvo = { origem: "mochila" | "equip"; slot: number | EquipSlot; id: string; gm: string[] };
-    const alvos: Alvo[] = [];
-    snap.inv.forEach((st, i) => { if (st && espacosDe(ITEMS[st.id].kind, ITEMS[st.id].rarity) > 0) alvos.push({ origem: "mochila", slot: i, id: st.id, gm: st.gm ?? [] }); });
-    for (const s of EQUIP_SLOTS) {
-      const id = snap.equip[s];
-      if (id && espacosDe(ITEMS[id].kind, ITEMS[id].rarity) > 0) alvos.push({ origem: "equip", slot: s, id, gm: snap.equipGm?.[s] ?? [] });
-    }
-    const foot = el("div", "ec-foot");
-    const note = el("p", "ec-note");
-    const go = (label: string, onclick: () => void, ok: boolean) => { const b = el("button", "ec-btn go", label); b.type = "button"; b.disabled = !ok; b.onclick = onclick; return b; };
-    if (!alvos.length) {
-      list.append(el("div", "ec-empty", "Nenhum equipamento com espaço para gema. Engasta a partir do incomum (armas ganham um espaço a mais)."));
-      note.textContent = "Engaste só equipamento de raridade incomum para cima.";
-    } else {
-      const atual = alvos.find((a) => socketSel && a.origem === socketSel.origem && a.slot === socketSel.slot) ?? alvos[0];
-      const def = ITEMS[atual.id];
-      const espacos = espacosDe(def.kind, def.rarity);
-      const seg = el("div", "ec-seg");
-      alvos.forEach((a) => {
-        const d = ITEMS[a.id];
-        const b = el("button", "ec-tab", d.name + " (" + a.gm.length + "/" + espacosDe(d.kind, d.rarity) + ")");
-        b.type = "button";
-        b.onclick = () => { socketSel = { origem: a.origem, slot: a.slot }; renderNpc(); };
-        if (a === atual) b.setAttribute("aria-selected", "true");
-        seg.append(b);
-      });
-      list.append(seg);
-      const origem = atual.origem, slot = atual.slot;
-      for (let k = 0; k < espacos; k++) {
-        const gid = atual.gm[k];
-        const linha = el("div", "ec-craft-lbl", gid ? "Espaço " + (k + 1) + ": " + GEMA_BY_ID[gid].nome : "Espaço " + (k + 1) + ": livre");
-        if (gid) list.append(linha, go("Remover", () => opts.send(Msg.Unsocket, { npc: n.id, origem, slot, idx: k }), true));
-        else list.append(linha);
-      }
-      const livre = atual.gm.length < espacos;
-      for (const g of GEMAS.filter((x) => x.kinds.includes(def.kind))) {
-        const ok = livre && snap.obols >= g.obolos;
-        list.append(go("Engastar " + g.nome + " (" + g.obolos + " Óbolo" + (g.obolos > 1 ? "s" : "") + ")", () => opts.send(Msg.Socket, { npc: n.id, origem, slot, gema: g.id }), ok));
-      }
-      note.textContent = !livre ? def.name + " não tem espaço livre." : snap.obols < Math.min(...GEMAS.filter((x) => x.kinds.includes(def.kind)).map((x) => x.obolos)) ? "Faltam Óbolos de Sangue para qualquer gema." : "Escolha uma gema para o espaço livre.";
-    }
-    foot.append(note);
-    card.append(list, foot);
+    if (npc.kind === "merchant") comerciante.render(npc, snap);
+    else ferreira.render(npc, snap);
   }
 
   // ---- troca entre jogadores
@@ -949,7 +509,6 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
       snap = s;
       paintWallet();
       market.setSnapshot(s);
-      for (const i of [...picked]) if (!snap.inv[i]) picked.delete(i);
       if (npc && back.classList.contains("open")) renderNpc();
       if (tradeOpen && last) renderTrade(last);
     },
@@ -958,6 +517,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     isNpcOpen: () => back.classList.contains("open") || market.isOpen() || quest.isOpen(),
     setQuests: (ev) => quest.setQuests(ev),
     setQuestDefs: (ev) => quest.setDefs(ev),
+    refreshQuests: () => quest.refresh(),
     questNotice: (text, ok) => quest.notice(text, ok),
     setNearNpc(n) {
       nearNpc = n;

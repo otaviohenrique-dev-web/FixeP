@@ -31,7 +31,7 @@ console.log("== Dados do jogo (packages/server/data/quests) ==");
   check("PD-10: a quest de teste caca_aos_ossos saiu dos dados do jogo", !reais.has("caca_aos_ossos"));
   const fixture = carregarQuests(QUESTS_FIXTURE_DIR);
   const q = fixture.get("caca_aos_ossos");
-  check("fixture de teste: caca_aos_ossos com abater 3 esqueletos na zona 1, NPC merchant", !!q && q.npc === "merchant" && q.objetivos[0].tipo === "abater" && q.objetivos[0].qtd === 3, JSON.stringify(q?.objetivos));
+  check("fixture de teste: caca_aos_ossos com abater 3 esqueletos na zona 6, NPC merchant", !!q && q.npc === "merchant" && q.objetivos[0].tipo === "abater" && q.objetivos[0].qtd === 3, JSON.stringify(q?.objetivos));
 }
 
 console.log("== Cadeia de quests 1 a 10 (C1.5) ==");
@@ -53,13 +53,13 @@ console.log("== Cadeia de quests 1 a 10 (C1.5) ==");
   check("cadeia: nivelMin só sobe ao longo da cadeia (cada quest não é menor que o pré-requisito)",
     cadeia.every((d) => d.preRequisitos.every((p) => (porId.get(p)?.nivelMin ?? 0) <= d.nivelMin)));
   check("cadeia: níveis de 3 a 10", cadeia.every((d) => d.nivelMin >= 3 && d.nivelMin <= 10));
-  check("cadeia: abater na zona 1 até 4 e na zona 2 até 5; chefe da zona 1 só como quest opcional", cadeia.every((d) =>
-    d.objetivos.every((o) => o.tipo !== "abater" || (o.zona === 1 && o.qtd <= 4) || (o.zona === 2 && o.qtd <= 5) || (o.kind === "bone_king" && o.zona === 1 && o.qtd === 1 && d.nivelMin >= 8))));
-  // o dev mudou a regra: QUEST é a maior fonte de XP (XP das quests x8; mob e chefe caíram, ver XP_MOB_MULT). Antes: 8% a 15% do nível.
-  // Agora cada quest vale cerca de 1 nível do próprio nível (faixa 60% a 120%).
-  check("cadeia: recompensa de XP entre 60% e 120% do XP do nível da quest (quest é a principal fonte de XP)", cadeia.every((d) => {
+  check("cadeia: abater na Orla (zona 6) até 4 e no Bosque (zona 7) até 5; chefe da Orla só como quest opcional", cadeia.every((d) =>
+    d.objetivos.every((o) => o.tipo !== "abater" || (o.zona === 6 && o.qtd <= 4) || (o.zona === 7 && o.qtd <= 5) || (o.kind === "bone_king" && o.zona === 6 && o.qtd === 1 && d.nivelMin >= 8))));
+  // o dev mudou a regra: QUEST é a maior fonte de XP (dez/2026, o dev cortou o XP das missões para um quarto: subia rápido demais.
+  // Cada quest vale cerca de um quarto de nível (faixa 15% a 30%).
+  check("cadeia: recompensa de XP entre 15% e 30% do XP do nível da quest", cadeia.every((d) => {
     const base = xpToNext(d.nivelMin);
-    return d.recompensa.xp >= Math.floor(base * 0.6) && d.recompensa.xp <= Math.ceil(base * 1.2);
+    return d.recompensa.xp >= Math.floor(base * 0.15) && d.recompensa.xp <= Math.ceil(base * 0.3);
   }), cadeia.map((d) => `${d.id}:${d.recompensa.xp}`).join(" "));
   // XP total das quests (tutorial + cadeia) basta para chegar ao nível 12 só com elas (o dev: nível 12-15 em um fluxo normal; nível 50 não).
   const xpTotal = todas.reduce((n, d) => n + d.recompensa.xp, 0);
@@ -83,6 +83,19 @@ console.log("== Cadeia de quests 1 a 10 (C1.5) ==");
   for (let nivel = 3; nivel <= 10; nivel++) {
     check(`nível ${nivel}: existe ao menos uma quest com nivelMin <= ${nivel}`, cadeia.some((d) => d.nivelMin <= nivel));
   }
+}
+
+console.log("== Trilha de progressão (sem níveis vazios do 3 ao 17) ==");
+{
+  const todas = [...carregarQuests(QUESTS_DIR).values()].filter((d) => !d.repetivel);
+  for (let nivel = 3; nivel <= 17; nivel++) {
+    check(`nível ${nivel}: há quest não repetível com nivelMin ${nivel}`, todas.some((d) => d.nivelMin === nivel), todas.filter((d) => d.nivelMin === nivel).map((d) => d.id).join(","));
+  }
+  const rumo = todas.filter((d) => d.id.startsWith("rumo_"));
+  check("trilha rumo_: cadeia linear (um pré-requisito existente cada, sem ciclo)", rumo.length >= 10 && rumo.every((d) => d.preRequisitos.length === 1 && todas.some((o) => o.id === d.preRequisitos[0])));
+  check("trilha rumo_: nivelMin nunca menor que o do pré-requisito", rumo.every((d) => (todas.find((o) => o.id === d.preRequisitos[0])?.nivelMin ?? 99) <= d.nivelMin));
+  check("trilha rumo_: XP de 10% a 35% do XP do nível", rumo.every((d) => d.recompensa.xp >= xpToNext(d.nivelMin) * 0.1 && d.recompensa.xp <= xpToNext(d.nivelMin) * 0.35), rumo.map((d) => `${d.id}:${d.recompensa.xp}/${xpToNext(d.nivelMin)}`).join(" "));
+  check("trilha rumo_: textos até 200 caracteres", rumo.every((d) => d.texto.length <= 200));
 }
 
 console.log("== Validação do formato (falha com mensagem clara) ==");
@@ -243,7 +256,7 @@ console.log("\n== Tutorial (C1.4): cadeia, objetivos usar/equipar e recompensa p
   check("todas as quests do tutorial têm dica (toque e teclado)", tut.every((d) => !!d.dica?.toque && !!d.dica?.teclado));
   check("passo 1 é chegar (zona 4); 2 abater esqueleto na zona 1; 3 usar skill1; 4 coletar poção; 5 equipar armadura",
     tut.find((d) => d.id === ids[0])!.objetivos[0].tipo === "chegar"
-    && JSON.stringify(tut.find((d) => d.id === ids[1])!.objetivos[0]) === JSON.stringify({ tipo: "abater", kind: "skeleton", qtd: 1, zona: 1 })
+    && JSON.stringify(tut.find((d) => d.id === ids[1])!.objetivos[0]) === JSON.stringify({ tipo: "abater", kind: "skeleton", qtd: 1, zona: 6 })
     && JSON.stringify(tut.find((d) => d.id === ids[2])!.objetivos[0]) === JSON.stringify({ tipo: "usar", acao: "skill1", qtd: 1 })
     && JSON.stringify(tut.find((d) => d.id === ids[3])!.objetivos[0]) === JSON.stringify({ tipo: "coletar", itemId: "pocao_de_vida", qtd: 1 })
     && JSON.stringify(tut.find((d) => d.id === ids[4])!.objetivos[0]) === JSON.stringify({ tipo: "equipar", slot: "armor" }));
@@ -300,6 +313,24 @@ console.log("\n== Tutorial (C1.4): cadeia, objetivos usar/equipar e recompensa p
   const qs = new Map([[c.id, { id: c.id, estado: "entregue" as const, progresso: [1] }]]);
   check("contrato entregue pode ser aceito de novo, zerado", aceitar(qs, todas, c.id, 10, emptyInventory()).ok && qs.get(c.id)!.progresso[0] === 0);
   check("contrato em andamento não é aceito duas vezes", !aceitar(qs, todas, c.id, 10, emptyInventory()).ok);
+}
+
+// regressão: entregar a missão de ofício NÃO consome as ferramentas craftadas (só materiais de entrega saem)
+{
+  const todas = carregarQuests();
+  const q = todas.get("oficio_1_ferramentas")!;
+  const inv = emptyInventory();
+  for (const o of q.objetivos) if (o.tipo === "coletar") addItem(inv, o.itemId, o.qtd);
+  const r = aplicarRecompensa(inv, q, "warrior");
+  check("oficio_1: após entregar, as 4 ferramentas continuam na mochila", r.ok && q.objetivos.every((o) => o.tipo !== "coletar" || contarItem(r.inv, o.itemId) === o.qtd));
+  const m = base({ id: "mat", objetivos: [{ tipo: "coletar", itemId: "pocao_de_vida", qtd: 2 }], recompensa: { xp: 1, ferro: 0, itens: [] } });
+  const i2 = emptyInventory(); addItem(i2, "pocao_de_vida", 2);
+  const r2 = aplicarRecompensa(i2, m, "warrior");
+  check("material de entrega comum ainda é consumido", r2.ok && contarItem(r2.inv, "pocao_de_vida") === 0);
+  const t = base({ id: "tool", objetivos: [{ tipo: "coletar", itemId: "ferr_picareta_t1", qtd: 1 }], recompensa: { xp: 1, ferro: 0, itens: [] } });
+  const i3 = emptyInventory(); addItem(i3, "ferr_picareta_t1", 1);
+  const r3 = aplicarRecompensa(i3, t, "warrior");
+  check("ferramenta nunca é consumida, mesmo sem a flag manter", r3.ok && contarItem(r3.inv, "ferr_picareta_t1") === 1);
 }
 
 const falhas = results.filter((r) => !r).length;

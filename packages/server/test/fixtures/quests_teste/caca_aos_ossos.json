@@ -5,7 +5,7 @@
   "nivelMin": 1,
   "npc": "merchant",
   "objetivos": [
-    { "tipo": "abater", "kind": "skeleton", "qtd": 3, "zona": 1 }
+    { "tipo": "abater", "kind": "skeleton", "qtd": 3, "zona": 6 }
   ],
   "recompensa": {
     "xp": 60,

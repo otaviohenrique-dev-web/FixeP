@@ -1,3 +1,5 @@
+import { duelEvent, duelOpponent } from "./duel";
+import { dummyTex } from "./townart";
 import { healBloom, healHalo, airVortex, judgement } from "./cleric-fx";
 import { arrowShape, arrowRain, pierceMuzzle, pierceTrail, trapSnap } from "./archer-fx";
 import { mountWorldMap, type WorldMap } from "./worldmap";
@@ -5,14 +7,17 @@ import { viewSize } from "./viewport";
 import { registerPwa } from "./pwa";
 registerPwa();
 import { isTypingTarget } from "./keys";
+import { atalhoAndar, atalhoRetorno, bate } from "./preferencias";
+import { mountRetornoHud, type RetornoUi } from "./retornoHud";
 import Phaser from "phaser";
+import { AneisDeTier } from "./tier-fx";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
-  Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, WORLD_GATE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
-  type CharClass, type SkillFx, type ChestEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
-  type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent,
-  type ActionId, type ActPayload, type SwingEvent, type TelegraphEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent,
-} from "@frixep/shared";
+  RISCOS, type RiscoEvent, marcasDosNpcs,
+  Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
+  type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
+  type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
+  ALVO_ALCANCE, passoAtaqueBasico, type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -23,14 +28,22 @@ import { mountConfiguracoes } from "./configuracoes";
 import { aoMudarConfig, config, fatorEfeitos, iniciarConfig } from "./config";
 import { modoQualidade } from "./quality";
 import { mountHud, type Hud } from "./hud";
+import { mountMinimapa, nomeMapa, type Minimapa, type PontoMapa } from "./minimapa";
 import { ehAdmin, gmVisivel, rotuloGm, indicadorGm } from "./gm/modo-deus";
 import { mountInventory, type InventoryUi } from "./inventory";
+import { mountInspect, type InspectUi } from "./inspect";
+import { fxGolpe } from "./golpes-fx";
 import { sfx } from "./sfx";
 import { mountStats } from "./stats";
 import { mountJoystick } from "./touch";
 import { setMobileUi } from "./mobile";
 import { drawPlate, type PlateKind } from "./plate";
 import { GateLayer, gateAxis } from "./gate";
+import { drawCityWall } from "./gatehouse";
+import { PortalPreview } from "./portalprev";
+import { createWildMap, loadWildMap } from "./wildmap";
+import { mountAvisoRisco } from "./risco";
+import { createGathering } from "./gathering";
 import { drawShieldBubble } from "./shield";
 import { mountLowHp, LOW_HP_RATIO, type LowHp } from "./lowhp";
 import { mountChat, type ChatUi } from "./chat";
@@ -39,12 +52,17 @@ import { GroundLayer } from "./ground";
 import { NpcLayer } from "./npcs";
 import { mountEconomy, type EconomyUi } from "./economy";
 import { mountDiario, type DiarioUi } from "./diario";
+import { mountProfissoes, type ProfissoesUi } from "./profissoes";
 import { montarEntradaPainel } from "./painel/entrada";
 import { mountVariacoes, type VariacoesUi } from "./variacoes";
 import { mountTalentos, type TalentosUi } from "./talentos";
 import { mountBuilds, type BuildsUi } from "./builds";
+import { mountArvore, type ArvoreUi } from "./arvore/ui";
+import { lerOpcaoSlot } from "./arvore/combate";
+import type { InvArvore } from "./arvore/modelo";
 import { mountMedidor, type Medidor } from "./medidor";
 import { modificadoresDaEscolha, limparEscolhas, type ActionModifier } from "@frixep/shared";
+import { PROF_NIVEL_MAX, type ProficienciaEvent } from "@frixep/shared";
 import { limparTalentos, pontosLivres, podeSubirTalento, talentosDaClasse, VARIACAO_SLOTS, VARIACAO_NIVEL } from "@frixep/shared";
 import { mountTutorial, type TutorialUi } from "./tutorial";
 import { mountRastreador, type RastreadorUi } from "./rastreador";
@@ -52,25 +70,22 @@ import { mountDicas, tutorialFaixaAberta, type Dicas } from "./dicas";
 import type { DicasVistasEvent, ActiveBuff, QuestDef, QuestEstado } from "@frixep/shared";
 import { mountVault, type VaultUi } from "./vault";
 import { drawTown, type TownLayer } from "./town";
+import { loadTownAssets } from "./townassets";
 import { revealItem, showRarityReveal } from "./loot-fx";
 import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
+import { mostrarSubidaProficiencia } from "./prof-levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
 import { mountParty, type PartyUi } from "./party";
 import { checkGpu } from "./gpucheck";
+import { mountDurabilidadeHud } from "./durabilidadeHud";
 
 import { loadAtlases, ActorView, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
-import { TILE_W, TILE_H, chaoH } from "./iso";
+import { TILE_W, TILE_H, chaoH, toScreen, toGrid, altura, setAlturas } from "./iso";
 
 const AIM_DEAD_PX = 24; // arrasto menor que isso mantém a mira automática no alvo travado
 const AIM_FULL_PX = 110; // arrasto que chega ao alcance máximo
-// projeção iso: grade (x,y) -> tela, e inversa
-const toScreen = (x: number, y: number) => ({ sx: (x - y) * (TILE_W / 2), sy: (x + y) * (TILE_H / 2) });
-const toGrid = (sx: number, sy: number) => ({
-  x: (sx / (TILE_W / 2) + sy / (TILE_H / 2)) / 2,
-  y: (sy / (TILE_H / 2) - sx / (TILE_W / 2)) / 2,
-});
 /** alcance máximo (tiles) para manter o foco e a seleção: mais longe que isso, o alvo se solta */
-const TARGET_RANGE = 14;
+const TARGET_RANGE = ALVO_ALCANCE; // alcance de seleção/mira (tiles), bem maior que o golpe; além dele a seleção cai
 /** prioridade do alvo sem foco: "low" = menos vida em % (padrão); "near" = mais próximo. Fica salva neste navegador */
 const TMODE_KEY = "frixep.tmode";
 function savedTargetMode(): "low" | "near" { try { return localStorage.getItem(TMODE_KEY) === "near" ? "near" : "low"; } catch { return "low"; } }
@@ -90,6 +105,8 @@ const THEMES: Record<ZoneTheme, { bg: string; a: number; b: number; line: number
   crypt: { bg: "#07050b", a: 0x221b2c, b: 0x2a2236, line: 0x3a2f4a, fleck: 0x54446e, border: 0x6a4a9a, portal: 0xb07aff },
   town: { bg: "#1d1620", a: 0x8a7f6a, b: 0x93886f, line: 0x6f6453, fleck: 0xb4a98f, border: 0x8a6a45, portal: 0xffc873 },
 };
+/** véu do portão na cor do destino: zonas de risco usam a cor do risco */
+const corDoPortal = (z: (typeof ZONES)[number]) => (z.risco ? parseInt(RISCOS[z.risco].cor.slice(1), 16) : THEMES[z.theme].portal);
 const tileHash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
 /** densidade de pixels do canvas: nítido em telas retina, mas limitado (3) para não pesar em celular fraco */
 const COARSE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
@@ -101,17 +118,17 @@ const NO_DRAW: unknown = new Proxy({}, { get: () => () => NO_DRAW });
 const DPR = Math.max(1, Math.min(COARSE ? 2 : 3, window.devicePixelRatio || 1)); // celular: no máximo 2x (menos pixels = mais FPS)
 const rdpr = () => DPR * config().escalaRender; // resolução do canvas: DPR da tela × escala de renderização (Configurações > Gráficos)
 /** PC: zoom pela roda do mouse (1 = padrão). Limites e passo; o valor escolhido fica salvo neste navegador */
-const ZOOM_PC_MIN = 0.75, ZOOM_PC_MAX = 1.5, ZOOM_PC_PASSO = 0.125;
+const ZOOM_PC_MIN = 1.05, ZOOM_PC_MAX = 1.35, ZOOM_PC_PASSO = 0.05;
 const ZOOM_PC_KEY = "frixep.zoom";
 function zoomPcSalvo(): number {
-  try { const v = Number(localStorage.getItem(ZOOM_PC_KEY)); return v >= ZOOM_PC_MIN && v <= ZOOM_PC_MAX ? v : 1; } catch { return 1; }
+  try { const v = Number(localStorage.getItem(ZOOM_PC_KEY)); return Number.isFinite(v) && v > 0 ? Math.min(ZOOM_PC_MAX, Math.max(ZOOM_PC_MIN, v)) : 1.15; } catch { return 1.15; }
 }
 const TOUCH_ZOOM = 0.7; // celular: câmera mais afastada (enxerga ~43% mais do mapa em cada direção)
 // qualquer janela aberta (menu, mochila, baú, economia, missões, configurações) tira o foco do personagem: sem dash/atalhos de combate
-const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open, .cf-back.open");
+const menuOpen = () => !!document.querySelector(".gm-back.open, .iv-back.open, .ec-back.open, .qst-back.open, .vt-back.open");
 
 /** qual animação do personagem corresponde a cada ação (as 3 habilidades usam a mesma, "skill") */
-const animFor = (a: ActionId): ActionAnim => (a === "attack" ? "attack" : a === "dodge" ? "dodge" : "skill");
+const animFor = (a: string): ActionAnim => (a === "attack" ? "attack" : "skill");
 
 /** cronômetro das etapas da entrada/travessia: no modo dev imprime o tempo de cada etapa no console */
 function timeline(label: string) {
@@ -131,8 +148,10 @@ class WorldScene extends Phaser.Scene {
   private room!: Room;
   private hud!: Hud;
   private pvpTag = new Map<string, string>(); // última marca de PvP aplicada ao nome de cada jogador
+  private duHud!: ReturnType<typeof mountDurabilidadeHud>;
   private inv!: InventoryUi;
   private party!: PartyUi;
+  private inspect!: InspectUi;
   private sprites = new Map<string, ActorView>();
   private atlases = new Map<string, ActorAtlas>();
   private prevSt = new Map<string, string>();
@@ -152,27 +171,45 @@ class WorldScene extends Phaser.Scene {
   private joyMoving = false;
   private deadUntil = 0;
   private cls: CharClass = "warrior";
-  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; pierce?: boolean; obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics }>();
+  private projs = new Map<string, { x: number; y: number; dx: number; dy: number; speed: number; left: number; blast?: number; pierce?: boolean; homing?: string; obj: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics }>();
   private traps = new Map<string, Phaser.GameObjects.Shape[]>();
   private zoneId = 1;
   private tutorial!: TutorialUi; // bandeira do tutorial (C1.4)
   private rastreador!: RastreadorUi; // missões à esquerda: passo do tutorial e missões aceitas
   private dicas!: Dicas; // balão de dicas contextuais, uma vez por personagem (C1.6)
-  private gates: GateLayer | null = null; // portões da zona (estruturas de pedra no lugar dos antigos anéis)
+  private avisoRisco!: ReturnType<typeof mountAvisoRisco>;
+  private wild: ReturnType<typeof createWildMap> | null = null; // chão em blocos das zonas .tmj
+  private gathering: ReturnType<typeof createGathering> | null = null; // nós de coleta da zona
+  private gates: GateLayer | null = null; // saídas entre zonas (luz no chão)
+  private muralha: ReturnType<typeof drawCityWall> | null = null; // muralha e portão da cidade, vistos de fora
   private lowHp!: LowHp; // moldura vermelha de vida baixa
   private shieldEnd = 0; // fim da bolha de chegada (relógio do navegador); 0 = sem contagem (carregando ou sem bolha)
   private ground!: GroundLayer;
+  private aneis!: AneisDeTier; // anel no chão dos sub-chefes
   private npcs!: NpcLayer;
   private town: TownLayer | null = null;
+  private tmjFloorReady: Promise<boolean> | null = null;
+  private tmjFloorOrigin = { x: 0, y: 0 };
+  private tmjFloorTiles: number[] | null = null;
   private worldMap!: WorldMap;
   private vault!: VaultUi;
   private pendingVault = false; // clicou no baú longe: abre quando chegar perto
   private econ!: EconomyUi;
   private diario!: DiarioUi;
+  private profissoes!: ProfissoesUi;
   private variacoes!: VariacoesUi;
   private talentos!: TalentosUi;
   private builds!: BuildsUi;
-  private medidor?: Medidor; // medidor de dano e cura (tecla M / menu Jogo)
+  private arvore!: ArvoreUi;
+  private lastInv: InventorySnapshot | null = null;
+  /** Mochila e equipamento no formato que o ramo Craft lê (somente leitura). */
+  private invArvore(): InvArvore {
+    const s = this.lastInv, itens: Record<string, number> = {};
+    if (!s) return { itens, tostoes: 0, obolos: 0 };
+    for (const st of s.inv) if (st) itens[st.id] = (itens[st.id] ?? 0) + st.qty;
+    return { itens, tostoes: Number(s.iron) || 0, obolos: Number(s.obols) || 0, equipRf: s.equipRf as Record<string, number> | undefined, equipGm: s.equipGm as Record<string, string[]> | undefined, equipDu: s.equipDu as Record<string, number> | undefined };
+  }
+  private medidor?: Medidor; // medidor de dano e cura (tecla H / menu Jogo)
   private pendingNpc: NpcDef | null = null; // clicou num NPC longe: abre a conversa quando chegar perto
   private qDefs = new Map<string, QuestDef>(); // definições das missões (para o "?" dourado dos NPCs)
   private qEstados: QuestEstado[] = [];
@@ -180,9 +217,14 @@ class WorldScene extends Phaser.Scene {
   private selGrupo = false; // a seleção veio da lista do grupo (não se desfaz pela distância)
   private selG!: Phaser.GameObjects.Graphics; // círculo de seleção (verde) e alvo travado (vermelho)
   private selId = ""; // jogador selecionado com o clique (só mostra o círculo e as opções ao lado do retrato)
+  private nomes = new Map<string, { nome: string; oculto: boolean }>(); // nomes como o SERVIDOR deixa este jogador ver (Evt.Nomes)
+  private meuNome = "";
+  private minimapa!: Minimapa;
+  private minimapaEm = 0;
+  private portalPrev: PortalPreview | null = null; // prévia do destino de cada portal (mouse em cima ou, no celular, perto)
   private lockKey = ""; // alvo travado ("e:id" ou "p:id"; toque ou clique): as ações mirram nele
   private aimG!: Phaser.GameObjects.Graphics; // prévia da área da habilidade de área (arrastada com o dedo)
-  private aimA: ActionId | null = null; // habilidade de área sendo mirada (botão segurado)
+  private aimA: SlotId | null = null; // habilidade de área sendo mirada (botão segurado)
   private aimScreen: { x: number; y: number } | null = null; // arrasto do dedo (px na tela, relativo ao toque inicial); null = mira automática no alvo
   private aimOrigin = { x: 0, y: 0 };
   private chase: { key: string } | null = null; // ataque básico: andando até o alvo travado que saiu do alcance
@@ -194,6 +236,22 @@ class WorldScene extends Phaser.Scene {
   private get state(): any { return this.room?.state; }
   private me(): any { return this.state?.players?.get(this.room.sessionId); }
   /** modificadores das variações escolhidas (C2.2): o cliente usa os mesmos da ação do servidor, para recarga e alcance na tela */
+  private lastEquip: EquipSlots = {};
+  /** a ação do slot agora (arma/peças equipadas + escolha de cada peça + variações), ou null se o slot está vazio; o servidor decide de verdade */
+  private slotDef(a: SlotId, me: any = this.me()): ActionDef | null {
+    return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.def ?? null;
+  }
+  private slotKey(a: SlotId, me: any = this.me()): string | null {
+    return slotAction(this.cls, a, this.lastEquip, limparEscolhasPeca(me?.slotEsc), Number(me?.qMode) || 0, this.modsDe(me))?.key ?? null;
+  }
+  /** repassa à HUD as skills dos slots E, D, R, F (e o Q) e avisa a mochila */
+  private syncSlots() {
+    const me = this.me(); if (!me) return;
+    const esc = limparEscolhasPeca(me.slotEsc), d: Partial<Record<SlotId, ActionDef | null>> = {}, pv: Partial<Record<SlotId, boolean>> = {};
+    for (const a of ["q", "e", "d", "r", "f"] as const) { d[a] = this.slotDef(a, me); pv[a] = slotProvisorio(this.cls, a, this.lastEquip, esc); }
+    this.hud.setSlots(d, pv);
+    this.inv.refreshSlots();
+  }
   private modsDe(me: any): ActionModifier[] { return me ? modificadoresDaEscolha(limparEscolhas(me.variacoes, this.cls, Number(me.level) || 1)) : []; }
 
   private artReady: Promise<void> | null = null;
@@ -203,7 +261,7 @@ class WorldScene extends Phaser.Scene {
   private leaving = false; // saída voluntária (menu/sair): não tenta reconectar
   private stats!: ReturnType<typeof mountStats>;
   private chatUi!: ChatUi;
-  private hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1 as number, poder: -1 };
+  private hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1 as number, poder: -1, sk: "" };
   private enterSeq = 0;
   private entering = false;
   private travelT0 = 0;
@@ -212,12 +270,13 @@ class WorldScene extends Phaser.Scene {
 
   /** tela de load: só depois que o servidor aprova a travessia (Evt.Travel); bloqueia novas entradas enquanto carrega */
   private beginTravel(zoneId: number, verb = "Viajando para") {
+    this.autoAndar = false; // mudança de mapa ou reconexão
     if (this.busy && this.loader.visible) return;
     const z = ZONES[zoneId] ?? ZONES[START_ZONE];
     this.busy = true;
     this.travelT0 = performance.now();
     this.loader.progress(0.05);
-    this.loader.show({ zone: z.name, theme: z.theme, verb });
+    this.loader.show({ zoneId: z.id, zone: z.name, theme: z.theme, risco: z.risco, verb });
   }
 
   /** travessia aprovada pelo servidor: sai da sala antiga e entra na da nova zona em paralelo ao fade (mesmo token, sem recarregar) */
@@ -238,6 +297,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   async create() {
+    this.meuNome = (this.sys.settings.data as { nome?: string }).nome ?? "";
     // textos do Phaser são rasterizados na densidade da tela (senão ficam borrados em retina)
     this.sys.events.on("addedtoscene", (o: Phaser.GameObjects.GameObject) => {
       if (o instanceof Phaser.GameObjects.Text && DPR > 1) o.setResolution(rdpr());
@@ -257,7 +317,7 @@ class WorldScene extends Phaser.Scene {
     this.busy = true;
     const zone = ZONES[zoneId] ?? ZONES[START_ZONE];
     this.zoneId = zone.id;
-    this.loader.show({ zone: zone.name, theme: zone.theme, verb: why === "boot" ? "Entrando em" : why === "reconnect" ? "Reconectando em" : "Viajando para" });
+    this.loader.show({ zoneId: zone.id, zone: zone.name, theme: zone.theme, risco: zone.risco, verb: why === "boot" ? "Entrando em" : why === "reconnect" ? "Reconectando em" : "Viajando para" });
     const T = timeline(`${why} → ${zone.name}`);
     if (why === "travel" && this.travelT0) T.t0 = this.travelT0; // na viagem o cronômetro já começou no portal
     const token = (this.sys.settings.data as { token: string }).token;
@@ -275,7 +335,7 @@ class WorldScene extends Phaser.Scene {
     this.resetWorld();
     T.mark("limpeza");
     this.loader.progress(0.15);
-    this.drawZoneMap(zone);
+    await this.drawZoneMap(zone);
     T.mark("mapa");
     this.loader.progress(0.35);
     this.artReady ??= this.loadArt();
@@ -297,9 +357,10 @@ class WorldScene extends Phaser.Scene {
     this.loader.progress(0.8);
     this.makeEffects();
     this.ground = new GroundLayer(this, toScreen);
+    this.aneis = new AneisDeTier(this);
     this.npcs = new NpcLayer(this, toScreen, zoneNpcs(this.zoneId), this.atlases);
     this.marcarEntregas(); // a camada de NPCs é refeita a cada zona: reaplica as marcas
-    this.tutorial = mountTutorial({ scene: this, toScreen, getZone: () => this.zoneId, getPlayer: () => { const m = this.me(); return m ? { x: Number(m.x), y: Number(m.y) } : null; } }); // bandeira e trilha no chão do tutorial (C1.4)
+    this.tutorial = mountTutorial({ scene: this, toScreen, getZone: () => this.zoneId }); // bandeiras do tutorial e pontos de missão (C1.4)
     this.rastreador = mountRastreador({ onAbrirDiario: () => this.diario.open() }); // rastreador de missões à esquerda (abre o diário ao clicar)
     this.dicas = mountDicas({ enviar: (id) => this.room?.send(Msg.DicaVista, { id }), tutorialAberto: tutorialFaixaAberta }); // dicas contextuais (C1.6)
     this.selG = this.add.graphics().setDepth(0.35);
@@ -312,10 +373,10 @@ class WorldScene extends Phaser.Scene {
     T.mark("mundo");
     // 3) câmera exatamente sobre o personagem (sem deslizar), no zoom certo, antes de revelar
     this.centerCameraOnMe();
-    this.hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1, poder: -1 };
+    this.hudLast = { pvp: "", mana: "", prog: "", buff: "", q: -1, hp: "", ap: -1, poder: -1, sk: "" };
     await new Promise<void>((r) => { requestAnimationFrame(() => r()); setTimeout(r, 120); }); // 1 quadro já desenhado com a câmera no lugar (o timeout cobre aba em segundo plano)
     this.cameras.main.setLerp(0.1, 0.1); // a partir daqui o seguimento volta a ser suave
-    this.zoneBanner(zone.name);
+    this.zoneBanner(zone);
     this.busy = false;
     this.leaving = false;
     await this.loader.hide(why === "boot" ? 250 : 450);
@@ -341,10 +402,16 @@ class WorldScene extends Phaser.Scene {
     this.tweens.killAll();
     this.time.removeAllEvents();
     for (const o of [...this.children.list]) o.destroy(); // destroy() de cada um (removeAll(true) deixa as texturas dos textos no cache)
+    this.aneis?.limpar();
     this.sprites.clear(); this.labels.clear(); this.levelTags.clear(); this.bubbles.clear(); this.prevSt.clear(); this.pvpTag.clear();
     this.projs.clear(); this.traps.clear(); this.floatFree.clear(); this.floatUsed = 0;
     this.town = null;
+    this.wild = null;
+    setAlturas(undefined);
+    this.avisoRisco?.close();
+    this.gathering = null;
     this.gates = null;
+    this.muralha = null;
     this.shieldEnd = 0;
     this.worldMap?.close();
     this.hitstopUntil = 0;
@@ -356,17 +423,21 @@ class WorldScene extends Phaser.Scene {
   /** interface do DOM (HUD, mochila, loja, baú, chat, grupo, FPS) e entradas: montada UMA vez; as salas só trocam os receptores */
   private mountUi() {
     this.lowHp = mountLowHp();
-    this.hud = mountHud({ cls: this.cls, name: this.me()?.name, onAction: (a) => this.act(a), aim: { start: (a, x, y) => this.aimStart(a, x, y), move: (x, y) => this.aimMove(x, y), end: () => this.aimEnd() }, onNextTarget: () => this.cycleTarget(), targetMode: this.targetMode, onTargetMode: (m) => this.setTargetMode(m), onPotion: () => this.drinkPotion(), onPvp: (on) => this.room.send(Msg.Pvp, { on }), onQMode: (m) => this.setQMode(m), onAutoPotion: (at) => this.setAutoPot(at) });
+    this.retornoUi = mountRetornoHud({ touch: this.touchMode, onPress: () => this.pressRetorno() });
+    this.hud = mountHud({ cls: this.cls, name: this.meuNome, onAction: (a) => this.act(a), aim: { start: (a, x, y) => this.aimStart(a, x, y), move: (x, y) => this.aimMove(x, y), end: () => this.aimEnd() }, onNextTarget: () => this.cycleTarget(), targetMode: this.targetMode, onTargetMode: (m) => this.setTargetMode(m), onPotion: () => this.drinkPotion(), onPvp: (on) => this.room.send(Msg.Pvp, { on }), onQMode: (m) => this.setQMode(m), onAutoPotion: (at) => this.setAutoPot(at) });
     this.joy = mountJoystick();
     this.applyTouch();
     this.paintPortrait();
-    this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, onBreak: (slot) => this.econ.confirmBreak(slot) });
+    this.duHud = mountDurabilidadeHud();
+    this.inv = mountInventory({ send: (t, p) => this.room?.send(t, p), getLevel: () => this.me()?.level ?? 1, getClass: () => this.cls, getSlotEsc: () => String(this.me()?.slotEsc ?? "{}"), onBreak: (slot) => this.econ.confirmBreak(slot) });
     this.econ = mountEconomy({ send: (t, p) => this.room?.send(t, p), getClass: () => this.cls, getZone: () => this.zoneId, getLevel: () => this.me()?.level ?? 1, toast: (t, c) => this.inv.toast(t, c), onNpc: (n) => this.npcs.talk(n.id) });
     this.diario = mountDiario(); // rastreador e diário de quests (C1.3); depois do econ, que injeta o CSS de quests
+    this.profissoes = mountProfissoes(() => sfx.levelUp());
     this.variacoes = mountVariacoes({ // variações de habilidade (C2.2): a escolha é do servidor; o painel só mostra e pede
       cls: this.cls,
       estado: () => { const me = this.me(); return me ? { variacoes: String(me.variacoes ?? "{}"), level: Number(me.level) || 1 } : null; },
       cidade: () => !!ZONES[this.zoneId]?.safe,
+      arma: () => ({ acao: skillDoSlot(this.cls, "e", this.lastEquip, limparEscolhasPeca(this.me()?.slotEsc)), nome: ITEMS[this.lastEquip.weapon ?? ""]?.name ?? "sem arma" }),
       escolher: (slot, id) => this.room?.send(Msg.Variacao, { slot, id }),
     });
     this.talentos = mountTalentos({ // talentos (C2.3): o servidor confere e grava; o painel só mostra e pede
@@ -375,6 +446,15 @@ class WorldScene extends Phaser.Scene {
       cidade: () => !!ZONES[this.zoneId]?.safe,
       subir: (id) => this.room?.send(Msg.Talento, { id }),
       resetar: () => this.room?.send(Msg.TalentoResetar, {}),
+    });
+    this.arvore = mountArvore({ // Árvore do Destino (Fase 3A): só mostra o que o servidor manda; a escolha de skill de peça reaproveita Msg.SlotEscolha
+      contexto: () => { const me = this.me(); return me ? { cls: this.cls, nivel: Number(me.level) || 1, nome: this.meuNome || "Portador", equip: this.lastEquip as any, slotEsc: String(me.slotEsc ?? "{}"), cidade: !!ZONES[this.zoneId]?.safe, poder: Number(me.poder) || undefined, inv: this.invArvore() } : null; },
+      pedirSync: () => this.room?.send(Msg.ProficienciaSync, {}),
+      opcao: (id) => { // mesmas mensagens dos painéis antigos; o servidor confere tudo de novo
+        const o = lerOpcaoSlot(id);
+        if (o) this.room?.send(Msg.SlotEscolha, o);
+        else if (id.startsWith("abrir:")) { const p = ({ profissoes: this.profissoes } as unknown as Record<string, { open(): void } | undefined>)[id.slice(6)]; if (p) { this.arvore.close(); p.open(); } }
+      },
     });
     this.builds = mountBuilds({ // builds (C2.4): o servidor valida e grava; o painel só mostra e pede
       cls: this.cls,
@@ -387,6 +467,7 @@ class WorldScene extends Phaser.Scene {
       renomear: (slot, nome) => this.room?.send(Msg.LoadoutNome, { slot, nome }),
     });
     this.montarJogo();
+    this.avisoRisco = mountAvisoRisco((to) => { this.room?.send(Msg.Travel, { to, risco: true }); }, () => this.me()?.level ?? 1);
     this.worldMap = mountWorldMap((to) => { this.room.send(Msg.Travel, { to }); }); // o load só aparece quando o servidor aprova (Evt.Travel)
     this.vault = mountVault({ send: (t, p) => this.room?.send(t, p) });
     const chat = mountChat({
@@ -402,13 +483,21 @@ class WorldScene extends Phaser.Scene {
       },
     });
     this.chatUi = chat;
-    this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: String(this.me()?.name ?? ""), onFocus: (nome) => this.focarMembro(nome) });
+    this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: this.meuNome, onFocus: (nome) => this.focarMembro(nome) });
     this.party.setTouch(this.touchMode);
+    this.inspect = mountInspect();
+    window.addEventListener("keydown", (e) => {
+      if (e.code !== "KeyY" || e.repeat || isTypingTarget() || this.chatUi.isTyping()) return;
+      if (this.inspect.isOpen()) { this.inspect.close(); return; }
+      const alvo = this.party.target();
+      if (alvo) this.room?.send(Msg.Inspect, alvo.id ? { id: alvo.id } : { name: alvo.name });
+    });
     // painel de FPS e ping (canto superior direito; F3 liga/desliga)
     this.stats = mountStats({ sendPing: (t) => this.room?.send(Msg.Ping, { t }), game: this.game });
     this.input.on("wheel", (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.rodaZoom(dy)); // PC: zoom
     this.input.on("pointerdown", (ptr: Phaser.Input.Pointer) => {
       if (this.busy) return;
+      this.cancelarAndar();
       const npc = this.npcs.hit(ptr.worldX, ptr.worldY); // clicar num NPC: conversa se estiver perto; senão, anda até ele
       if (npc) {
         const me = this.me();
@@ -422,31 +511,44 @@ class WorldScene extends Phaser.Scene {
         else if (me) { this.pendingVault = true; const v = this.town.chestPos; this.room.send(Msg.MoveTo, { x: v.x, y: v.y + 1.8 }); this.moveMarker(v.x, v.y + 1.8); }
         return;
       }
+      if (this.town?.noticeHit(ptr.worldX, ptr.worldY)) {
+        this.diario.open();
+        return;
+      }
       this.pendingNpc = null;
       this.pendingVault = false;
+      const no = this.gathering?.click(ptr.worldX, ptr.worldY, this.me()); // clicar num recurso: coleta, ou anda até ele
+      if (no) {
+        if (no !== "perto") { this.room.send(Msg.MoveTo, no); this.moveMarker(no.x, no.y); }
+        return;
+      }
       const other = this.playerAt(ptr.worldX, ptr.worldY); // clicar em outro jogador só o seleciona (círculo verde + opções ao lado do seu retrato)
       if (other) {
         const p = other.p;
         this.selId = other.id;
         this.selGrupo = !!p.party && String(p.party) === String(this.me()?.party ?? ""); // aliado do grupo: o foco não cai pela distância
-        this.party.selectPlayer({ name: String(p.name), level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party });
+        this.party.selectPlayer(this.cartao(other.id, p));
         if (ptr.wasTouch || this.touchMode) this.lockKey = `p:${other.id}`;
         return;
       }
       if (ptr.wasTouch || this.touchMode) { // no celular quem anda é o joystick; tocar num inimigo trava a mira nele, tocar no vazio solta
-        this.lockKey = this.enemyAt(ptr.worldX, ptr.worldY) ?? "";
-        this.chase = null;
+        const alvoT = this.enemyAt(ptr.worldX, ptr.worldY) ?? "";
+        this.lockKey = alvoT;
+        this.chase = alvoT ? { key: alvoT } : null; // tocar no inimigo: seleciona, anda até o alcance do golpe e ataca em loop; tocar no vazio solta
+        this.chaseMoveAt = 0;
         if (this.selId) this.deselect();
         return;
       }
       // no computador: clicar num inimigo trava o foco nele (sem andar até ele); clicar no chão mantém o foco (Esc solta)
       const foe = this.enemyAt(ptr.worldX, ptr.worldY);
-      if (foe) { this.lockKey = foe; this.chase = null; return; } // travar um inimigo não tira o foco do aliado (o curador segue com ele)
+      if (foe) { this.lockKey = foe; this.chase = { key: foe }; this.chaseMoveAt = 0; return; } // clicar no inimigo: seleciona, persegue e ataca em loop (mover à mão cancela a perseguição, não a seleção) // travar um inimigo não tira o foco do aliado (o curador segue com ele)
       // clicar no chão só anda: o aliado selecionado continua em foco (Esc ou clicar em outro jogador troca)
       const { x, y } = toGrid(ptr.worldX, ptr.worldY);
       const near = this.ground.nearest(x, y, 0.9); // clicar num item no chão também pede para pegá-lo (se estiver ao alcance)
       const me = this.me();
       if (near && me) { const g = this.state.items.get(near); if (g && Math.hypot(g.x - me.x, g.y - me.y) <= 2.6) this.room.send(Msg.Pickup, { id: near }); }
+      this.autoAndar = false; // clicar no chão retoma o controle
+      this.chase = null; // andar à mão interrompe a perseguição e o auto-ataque, mas MANTÉM a seleção (e a linha de mira)
       this.room.send(Msg.MoveTo, { x, y });
       this.moveMarker(x, y);
     });
@@ -458,10 +560,9 @@ class WorldScene extends Phaser.Scene {
     window.addEventListener("pointerdown", kind, true);
     window.addEventListener("pointermove", kind, true);
 
-    // teclado: ESPAÇO ataque | Q W E skills | R ultimate | SHIFT esquiva | F poção
-    const keys: Record<string, ActionId> = {
-      Space: "attack", KeyQ: "skill1", KeyW: "skill2", KeyE: "skill3", KeyR: "ultimate",
-      ShiftLeft: "dodge", ShiftRight: "dodge",
+    // teclado: ESPAÇO ataque | Q W fixas | E ultimate da arma | D elmo | R peitoral | F botas | C poção
+    const keys: Record<string, SlotId> = {
+      Space: "attack", KeyQ: "q", KeyW: "w", KeyE: "e", KeyD: "d", KeyR: "r", KeyF: "f",
     };
     window.addEventListener("keydown", (e) => {
       if (isTypingTarget() || this.busy) return; // digitando no chat
@@ -469,7 +570,8 @@ class WorldScene extends Phaser.Scene {
         if (this.aimA) { e.preventDefault(); this.aimEnd(); return; } // ESC com a mira de uma skill aberta: cancela a skill (nada é gasto nem lançado)
         this.lockKey = ""; this.chase = null; if (this.selId) this.deselect();
       }
-      if (e.code === "KeyS" && !e.repeat && !menuOpen()) { // S: para o personagem onde ele está (cancela o caminho em andamento)
+      if (e.code === "Escape") this.autoAndar = false;
+      if (e.code === "KeyS" && !e.repeat && !menuOpen()) { this.autoAndar = false; // S: para o personagem onde ele está (cancela o caminho em andamento)
         const me = this.me();
         if (me && this.room) {
           this.chase = null; this.pendingNpc = null; this.pendingVault = false;
@@ -477,14 +579,16 @@ class WorldScene extends Phaser.Scene {
         }
         return;
       }
-      if (e.code === "KeyZ" && !e.repeat && !menuOpen() && this.cls === "cleric") { this.hud.toggleQ(); return; } // Z: alterna o Q do Clérigo
+      if (bate(e, atalhoRetorno()) && !e.repeat && !menuOpen()) { e.preventDefault(); this.pressRetorno(); return; } // retorno rápido à cidade (tecla reconfigurável)
+      if (bate(e, atalhoAndar()) && !e.repeat && !menuOpen()) { e.preventDefault(); this.autoAndar = !this.autoAndar; if (!this.autoAndar) this.pararAndar(); else { this.chase = null; this.pendingNpc = null; this.pendingVault = false; this.inv.toast("Andar automático ligado: o personagem segue o mouse.", "#9fd08a"); } return; }
+      if (e.code === "KeyZ" && !e.ctrlKey && !e.repeat && !menuOpen() && this.cls === "cleric") { this.hud.toggleQ(); return; } // Z: alterna o Q do Clérigo
       if (e.code === "F10" && !e.repeat && ehAdmin() && !menuOpen()) { // F10 (admin): painel direto na aba Modo Deus
         e.preventDefault();
         const tk = (this.sys.settings.data as { token: string }).token;
         void import("./painel/abrir-painel").then((m) => m.abrirPainel(tk, "modo-deus")).catch(() => alert("Não foi possível abrir o painel agora. Tente de novo."));
         return;
       }
-      if (e.code === "KeyF" && !e.repeat && !menuOpen()) { // F: bebe a primeira poção
+      if (e.code === "KeyC" && !e.repeat && !menuOpen() && !e.ctrlKey && !e.metaKey) { // C: bebe a primeira poção
         this.drinkPotion();
         return;
       }
@@ -508,25 +612,40 @@ class WorldScene extends Phaser.Scene {
   /** receptores da sala atual (cada zona é uma sala): estado, eventos de combate, mochila, grupo e chat */
   private bindRoom(room: Room, zone: (typeof ZONES)[number]) {
     // colyseus.js 0.16: callbacks de coleção passam por getStateCallbacks
-    const $ = getStateCallbacks(this.room);
+    const $ = getStateCallbacks(room);
     const st = $(this.state);
+    const selfId = room.sessionId;
+    let stopPanelSync: (() => void)[] = [];
 
     st.players.onAdd((p: any, id: string) => {
-      const me = id === this.room.sessionId;
+      const me = id === selfId;
       const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me });
       const at = toScreen(p.x, p.y);
       view.obj.setPosition(at.sx, at.sy); // nasce na posição certa (sem deslizar desde a origem)
       this.sprites.set(`p:${id}`, view);
       this.levelTags.set(`p:${id}`, this.add.text(0, 0, String(Number(p.level) || 1), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: "#fff6dc", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
-      this.labels.set(`p:${id}`, this.add.text(0, 0, rotuloGm(p.name, p), { fontSize: "11px", color: "#ddd", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
-      if (me) this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
+      this.labels.set(`p:${id}`, this.add.text(0, 0, rotuloGm(this.nomeDe(id), p), { fontSize: "11px", color: "#ddd", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
+      if (me) {
+        this.cameras.main.startFollow(view.obj, true, 0.1, 0.1);
+        stopPanelSync.forEach((stop) => stop());
+        const player = $(p);
+        stopPanelSync = [
+          player.listen("level", () => { this.talentos.refresh(); this.variacoes.refresh(); this.arvore.refresh(); }),
+          player.listen("talentos", () => { this.talentos.refresh(); this.arvore.refresh(); }),
+          player.listen("talentosResets", () => { this.talentos.refresh(); this.arvore.refresh(); }),
+          player.listen("variacoes", () => { this.variacoes.refresh(); this.arvore.refresh(); }),
+          player.listen("slotEsc", () => this.arvore.refresh()),
+        ];
+        this.talentos.refresh();
+        this.variacoes.refresh();
+      }
     });
-    st.players.onRemove((_: any, id: string) => { this.dropSprite(`p:${id}`); if (id === this.room.sessionId) indicadorGm(false); });
+    st.players.onRemove((_: any, id: string) => { this.dropSprite(`p:${id}`); if (id === selfId) { stopPanelSync.forEach((stop) => stop()); stopPanelSync = []; indicadorGm(false); } });
 
     st.enemies.onAdd((e: any, id: string) => {
       const kd = enemyKind(String(e.kind));
       // os monstros têm kit de sprites; os chefes emprestam o corpo de um monstro, maior
-      const view = new ActorView(this, this.atlases.get(String(e.kind)), { color: kd.color, radius: e.kind === "skeleton" ? 12 : kd.boss ? 18 : 11, scale: kd.scale });
+      const view = new ActorView(this, this.atlases.get(String(e.kind)), { color: kd.color, radius: e.kind === "skeleton" ? 12 : kd.boss ? 18 : 11, scale: kd.scale, texture:id.startsWith("training_")?dummyTex(this,Number(id.slice(9))>=3):undefined });
 
       const at = toScreen(e.x, e.y);
       view.obj.setPosition(at.sx, at.sy);
@@ -535,7 +654,7 @@ class WorldScene extends Phaser.Scene {
       const mine = Number(this.me()?.level) || 1;
       // cor pela diferença para o seu nível: cinza = fácil, branco = igual, laranja = difícil, vermelho = perigoso
       const col = lv >= mine + 3 ? "#ff6a5a" : lv > mine ? "#ffb072" : lv < mine - 2 ? "#9aa3ad" : "#e8e2d0";
-      this.labels.set(`e:${id}`, this.add.text(0, 0, kd.name, { fontSize: "11px", color: "#e8e2d0", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
+      this.labels.set(`e:${id}`, this.add.text(0, 0, id.startsWith("training_")?(Number(id.slice(9))>=3?"Boneco de cura":"Boneco de treino"):kd.name, { fontSize: "11px", color: "#e8e2d0", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5, 1));
       // nível: só o número, à direita da barra de vida, grande e com contorno grosso
       this.levelTags.set(`e:${id}`, this.add.text(0, 0, String(lv), { fontFamily: "Cinzel, Georgia, serif", fontStyle: "bold", fontSize: "16px", color: col, stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(1e5 + 2));
     });
@@ -545,9 +664,12 @@ class WorldScene extends Phaser.Scene {
     st.items.onRemove((_: any, id: string) => this.ground.remove(id));
     if (this.cls === "cleric" && this.savedQMode() === 1) room.send(Msg.QMode, { mode: 1 }); // lembra a escolha entre sessões
     // travessia aprovada pelo servidor: sai desta sala e entra na da nova zona, sem recarregar a página
-    room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) this.worldMap.open(); });
+    room.onMessage("duel",(m)=>duelEvent(m,(type,payload)=>room.send(type,payload)));
+    room.onMessage(Evt.WorldMap, () => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.worldMap.open(); } });
     room.onMessage(Evt.Travel, (m: TravelEvent) => this.travelTo(m.zone, room));
-    room.onMessage(Evt.ActDenied, (m: { a: ActionId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
+    room.onMessage(Evt.Risco, (m: RiscoEvent) => { if (!this.busy && !this.entering) { this.cancelarAndar(); this.avisoRisco.open(m.zone); } });
+    room.onMessage(Evt.SkillTrocaCd, (m: { s?: number }) => this.hud.lockAll(Number(m?.s) || 0)); // trocou a skill de uma peça: tudo em recarga
+    room.onMessage(Evt.ActDenied, (m: { a: SlotId }) => this.hud.clearCd(m.a)); // o servidor não fez a ação: devolve a recarga do botão
     room.onMessage(Evt.TravelDenied, () => { // recusado (em combate): não houve load; só o aviso discreto do servidor
       if (this.entering) return;
       if (this.busy && this.loader.visible) { this.busy = false; void this.loader.hide(0); }
@@ -573,6 +695,7 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.Trap, (m: TrapEvent) => this.onTrap(m));
     room.onMessage(Evt.Heal, (m: HealEvent) => this.onHeal(m));
     room.onMessage(Evt.Telegraph, (m: TelegraphEvent) => this.onTelegraph(m));
+    room.onMessage(Evt.Basico, (m: BasicoEvent) => this.onBasico(m));
     room.onMessage(Evt.Hit, (m: HitEvent) => this.onHit(m));
     room.onMessage(Evt.Died, (m: DiedEvent) => this.onDied(m));
     // XP do abate: mesmo estilo do número de dano, no lugar onde o inimigo caiu
@@ -595,8 +718,13 @@ class WorldScene extends Phaser.Scene {
     room.onMessage(Evt.TradeInviteEnd, () => this.econ.endTradeInvite());
     room.onMessage(Evt.Inv, (s: InventorySnapshot) => {
       this.inv.setSnapshot(s);
+      this.lastEquip = s.equip;
+      this.lastInv = s;
+      this.arvore.refresh();
+      this.syncSlots(); // arma/peças mudaram: E, D, R e F mudam
       this.econ.setSnapshot(s);
       this.vault.setInventory(s);
+      this.duHud.setSnapshot(s);
       let n = 0;
       for (const st of s.inv) if (st && ITEMS[st.id]?.kind === "potion") n += st.qty;
       this.hud.setPotion(n); // slot da poção na HUD: estoque e recarga
@@ -608,6 +736,15 @@ class WorldScene extends Phaser.Scene {
       sfx.pickup();
       if (rarityIndex(d.rarity) >= rarityIndex("rare")) revealItem(d); // raro ou melhor: animação no centro da tela, proporcional à raridade
     });
+    room.onMessage(Evt.Coleta, (m: ColetaEvent) => this.gathering?.onEvent(m));
+    room.onMessage(Evt.Profissoes, (m: ProfissoesEvent) => { this.profissoes.onEvent(m); this.arvore.onProfissoes(m); });
+    room.onMessage(Evt.Proficiencia, (m: ProficienciaEvent) => {
+      this.arvore.onProficiencia(m);
+      const sub = m.subiram ?? (m.subiu ? [m.subiu] : []);
+      if (sub.length) { mostrarSubidaProficiencia(sub); if (sub.some((x) => x.nivel >= PROF_NIVEL_MAX)) sfx.levelUp(); }
+    });
+    room.send(Msg.ProfSync, {});
+    this.gathering?.sync();
     room.onMessage(Evt.Chest, (m: ChestEvent) => this.onChest(m));
     room.onMessage(Evt.Pvp, (m: PvpEvent) => {
       const say: Record<string, [string, string]> = {
@@ -619,7 +756,8 @@ class WorldScene extends Phaser.Scene {
       if (m.s === "cancel") this.hud.alert({ move: "Canalização cancelada: você se moveu", act: "Canalização cancelada: você agiu", damage: "Canalização interrompida: dano recebido" }[m.why ?? "damage"] ?? t[0]);
       else this.inv.toast(t[0], t[1]);
     });
-    room.onMessage(Evt.Notice, (m: NoticeEvent) => { this.inv.toast(String(m.text), m.ok ? "#9fe0a8" : "#ffb3a6"); this.econ.questNotice(String(m.text), !!m.ok); if (!m.ok) this.dicaDoAviso(String(m.text)); });
+    room.onMessage(Evt.Retorno, (m: RetornoEvent) => this.onRetorno(m));
+    room.onMessage(Evt.Notice, (m: NoticeEvent) => { this.inv.toast(String(m.text), m.ok ? "#9fe0a8" : "#ffb3a6"); this.econ.questNotice(String(m.text), !!m.ok); if (!m.ok) { this.dicaDoAviso(String(m.text)); if (/trocar de build|alterar a build|Você está morto/.test(String(m.text))) this.builds?.bloqueio(String(m.text)); if (/mudar variações|Troque as variações/.test(String(m.text))) this.variacoes?.bloqueio(String(m.text)); } });
     room.onMessage(Evt.Quests, (m: QuestEvent) => { this.qEstados = m?.quests ?? []; this.marcarEntregas(); this.econ.setQuests(m); this.diario.setQuests(m); this.tutorial.setQuests(m); this.rastreador.setQuests(m); });
     room.onMessage(Evt.QuestDefs, (m: QuestDefsEvent) => { this.qDefs = new Map((m?.defs ?? []).map((d) => [d.id, d])); this.marcarEntregas(); this.econ.setQuestDefs(m); this.diario.setDefs(m); this.tutorial.setDefs(m); this.rastreador.setDefs(m); });
     room.onMessage(Evt.DicasVistas, (m: DicasVistasEvent) => this.dicas.carregar(m)); // dicas já vistas por este personagem (C1.6)
@@ -628,27 +766,111 @@ class WorldScene extends Phaser.Scene {
     this.room.send(Msg.DicasSync, {}); // pede as dicas já vistas (C1.6)
     room.onMessage(Evt.Chat, (m: ChatEvent) => {
       this.chatUi.add(String(m.name), String(m.text), m.id === this.room.sessionId);
-      this.say(String(m.id), String(m.text)); // balão sobre a cabeça de quem falou
+      if (m.id !== "system") this.say(String(m.id), String(m.text)); // balão sobre a cabeça de quem falou (apenas jogadores)
     });
     room.onMessage(Evt.Party, (m: PartyEvent) => this.party.setParty(m));
     room.onMessage(Evt.PartyInvite, (m: PartyInviteEvent) => this.party.showInvite(m));
     room.onMessage(Evt.PartyInviteEnd, () => this.party.endInvite());
-    room.onMessage(Evt.PartyChat, (m: PartyChatEvent) => this.chatUi.addGroup(String(m.name), String(m.text), String(m.name) === String(this.me()?.name)));
+    room.onMessage(Evt.PartyChat, (m: PartyChatEvent) => this.chatUi.addGroup(String(m.name), String(m.text), String(m.name) === this.meuNome));
+    this.nomes.clear();
+    room.onMessage(Evt.Nomes, (m: NomesEvent) => {
+      for (const n of m.nomes) this.nomes.set(n.id, { nome: n.nome, oculto: n.oculto });
+      const sel = this.selId && m.nomes.some((n) => n.id === this.selId) ? this.state.players.get(this.selId) : undefined;
+      if (sel) this.party.selectPlayer(this.cartao(this.selId, sel)); // o alvo ligou/desligou o PvP: o cartão acompanha
+    });
+    room.send(Msg.NomesSync, {});
+    room.onMessage(Evt.Inspect, (m: InspectEvent) => this.inspect.open(m));
     room.send(Msg.PartySync, {});
     room.onMessage(Evt.Pong, (m: { t: number; online?: number }) => this.stats.onPong(m.t, m.online));
   }
 
 
   /** chão da zona: losangos 64x46 (iso.ts) em xadrez com variação por código, detalhes e borda do mapa */
-  private drawZoneMap(zone: (typeof ZONES)[number]) {
+  private async drawZoneMap(zone: (typeof ZONES)[number]) {
     const th = THEMES[zone.theme];
     this.cameras.main.setBackgroundColor(th.bg);
-    if (zone.theme === "town") this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H); // a cidade tem arte própria (praça, casas, luzes)
-    else this.drawGround(zone, th);
+    if (zone.theme === "town") {
+      await loadTownAssets(this);
+      const tmj = await this.drawTmjGround();
+      this.town = drawTown(this, zone, toScreen, TILE_W, TILE_H, !tmj, this.tmjFloorTiles ?? undefined);
+    }
+    else if (zone.map) {
+      await loadTownAssets(this);
+      const wildMap = await loadWildMap(zone.map);
+      this.wild = createWildMap(this, wildMap, toScreen, zone.risco);
+      this.gathering = createGathering(this, wildMap.nos, toScreen, (t, m) => this.room?.send(t, m), (id) => this.profissoes.nivel(id));
+      this.wild.update(this.cameras.main);
+    } else this.drawGround(zone, th);
     this.gates = null;
+    this.portalPrev?.destroy();
+    this.portalPrev = new PortalPreview(this, toScreen, zone, this.touchMode);
     if (zone.theme === "town") return; // o portão da cidade é cenário próprio (town.ts) e abre o mapa-mundo
-    // um portão de pedra em cada saída: pedra e tochas no tema desta zona; véu e runas na cor do destino
-    this.gates = new GateLayer(this, toScreen, zone.portals.map((p) => ({ x: p.x, y: p.y, r: p.r, label: ZONES[p.to].name, axis: gateAxis(zone, p), stone: zone.theme, glow: THEMES[ZONES[p.to].theme].portal })));
+    // a saída para a cidade é a muralha com o portão e os guardas; as outras são só um caminho de luz no chão
+    const paraCidade = zone.map ? zone.portals.find((p) => ZONES[p.to].safe) : undefined;
+    this.muralha = paraCidade ? drawCityWall(this, (x, y) => { const p = toScreen(x, y); return [p.sx, p.sy]; }, paraCidade, zone.w) : null;
+    this.gates = new GateLayer(this, toScreen, zone.portals.filter((p) => p !== paraCidade).map((p) => ({ x: p.x, y: p.y, r: p.r, axis: gateAxis(zone, p), glow: corDoPortal(ZONES[p.to]) })));
+  }
+
+  /** Piso aprovado no Tiled. O TMJ é usado apenas para o chão nesta etapa, enquanto os adereços da cidade migram. */
+  private async drawTmjGround(): Promise<boolean> {
+    if (this.textures.exists("tmj_ground_brasalume")) {
+      this.add.image(-this.tmjFloorOrigin.x, -this.tmjFloorOrigin.y, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
+      return true;
+    }
+    this.tmjFloorReady ??= (async () => {
+      try {
+        const map = await fetch("/mapas/brasalume.tmj", { cache: "no-store" }).then((r) => r.ok ? r.json() : null) as { width?: number; height?: number; layers?: { name?: string; data?: number[] }[] } | null;
+        const layer = map?.layers?.find((l) => l.name === "chao");
+        if (!map?.width || !map.height || !layer?.data?.length) return false;
+        this.tmjFloorTiles = layer.data;
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = "/assets/tiles/brasalume_ground_tiles.png"; });
+        const ox = map.height * (TILE_W / 2) + 32, oy = 23;
+        this.tmjFloorOrigin = { x: ox, y: oy };
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil((map.width + map.height) * TILE_W / 2 + 64);
+        canvas.height = Math.ceil((map.width + map.height) * TILE_H / 2 + 46);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return false;
+        ctx.imageSmoothingEnabled = false;
+        for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+          const gid = layer.data[y * map.width + x] ?? 0;
+          if (!gid) continue;
+          const tx = (gid - 1) % 4, ty = Math.floor((gid - 1) / 4);
+          const sx = (x - y) * TILE_W / 2 + ox - TILE_W / 2;
+          const sy = (x + y) * TILE_H / 2 + oy - TILE_H / 2;
+          ctx.drawImage(image, tx * TILE_W, ty * TILE_H, TILE_W, TILE_H, sx, sy, TILE_W, TILE_H);
+        }
+        // meio-fio: faixa de pedra clara onde o calçamento encosta na grama
+        const at = (x: number, y: number) => (x < 0 || y < 0 || x >= map.width! || y >= map.height! ? 0 : layer.data![y * map.width! + x] ?? 0);
+        const grass = (g: number) => g > 16 && g <= 32;
+        const hw = TILE_W / 2, hh = TILE_H / 2;
+        for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+          const g = at(x, y);
+          if (!g || g > 16) continue;
+          const cx = (x - y) * hw + ox, cy = (x + y) * hh + oy;
+          const N = [cx, cy - hh], E = [cx + hw, cy], So = [cx, cy + hh], O = [cx - hw, cy];
+          for (const [dx, dy, a, b] of [[0, -1, N, E], [1, 0, E, So], [0, 1, So, O], [-1, 0, O, N]] as const) {
+            if (!grass(at(x + dx, y + dy))) continue;
+            const inset = (p: readonly number[], k: number) => [p[0] + (cx - p[0]) * k, p[1] + (cy - p[1]) * k] as const;
+            const band = (k0: number, k1: number, color: string) => {
+              const q = [inset(a, k0), inset(b, k0), inset(b, k1), inset(a, k1)];
+              ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (const p of q.slice(1)) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill();
+            };
+            band(0, 0.26, "#d3c7ac"); band(0, 0.05, "#6c604c"); band(0.26, 0.31, "#8f816a");
+            ctx.strokeStyle = "#8f816a"; ctx.lineWidth = 1;
+            for (const t of [0.33, 0.66]) {
+              const m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+              const p0 = inset(m, 0.03), p1 = inset(m, 0.27);
+              ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+            }
+          }
+        }
+        this.textures.addCanvas("tmj_ground_brasalume", canvas);
+        this.add.image(-ox, -oy, "tmj_ground_brasalume").setOrigin(0, 0).setDepth(-10);
+        return true;
+      } catch (err) { console.warn("[tmj] piso de Brasalume indisponível, usando fallback", err); return false; }
+    })();
+    return this.tmjFloorReady;
   }
 
   /** o chão tem milhares de polígonos: é desenhado UMA vez numa textura (em cache por zona) e vira uma única imagem */
@@ -679,10 +901,11 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** nome da zona ao entrar (some sozinho) */
-  private zoneBanner(name: string) {
+  private zoneBanner(zone: (typeof ZONES)[number]) {
     const d = document.createElement("div");
-    d.textContent = name;
-    d.style.cssText = "position:fixed;top:18%;left:0;right:0;text-align:center;z-index:50;pointer-events:none;color:#f1e6c4;font:600 34px Cinzel,Georgia,serif;letter-spacing:.14em;text-shadow:0 2px 10px #000,0 0 24px #000";
+    const r = zone.risco ? RISCOS[zone.risco] : null;
+    d.textContent = (r ? `${r.simbolo} ` : "") + zone.name;
+    d.style.cssText = "position:fixed;top:18%;left:0;right:0;text-align:center;z-index:50;pointer-events:none;color:#f1e6c4;opacity:.7;font:600 22px Cinzel,Georgia,serif;letter-spacing:.14em;text-shadow:0 2px 10px #000,0 0 24px #000";
     document.body.appendChild(d);
     d.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 3200 }).finished.then(() => d.remove(), () => d.remove());
   }
@@ -721,6 +944,7 @@ class WorldScene extends Phaser.Scene {
 
   private drinkPotion() {
     if (this.busy) return;
+    this.cancelarAndar();
     if (!this.hud.potionReady()) return; // em recarga: o slot da HUD já mostra a contagem
     const slot = this.inv.firstPotionSlot();
     if (slot >= 0) { this.room.send(Msg.InvUse, { slot }); this.dicas.gatilho("primeira_pocao"); }
@@ -767,25 +991,46 @@ class WorldScene extends Phaser.Scene {
     const est = new Map(this.qEstados.map((q) => [q.id, q.estado]));
     const nivel = Number(this.me()?.level) || 1;
     this.nivelMarcas = nivel;
-    const entregar: string[] = [], aceitar: string[] = [];
-    for (const d of this.qDefs.values()) {
-      if (!d.npc) continue;
-      const e = est.get(d.id);
-      if (e === "pronta") entregar.push(d.npc);
-      else if ((!e || (e === "entregue" && d.repetivel)) && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
-    }
+    const { entregar, aceitar } = marcasDosNpcs(this.qDefs.values(), (id) => est.get(id), nivel); // a mesma regra da lista de missões do NPC (shared/missoes_npc.ts)
     this.npcs?.setMarcas(entregar, aceitar);
   }
 
   /** clicar no nome de um membro do grupo: seleciona ele (círculo verde, linha até ele e cartão do alvo); serve à Cura Focada */
   private focarMembro(nome: string) {
     let achou = "";
-    this.state?.players?.forEach((p: any, id: string) => { if (!achou && String(p.name) === nome) achou = id; });
+    this.state?.players?.forEach((p: any, id: string) => { if (!achou && this.nomeDe(id) === nome && !this.nomes.get(id)?.oculto) achou = id; });
     if (!achou) { this.inv.toast(`${nome} não está nesta zona.`, "#ffb3a6"); return; }
     const p = this.state.players.get(achou);
     this.selId = achou;
     this.selGrupo = true;
-    this.party.selectPlayer({ name: String(p.name), level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party });
+    this.party.selectPlayer(this.cartao(achou, p));
+  }
+
+  private nomeDe(id: string): string { return this.nomes.get(id)?.nome ?? ""; }
+  private cartao(id: string, p: any) {
+    return { id, name: this.nomeDe(id), oculto: !!this.nomes.get(id)?.oculto, level: Number(p.level) || 1, cls: String(p.cls), inParty: !!p.party };
+  }
+
+  private atualizarPrevia(time: number, me: any) {
+    if (!this.portalPrev) return;
+    let ptr: { x: number; y: number } | null = null;
+    if (!this.touchMode) { const p = this.input.activePointer; p.updateWorldPoint(this.cameras.main); ptr = toGrid(p.worldX, p.worldY); }
+    this.portalPrev.update(time, ptr, { x: me.x, y: me.y });
+  }
+
+  /** minimapa: 5 vezes por segundo basta; só lê o estado da sala */
+  private atualizarMinimapa(time: number) {
+    const me = this.me();
+    if (!me || time < this.minimapaEm) return;
+    this.minimapaEm = time + (COARSE ? 400 : 200);
+    const pontos: PontoMapa[] = [];
+    this.state.players.forEach((p: any, id: string) => {
+      if (id === this.room.sessionId || p.dead || !gmVisivel(p, false)) return;
+      const grupo = !!me.party && p.party === me.party;
+      pontos.push({ x: p.x, y: p.y, tipo: grupo ? "grupo" : p.pvp ? "hostil" : "outro" });
+    });
+    for (const d of this.tutorial.destinos()) pontos.push({ x: d.x, y: d.y, tipo: "missao" });
+    this.minimapa.atualizar(this.zoneId, { x: me.x, y: me.y, face: Number(me.face) || 0 }, pontos, this.state.players.size);
   }
 
   private deselect() {
@@ -833,6 +1078,39 @@ class WorldScene extends Phaser.Scene {
     return best;
   }
 
+  /** monstros que morreram e ainda não voltaram, e os que estão surgindo (chave -> início do aparecimento) */
+  private mortos = new Set<string>();
+  private nascendo = new Map<string, number>();
+  private autoAndar = false;
+  private autoAndarAt = 0;
+
+  private pararAndar() {
+    const me = this.me();
+    this.autoAndar = false;
+    if (me && this.room) this.room.send(Msg.MoveTo, { x: me.x, y: me.y, stop: true });
+  }
+
+  /** qualquer outra ação (golpe, poção, clique, retorno, janela) desliga o andar automático e para o personagem */
+  private cancelarAndar() {
+    if (this.autoAndar) this.pararAndar();
+  }
+
+  /** andar automático (computador): manda um destino 4 tiles à frente, na direção do mouse, 10 vezes por segundo */
+  private driveAutoAndar(time: number) {
+    if (!this.autoAndar || time - this.autoAndarAt < 100) return;
+    const me = this.me();
+    if (!me || !this.room || me.dead || this.touchMode) { this.autoAndar = false; return; }
+    if (menuOpen()) { this.pararAndar(); return; } // NPC, loja, baú, mochila ou outra janela aberta
+    const p = this.input.activePointer;
+    p.updateWorldPoint(this.cameras.main);
+    const alvo = toGrid(p.worldX, p.worldY);
+    const dx = alvo.x - me.x, dy = alvo.y - me.y, n = Math.hypot(dx, dy);
+    if (n < 0.8) return; // mouse em cima do personagem: espera
+    this.autoAndarAt = time;
+    this.gathering?.cancelPending();
+    this.room.send(Msg.MoveTo, { x: me.x + (dx / n) * 4, y: me.y + (dy / n) * 4 });
+  }
+
   /** joystick: manda um destino 4 tiles à frente na direção do polegar (10 vezes por segundo) e para ao soltar */
   private driveJoystick(time: number) {
     const me = this.me();
@@ -845,6 +1123,7 @@ class WorldScene extends Phaser.Scene {
     if (time - this.joyAt < 100) return;
     this.joyAt = time;
     this.joyMoving = true;
+    this.gathering?.cancelPending();
     const g = toGrid(v.x, v.y);
     const n = Math.hypot(g.x, g.y) || 1;
     this.room.send(Msg.MoveTo, { x: me.x + (g.x / n) * 4, y: me.y + (g.y / n) * 4 });
@@ -930,6 +1209,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   private dropSprite(key: string) {
+    this.aneis?.remover(key);
+    this.mortos.delete(key); this.nascendo.delete(key);
     this.sprites.get(key)?.destroy();
     this.sprites.delete(key);
     this.labels.get(key)?.destroy();
@@ -939,7 +1220,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** visual de uma ação, escolhido pelo TIPO da ação; `mine` = ação do próprio jogador (toca o som) */
-  private playSwing(cls: CharClass, a: ActionId, gx: number, gy: number, dir: number, mine: boolean, qMode = 0) {
+  private playSwing(cls: CharClass, a: string, gx: number, gy: number, dir: number, mine: boolean, qMode = 0) {
     const def = classAction(cls, a, qMode);
     const dx = Math.cos(dir), dy = Math.sin(dir);
     switch (def.kind) {
@@ -972,7 +1253,22 @@ class WorldScene extends Phaser.Scene {
         this.ring(gx, gy, 1.2, 0xc8ffd4, 360, 0.4);
         if (mine) sfx.heal();
         break;
+      case "selfBuff": // reforço pessoal (Arqueiro: verde; Mago: arcano, gelo mais azul)
+        if (def.absorb || def.manaRegenPct || def.cdrPct || def.doubleS || def.moveHastePct) { this.ring(gx, gy, 1.4, def.absorb ? 0xbfe4ff : 0xb890ff, 420, 0.4); this.ring(gx, gy, 0.8, 0xffffff, 300, 0.3); }
+        else { this.ring(gx, gy, 1.3, 0xb8f5a0, 420, 0.4); if (mine) sfx.shout(); }
+        break;
+      case "nova":
+        this.ring(gx, gy, def.radius ?? 3, 0xb890ff, 450, 0.25, false);
+        this.shockwave(gx, gy, 2.6, 0xb890ff, 0.004);
+        break;
+      case "blink":
+        this.ring(gx, gy, 1.1, 0xd9c2ff, 300, 0.4);
+        break;
+      case "chain": // os saltos do raio vêm do servidor (Evt.Telegraph)
+      case "trail":
+        break;
       case "tauntBuff":
+        if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Cobertura de Folhas: sem provocação, só o brilho
         this.ring(gx, gy, def.tauntRadius ?? 5, 0xff9a4d, 650, 0.2, false);
         this.ring(gx, gy, 1.2, 0xffd08a, 400, 0.4);
         if (mine) sfx.shout();
@@ -1013,6 +1309,21 @@ class WorldScene extends Phaser.Scene {
         this.ring(gx, gy, def.radius ?? 5, 0xffb347, 600, 0.2, false);
         this.ring(gx, gy, 1.4, 0xffd08a, 420, 0.4);
         if (mine) sfx.ember();
+        break;
+      case "support": { // Clérigo (2B): anel na cor do efeito (escudo azul, dano laranja, velocidade ciano, mana azul-claro, purificação branca)
+        const cor = def.dmgPct ? 0xffb347 : def.speedPct ? 0x9fe3ff : def.cleanse ? 0xffffff : def.manaGain ? 0x4aa8ff : 0x8fd3ff;
+        this.ring(gx, gy, Math.max(def.radius ?? 1, 1.2), cor, 520, 0.2, false);
+        this.ring(gx, gy, 1.2, 0xfff2c8, 380, 0.4);
+        if (mine) sfx.heal();
+        break;
+      }
+      case "dashAlly":
+        for (let i = 0; i <= 6; i++) {
+          const k = (i / 6) * (def.dash ?? 0);
+          const { sx, sy } = toScreen(gx + dx * k, gy + dy * k);
+          this.emitters.gold.explode(3, sx, sy);
+        }
+        if (mine) sfx.dash();
         break;
       case "revive":
         this.ring(gx, gy, 1.6, 0xfff2a8, 500, 0.3);
@@ -1055,7 +1366,7 @@ class WorldScene extends Phaser.Scene {
     if (arrow && pierce) { const o = toScreen(m.x, m.y); pierceMuzzle(this, o.sx, o.sy - 22, Math.atan2(d.y, d.x)); }
     obj.setRotation(Math.atan2(d.y, d.x)).setDepth(1e5);
     if (m.look === "bolt") this.tweens.add({ targets: obj, scale: { from: 0.8, to: 1.45 }, duration: 90, yoyo: true, repeat: -1 });
-    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce });
+    this.projs.set(m.id, { x: m.x, y: m.y, dx: Math.cos(m.dir), dy: Math.sin(m.dir), speed: m.speed, left: m.range, blast: m.blast, obj, pierce, homing: m.t });
   }
 
   private onProjEnd(m: ProjEndEvent) {
@@ -1118,7 +1429,77 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** cone ou linha no chão: o contorno é montado na grade (mesma conta do servidor) e projetado na tela */
+  private telegrafoForma(m: TelegraphEvent) {
+    const dir = m.dir ?? 0, pts: { x: number; y: number }[] = [];
+    const pt = (gx: number, gy: number) => { const s = toScreen(gx, gy); pts.push({ x: s.sx, y: s.sy }); };
+    if (m.forma === "cone") {
+      pt(m.x, m.y);
+      const meia = m.ang ?? 0.8;
+      for (let i = 0; i <= 10; i++) { const a = dir - meia + (meia * 2 * i) / 10; pt(m.x + Math.cos(a) * m.r, m.y + Math.sin(a) * m.r); }
+    } else {
+      const lx = -Math.sin(dir) * (m.largura ?? 1) / 2, ly = Math.cos(dir) * (m.largura ?? 1) / 2;
+      const fx = m.x + Math.cos(dir) * m.r, fy = m.y + Math.sin(dir) * m.r;
+      pt(m.x + lx, m.y + ly); pt(fx + lx, fy + ly); pt(fx - lx, fy - ly); pt(m.x - lx, m.y - ly);
+    }
+    const g = this.add.graphics().setDepth(0.5);
+    g.fillStyle(0xff2a2a, 0.16).fillPoints(pts, true).lineStyle(2, 0xff5a4a, 0.95).strokePoints(pts, true, true);
+    const cheio = this.add.graphics().setDepth(0.55).setAlpha(0);
+    cheio.fillStyle(0xff2a2a, 0.45).fillPoints(pts, true);
+    this.tweens.add({ targets: cheio, alpha: 1, duration: m.ms, ease: "Quad.easeIn" });
+    this.time.delayedCall(m.ms + 120, () => { g.destroy(); cheio.destroy(); });
+    sfx.warn();
+  }
+
+  /** ataque básico de um inimigo: três riscos de garra/lâmina em cima de quem apanhou */
+  private onBasico(m: BasicoEvent) {
+    const de = toScreen(m.x, m.y), ate = toScreen(m.tx, m.ty);
+    const wv = this.cameras.main.worldView;
+    if (!wv.contains(ate.sx, ate.sy)) return;
+    const corpo = this.sprites.get(`e:${m.id}`)?.obj;
+    if (corpo) { // avanço curto de quem bate; o laço de movimento devolve o sprite ao lugar
+      const d = Math.atan2(ate.sy - de.sy, ate.sx - de.sx);
+      corpo.x += Math.cos(d) * 12; corpo.y += Math.sin(d) * 12;
+      this.sprites.get(`e:${m.id}`)!.trigger("attack", this.time.now);
+    }
+    const eu = this.me();
+    if (eu && Math.hypot(eu.x - m.tx, eu.y - m.ty) < 0.8) sfx.basico();
+    const a = Math.atan2(ate.sy - de.sy, ate.sx - de.sx), g = this.add.graphics().setDepth(1e6).setPosition(ate.sx, ate.sy - 26);
+    g.lineStyle(3, 0xffe9d0, 1);
+    for (const k of [-9, 0, 9]) g.lineBetween(-Math.cos(a + 0.8) * 14 - Math.sin(a) * k, -Math.sin(a + 0.8) * 14 + Math.cos(a) * k, Math.cos(a + 0.8) * 14 - Math.sin(a) * k, Math.sin(a + 0.8) * 14 + Math.cos(a) * k);
+    g.setScale(0.5);
+    this.tweens.add({ targets: g, scale: 1.2, alpha: 0, duration: 220, ease: "Quad.easeOut", onComplete: () => g.destroy() });
+  }
+
   private onTelegraph(m: TelegraphEvent) {
+    const inimigo = this.state?.enemies?.get(m.id); // só golpes de inimigo usam o próprio id dele
+    if (inimigo && !m.friendly) {
+      const key = `e:${m.id}`;
+      fxGolpe({
+        scene: this,
+        corpo: () => this.sprites.get(key)?.obj as Phaser.GameObjects.Sprite | undefined,
+        vale: () => { const st = this.state.enemies.get(m.id)?.st; return st === "windup" || st === "recover"; },
+        poeira: (n, x, y) => this.emitters.orange.explode(n, x, y),
+        perto: (x, y) => { const me = this.me(); return !!me && Math.hypot(me.x - x, me.y - y) <= 7; },
+      }, m);
+    }
+    if (m.forma === "cone" || m.forma === "linha") return this.telegrafoForma(m);
+    if (m.forma === "sombra" || m.forma === "dividido") {
+      const { sx, sy } = toScreen(m.x, m.y), sombra = m.forma === "sombra", cor = sombra ? 0x5a1e8c : 0xffc23a;
+      const z = this.add.ellipse(sx, sy, m.r * ELL_W, m.r * ELL_H, cor, sombra ? 0.45 : 0.2).setStrokeStyle(3, sombra ? 0xa86be0 : 0xffe08a, 0.95).setDepth(0.5);
+      this.tweens.add({ targets: z, fillAlpha: sombra ? 0.62 : 0.55, duration: sombra ? 600 : m.ms, yoyo: sombra, repeat: sombra ? -1 : 0 });
+      this.time.delayedCall(m.ms + 120, () => { this.tweens.killTweensOf(z); z.destroy(); });
+      sfx.warn();
+      return;
+    }
+    if (m.forma === "uivo") { this.ring(m.x, m.y, m.r, 0xffb347, m.ms, 0.18); sfx.warn(); return; }
+    if (m.forma === "brasas") { // zona de fogo da Chuva de Fogo: o chão fica em brasa pelo tempo da zona (sem som: o aviso já veio no impacto)
+      const { sx, sy } = toScreen(m.x, m.y);
+      const z = this.add.ellipse(sx, sy, m.r * ELL_W, m.r * ELL_H, 0xff6a1a, 0.26).setStrokeStyle(3, 0xffb347, 0.9).setDepth(0.5);
+      this.tweens.add({ targets: z, fillAlpha: 0.42, duration: 500, yoyo: true, repeat: -1 });
+      this.time.delayedCall(m.ms + 120, () => { this.tweens.killTweensOf(z); z.destroy(); });
+      return;
+    }
     const { sx, sy } = toScreen(m.x, m.y);
     const w = m.r * ELL_W, h = m.r * ELL_H;
     const col = m.friendly ? 0x66ccff : 0xff2a2a;
@@ -1308,6 +1689,34 @@ class WorldScene extends Phaser.Scene {
     } });
   }
 
+  /** T (ou o botão do celular): 1º toque mostra o custo; toque de novo em até 8 s confirma. O servidor decide tudo. */
+  private retornoPendente = 0;
+  private retornoUi!: RetornoUi;
+  private pressRetorno() {
+    this.cancelarAndar();
+    const agora = performance.now();
+    const confirmar = this.retornoPendente > agora;
+    this.retornoPendente = confirmar ? 0 : agora + 8000;
+    this.room.send(Msg.Retorno, { confirmar });
+  }
+
+  private onRetorno(m: RetornoEvent) {
+    if (m.s === "info") {
+      if (m.why === "cost") return this.inv.toast(`Tostões insuficientes para voltar (precisa de ${m.custo}).`, "#ffb3a6");
+      this.inv.toast(`Retorno a Brasalume: ${m.custo} tostões, ${m.seg}s parado. Aperte de novo para confirmar.`, "#f0dfb8");
+    } else if (m.s === "start") {
+      this.retornoPendente = 0;
+      this.retornoUi.start(m.custo ?? 0, m.seg ?? 10);
+    } else if (m.s === "cancel") {
+      this.retornoUi.cancel(m.seg ?? 300);
+      this.hud.alert({ move: "Retorno cancelado: você se moveu", act: "Retorno cancelado: você agiu", damage: "Retorno interrompido: dano recebido", dodge: "Retorno cancelado: você se esquivou", stun: "Retorno cancelado: atordoado", death: "Retorno cancelado: você caiu", equip: "Retorno cancelado: equipamento trocado", cost: "Retorno cancelado: faltam tostões", travel: "Retorno cancelado: não é possível viajar agora" }[m.why ?? "move"] ?? "Retorno cancelado");
+    } else if (m.s === "done") {
+      this.retornoUi.done(m.seg ?? 300);
+    } else if (m.s === "cd") {
+      this.retornoUi.cooldown(m.seg ?? 0);
+    }
+  }
+
   private onHit(m: HitEvent) {
     if (m.by) this.medidor?.dano(m.by, m.dmg); // medidor: dano de quem bateu (monstro ou jogador)
     const mine = m.by === this.room.sessionId;
@@ -1330,12 +1739,11 @@ class WorldScene extends Phaser.Scene {
         this.hitstopUntil = this.time.now + (m.crit ? 90 : 55);
       }
     } else {
-      this.emitters.red.explode(12, sx, sy - 10);
+      // dano recebido: gotinhas discretas saindo do personagem (sem tela vermelha nem tremor)
+      this.emitters.red.explode(toMe ? 4 : 12, sx, sy - (toMe ? 14 : 10));
       if (config().numDano) this.floatText(m.x, m.y, String(m.dmg), "#ff6a5a", 20, true);
       if (toMe) {
-        this.cameras.main.shake(170, 0.008);
-        this.cameras.main.flash(130, 255, 50, 40);
-        this.hitstopUntil = this.time.now + 70;
+        this.hitstopUntil = this.time.now + 50;
         sfx.hurt();
       }
     }
@@ -1387,10 +1795,12 @@ class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- ações
   /** ponto de mira em tiles: mouse = ponteiro; toque = inimigo mais próximo ou direção atual */
-  private aim(a: ActionId): { x: number; y: number } {
+  private aim(a: SlotId): { x: number; y: number } {
     const me = this.me();
     if (!me) return { x: 0, y: 0 };
-    if (a === "skill1" && this.cls === "cleric" && Number(me.qMode) === 1) { // Cura Focada: o jogador selecionado; no celular, o aliado mais ferido por perto; senão o próprio
+    if (a === "q" && this.cls === "cleric" && Number(me.qMode) === 1) { // Cura Focada: o jogador selecionado; no celular, o aliado mais ferido por perto; senão o próprio
+      const dummy=this.lockKey?.startsWith("e:training_")&&Number(this.lockKey.slice(11))>=3?this.state.enemies.get(this.lockKey.slice(2)):null;
+      if(dummy)return {x:dummy.x,y:dummy.y};
       const sel = this.selId ? this.state.players.get(this.selId) : undefined;
       if (sel && !sel.dead) return { x: sel.x, y: sel.y };
       if (this.touchMode) {
@@ -1426,8 +1836,9 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** até onde a ação alcança um alvo (tiles); 0 = ação sem alvo (esquiva, buffs, curas em área) */
-  private reach(a: ActionId): number {
-    const d = classAction(this.cls, a, Number(this.me()?.qMode) || 0, this.modsDe(this.me()));
+  private reach(a: SlotId): number {
+    const d = this.slotDef(a);
+    if (!d) return 0;
     switch (d.kind) {
       case "melee": return (d.offset ?? 0) + (d.radius ?? 1) + 1;
       case "dashHit": return (d.dash ?? 0) + (d.radius ?? 1);
@@ -1444,10 +1855,10 @@ class WorldScene extends Phaser.Scene {
     const out: { key: string; x: number; y: number; r: number }[] = [];
     if (!me) return out;
     this.state.enemies.forEach((e: any, id: string) => { if (e.st !== "dead") out.push({ key: `e:${id}`, x: e.x, y: e.y, r: e.hp / Math.max(1, e.maxHp) }); });
-    if (me.pvp) {
+    if (me.pvp || duelOpponent) {
       const mine = String(me.party ?? "");
       this.state.players.forEach((p: any, id: string) => {
-        if (id === this.room.sessionId || p.dead || !p.pvp || (mine && p.party === mine)) return;
+        if (id === this.room.sessionId || p.dead || (id!==duelOpponent&&(!p.pvp || !!(mine && p.party === mine)))) return;
         out.push({ key: `p:${id}`, x: p.x, y: p.y, r: p.hp / Math.max(1, p.maxHp) });
       });
     }
@@ -1455,7 +1866,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** sem foco: o alvo com menos vida dentro do alcance da ação (empate: o mais próximo); com foco, o foco se ele estiver no alcance */
-  private assistTarget(a: ActionId): { key: string; x: number; y: number; r: number } | null {
+  private assistTarget(a: SlotId): { key: string; x: number; y: number; r: number } | null {
     const me = this.me();
     const reach = this.reach(a);
     if (!me || reach <= 0) return null;
@@ -1478,10 +1889,9 @@ class WorldScene extends Phaser.Scene {
       const s = this.state.players.get(this.selId);
       if (!s || (!this.selGrupo && Math.hypot(s.x - me.x, s.y - me.y) > TARGET_RANGE)) this.deselect(); // foco num membro do grupo vale na zona toda
     }
-    if (!this.lockKey) { if (this.touchMode) this.assistTarget("attack"); return; } // sem foco: no celular já mostra o mais próximo ao alcance do ataque
+    if (!this.lockKey) return; // a seleção só nasce do clique/toque (ou do botão ⟳): nada é escolhido sozinho
     const t = this.targets().find((x) => x.key === this.lockKey);
-    if (!me || !t) { this.lockKey = ""; if (me) this.assistTarget("attack"); return; } // morreu (ou saiu do PvP): pega o próximo
-    if (Math.hypot(t.x - me.x, t.y - me.y) > TARGET_RANGE) this.lockKey = "";
+    if (!me || !t || me.dead || Math.hypot(t.x - me.x, t.y - me.y) > TARGET_RANGE) { this.lockKey = ""; this.chase = null; } // morreu, saiu do PvP/zona ou passou do alcance de seleção: a seleção cai
   }
 
   /** botão ⟳ (celular): passa para o próximo alvo, do mais perto ao mais longe; clérigo com a Cura Focada percorre os aliados */
@@ -1497,7 +1907,7 @@ class WorldScene extends Phaser.Scene {
       const nx = al[(al.findIndex((x) => x.id === this.selId) + 1) % al.length];
       this.selId = nx.id;
       this.selGrupo = false;
-      this.party.selectPlayer({ name: String(nx.p.name), level: Number(nx.p.level) || 1, cls: String(nx.p.cls), inParty: !!nx.p.party });
+      this.party.selectPlayer(this.cartao(nx.id, nx.p));
       navigator.vibrate?.(8);
       return;
     }
@@ -1515,9 +1925,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** habilidade de área (armadilha, chuva, puxada): a mira mostra a área */
-  private isAreaSkill(a: ActionId): boolean {
-    const me = this.me();
-    const k = me ? classAction(this.cls, a, Number(me.qMode) || 0, this.modsDe(me)).kind : "";
+  private isAreaSkill(a: SlotId): boolean {
+    const k = this.slotDef(a)?.kind ?? "";
     return k === "trap" || k === "rain" || k === "pull";
   }
 
@@ -1525,15 +1934,16 @@ class WorldScene extends Phaser.Scene {
   private updateChase(time: number) {
     if (!this.chase) return;
     const me = this.me();
+    if (!me || me.dead) { this.chase = null; return; }
     const t = this.targets().find((q) => q.key === this.chase!.key);
-    if (!me || me.dead || !t || this.lockKey !== this.chase.key || this.joy?.vector()) { this.chase = null; return; }
+    if (this.lockKey !== this.chase.key) { this.chase = null; return; } // trocou ou soltou a seleção
     const reach = this.reach("attack");
-    const d = Math.hypot(t.x - me.x, t.y - me.y);
-    if (d <= reach) {
-      if (performance.now() >= this.nextBasicAt) { this.chase = null; this.act("attack"); }
-      return;
-    }
-    if (time >= this.chaseMoveAt) { // reenvia o destino (o alvo também anda): para a uma distância de ataque
+    const d = t ? Math.hypot(t.x - me.x, t.y - me.y) : Infinity;
+    const passo = passoAtaqueBasico({ estado: "perseguindo", alvoExiste: !!t, distancia: d, alcanceGolpe: reach, alcanceSelecao: TARGET_RANGE, recargaPronta: performance.now() >= this.nextBasicAt, moveuAMao: !!this.joy?.vector() });
+    if (passo === "soltar_alvo") { this.lockKey = ""; this.chase = null; return; }
+    if (passo === "parar_perseguicao") { this.chase = null; return; } // mover à mão: a perseguição acaba, a seleção (e a linha de mira) ficam
+    if (passo === "bater") this.act("attack"); // no alcance: bate em loop, no ritmo da arma
+    else if (passo === "andar" && t && time >= this.chaseMoveAt) { // reenvia o destino (o alvo também anda): para a uma distância de ataque
       this.chaseMoveAt = time + 250;
       const k = (reach * 0.8) / d;
       this.room.send(Msg.MoveTo, { x: t.x - (t.x - me.x) * k, y: t.y - (t.y - me.y) * k });
@@ -1553,7 +1963,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   /** toque segurado numa habilidade: a prévia aparece já seguindo o alvo travado; arrastar além da zona morta assume a mira manual; soltar lança */
-  aimStart(a: ActionId, x = 0, y = 0) {
+  aimStart(a: SlotId, x = 0, y = 0) {
+    this.cancelarAndar();
     // área: mostra a área; alcance/direção (corpo a corpo, projétil): mostra o alcance e a linha até a mira; básico e buffs: nada
     this.aimA = a !== "attack" && this.aimRange(a) > 0 ? a : null;
     this.aimScreen = null;
@@ -1570,7 +1981,8 @@ class WorldScene extends Phaser.Scene {
   private drawAimPreview(time: number) {
     const me = this.me();
     if (!me || !this.aimA) return;
-    const def = classAction(this.cls, this.aimA, Number(me.qMode) || 0, this.modsDe(me));
+    const def = this.slotDef(this.aimA);
+    if (!def) return;
     if (!this.isAreaSkill(this.aimA)) { this.drawReachAim(me, this.aimA); return; }
     const range = def.placeRange ?? 8;
     const r = def.radius ?? (def.kind === "pull" ? 4 : def.kind === "rain" ? 2 : 1.5);
@@ -1595,18 +2007,19 @@ class WorldScene extends Phaser.Scene {
     this.aimG.lineStyle(2, col, 0.95).strokePoints(ring(cx, cy, r), true, true);
   }
 
-  /** alcance da mira manual (arrastar o dedo): habilidades de área, de alcance/direção e a esquiva (distância do pulo). 0 = sem mira manual.
+  /** alcance da mira manual (arrastar o dedo): habilidades de área e de alcance/direção (inclui os rolamentos das botas). 0 = sem mira manual.
    *  O clérigo fica como está: só as habilidades de área dele (Compressor de Ar e Julgamento) têm mira manual. */
-  private aimRange(a: ActionId): number {
+  private aimRange(a: SlotId): number {
     if (a === "attack") return 0;
     if (this.isAreaSkill(a)) return this.reach(a);
-    if (this.cls === "cleric") return classAction(this.cls, a, Number(this.me()?.qMode) || 0).kind === "healFocus" ? this.reach(a) : 0; // Cura Focada: mostra quem vai ser curado (sem mira manual)
-    const d = classAction(this.cls, a, Number(this.me()?.qMode) || 0, this.modsDe(this.me()));
+    if (this.cls === "cleric") return this.slotDef(a)?.kind === "healFocus" ? this.reach(a) : 0; // Cura Focada: mostra quem vai ser curado (sem mira manual)
+    const d = this.slotDef(a);
+    if (!d) return 0;
     return d.kind === "dodge" ? d.dash ?? 0 : this.reach(a);
   }
 
   /** habilidade de alcance ou direção: anel do alcance e uma linha até a mira (arrastar muda a direção) */
-  private drawReachAim(me: any, a: ActionId) {
+  private drawReachAim(me: any, a: SlotId) {
     const L = this.aimRange(a);
     if (L <= 0) return;
     const mira = this.aimScreen ? this.aimGrid() : this.aim(a);
@@ -1651,6 +2064,8 @@ class WorldScene extends Phaser.Scene {
         const ft = this.targets().find((q) => q.key === this.lockKey);
         const inR = !!me && !!ft && Math.hypot(ft.x - me.x, ft.y - me.y) <= this.reach("attack");
         const col = inR ? 0xff5a4a : 0x9aa3b0, alpha = inR ? 1 : 0.5;
+        const mineL = this.sprites.get(`p:${this.room.sessionId}`);
+        if (mineL?.obj.visible) this.selG.lineStyle(2.5, col, inR ? 0.9 : 0.7).lineBetween(mineL.obj.x, mineL.obj.y, v.obj.x, v.obj.y); // linha de mira fina até o alvo selecionado
         this.selG.lineStyle(3, col, 0.9 * alpha).strokeEllipse(v.obj.x, v.obj.y, 54 * k, chaoH(54 * k)).fillStyle(col, 0.12 * alpha).fillEllipse(v.obj.x, v.obj.y, 54 * k, chaoH(54 * k));
       }
     }
@@ -1662,7 +2077,7 @@ class WorldScene extends Phaser.Scene {
    * "visto" fica salvo neste navegador por personagem.
    */
   private montarJogo() {
-    const chave = (k: string) => `frixep.ut.${k}.${this.me()?.name ?? ""}`;
+    const chave = (k: string) => `frixep.ut.${k}.${this.meuNome}`;
     const lido = (k: string): number => { try { return Number(localStorage.getItem(chave(k)) || 0); } catch { return 0; } };
     const grava = (k: string, v: number) => { try { localStorage.setItem(chave(k), String(v)); } catch { /* sem armazenamento */ } };
     const nivel = () => Number(this.me()?.level) || 1;
@@ -1673,14 +2088,16 @@ class WorldScene extends Phaser.Scene {
         const eu = this.me();
         const out: { id: string; name: string; cls: string }[] = [];
         this.state?.players?.forEach((p: any, id: string) => {
-          if (id === this.room.sessionId || (eu?.party && p.party === eu.party)) out.push({ id, name: String(p.name ?? ""), cls: String(p.cls ?? "") });
+          if (id === this.room.sessionId || (eu?.party && p.party === eu.party)) out.push({ id, name: this.nomeDe(id), cls: String(p.cls ?? "") });
         });
         return out;
       },
     });
     const itens: AtalhoJogo[] = [
-      { label: "Medidor", tecla: "M", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
+      { label: "Destino", tecla: "K", icone: ICONES_JOGO.destino, run: () => this.arvore.toggle(), aberto: () => this.arvore.isOpen() },
+      { label: "Medidor", tecla: "H", icone: ICONES_JOGO.medidor, run: () => this.medidor?.toggle(), aberto: () => this.medidor?.isOpen() ?? false },
       { label: "Diário", tecla: "J", icone: ICONES_JOGO.diario, run: () => this.diario.toggle(), aberto: () => this.diario.isOpen() },
+      { label: "Profissões", tecla: "P", icone: ICONES_JOGO.oficio, run: () => this.profissoes.toggle(), aberto: () => this.profissoes.isOpen() },
       { label: "Mochila", tecla: "I", icone: ICONES_JOGO.mochila, run: () => this.inv.toggle(), aberto: () => this.inv.isOpen() },
       {
         label: "Talentos", tecla: "T", icone: ICONES_JOGO.talento, run: () => this.talentos.toggle(), aberto: () => this.talentos.isOpen(),
@@ -1703,17 +2120,18 @@ class WorldScene extends Phaser.Scene {
       },
     ];
     mountBarraJogo(itens); // computador: barra no topo
-    const configUi = mountConfiguracoes(); // janela ⚙ Configurações (abas Gráficos, Interface, Som, Controles)
+    const configUi = mountConfiguracoes(); // abas de configuração, mostradas dentro do menu ☰
     const menuJogo = mountGameMenu({
-      playerName: this.me()?.name ?? "Portador",
+      playerName: this.meuNome || "Portador",
       onLogout: async () => {
         this.leaving = true;
         try { await this.room.leave(true); } catch { /* já desconectado */ }
         logout();
       },
-      jogo: itens, // celular: seção "Jogo" do menu ☰
-      onConfig: () => configUi.abrir(),
+      jogo: [...itens, { label: "Mapa", tecla: "M", icone: ICONES_JOGO.mapa, run: () => this.minimapa.abrirMundo() }], // aba "Jogo" do menu ☰
+      config: configUi,
     });
+    this.minimapa = mountMinimapa(() => isTypingTarget() || this.chatUi.isTyping());
     mountHudCamadas(); // HUD flutuante some enquanto um painel grande está aberto
     void montarEntradaPainel((this.sys.settings.data as { token: string }).token, menuJogo.addAcao); // botão "Painel": só aparece para admin (o módulo do painel carrega sob demanda)
   }
@@ -1726,40 +2144,47 @@ class WorldScene extends Phaser.Scene {
     try { localStorage.setItem("frixep.qmode", String(mode)); } catch { /* sem armazenamento */ }
   }
 
-  private act(a: ActionId) {
+  private act(a: SlotId) {
     const me = this.me();
     if (!me || me.dead || !this.room || this.busy) return;
-    // ataque básico com o alvo travado fora do alcance: anda até ele e ataca ao chegar (o joystick cancela)
-    if (a === "attack" && this.lockKey && this.touchMode) {
-      const t = this.targets().find((q) => q.key === this.lockKey);
+    const chave = this.slotKey(a, me);
+    if (!(chave && mantemMovimento(classAction(this.cls, chave as SkillKey)))) this.cancelarAndar(); // buffs de corrida (botas) não param o andar
+    // ataque básico: NUNCA sai sem alvo selecionado (sem animação, projétil nem golpe). Com alvo, ESPAÇO/botão libera a perseguição + auto-ataque em loop
+    let alvoBasico: { key: string; x: number; y: number } | undefined;
+    if (a === "attack") {
+      alvoBasico = this.lockKey ? this.targets().find((q) => q.key === this.lockKey) : undefined;
+      if (!alvoBasico) return;
+      this.chase = { key: alvoBasico.key };
       const reach = this.reach("attack");
-      if (t && reach > 0 && Math.hypot(t.x - me.x, t.y - me.y) > reach) { this.chase = { key: this.lockKey }; this.chaseMoveAt = 0; return; }
+      if (reach > 0 && Math.hypot(alvoBasico.x - me.x, alvoBasico.y - me.y) > reach) { this.chaseMoveAt = 0; return; } // fora do alcance do golpe: anda até ele (updateChase)
     }
     if (a !== "attack") { this.chase = null; if (this.touchMode) navigator.vibrate?.(10); }
     if (a === "attack") this.dicas.gatilho("primeiro_ataque");
-    else if (["skill1", "skill2", "skill3", "ultimate"].includes(a)) this.dicas.gatilho("primeira_skill");
+    else this.dicas.gatilho("primeira_skill");
     if (a === "attack") this.nextBasicAt = performance.now() + classAction(this.cls, "attack", Number(me.qMode) || 0, this.modsDe(me)).cd * 1000;
-    const { x, y } = this.aimA === a && this.aimScreen ? this.aimGrid() : this.aim(a);
-    const payload: ActPayload = { a, ax: x, ay: y };
+    const { x, y } = alvoBasico ? alvoBasico : this.aimA === a && this.aimScreen ? this.aimGrid() : this.aim(a);
+    const payload: ActPayload = alvoBasico ? { a, ax: x, ay: y, t: alvoBasico.key } : { a, ax: x, ay: y };
     this.room.send(Msg.Act, payload);
+    const key = this.slotKey(a, me);
+    if (!key) return; // slot vazio (sem a arma/peça): o servidor recusa e avisa; nada de animação aqui
     // resposta imediata no cliente (o servidor continua sendo quem decide o resultado)
     const angle = Math.atan2(y - me.y, x - me.x);
-    this.playSwing(this.cls, a, me.x, me.y, angle, true, Number(me.qMode) || 0);
+    this.playSwing(this.cls, key, me.x, me.y, angle, true, Number(me.qMode) || 0);
     const mine = this.sprites.get(`p:${this.room.sessionId}`);
     mine?.setFace(angle);
-    mine?.trigger(animFor(a), this.time.now);
+    mine?.trigger(animFor(key), this.time.now);
   }
 
   // ---------------------------------------------------------------- quadro
   update(time: number, delta: number) {
     const st = this.state;
     if (!st?.players || !st?.enemies) return;
-    if (!this.busy) this.driveJoystick(time);
+    if (!this.busy) { this.driveJoystick(time); this.driveAutoAndar(time); }
     timed("chao", () => this.ground?.update(time, this.room.sessionId, String(this.me()?.party ?? "")));
     if (!SEM_DESENHOS) timed("armas", () => this.weaponAuras?.update(time, st.players, this.sprites));
     const meNow = this.me();
     if (meNow && this.npcs) { // NPCs: anel e botão "Falar" ao alcance; a conversa fecha se o jogador se afastar
-      if ((Number(meNow.level) || 1) !== this.nivelMarcas) this.marcarEntregas();
+      if ((Number(meNow.level) || 1) !== this.nivelMarcas) { this.marcarEntregas(); this.econ.refreshQuests(); } // subir de nível pode liberar missões: refaz as marcas e a lista aberta
       timed("npcs", () => this.npcs.update(time, meNow.x, meNow.y));
       const near = this.npcs.inReach(meNow.x, meNow.y);
       this.econ.setNearNpc(near);
@@ -1774,8 +2199,11 @@ class WorldScene extends Phaser.Scene {
     }
     this.checkLock();
     this.updateChase(time);
+    this.hud.setAtaqueAtivo(!!this.lockKey); // botão do ataque básico apagado sem alvo selecionado
     timed("marcas", () => this.drawMarks(time));
-    timed("portais", () => this.gates?.update(time));
+    this.wild?.update(this.cameras.main);
+    this.gathering?.update(this.time.now, this.me());
+    timed("portais", () => { this.gates?.update(time); this.muralha?.update(time, this.me() ?? null); });
     const frozen = time < this.hitstopUntil; // hitstop: congela a interpolação por instantes
     this.bars.clear();
 
@@ -1783,6 +2211,10 @@ class WorldScene extends Phaser.Scene {
     const dts = delta / 1000;
     for (const [id, pr] of this.projs) {
       const step = Math.min(pr.speed * dts, pr.left);
+      if (pr.homing) { // teleguiado: curva até o alvo (o servidor decide o impacto e manda o ProjEnd)
+        const al = pr.homing[0] === "e" ? this.state.enemies.get(pr.homing.slice(2)) : this.state.players.get(pr.homing.slice(2));
+        if (al) { const d = Math.hypot(al.x - pr.x, al.y - pr.y) || 1; pr.dx = (al.x - pr.x) / d; pr.dy = (al.y - pr.y) / d; pr.obj.setRotation(Math.atan2(dirScreen(Math.atan2(pr.dy, pr.dx)).y, dirScreen(Math.atan2(pr.dy, pr.dx)).x)); }
+      }
       pr.x += pr.dx * step;
       pr.y += pr.dy * step;
       pr.left -= step;
@@ -1804,8 +2236,10 @@ class WorldScene extends Phaser.Scene {
       s.setVisible(!hidden && !SEM_SPRITES); // Teste B: some com os sprites (nomes e placas continuam)
       this.labels.get(key)?.setVisible(!hidden && config().nomes); // Configurações > Interface: nomes sobre personagens
       this.levelTags.get(key)?.setVisible(!hidden);
+      if (o.hideWhenDead && o.dead) this.mortos.add(key);
       if (hidden) return;
       const { sx, sy } = toScreen(x, y);
+      if (!o.dead && this.mortos.delete(key)) { s.setPosition(sx, sy); this.nascendo.set(key, time); } // renasceu: já no ponto dele, sem deslizar de onde morreu
       if (Math.hypot(sx - s.x, sy - s.y) > 1.5) v.markMoving(time); // ainda chegando na posição do servidor = andando
       if (Math.hypot(sx - s.x, sy - s.y) > 500) { // teleporte (renascer): sem deslizar pelo mapa
         s.setPosition(sx, sy);
@@ -1815,7 +2249,12 @@ class WorldScene extends Phaser.Scene {
         s.y += (sy - s.y) * 0.35;
       }
       if (s.x < wv.x - 140 || s.x > wv.right + 140 || s.y < wv.y - 160 || s.y > wv.bottom + 160) { this.labels.get(key)?.setVisible(false); this.levelTags.get(key)?.setVisible(false); return; }
-      s.setDepth(s.y).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : 1);
+      const t0 = this.nascendo.get(key);
+      const surgindo = t0 === undefined ? 1 : Math.min(1, (time - t0) / 1200);
+      if (surgindo >= 1) this.nascendo.delete(key);
+      this.labels.get(key)?.setAlpha(surgindo);
+      this.levelTags.get(key)?.setAlpha(surgindo);
+      s.setDepth(s.y + altura(x, y)).setAlpha(o.dead && !o.hideWhenDead ? (v.isSprite ? 0.6 : 0.35) : surgindo);
       if (v.isSprite && !SEM_DESENHOS) timed("sombras", () => this.shadows.fillStyle(0x000000, 0.32).fillEllipse(s.x, s.y, 28 * v.escalaMundo, chaoH(24) * v.escalaMundo));
       // placa: nome, barra de vida e selo de nível (as bordas do selo mudam a cada 10 níveis)
       count("placas");
@@ -1873,10 +2312,11 @@ class WorldScene extends Phaser.Scene {
     const mateOf = (p: any, id: string) => !!myParty && id !== this.room.sessionId && p.party === myParty; // colega de grupo
     st.players.forEach((p: any, id: string) => { // nome vermelho com espadas = em PvP; azul = colega de grupo; "..." enquanto canaliza a entrada
       const mate = mateOf(p, id);
-      const tag = (p.pvp ? "pvp" : p.pvpChan === 1 ? "chan" : "") + (mate ? "|mate" : "") + (p.gm && ehAdmin() ? "|gm" : "");
+      const tag = (p.pvp ? "pvp" : p.pvpChan === 1 ? "chan" : "") + (mate ? "|mate" : "") + (p.gm && ehAdmin() ? "|gm" : "") + "|" + this.nomeDe(id);
       if (this.pvpTag.get(id) !== tag) {
         this.pvpTag.set(id, tag);
-        const base = rotuloGm(p.pvp ? `⚔ ${p.name}` : p.pvpChan === 1 ? `${p.name} …` : p.name, p); // [GM] só aparece para admin
+        const nm = this.nomeDe(id);
+        const base = rotuloGm(p.pvp ? `⚔ ${nm}` : p.pvpChan === 1 ? `${nm} …` : nm, p); // [GM] só aparece para admin
         this.labels.get(`p:${id}`)?.setText(base).setColor(mate ? "#8fd0ff" : p.pvp ? "#ff6a5a" : "#ccc");
       }
       // Modo Deus: invisível some para quem não é admin (o dono e os admins continuam vendo)
@@ -1897,12 +2337,21 @@ class WorldScene extends Phaser.Scene {
       }
       place(`p:${id}`, p.x, p.y, p.face, p.hp, p.maxHp, { shield, dead: p.dead, ember: p.ember, reflect: !!p.reflect, stun: !!p.stunned, root: !!p.rooted, level: Number(p.level) || 1, kind: id === this.room.sessionId ? (p.pvp ? "pvp" : "me") : mateOf(p, id) ? "party" : p.pvp ? "pvp" : "ally" });
     });
+    const eu = this.me();
+    if (eu) this.wild?.cobrir(eu.x, eu.y); // relevo mais alto na frente: cobre o personagem, translúcido como as casas
     st.enemies.forEach((e: any, id: string) => {
       const key = `e:${id}`;
+      if(id.startsWith("training_")) {
+        const heal=Number(id.slice(9))>=3;
+        const text=`${heal?"Boneco de cura":"Boneco de treino"} • ${Math.round(e.hp/e.maxHp*100)}%\nCombo: ${Number(e.trainingTotal)||0}`;
+        const label=this.labels.get(key);if(label&&label.text!==text)label.setText(text);
+      }
       // o golpe cai quando o aviso (windup) termina: dispara a animação de ataque nessa virada
       if (this.prevSt.get(key) === "windup" && e.st === "recover") this.sprites.get(key)?.trigger("attack", time);
       this.prevSt.set(key, e.st);
-      place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: "enemy" });
+      const corpo = this.sprites.get(key)?.obj;
+      if (corpo) this.aneis.atualizar(key, Number(e.tier) || 0, e.st !== "dead", corpo, time);
+      place(key, e.x, e.y, e.face, e.hp, e.maxHp, { dead: e.st === "dead", hideWhenDead: true, windup: e.st === "windup", stun: !!e.stunned, root: !!e.rooted, shred: !!e.shredded, slow: !!e.slowed, level: Number(e.level) || 1, kind: id.startsWith("training_")&&Number(id.slice(9))>=3?"ally":"enemy" });
     });
 
     const me = this.me();
@@ -1915,6 +2364,8 @@ class WorldScene extends Phaser.Scene {
       if (H.mana !== mn) { H.mana = mn; this.hud.setMana(me.mana, me.maxMana); }
       const q = Number(me.qMode) === 1 ? 1 : 0;
       if (H.q !== q) { H.q = q; this.hud.setQMode(q); }
+      const sk = `${me.slotEsc}|${me.variacoes}|${q}|${me.level}`; // skills dos slots: escolha da peça ou variação mudou
+      if (H.sk !== sk) { H.sk = sk; this.syncSlots(); }
       const ap = Number(me.autoPotAt) || 0; // auto-poção: o valor vem do servidor (sincroniza ao reconectar)
       if (H.ap !== ap) { H.ap = ap; this.hud.setAutoPotion(ap); }
       const bf = `${!!me.buff}|${!!me.ember}`;
@@ -1923,14 +2374,17 @@ class WorldScene extends Phaser.Scene {
       if (H.hp !== hpk) { H.hp = hpk; this.hud.setHp(me.hp, me.maxHp); }
       this.hud.setShield(me.shield && !me.dead ? (this.shieldEnd ? Math.max(0, (this.shieldEnd - performance.now()) / 1000) : -1) : null);
       this.lowHp.set(!me.dead && !this.busy && !this.loader.visible && me.maxHp > 0 && me.hp / me.maxHp <= LOW_HP_RATIO); // vida baixa: moldura vermelha leve
+    if (me.level >= 3 && !me.dead) this.dicas.gatilho("arvore_destino"); // apresenta a Árvore do Destino (tecla K), uma vez por personagem
     if (!me.dead && me.maxHp > 0 && me.hp / me.maxHp < 0.3) this.dicas.gatilho("vida_baixa"); // dica de vida baixa, uma vez por personagem (C1.6)
       const pg = `${me.level}|${me.xp}`;
       if (H.prog !== pg) { H.prog = pg; this.hud.setProgress(me.level, me.xp, xpToNext(me.level)); }
       if (H.poder !== me.poder) { H.poder = me.poder; this.hud.setPoder(me.poder); this.inv.setPoder(me.poder); } // poder total: oficial do servidor; anima ao equipar
       this.updateBubbles(time);
+      this.atualizarMinimapa(time);
+      this.atualizarPrevia(time, me);
       if (me.dead) {
         if (!this.deadUntil) this.deadUntil = time + RESPAWN_S * 1000;
-        this.hud.setDead((this.deadUntil - time) / 1000, ZONES[this.zoneId]?.safe ? undefined : "Brasalume");
+        this.hud.setDead((this.deadUntil - time) / 1000, ZONES[this.zoneId]?.safe ? undefined : "Brasalume", Number(me.rise ?? -1));
       } else {
         this.deadUntil = 0;
         this.hud.setDead(null);
@@ -1945,7 +2399,7 @@ checkGpu(); // avisa se o navegador está desenhando por software (sem a placa d
 const token = await ensureLogin();
 const character = await ensureCharacter(token); // sem personagem, mostra a criação antes de entrar no jogo
 const loader = mountLoading();
-loader.show({ zone: ZONES[character.zone ?? START_ZONE]?.name ?? "Brasalume", theme: ZONES[character.zone ?? START_ZONE]?.theme, verb: "Entrando em" });
+loader.show({ zoneId: character.zone ?? START_ZONE, zone: ZONES[character.zone ?? START_ZONE]?.name ?? "Brasalume", theme: ZONES[character.zone ?? START_ZONE]?.theme, risco: ZONES[character.zone ?? START_ZONE]?.risco, verb: "Entrando em" });
 // clique com o botão direito dentro do jogo não abre o menu do navegador (Salvar imagem, Inspecionar...)
 document.getElementById("game")?.addEventListener("contextmenu", (e) => e.preventDefault());
 new Phaser.Game({
@@ -1954,7 +2408,8 @@ new Phaser.Game({
   backgroundColor: "#0b0b10",
   // canvas em resolução nativa: tamanho em pixels de dispositivo, exibido em CSS por 1/DPR (sem borrão); sprites sem suavização e posições arredondadas
   scale: { mode: Phaser.Scale.NONE, width: Math.round(viewSize().w * rdpr()), height: Math.round(viewSize().h * rdpr()), zoom: 1 / rdpr() },
-  render: { roundPixels: true, powerPreference: "high-performance", antialias: !COARSE },
+  // texturas sempre suavizadas (sem isso o piso fino treme no celular ao andar); no celular só o MSAA, que pesa, fica desligado
+  render: { roundPixels: true, powerPreference: "high-performance", pixelArt: false, antialias: true, antialiasGL: !COARSE },
   scene: [],
   callbacks: {
     postBoot: (game) => {
@@ -1981,7 +2436,7 @@ new Phaser.Game({
       window.addEventListener("resize", fit);
       window.addEventListener("orientationchange", () => setTimeout(fit, 200));
       window.visualViewport?.addEventListener("resize", fit);
-      game.scene.add("world", WorldScene, true, { token, charId: character.id, zone: character.zone ?? START_ZONE, loader });
+      game.scene.add("world", WorldScene, true, { token, charId: character.id, nome: character.name, zone: character.zone ?? START_ZONE, loader });
     },
   },
 });

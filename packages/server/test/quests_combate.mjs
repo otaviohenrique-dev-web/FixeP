@@ -2,7 +2,7 @@
 // atravessa o portão até as Cinzas, mata os 3 esqueletos em combate de verdade (ataque, sem atalho "quest_teste_abate"),
 // volta à cidade, entrega e recebe a recompensa (60 de XP, 40 de ferro, 2 poções). Confere o progresso a cada abate,
 // a conclusão ("pronta"), a entrega e a persistência depois de reconectar.
-// Servidor de teste: QUEST_TEST=1 QUEST_FIXTURE=1 LOOT_TEST=1 API_RATE_MULT=100 (sem TEST_START_ZONE: nasce na cidade).
+// Servidor de teste: QUEST_TEST=1 QUEST_FIXTURE=1 LOOT_TEST=1 RESPAWN_TEST_S=8 API_RATE_MULT=100 (sem TEST_START_ZONE: nasce na cidade).
 // QUEST_TEST só libera o atalho, que este teste NÃO usa. Uso: SERVER=http://localhost:2998 node test/quests_combate.mjs
 import { Client } from "colyseus.js";
 
@@ -10,12 +10,12 @@ const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const QID = "caca_aos_ossos";
 const KILLS = 3;
-const GARRICK = { x: 20.5, y: 24 };
+const GARRICK = { x: 19, y: 21 };
 const GATE = { x: 24, y: 1 }; // dentro do raio do portão da cidade (24, 0)
-const PORTAL_ZONE1_TO_CITY = { x: 4, y: 28 };
+const PORTAL_ORLA_TO_CITY = { x: 120, y: 238 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 4000, step = 50) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(step); } return !!fn(); };
-const roomDe = (zona) => (zona === 1 ? "zone" : `zone${zona}`); // mesmo nome que zoneRoomName (shared/src/zones.ts)
+const roomDe = (zona) => `zone${zona}`; // mesmo nome que zoneRoomName (shared/src/zones.ts)
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 
@@ -98,15 +98,17 @@ const acc = await conta();
 let P = await entrar(acc, "zone4");
 check("ao entrar na cidade, sem quests", P.ev.quests.quests.length === 0);
 await P.walk(GARRICK.x, GARRICK.y);
+// walk volta a 0,6 do destino, e dali (vindo do nascimento) o Garrick ainda está além do alcance: espera chegar de fato
+await until(() => Math.hypot(P.me().x - GARRICK.x, P.me().y - GARRICK.y) < 0.1);
 P.r.send("quest_aceitar", { id: QID });
 check("aceita a quest perto do Garrick (ativa, sem progresso)", await until(() => P.estado() === "ativa") && P.quest().progresso[0] === 0, JSON.stringify(P.quest()));
 
 // portão da cidade -> Cinzas (zona 1): o pedido de travessia sai do mapa-mundo do portão
 await P.walk(GATE.x, GATE.y);
-P = await viajar(P, acc, 1, () => P.r.send("travel", { to: 1 }));
-check("atravessa o portão e chega às Cinzas com a quest ainda ativa", P.room === "zone" && P.estado() === "ativa" && P.quest().progresso[0] === 0, JSON.stringify(P.quest()));
+P = await viajar(P, acc, 6, () => P.r.send("travel", { to: 6 }));
+check("atravessa o portão e chega às Cinzas com a quest ainda ativa", P.room === "zone6" && P.estado() === "ativa" && P.quest().progresso[0] === 0, JSON.stringify(P.quest()));
 
-const CLAREIRA = { x: 9.5, y: 28 }; // clareira de chegada das Cinzas, sem inimigos
+const CLAREIRA = { x: 120, y: 233 }; // ponto de chegada da Orla de Cinzas, sem inimigos
 for (let i = 1; i <= KILLS; i++) {
   // sai do combate para a clareira (os outros esqueletos que pegaram o personagem não o seguem até lá) e descansa
   // até quase cheio antes do próximo abate (a regeneração só começa depois de 6 s sem dano: 2% por segundo)
@@ -123,7 +125,7 @@ check("com os 3 abates, a quest fica pronta (sem entregar)", await until(() => P
 check("o XP dos abates chegou ao cliente (combate real, sem atalho)", P.ev.xp > 0, `xp recebido ${P.ev.xp}`);
 
 // volta à cidade pelo portal sul das Cinzas e entrega ao Garrick
-P = await viajar(P, acc, 4, () => P.r.send("move_to", { x: PORTAL_ZONE1_TO_CITY.x, y: PORTAL_ZONE1_TO_CITY.y }));
+P = await viajar(P, acc, 4, () => { const longe = Math.hypot(P.me().x - 120, P.me().y - 222) > 3 && P.me().y < 222; const alvo = longe ? { x: 120, y: 222 } : PORTAL_ORLA_TO_CITY; P.r.send("move_to", alvo); }); // passa por (120,222): o trajeto reto fica preso em obstáculos
 check("volta à cidade com a quest pronta", P.room === "zone4" && P.estado() === "pronta", JSON.stringify(P.quest()));
 await P.walk(GARRICK.x, GARRICK.y);
 

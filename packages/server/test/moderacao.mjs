@@ -24,7 +24,7 @@ async function jogador(prefix) {
   const name = prefix + rnd().replace(/[^a-z0-9]/g, "x");
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: "warrior" }) });
   if (!cr.ok) throw new Error(`criar personagem: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { chat: [], notice: [], left: null };
   room.onMessage("chat", (m) => ev.chat.push(m));
@@ -88,14 +88,14 @@ ADM.room.send("chat", { text: `/banir ${C.name} golpe` });
 const caiu = await until(() => C.ev.left !== null);
 check("admin bane: a sessão online do banido é derrubada", caiu, `código ${C.ev.left}`);
 let recusou = false, msg = "";
-try { await new Client(WS).joinOrCreate("zone", { token: C.token }); } catch (e) { recusou = true; msg = String(e?.message ?? e); }
+try { await new Client(WS).joinOrCreate("zone6", { token: C.token }); } catch (e) { recusou = true; msg = String(e?.message ?? e); }
 check("banido é recusado ao entrar de novo", recusou && /banid/i.test(msg), msg);
 
 console.log("\n== desbanimento ==");
 ADM.room.send("chat", { text: `/desbanir ${C.name}` });
 await until(() => ultimoAviso(ADM, /desbanido/));
 let entrou = false;
-try { const r = await new Client(WS).joinOrCreate("zone", { token: C.token }); entrou = true; r.leave(); } catch { entrou = false; }
+try { const r = await new Client(WS).joinOrCreate("zone6", { token: C.token }); entrou = true; r.leave(); } catch { entrou = false; }
 check("depois de desbanir, a conta volta a entrar", entrou);
 
 console.log("\n== uso incorreto ==");

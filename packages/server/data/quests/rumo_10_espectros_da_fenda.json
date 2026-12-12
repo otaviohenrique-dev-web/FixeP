@@ -1,0 +1,32 @@
+{
+  "id": "rumo_10_espectros_da_fenda",
+  "nome": "Espectros da Fenda",
+  "texto": "Na Fenda do Eclipse tudo é PvP, mas os espectros são o perigo certo. Abata 10 deles e saia vivo.",
+  "nivelMin": 15,
+  "npc": "merchant",
+  "preRequisitos": [
+    "fenda_1_portal_do_eclipse"
+  ],
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "wraith",
+      "qtd": 10,
+      "zona": 8
+    }
+  ],
+  "recompensa": {
+    "xp": 360,
+    "ferro": 60,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 3
+      },
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 3
+      }
+    ]
+  }
+}

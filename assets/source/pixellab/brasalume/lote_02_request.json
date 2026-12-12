@@ -1,0 +1,24 @@
+{
+  "description": "Sixteen separate production pixel-art assets for Brasalume, a safe bustling medieval town in dark fantasy FrixeP. Match the approved oak, townswoman, cat and terracotta produce stall from the first pack: refined isometric 3/4 view elevated 45 degrees, restrained earth colors and warm accents, crisp pixels, transparent background, complete isolated object, clear silhouette, no text or UI, no terrain tile, no baked light or shadow, no dithering. Each candidate follows its own description and is one asset only.",
+  "size": 85,
+  "view": "top-down",
+  "target_palette": { "max_colors": 32 },
+  "item_descriptions": [
+    "Medieval public bench in aged warm oak with carved legs, angled along the isometric east-west street axis, complete isolated furniture.",
+    "Medieval public bench in aged warm oak with carved legs, angled along the isometric north-south street axis, complete isolated furniture.",
+    "Small stack of three weathered wooden trading crates, tied rope and subtle iron corners, safe-town market prop.",
+    "Two varied oak barrels for a medieval merchant, one upright and one slightly offset, iron bands, complete isolated prop.",
+    "Elegant forged iron medieval street lantern on a modest stone pedestal, enclosed amber glass, unlit sprite without painted light halo.",
+    "Low stone and iron town brazier with a small contained flame, safe public square decoration, complete isolated object.",
+    "Well-kept timber flower planter holding herbs and restrained flowers, medieval street decoration, natural detail.",
+    "Rounded leafy garden shrub with irregular olive and sage leaves, natural form, complete roots, distinct from the approved oak.",
+    "Compact octagonal carved stone fountain with shallow blue water basin and restrained central spout, elegant medieval public square landmark, no surrounding ground.",
+    "Small friendly brown domestic dog with natural body proportions, standing facing southeast, lively but calm town companion.",
+    "Full-body medieval town boy about nine years old, natural child proportions, simple tan tunic and dark trousers, standing southeast, curious expression.",
+    "Full-body medieval town girl about eight years old, natural child proportions, muted blue dress and short cloak, standing southeast, curious expression.",
+    "Full-body adult male market porter with natural realistic proportions, rolled linen sleeves, earth-tone vest, canvas satchel, standing southeast.",
+    "Full-body adult female traveling adventurer with natural realistic proportions, practical weathered cloak, leather pack and boots, standing southeast.",
+    "Hand-pulled medieval market cart with wooden wheels, canvas bundles and grain sacks, complete isolated isometric object.",
+    "Wooden public notice board on two posts with blank parchment sheets and wax seals, no readable text, complete isolated street prop."
+  ]
+}

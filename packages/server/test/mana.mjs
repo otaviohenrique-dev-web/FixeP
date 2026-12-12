@@ -16,7 +16,7 @@ async function spawn(cls) {
   const name = "Mn" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { swing: [], notice: [], left: null };
   room.onMessage("swing", (m) => ev.swing.push(m));
@@ -36,18 +36,13 @@ console.log("\n== Guerreiro (Fúria: máx 100, regen 5/s; Investida 25, Corrente
   const t0 = Date.now();
   W.act("skill1"); await sleep(120);
   const m1 = W.me().mana;
-  check("Investida gasta 25", m1 >= 74 && m1 <= 77, `mana ${m1}`);
+  check("Investida gasta 22", m1 >= 76 && m1 <= 81, `mana ${m1}`);
   await sleep(330);
   W.act("skill2"); await sleep(250); // a Investida é um avanço de 0,25 s: ações durante ele são ignoradas de propósito
   W.act("skill3"); await sleep(200);
   const m3 = W.me().mana;
-  check("Correntes (30) e Escudo Refletor (35) também gastam: sobra pouco", m3 >= 8 && m3 <= 16, `mana ${m3} (esperado ~10)`);
+  check("Correntes (30) e Escudo Refletor (35) também gastam: sobra pouco", m3 >= 8 && m3 <= 25, `mana ${m3} (esperado ~10)`);
   check("as 3 habilidades aconteceram", W.mine("skill1") === 1 && W.mine("skill2") === 1 && W.mine("skill3") === 1);
-
-  // A Esquiva não custa nada, mesmo com pouco recurso
-  const antes = W.me().mana;
-  W.act("dodge"); await sleep(150);
-  check("Esquiva é de graça (não gasta recurso) mesmo com pouca Fúria", W.mine("dodge") === 1 && W.me().mana >= antes, `${antes} → ${W.me().mana}`);
 
   // 7 s: a Investida volta da recarga e a Fúria regenerada (~45) paga os 25 dela
   await sleep(Math.max(0, 7250 - (Date.now() - t0)));
@@ -88,10 +83,10 @@ console.log("\n== Arqueiro e Clérigo: recursos próprios ==");
   const C = await spawn("cleric");
   check("Clérigo: Mana 120 / 120", C.me().maxMana === 120 && C.me().mana === 120, `${C.me().mana}/${C.me().maxMana}`);
   C.act("skill2"); await sleep(150);
-  check("Compressor de Ar gasta 30 de Mana", C.me().mana >= 89 && C.me().mana <= 92, `mana ${C.me().mana}`);
+  check("Compressor de Ar gasta 27 de Mana", C.me().mana >= 91 && C.me().mana <= 96, `mana ${C.me().mana}`);
   const m = C.me().mana;
   C.act("skill3"); await sleep(250);
-  check("Julgamento gasta 30 de Mana", C.me().mana >= m - 31 && C.me().mana <= m - 28, `${m} → ${C.me().mana}`);
+  check("Julgamento gasta 35 de Mana", C.me().mana >= m - 36 && C.me().mana <= m - 33, `${m} → ${C.me().mana}`);
   const m2 = C.me().mana;
   C.act("attack"); await sleep(150);
   check("o Raio (ataque básico) custa pouco (4)", C.me().mana >= m2 - 5 && C.mine("attack") === 1, `${m2} → ${C.me().mana}`);

@@ -1,5 +1,5 @@
 import { fmtDelta } from "./poder";
-import { RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOT_NAME, WEAPON_TYPES, afixoLinha, setDaPeca, setAtivo, setBonusLinhas, GEMA_BY_ID, espacosDe, type ItemDef, type EquipSlot, type CharClass } from "@frixep/shared";
+import { RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOT_NAME, WEAPON_TYPES, afixoLinha, setDaPeca, temDurabilidade, duValido, estadoDu, COR_DU, setAtivo, setBonusLinhas, GEMA_BY_ID, espacosDe, type ItemDef, type EquipSlot, type CharClass } from "@frixep/shared";
 /**
  * Dica de item: a MESMA ficha em todo lugar (mochila, trocas, mercado, baú).
  * - PC: aparece ao passar o mouse e segue o ponteiro.
@@ -8,7 +8,7 @@ import { RARITY_COLOR, RARITY_NAME, CLASS_DEFS, EQUIP_SLOT_NAME, WEAPON_TYPES, a
  * ▲ é melhor, ▼ é pior e = é igual. Para recarga e custo, valor menor é melhor.
  */
 
-export interface ItemTipData { def: ItemDef; cmp?: ItemDef | null; extra?: string; af?: string[]; rf?: number; gm?: string[] } // rf: nível de refino (+N) // af: afixos do item (cor da raridade)
+export interface ItemTipData { def: ItemDef; cmp?: ItemDef | null; extra?: string; af?: string[]; rf?: number; gm?: string[]; du?: number } // du: durabilidade % (ausente = 100) // rf: nível de refino (+N) // af: afixos do item (cor da raridade)
 export interface ItemTipCtx {
   getClass(): CharClass;
   getLevel(): number;
@@ -67,6 +67,22 @@ export function compareStats(a: ItemDef, b: ItemDef): { text: string; delta: num
   return out;
 }
 
+/** linhas de atributo do item (com kit da arma); com `cmp`, cada linha diz se melhora (up), piora (dn) ou fica igual (eq) */
+export function linhasAtributo(d: ItemDef, cmp?: ItemDef | null): { text: string; dif?: string; tom: "up" | "dn" | "eq" | "" }[] {
+  const c = cmp && cmp.id !== d.id ? cmp : null;
+  const rb = c ? rowsOf(c) : null;
+  const out: { text: string; dif?: string; tom: "up" | "dn" | "eq" | "" }[] = [];
+  rowsOf(d).forEach((r, i) => {
+    if (!r.value && !(rb && rb[i].value)) return;
+    const text = r.value ? valueText(r) : `— ${r.label}`;
+    if (!rb) { out.push({ text, tom: "" }); return; }
+    const diff = r.value - rb[i].value;
+    const better = r.up ? diff > 0 : diff < 0;
+    out.push({ text, dif: !diff ? "=" : `${better ? "▲" : "▼"} ${Math.abs(diff)}${r.unit}`, tom: !diff ? "eq" : better ? "up" : "dn" });
+  });
+  return out;
+}
+
 const CSS = `
 .iv-tip{position:fixed;z-index:60;max-width:270px;padding:9px 11px;border-radius:6px;pointer-events:none;color:#dbeaff;font:400 12px/1.4 Georgia,serif;
   background:linear-gradient(180deg,rgba(14,22,34,.97),rgba(6,10,16,.97));border:1px solid var(--rc,#6b7d92);box-shadow:0 6px 18px rgba(0,0,0,.6)}
@@ -95,6 +111,7 @@ let ctx: ItemTipCtx = { getClass: () => "warrior", getLevel: () => 1 };
 
 /** quem está jogando (para a classe e o nível da dica): ligado uma vez, ao montar a mochila */
 export function setItemTipContext(c: ItemTipCtx): void { ctx = c; }
+export const getItemTipContext = (): ItemTipCtx => ctx;
 
 function ensure(): HTMLDivElement {
   if (tip) return tip;
@@ -115,9 +132,16 @@ function build(data: ItemTipData): void {
   t.style.setProperty("--rc", RARITY_COLOR[d.rarity]);
   const h = document.createElement("h4"); h.textContent = d.name + (data.rf ? " +" + data.rf : ""); h.style.color = RARITY_COLOR[d.rarity];
   const sm = document.createElement("small");
-  const tipo = d.kind === "material" ? "Material de craft" : EQUIP_SLOT_NAME[d.kind as EquipSlot];
+  const tipo = d.tool ? "Ferramenta" : d.kind === "material" ? "Material de craft" : EQUIP_SLOT_NAME[d.kind as EquipSlot];
   sm.textContent = `${RARITY_NAME[d.rarity]}${d.kind !== "potion" ? ` · ${tipo}` : ""}${d.hands ? ` · ${d.hands === 2 ? "duas mãos" : "uma mão"}` : ""}`;
   t.append(h, sm);
+  if (temDurabilidade(d.kind)) {
+    const du = duValido(data.du), e = estadoDu(du);
+    const r = document.createElement("div"); r.className = "row";
+    r.textContent = e === "quebrado" ? "QUEBRADO: sem bônus até consertar na Ferreira" : `Durabilidade: ${du}%`;
+    if (e !== "ok") r.style.color = COR_DU[e];
+    t.append(r);
+  }
   const cmp = data.cmp && data.cmp.id !== d.id ? data.cmp : null;
   const rb = cmp ? rowsOf(cmp) : null;
   rowsOf(d).forEach((r, i) => {
@@ -155,11 +179,11 @@ function build(data: ItemTipData): void {
       r.append(losango, txt); t.append(r);
     }
   }
-  // conjunto (C3.4): "Conjunto X (n/4)" com os bônus de 2 e de 4 peças; o bônus ativo agora aparece em destaque
+  // conjunto (C3.4): "Conjunto X (n/3)" com os bônus de 2 e de 3 peças; o bônus ativo agora aparece em destaque
   const st = setDaPeca(d.id) ? setAtivo(ctx.getEquip?.() ?? {}, setDaPeca(d.id)!.classe) : null;
   if (st && st.set.id === setDaPeca(d.id)!.id) {
-    const cab = document.createElement("div"); cab.className = "conjunto"; cab.textContent = `${st.set.nome} (${st.n}/4)`; t.append(cab);
-    for (const [n, b] of [[2, st.set.b2], [4, st.set.b4]] as const) {
+    const cab = document.createElement("div"); cab.className = "conjunto"; cab.textContent = `${st.set.nome} (${st.n}/3)`; t.append(cab);
+    for (const [n, b] of [[2, st.set.b2], [3, st.set.b3]] as const) {
       const ativo = st.bonus !== null && st.bonus === b;
       const l = document.createElement("div"); l.className = ativo ? "conjunto-b ativo" : "conjunto-b"; l.textContent = `${n} peças: ${setBonusLinhas(b).join(", ")}`; t.append(l);
     }
@@ -258,11 +282,10 @@ export function bindItemTip(el: HTMLElement, get: () => ItemTipData): void {
 /** celular/tablet (toque principal): sem arrastar nativo, que cancela o segurar e o toque */
 export const COARSE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
-/** duplo toque no celular (o dblclick nativo não é confiável no toque); no mouse o dblclick normal continua valendo */
+/** duplo toque no celular (o dblclick nativo não é confiável no toque); no mouse a ação rápida é só Shift+clique */
 let toque = { k: "", t: 0 }, acao = 0; // estado global: o inventário recria os botões a cada toque, então a chave (não o elemento) identifica o item
 export function bindDoubleTap(el: HTMLElement, key: string, fn: () => void): void {
   const rodar = () => { const n = Date.now(); if (n - acao < 500) return; acao = n; fn(); };
-  el.addEventListener("dblclick", rodar);
   el.addEventListener("pointerup", (e) => {
     if (e.pointerType !== "touch") return;
     const n = Date.now();

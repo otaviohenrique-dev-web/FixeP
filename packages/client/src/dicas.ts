@@ -24,11 +24,12 @@ export interface DicasOpts {
 /** Texto curto de cada dica: versão de toque e versão de teclado/mouse. */
 export const TEXTO_DICA: Record<DicaId, { toque: string; teclado: string }> = {
   primeiro_ataque: { toque: "Toque no botão de ataque para bater no alvo travado.", teclado: "Aperte ESPAÇO para atacar o alvo travado." },
-  primeira_skill: { toque: "Habilidades gastam recurso e têm recarga, por isso o botão pode ficar cinza por um tempo.", teclado: "Q, W e E usam habilidades. Elas gastam recurso e têm recarga." },
-  vida_baixa: { toque: "Vida baixa! Toque no botão de poção para se curar.", teclado: "Vida baixa! Aperte F para beber uma poção." },
-  primeira_pocao: { toque: "Poção bebida. Ela tem recarga: use de novo quando ela voltar.", teclado: "Poção bebida. Ela tem recarga: aperte F de novo quando ela voltar." },
+  primeira_skill: { toque: "Habilidades gastam recurso e têm recarga, por isso o botão pode ficar cinza por um tempo.", teclado: "Q, W, E, D, R e F usam habilidades (E vem da arma; D, R e F, do elmo, peitoral e botas do conjunto). Elas gastam recurso e têm recarga." },
+  vida_baixa: { toque: "Vida baixa! Toque no botão de poção para se curar.", teclado: "Vida baixa! Aperte C para beber uma poção." },
+  primeira_pocao: { toque: "Poção bebida. Ela tem recarga: use de novo quando ela voltar.", teclado: "Poção bebida. Ela tem recarga: aperte C de novo quando ela voltar." },
   item_no_chao: { toque: "Itens no chão: chegue perto e toque no item para pegar.", teclado: "Itens no chão: chegue perto e clique no item para pegar." },
   mochila_cheia: { toque: "Mochila cheia: venda, use ou guarde itens no baú da cidade.", teclado: "Mochila cheia: venda, use ou guarde itens no baú da cidade." },
+  arvore_destino: { toque: "Abra o menu e toque em Destino para ver sua evolução: armas, profissões, talentos e craft. O ! dourado marca o que já dá para evoluir.", teclado: "Aperte K para abrir a Árvore do Destino: sua evolução de armas, profissões, talentos e craft. O ! dourado marca o que já dá para evoluir." },
   recurso_insuficiente: { toque: "Falta recurso para essa habilidade. Ele volta com o tempo; use o ataque básico.", teclado: "Falta recurso para essa habilidade. Ele volta com o tempo; use o ataque básico." },
 };
 

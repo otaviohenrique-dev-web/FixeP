@@ -11,11 +11,11 @@
       "tipo": "abater",
       "kind": "crypt_lord",
       "qtd": 1,
-      "zona": 3
+      "zona": 8
     }
   ],
   "recompensa": {
-    "xp": 2200,
+    "xp": 550,
     "ferro": 300,
     "itens": [
       {

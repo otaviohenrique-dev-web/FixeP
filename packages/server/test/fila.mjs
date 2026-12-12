@@ -1,4 +1,4 @@
-// Comandos de skill não se perdem no calor da batalha: o servidor guarda o comando durante a esquiva/investida e avisa quando recusa.
+// Comandos de skill não se perdem no calor da batalha: o servidor guarda o comando durante o avanço/investida e avisa quando recusa.
 // Uso: SERVER=http://localhost:2999 node test/fila.mjs   (servidor de teste sem carregar o .env)
 import { Client } from "colyseus.js";
 
@@ -14,7 +14,7 @@ async function spawn(cls) {
   const name = "Fl" + Math.random().toString(10).slice(2, 8);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { swing: [], denied: [] };
   room.onMessage("swing", (m) => ev.swing.push(m));

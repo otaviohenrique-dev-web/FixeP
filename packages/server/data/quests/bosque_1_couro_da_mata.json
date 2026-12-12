@@ -1,0 +1,10 @@
+{
+  "id": "bosque_1_couro_da_mata",
+  "nome": "Couro da Mata",
+  "texto": "Os lobos do Bosque Retorcido deixam couro bom. Junte 6 Couro Curtido na sua mochila.",
+  "nivelMin": 9,
+  "npc": "merchant",
+  "preRequisitos": ["cadeia_14_lobos_2"],
+  "objetivos": [{ "tipo": "coletar", "itemId": "mat_couro_curtido", "qtd": 6 }],
+  "recompensa": { "xp": 120, "ferro": 35, "itens": [{ "id": "pocao_de_vida", "qtd": 1 }, { "id": "mat_ferro_bruto", "qtd": 2 }] }
+}

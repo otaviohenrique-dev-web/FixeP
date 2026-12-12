@@ -7,8 +7,8 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const ROOM = "zone4"; // a ferreira fica na cidade (zona 4), em (29, 24); o comerciante em (19, 24)
-const SMITH = { npc: "smith", x: 29, y: 25.5 };
-const MERCHANT = { npc: "merchant", x: 19, y: 25.5 };
+const SMITH = { npc: "smith", x: 34, y: 22 };
+const MERCHANT = { npc: "merchant", x: 19, y: 21 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => {

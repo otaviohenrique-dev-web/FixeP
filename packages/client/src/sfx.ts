@@ -98,5 +98,10 @@ export const sfx = {
   boom: () => { tone("sawtooth", 160, 40, 0.3, 0.35); whoosh(2400, 200, 0.3, 0.25); },
   heal: () => { [523, 659, 880].forEach((f, i) => setTimeout(() => tone("sine", f, f * 1.005, 0.22, 0.14), i * 70)); },
   ember: () => { tone("triangle", 220, 440, 0.4, 0.16); whoosh(500, 1400, 0.4, 0.14); },
+  golpeCone: () => { whoosh(2800, 500, 0.2, 0.28); tone("triangle", 190, 60, 0.14, 0.2); },
+  golpeLinha: () => { whoosh(400, 3200, 0.22, 0.26); tone("sawtooth", 520, 120, 0.2, 0.12); },
+  golpeChao: () => { tone("sine", 110, 35, 0.28, 0.45); whoosh(1200, 150, 0.2, 0.22); },
+  golpeUivo: () => { tone("sawtooth", 300, 560, 0.45, 0.12); setTimeout(() => tone("sawtooth", 560, 240, 0.4, 0.1), 220); },
+  basico: () => whoosh(1500, 600, 0.08, 0.14),
   warn: () => tone("square", 330, 300, 0.09, 0.05),
 };

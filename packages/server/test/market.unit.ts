@@ -1,10 +1,11 @@
 // Testes do mercado dos jogadores (PGlite em memória, relógio falso): listar, comprar, cancelar, expirar, taxa, limites, filtros e concorrência.
+// O preço é POR UNIDADE: o servidor calcula o total do lote (unidade x quantidade) e a taxa sai do total; a listagem nova dura 30 dias.
 // Uso (em packages/server): npx tsx test/market.unit.ts
 process.env.PGLITE_DIR = "memory";
 process.env.NODE_ENV = "test";
 
 import { randomUUID } from "node:crypto";
-import { MARKET_FEE_PCT, MARKET_MAX_ACTIVE, MARKET_MAX_OPEN, MARKET_PAGE, MARKET_MIN_PRICE, MARKET_MAX_PRICE, MAX_COINS, listingFee, minListingPrice, ITEMS, afixosDaSemente, gemasValidas } from "@frixep/shared";
+import { MARKET_FEE_PCT, MARKET_DAYS, MARKET_MAX_ACTIVE, MARKET_MAX_OPEN, MARKET_PAGE, MARKET_MIN_PRICE, MARKET_MAX_PRICE, MAX_COINS, listingFee, minListingPrice, minUnitPrice, maxUnitPrice, ITEMS, afixosDaSemente, gemasValidas } from "@frixep/shared";
 import { emptyInventory, addItem, type Inventory } from "../src/game/inventory.js";
 import { Market, type MarketActor } from "../src/game/market.js";
 import { openDb } from "../src/db/index.js";
@@ -21,7 +22,8 @@ const slotOf = (i: Inventory, id: string) => i.slots.findIndex((s) => s?.id === 
 const db = await openDb();
 const repo = new Repo(db);
 let clock = 1_800_000_000_000;
-const TTL = 7 * 86_400_000;
+const DAY = 86_400_000;
+const TTL = MARKET_DAYS * DAY;
 const market = new Market(db, repo, () => clock, TTL);
 
 const mk = async (iron: number, items: [string, number][] = []): Promise<MarketActor> => {
@@ -50,14 +52,14 @@ const seller = await mk(1000, [["warrior_armor_rare", 1], ["pocao_de_vida", 5], 
   const r = await market.list(seller, slot, 1, 1000);
   check("listar tira o item da mochila e cobra a taxa", r.ok && count(seller.inv, "warrior_armor_rare") === 0 && seller.inv.iron === 1000 - listingFee(1000), JSON.stringify(r));
   const p = await browse({}, "");
-  check("a listagem aparece para os outros jogadores", p.total === 1 && p.items[0].itemId === "warrior_armor_rare" && p.items[0].price === 1000 && p.items[0].seller === seller.name);
+  check("a listagem aparece para os outros jogadores (qtd. 1: preço por unidade = total)", p.total === 1 && p.items[0].itemId === "warrior_armor_rare" && p.items[0].unit === 1000 && p.items[0].price === 1000 && p.items[0].seller === seller.name);
   // custódia persistida: recarregar o vendedor NÃO devolve o item (sem duplicar)
   const re = await repo.loadInventory(seller.charId);
   check("a mochila gravada já está sem o item e sem a taxa (nada de duplicar ao recarregar)", count(re, "warrior_armor_rare") === 0 && re.iron === seller.inv.iron);
   const poor = await mk(0, [["warrior_armor_common", 1]]);
   check("sem tostões para a taxa não lista", !(await market.list(poor, slotOf(poor.inv, "warrior_armor_common"), 1, 1000)).ok && count(poor.inv, "warrior_armor_common") === 1);
-  const pot = await market.list(seller, slotOf(seller.inv, "pocao_de_vida"), 3, 90);
-  check("lista parte de uma pilha (3 de 5 poções)", pot.ok && count(seller.inv, "pocao_de_vida") === 2);
+  const pot = await market.list(seller, slotOf(seller.inv, "pocao_de_vida"), 3, 30);
+  check("lista parte de uma pilha (3 de 5 poções a 30 cada = total 90)", pot.ok && count(seller.inv, "pocao_de_vida") === 2 && seller.inv.iron === 1000 - listingFee(1000) - listingFee(90));
   check("o equipado não está na mochila, então não dá para listá-lo (só espaços da mochila)", !(await market.list(seller, "weapon" as any, 1, 1000)).ok);
 }
 
@@ -232,6 +234,97 @@ console.log("\n== Óbolos de Sangue: qualquer item pode ser vendido na moeda rar
   check("o vendedor recolhe os óbolos inteiros", (await market.claim(so, id)).ok && so.inv.obols === ob0 + 30 && so.inv.iron === 10);
   const rl = await repo.loadInventory(so.charId);
   check("os óbolos recolhidos foram gravados", rl.obols === so.inv.obols);
+}
+
+console.log("\n== Preço por unidade: total = unidade x quantidade ==");
+{
+  const MAT = "mat_couro_curtido"; // material empilhável, valor-base 6
+  const sv = await mk(5000, [[MAT, 30]]);
+  const bv = await mk(100_000);
+  const sl = slotOf(sv.inv, MAT);
+  const minU = minUnitPrice(MAT, 24), maxU = maxUnitPrice(24);
+  check("o mínimo por unidade vem do mínimo do lote (metade do valor médio, piso de 25 no total) e o máximo do teto do total", minU === Math.ceil(minListingPrice(MAT, 24) / 24) && minU * 24 >= MARKET_MIN_PRICE && (minU - 1) * 24 < minListingPrice(MAT, 24) && maxU === Math.floor(MARKET_MAX_PRICE / 24) && maxU * 24 <= MARKET_MAX_PRICE, `${minU}..${maxU}`);
+  const invalidos: unknown[] = [0, -5, 1.5, 40.999, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER, 2 ** 53, 1e300, "41", null, undefined, {}, [41], true];
+  let aceitos = 0;
+  for (const v of invalidos) if ((await market.list(sv, sl, 24, v)).ok) aceitos++;
+  const nenhuma = (await db.query<{ n: string }>("select count(*)::text as n from market_listings where seller_id = $1", [sv.charId])).rows[0].n;
+  check("preço por unidade que não é um inteiro seguro (fração, texto, NaN, Infinity, enorme, negativo, zero) é recusado e nada muda", aceitos === 0 && nenhuma === "0" && count(sv.inv, MAT) === 30 && sv.inv.iron === 5000);
+  const low = await market.list(sv, sl, 24, minU - 1);
+  check("abaixo do mínimo por unidade: recusa com a mensagem do mínimo", !low.ok && /mínimo/i.test((low as any).error) && count(sv.inv, MAT) === 30);
+  const high = await market.list(sv, sl, 24, maxU + 1);
+  check("acima do máximo por unidade (o total passaria do teto): recusa com a mensagem do máximo", !high.ok && /máximo/i.test((high as any).error) && count(sv.inv, MAT) === 30);
+  const estouro = await market.list(sv, sl, 24, MARKET_MAX_PRICE);
+  check("proteção contra estouro: preço por unidade igual ao teto do TOTAL x 24 unidades é recusado, sem erro de banco", !estouro.ok && /máximo/i.test((estouro as any).error) && count(sv.inv, MAT) === 30);
+  check("o teto do total vale também em Óbolos (99.999 no lote)", !(await market.list(sv, sl, 2, 50_000, "obols")).ok && !(await market.list(sv, sl, 24, 4_167, "obols")).ok);
+
+  const r = await market.list(sv, sl, 24, 41);
+  const total = 41 * 24, fee = listingFee(total);
+  check("listar 24 a 41 cada: tira os 24 da mochila e cobra a taxa sobre o TOTAL (984)", r.ok && total === 984 && count(sv.inv, MAT) === 6 && sv.inv.iron === 5000 - fee, JSON.stringify(r));
+  check("a mensagem mostra o preço por unidade, o total e a taxa", r.ok && /41 Tostões cada/.test(r.msg) && /total 984/.test(r.msg) && new RegExp(`taxa: ${fee}`).test(r.msg), r.ok ? r.msg : "");
+  const row = (await db.query<{ unit_price: number; price: number; fee: number; qty: number }>("select unit_price, price, fee, qty from market_listings where seller_id = $1", [sv.charId])).rows[0];
+  check("o banco guarda o preço por unidade e o total (unit_price x qty = price), com a taxa sobre o total", row.unit_price === 41 && row.qty === 24 && row.price === 984 && row.fee === fee);
+  const meu = (await market.mine(sv.charId))[0];
+  check("minhas listagens trazem unidade, total e taxa", meu.unit === 41 && meu.price === 984 && meu.qty === 24 && meu.fee === fee && meu.status === "active");
+  check("a listagem expira 30 dias depois de listar", meu.expiresAt === clock + 30 * DAY);
+  const vista = (await browse({ q: ITEMS[MAT].name })).items.find((i) => i.id === meu.id);
+  check("os compradores veem o preço por unidade e o total do lote", !!vista && vista.unit === 41 && vista.price === 984 && vista.qty === 24 && !vista.mine);
+  const pj = await market.prices(MAT, "iron", bv.charId);
+  check("a janela de preços usa o preço por unidade guardado", pj !== null && pj.cheapest === 41 && pj.dearest === 41 && pj.rows[0].unit === 41 && pj.rows[0].price === 984);
+
+  const ferro = bv.inv.iron;
+  const rb = await market.buy(bv, meu.id);
+  check("comprar é do lote inteiro e cobra o TOTAL (984), não o preço de uma unidade", rb.ok && ferro - bv.inv.iron === 984 && count(bv.inv, MAT) === 24, JSON.stringify(rb));
+  check("a mensagem da compra traz o total e o preço por unidade", rb.ok && /984 Tostões \(41 cada\)/.test(rb.msg), rb.ok ? rb.msg : "");
+  const antes = sv.inv.iron;
+  const rc = await market.claim(sv, meu.id);
+  check("o vendedor recolhe o total inteiro (984); líquido = total - taxa", rc.ok && sv.inv.iron === antes + 984 && sv.inv.iron === 5000 - fee + total, JSON.stringify(rc));
+
+  // ordem e faixa de preço são POR UNIDADE (não pelo total do lote)
+  const so = await mk(1_000_000, [[MAT, 30]]);
+  const slo = slotOf(so.inv, MAT);
+  await market.list(so, slo, 10, 30); // lote de 10 a 30 cada (total 300)
+  await market.list(so, slo, 1, 100); // 1 a 100 (total 100): total menor, unidade maior
+  const asc = (await browse({ q: ITEMS[MAT].name, sort: "price_asc" })).items.map((i) => `${i.qty}x${i.unit}`);
+  const desc = (await browse({ q: ITEMS[MAT].name, sort: "price_desc" })).items.map((i) => `${i.qty}x${i.unit}`);
+  check("Mais barato ordena pela unidade (lote de 10 a 30 vem antes do avulso a 100, embora o total seja maior)", asc.join() === "10x30,1x100", asc.join());
+  check("Mais caro ordena pela unidade", desc.join() === "1x100,10x30", desc.join());
+  const f1 = (await browse({ q: ITEMS[MAT].name, minPrice: 50 })).items.map((i) => `${i.qty}x${i.unit}`);
+  const f2 = (await browse({ q: ITEMS[MAT].name, maxPrice: 40 })).items.map((i) => `${i.qty}x${i.unit}`);
+  check("a faixa de preço filtra pela unidade (mín. 50 deixa só o avulso; máx. 40 deixa só o lote)", f1.join() === "1x100" && f2.join() === "10x30", `${f1}|${f2}`);
+
+  // no limite: unidade máxima x quantidade ainda cabe no teto do total e passa de ponta a ponta (compra e recolhimento)
+  const sg = await mk(6_000_000, [[MAT, 24]]);
+  const rg = await market.list(sg, slotOf(sg.inv, MAT), 24, maxU);
+  const totalG = maxU * 24;
+  const bg = await mk(MAX_COINS - 1);
+  const idG = (await market.mine(sg.charId))[0]?.id;
+  check("no teto: 24 x máximo por unidade = total dentro do limite é aceito (cabe no inteiro do banco)", rg.ok && totalG <= MARKET_MAX_PRICE && (await market.mine(sg.charId))[0]?.price === totalG);
+  check("no teto: compra e recolhimento movem o total exato", (await market.buy(bg, idG)).ok && bg.inv.iron === MAX_COINS - 1 - totalG && (await market.claim(sg, idG)).ok && sg.inv.iron === 6_000_000 - listingFee(totalG) + totalG);
+}
+
+console.log("\n== Duração: listagem nova dura 30 dias ==");
+{
+  const sx = await mk(1000, [["warrior_armor_common", 1]]);
+  const t0 = clock;
+  await market.list(sx, 0, 1, 50);
+  const lx = (await market.mine(sx.charId))[0];
+  const achar = async () => (await browse({ kind: "armor", rarity: "common", sort: "newest" })).items.some((i) => i.id === lx.id);
+  check("o prazo gravado é agora + 30 dias (a constante vale 30)", MARKET_DAYS === 30 && lx.expiresAt === t0 + 30 * DAY);
+  clock = t0 + 29 * DAY + 23 * 3_600_000;
+  check("aos 29 dias e 23 horas ainda está à venda e dá para comprar", (await achar()) && (await market.mine(sx.charId))[0].status === "active");
+  clock = t0 + 30 * DAY + 1000;
+  const comprador = await mk(500);
+  const tarde = await market.buy(comprador, lx.id);
+  check("passados 30 dias: sai da busca, o vendedor a vê vencida e a compra é recusada", !(await achar()) && (await market.mine(sx.charId))[0].status === "expired" && !tarde.ok && /expir/i.test((tarde as any).error));
+  const dev = await market.claimAll(sx);
+  check("a devolução do item vencido funciona", dev.ok && count(sx.inv, "warrior_armor_common") === 1);
+  // listagem antiga (prazo de 7 dias gravado antes desta mudança) segue o prazo que já tinha: nada recalcula expires_at
+  const sa = await mk(1000, [["warrior_armor_common", 1]]);
+  await market.list(sa, 0, 1, 50);
+  const ida = (await market.mine(sa.charId))[0];
+  await db.query("update market_listings set expires_at = $2 where id = $1", [ida.id, new Date(clock + 7 * DAY).toISOString()]);
+  clock += 7 * DAY + 1000;
+  check("listagem gravada com prazo de 7 dias vence aos 7 dias (o prazo antigo é respeitado)", (await market.mine(sa.charId))[0].status === "expired");
 }
 
 console.log("\n== Limpeza ==");

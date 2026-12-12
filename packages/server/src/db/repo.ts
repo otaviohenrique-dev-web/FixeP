@@ -1,17 +1,17 @@
 import { extrasDoBanco, extrasParaBanco, type ExtrasBanco } from "./extras.js";
 import { randomUUID } from "node:crypto";
-import { START_ZONE, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, type CharClass, type EquipSlot } from "@frixep/shared";
+import { START_ZONE, zonaValidaOuCidade, VAULT_SLOTS, NAME_MIN, NAME_MAX, ITEMS, INV_SLOTS, EQUIP_SLOTS, KINDS_EQUIPAVEIS, MAX_CHARACTERS_PER_ACCOUNT, migrateItemId, ehProfissao, xpValido, type XpProfissoes, chaveProfValida, profXpValido, type XpProficiencia, afixosValidos, afixosDaSemente, refinoValido, gemasValidas, duValido, duParaGravar, type CharClass, type EquipSlot } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
 import { emptyVault, type Vault } from "../game/vault.js";
 import type { QuestMap, QuestRt } from "../game/quests.js";
 import type { EstadoQuest } from "@frixep/shared";
 import type { Db, Tx } from "./index.js";
 
-/** Zona de nascimento dos personagens novos: a cidade. Só os testes (nunca em produção) podem trocar, para as suítes antigas seguirem lutando na zona 1. */
+/** Zona de nascimento dos personagens novos: a cidade. Só os testes (nunca em produção) podem trocar, para as suítes de combate começarem numa zona de combate. */
 export const startZone = () => { const z = Number(process.env.TEST_START_ZONE); return process.env.NODE_ENV !== "production" && Number.isInteger(z) && z > 0 ? z : START_ZONE; };
 export interface VaultRows { items: ({ slot: number; id: string; qty: number } & ExtrasBanco)[]; iron: number; obols: number }
 
-export interface InvRows { items: { slot: number; id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean }[]; eq: { slot: string; id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean }[]; iron: number; obols: number }
+export interface InvRows { items: { slot: number; id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }[]; eq: { slot: string; id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }[]; iron: number; obols: number }
 
 export type { CharClass };
 export interface CharacterRow {
@@ -26,6 +26,7 @@ export interface CharacterRow {
   variacoes: string; // JSON: habilidade -> id da variação (C2.2)
   talentos: string; // JSON: id do talento -> ranks (C2.3)
   talentos_resets: number; // resets já pagos (C2.3)
+  slots_skill: string; // JSON: escolha da skill por peça { d, r, f } (Fase 2A)
   loadouts: string; // JSON: até 3 slots de build (variações + talentos + nome) e o ativo (C2.4)
   gm_modo: boolean; // Modo Deus ligado (só conta admin; ver gm/modoDeus.ts)
   gm_invis: boolean;
@@ -142,19 +143,20 @@ export class Repo {
   /** personagem da conta: o pedido por id (só se for da conta) ou, sem id, o mais antigo (quem não escolhe entra no primeiro) */
   async getCharacter(accountId: string, charId?: string): Promise<CharacterRow | null> {
     const { rows } = await this.db.query<CharacterRow>(
-      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 and ($2::text is null or id::text = $2) order by created_at limit 1",
+      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, slots_skill, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 and ($2::text is null or id::text = $2) order by created_at limit 1",
       [accountId, charId ?? null],
     );
-    return rows[0] ?? null;
+    const c = rows[0];
+    return c ? { ...c, zone: zonaValidaOuCidade(c.zone) } : null; // zona salva que não existe mais (personagens antigos) cai na cidade
   }
 
   /** todos os personagens da conta, do mais antigo para o mais novo (a tela de seleção) */
   async listCharacters(accountId: string): Promise<CharacterRow[]> {
     const { rows } = await this.db.query<CharacterRow>(
-      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 order by created_at",
+      "select id, account_id, name, class, level, xp, zone, auto_pot_at, variacoes, talentos, talentos_resets, loadouts, slots_skill, gm_modo, gm_invis, gm_invuln, gm_vel, gm_usado from characters where account_id = $1 order by created_at",
       [accountId],
     );
-    return rows;
+    return rows.map((c) => ({ ...c, zone: zonaValidaOuCidade(c.zone) })); // zona salva que não existe mais (personagens antigos) cai na cidade
   }
 
   /** até MAX_CHARACTERS_PER_ACCOUNT personagens por conta (a regra fica aqui, com a conta travada na contagem). */
@@ -171,7 +173,7 @@ export class Repo {
         const id = randomUUID();
         const zone = startZone();
         await q("insert into characters (id, account_id, name, name_key, class, zone) values ($1, $2, $3, $4, $5, $6)", [id, accountId, name, nameKey(name), cls, zone]);
-        return { ok: true as const, character: { id, account_id: accountId, name, class: cls, level: 1, xp: 0, zone, auto_pot_at: 0, variacoes: "{}", talentos: "{}", talentos_resets: 0, loadouts: "{}", gm_modo: false, gm_invis: false, gm_invuln: false, gm_vel: 1, gm_usado: false } };
+        return { ok: true as const, character: { id, account_id: accountId, name, class: cls, level: 1, xp: 0, zone, auto_pot_at: 0, variacoes: "{}", talentos: "{}", talentos_resets: 0, loadouts: "{}", slots_skill: "{}", gm_modo: false, gm_invis: false, gm_invuln: false, gm_vel: 1, gm_usado: false } };
       });
     } catch (e: any) {
       if (e?.code === "23505") return { ok: false, error: "name_taken" }; // violação da unicidade de name_key
@@ -215,6 +217,11 @@ export class Repo {
     await this.db.query("update characters set talentos = $2, talentos_resets = $3 where id = $1", [charId, json, resets]);
   }
 
+  /** escolha da skill por peça (Fase 2A): JSON já limpo por limparEscolhasPeca no servidor */
+  async setSlotsSkill(charId: string, json: string): Promise<void> {
+    await this.db.query("update characters set slots_skill = $2 where id = $1", [charId, json]);
+  }
+
   /** builds (C2.4): JSON já limpo por limparLoadouts no servidor */
   async setLoadouts(charId: string, json: string): Promise<void> {
     await this.db.query("update characters set loadouts = $2 where id = $1", [charId, json]);
@@ -226,8 +233,8 @@ export class Repo {
 
   async loadInventory(charId: string, cls: CharClass = "warrior"): Promise<Inventory> {
     const inv = emptyInventory();
-    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean }>(
-      "select slot, item_id, qty, af, rf, gm, gmv from inventory_items where character_id = $1",
+    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }>(
+      "select slot, item_id, qty, af, rf, gm, gmv, du from inventory_items where character_id = $1",
       [charId],
     );
     for (const r of items.rows) {
@@ -242,12 +249,12 @@ export class Repo {
       }
       const rf = KINDS_EQUIPAVEIS.includes(def.kind) ? refinoValido(r.rf) : 0; // refino só existe em equipamento
       const gm = gemasValidas(r.gm ? r.gm.split(",") : [], def.kind, def.rarity); // gemas engastadas (C3.3), gravadas como "forca,vida"
-      inv.slots[r.slot] = { id, qty: Math.max(1, Math.min(def.stack, r.qty)), ...(af.length ? { af } : {}), ...(rf ? { rf } : {}), ...(gm.length ? { gm } : {}), ...(r.gmv ? { gmv: true } : {}) };
+      inv.slots[r.slot] = { id, qty: Math.max(1, Math.min(def.stack, r.qty)), ...(af.length ? { af } : {}), ...(rf ? { rf } : {}), ...(gm.length ? { gm } : {}), ...(r.gmv ? { gmv: true } : {}), ...(KINDS_EQUIPAVEIS.includes(def.kind) && !r.gmv && duParaGravar(r.du) !== undefined ? { du: duValido(r.du) } : {}) };
     }
     const w = await this.db.query<{ iron: number; obols: number }>("select iron, obols from characters where id = $1", [charId]);
     inv.iron = Math.max(0, Number(w.rows[0]?.iron) || 0);
     inv.obols = Math.max(0, Number(w.rows[0]?.obols) || 0);
-    const eq = await this.db.query<{ slot: string; item_id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean }>("select slot, item_id, af, rf, gm, gmv from equipment where character_id = $1", [charId]);
+    const eq = await this.db.query<{ slot: string; item_id: string; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }>("select slot, item_id, af, rf, gm, gmv, du from equipment where character_id = $1", [charId]);
     for (const r of eq.rows) {
       const id = migrateItemId(r.item_id, cls);
       const def = ITEMS[id];
@@ -264,6 +271,7 @@ export class Repo {
         const gm = gemasValidas(r.gm ? r.gm.split(",") : [], def.kind, def.rarity);
         if (gm.length) inv.equipGm = { ...(inv.equipGm ?? {}), [r.slot]: gm };
         if (r.gmv) inv.equipGmv = { ...(inv.equipGmv ?? {}), [r.slot]: true };
+        if (!r.gmv && duParaGravar(r.du) !== undefined) inv.equipDu = { ...(inv.equipDu ?? {}), [r.slot]: duValido(r.du) };
         if (id !== r.item_id) inv.migrated = true;
       }
     }
@@ -275,8 +283,8 @@ export class Repo {
     return {
       // equipamento grava SEMPRE a lista (vazia = "sem afixos", já passou pelo sistema); null fica só para itens antigos,
       // que o carregamento completa com o backfill. Assim um item sem afixo não ganha afixos a cada carregamento.
-      items: inv.slots.flatMap((s, i) => (s ? [{ slot: i, id: s.id, qty: s.qty, af: afixosGravados(s.id, s.af), rf: refinoValido(s.rf) || null, gm: gemasGravadas(s.gm), gmv: !!s.gmv }] : [])),
-      eq: EQUIP_SLOTS.flatMap((sl) => (inv.equip[sl] ? [{ slot: sl, id: inv.equip[sl]!, af: afixosGravados(inv.equip[sl]!, inv.equipAf?.[sl]), rf: refinoValido(inv.equipRf?.[sl]) || null, gm: gemasGravadas(inv.equipGm?.[sl]), gmv: !!inv.equipGmv?.[sl] }] : [])),
+      items: inv.slots.flatMap((s, i) => (s ? [{ slot: i, id: s.id, qty: s.qty, af: afixosGravados(s.id, s.af), rf: refinoValido(s.rf) || null, gm: gemasGravadas(s.gm), gmv: !!s.gmv, du: s.gmv ? null : duParaGravar(s.du) ?? null }] : [])),
+      eq: EQUIP_SLOTS.flatMap((sl) => (inv.equip[sl] ? [{ slot: sl, id: inv.equip[sl]!, af: afixosGravados(inv.equip[sl]!, inv.equipAf?.[sl]), rf: refinoValido(inv.equipRf?.[sl]) || null, gm: gemasGravadas(inv.equipGm?.[sl]), gmv: !!inv.equipGmv?.[sl], du: inv.equipGmv?.[sl] ? null : duParaGravar(inv.equipDu?.[sl]) ?? null }] : [])),
       iron: inv.iron, obols: inv.obols,
     };
   }
@@ -287,19 +295,19 @@ export class Repo {
     await q("delete from equipment where character_id = $1", [charId]);
     await q("update characters set iron = $2, obols = $3 where id = $1", [charId, r.iron, r.obols]);
     if (r.items.length) {
-      const ph = r.items.map((_, i) => `($1, $${i * 7 + 2}, $${i * 7 + 3}, $${i * 7 + 4}, $${i * 7 + 5}, $${i * 7 + 6}, $${i * 7 + 7}, $${i * 7 + 8})`).join(",");
-      await q(`insert into inventory_items (character_id, slot, item_id, qty, af, rf, gm, gmv) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv])]);
+      const ph = r.items.map((_, i) => `($1, $${i * 8 + 2}, $${i * 8 + 3}, $${i * 8 + 4}, $${i * 8 + 5}, $${i * 8 + 6}, $${i * 8 + 7}, $${i * 8 + 8}, $${i * 8 + 9})`).join(",");
+      await q(`insert into inventory_items (character_id, slot, item_id, qty, af, rf, gm, gmv, du) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv, x.du])]);
     }
     if (r.eq.length) {
-      const ph = r.eq.map((_, i) => `($1, $${i * 6 + 2}, $${i * 6 + 3}, $${i * 6 + 4}, $${i * 6 + 5}, $${i * 6 + 6}, $${i * 6 + 7})`).join(",");
-      await q(`insert into equipment (character_id, slot, item_id, af, rf, gm, gmv) values ${ph}`, [charId, ...r.eq.flatMap((x) => [x.slot, x.id, x.af, x.rf, x.gm, x.gmv])]);
+      const ph = r.eq.map((_, i) => `($1, $${i * 7 + 2}, $${i * 7 + 3}, $${i * 7 + 4}, $${i * 7 + 5}, $${i * 7 + 6}, $${i * 7 + 7}, $${i * 7 + 8})`).join(",");
+      await q(`insert into equipment (character_id, slot, item_id, af, rf, gm, gmv, du) values ${ph}`, [charId, ...r.eq.flatMap((x) => [x.slot, x.id, x.af, x.rf, x.gm, x.gmv, x.du])]);
     }
   }
 
   async loadVault(charId: string): Promise<Vault> {
     const v = emptyVault();
-    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean }>(
-      "select slot, item_id, qty, af, rf, gm, gmv from vault_items where character_id = $1", [charId]);
+    const items = await this.db.query<{ slot: number; item_id: string; qty: number; af: string | null; rf: number | null; gm: string | null; gmv: boolean; du: number | null }>(
+      "select slot, item_id, qty, af, rf, gm, gmv, du from vault_items where character_id = $1", [charId]);
     for (const r of items.rows) {
       const def = ITEMS[r.item_id];
       if (!def || r.slot < 0 || r.slot >= VAULT_SLOTS || v.slots[r.slot]) continue; // item removido do jogo é ignorado
@@ -320,8 +328,8 @@ export class Repo {
     await q("delete from vault_items where character_id = $1", [charId]);
     await q("update characters set vault_iron = $2, vault_obols = $3 where id = $1", [charId, r.iron, r.obols]);
     if (r.items.length) {
-      const ph = r.items.map((_, i) => `($1, ${[2, 3, 4, 5, 6, 7, 8].map((k) => `$${i * 7 + k}`).join(", ")})`).join(",");
-      await q(`insert into vault_items (character_id, slot, item_id, qty, af, rf, gm, gmv) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv])]);
+      const ph = r.items.map((_, i) => `($1, ${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `$${i * 8 + k}`).join(", ")})`).join(",");
+      await q(`insert into vault_items (character_id, slot, item_id, qty, af, rf, gm, gmv, du) values ${ph}`, [charId, ...r.items.flatMap((x) => [x.slot, x.id, x.qty, x.af, x.rf, x.gm, x.gmv, x.du])]);
     }
   }
 
@@ -329,6 +337,14 @@ export class Repo {
   async saveInventoryAndVault(charId: string, inv: Inventory, v: Vault): Promise<void> {
     const ir = this.inventoryRows(inv), vr = this.vaultRows(v);
     await this.db.tx(async ({ query: q }) => { await this.writeInventoryTx(q, charId, ir); await this.writeVault(q, charId, vr); });
+  }
+
+  /** Queda da mochila (morte no PvP): mochila sem os itens E volta à cidade na mesma transação. */
+  async saveQueda(charId: string, rows: InvRows, zona: number): Promise<void> {
+    await this.db.tx(async ({ query: q }) => {
+      await this.writeInventoryTx(q, charId, rows);
+      await q("update characters set zone = $2, updated_at = now() where id = $1", [charId, zona]);
+    });
   }
 
   /** Troca o inventário (e o saldo) salvo pelo estado atual, numa transação. A fotografia é copiada ANTES de qualquer espera. */
@@ -347,6 +363,48 @@ export class Repo {
   /** Marca a dica como vista (repetir não faz nada). */
   async marcarDica(charId: string, dicaId: string): Promise<void> {
     await this.db.query("insert into dicas_vistas (personagem_id, dica_id) values ($1, $2) on conflict (personagem_id, dica_id) do nothing", [charId, dicaId]);
+  }
+
+  // ---- profissões de coleta
+  /** XP de cada profissão do personagem (profissão que saiu do jogo é ignorada). */
+  async loadProfissoes(charId: string): Promise<XpProfissoes> {
+    const { rows } = await this.db.query<{ profissao: string; xp: number }>("select profissao, xp from profissao_xp where personagem_id = $1", [charId]);
+    const out: XpProfissoes = {};
+    for (const r of rows) if (ehProfissao(r.profissao)) out[r.profissao] = xpValido(r.xp);
+    return out;
+  }
+
+  /** Grava o XP das profissões. XP só cresce: um salvamento atrasado nunca desfaz um mais novo. */
+  async saveProfissoes(charId: string, xp: XpProfissoes): Promise<void> {
+    const list = Object.entries(xp);
+    if (!list.length) return;
+    const ph = list.map((_, i) => `($1, $${i * 2 + 2}, $${i * 2 + 3}, now())`).join(",");
+    await this.db.query(
+      `insert into profissao_xp (personagem_id, profissao, xp, atualizado_em) values ${ph}
+       on conflict (personagem_id, profissao) do update set xp = greatest(profissao_xp.xp, excluded.xp), atualizado_em = now()`,
+      [charId, ...list.flat()],
+    );
+  }
+
+  // ---- proficiência de armas/peças
+  /** XP de proficiência por chave (chave que saiu do jogo é ignorada). */
+  async loadProficiencia(charId: string): Promise<XpProficiencia> {
+    const { rows } = await this.db.query<{ chave: string; xp: number }>("select chave, xp from proficiencia_xp where personagem_id = $1", [charId]);
+    const out: XpProficiencia = {};
+    for (const r of rows) if (chaveProfValida(r.chave)) out[r.chave] = profXpValido(r.xp);
+    return out;
+  }
+
+  /** Grava o XP de proficiência. XP só cresce: um salvamento atrasado nunca desfaz um mais novo. */
+  async saveProficiencia(charId: string, xp: XpProficiencia): Promise<void> {
+    const list = Object.entries(xp).filter(([c]) => chaveProfValida(c));
+    if (!list.length) return;
+    const ph = list.map((_, i) => `($1, $${i * 2 + 2}, $${i * 2 + 3}, now())`).join(",");
+    await this.db.query(
+      `insert into proficiencia_xp (personagem_id, chave, xp, atualizado_em) values ${ph}
+       on conflict (personagem_id, chave) do update set xp = greatest(proficiencia_xp.xp, excluded.xp), atualizado_em = now()`,
+      [charId, ...list.flat()],
+    );
   }
 
   // ---- quests (C1.1)

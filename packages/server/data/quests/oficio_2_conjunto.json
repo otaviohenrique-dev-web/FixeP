@@ -1,0 +1,38 @@
+{
+  "id": "oficio_2_conjunto",
+  "nome": "Ofício: Seu Conjunto",
+  "texto": "Com as ferramentas, colete nas Cinzas e fabrique o elmo, as botas e a capa do conjunto de coleta. Vista o conjunto completo.",
+  "nivelMin": 1,
+  "npc": "smith",
+  "preRequisitos": [
+    "oficio_1_ferramentas"
+  ],
+  "objetivos": [
+    {
+      "tipo": "equipar",
+      "slot": "armor"
+    },
+    {
+      "tipo": "equipar",
+      "slot": "helmet"
+    },
+    {
+      "tipo": "equipar",
+      "slot": "boots"
+    },
+    {
+      "tipo": "equipar",
+      "slot": "cape"
+    }
+  ],
+  "recompensa": {
+    "xp": 63,
+    "ferro": 30,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 3
+      }
+    ]
+  }
+}

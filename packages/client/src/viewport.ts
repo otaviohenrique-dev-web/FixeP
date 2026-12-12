@@ -14,17 +14,14 @@ html,body{position:fixed;inset:0;width:100%;height:var(--vh);margin:0;overflow:h
 #game,#game canvas{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .vt-back,.ec-back,.iv-back,.gm-back{inset:auto!important;top:0!important;left:0!important;width:100%!important;height:var(--vh)!important;box-sizing:border-box;
   padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;overscroll-behavior:contain}
-.vt-card,.ec-card,.iv-card,.gm-card{max-height:100%!important;min-height:0;box-sizing:border-box}
-.mk-card{height:min(640px,100%)!important}
+.vt-card,.ec-card,.iv-card{max-height:100%!important;min-height:0;box-sizing:border-box}
 .vt-card,.ec-card,.iv-card{display:flex!important;flex-direction:column;overflow:hidden!important}
 .vt-head,.ec-head,.iv-head{flex:none;position:relative;z-index:2}
 .iv-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.vt-body,.ec-list,.ec-cols,.ec-bagwrap,.gm-card{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.vt-body,.ec-list,.ec-cols,.ec-bagwrap{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ec-cols,.ec-bagwrap{min-height:0}
-.gm-card{overflow-y:auto}
-.gm-item[hidden]{display:none!important}
 .vt-body::-webkit-scrollbar,.ec-list::-webkit-scrollbar,.iv-body::-webkit-scrollbar{width:4px}
-@media (max-height:480px){.vt-head,.ec-head{padding-top:6px;padding-bottom:4px}.gm-card{padding:12px 16px}.gm-item{min-height:40px;margin-top:6px}.gm-who{margin-bottom:8px}}
+@media (max-height:480px){.vt-head,.ec-head{padding-top:6px;padding-bottom:4px}}
 /* celular (retrato e paisagem): leiloeiro, comerciante e baú rolam como um só painel. Antes, o cabeçalho, os filtros e o
    rodapé dividiam a altura curta da tela e a lista (ou o rodapé com a paginação) ficava cortada sem rolagem. */
 @media (max-width:620px),(max-height:500px){

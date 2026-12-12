@@ -10,7 +10,7 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const MODO = process.env.VARIACAO_MODO ?? "cidade";
-const SALA = MODO === "zona" ? "zone" : "zone4"; // "zone" = zona 1 (DEFAULT_ZONE, de combate); "zone4" = cidade (START_ZONE)
+const SALA = MODO === "zona" ? "zone6" : "zone4"; // "zone6" = Orla (combate); "zone4" = cidade (START_ZONE)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => {

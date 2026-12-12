@@ -11,11 +11,11 @@
       "tipo": "abater",
       "kind": "wolf",
       "qtd": 15,
-      "zona": 2
+      "zona": 7
     }
   ],
   "recompensa": {
-    "xp": 500,
+    "xp": 125,
     "ferro": 70,
     "itens": [
       {

@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(here, "../../assets");
-const TYPES: Record<string, string> = { ".png": "image/png", ".json": "application/json", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" };
+const MAPAS = path.resolve(here, "../server/data/mapas");
+const TYPES: Record<string, string> = { ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" };
 // "source" tem os arquivos editáveis (.aseprite, .psd): pesados e não pertencem ao jogo publicado.
 const BLOCKED = new Set(["source"]);
 
@@ -54,6 +55,16 @@ function frixepAssets(): Plugin {
           next();
         }
       });
+      server.middlewares.use("/mapas", (req, res, next) => {
+        try {
+          const rel = decodeURIComponent((req.url ?? "/").split("?")[0]).replace(/^\/+/, "");
+          const file = path.resolve(MAPAS, rel);
+          if (!file.startsWith(MAPAS + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; res.end("não encontrado"); return; }
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("Cache-Control", "no-cache");
+          fs.createReadStream(file).pipe(res);
+        } catch { next(); }
+      });
     },
     closeBundle() {
       const out = path.resolve(here, "dist/assets");
@@ -67,6 +78,8 @@ function frixepAssets(): Plugin {
       });
       fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(path.join(out, "_manifest.json"), JSON.stringify(listAtlases()));
+      const mapsOut = path.resolve(here, "dist/mapas");
+      if (fs.existsSync(MAPAS)) fs.cpSync(MAPAS, mapsOut, { recursive: true });
     },
   };
 }

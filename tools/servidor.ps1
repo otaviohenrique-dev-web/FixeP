@@ -49,7 +49,13 @@ param(
 $ErrorActionPreference = "Continue"   # (o git escreve progresso em stderr; as falhas são checadas pelo código de saída)
 $Origem = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path          # a pasta do projeto onde este script está
 if (-not $Pasta) { $Pasta = Join-Path (Split-Path $Origem -Parent) "FrixeP-servidor" }
-if (-not $EnvFile) { $EnvFile = Join-Path $Origem ".env" }
+if (-not $EnvFile) {
+  # Quando o script é executado a partir do worktree FrixeP-servidor, o .env
+  # continua pertencendo ao checkout principal, conforme a documentação.
+  $principal = Join-Path (Split-Path $Origem -Parent) "FrixeP"
+  $principalEnv = Join-Path $principal ".env"
+  $EnvFile = if (Test-Path $principalEnv) { $principalEnv } else { Join-Path $Origem ".env" }
+}
 $PidFile = Join-Path $Pasta "servidor.pid"
 $LogDir = Join-Path $Pasta "logs"
 $LogFile = Join-Path $LogDir "servidor.log"

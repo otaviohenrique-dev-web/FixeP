@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#1a1410;height:100vh}.qst-back{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,5,11,.6);padding:12px}.qst-back.open{display:flex}</style></head><body>
+<script type="module">
+import { mountVariacoes } from "/src/variacoes.ts";
+const q = new URLSearchParams(location.search);
+const st = { variacoes: JSON.stringify({ skill1: "w_inv_veloz" }), level: Number(q.get("lvl") ?? 35) };
+const ui = mountVariacoes({ cls: "warrior", estado: () => st, cidade: () => q.get("cidade") !== "0", arma: () => ({ acao: "ultimate", nome: "Espada Larga" }),
+  escolher: (slot, id) => { const o = JSON.parse(st.variacoes); if (id) o[slot] = id; else delete o[slot]; setTimeout(() => { st.variacoes = JSON.stringify(o); ui.refresh(); }, 150); } });
+window.ui = ui; ui.open();
+</script></body></html>

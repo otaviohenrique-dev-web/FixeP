@@ -62,9 +62,12 @@ export function mountStats(opts: { sendPing(t: number): void; game?: Phaser.Game
       linhas.push(`${p} ping${o}`);
     }
     el.classList.toggle("off", !on || linhas.length === 0);
-    if (!on || linhas.length === 0) return;
-    el.innerHTML = linhas.join("<br>");
+    if (on && linhas.length > 0) el.innerHTML = linhas.join("<br>");
+    publicarFim();
   };
+  // onde o painel termina na tela (varia com linhas, escala da interface e área segura): o minimapa se posiciona abaixo disso
+  const publicarFim = () => document.documentElement.style.setProperty("--st-fim", `${Math.ceil(el.getBoundingClientRect().bottom)}px`);
+  window.addEventListener("resize", publicarFim);
   const pararConfig = aoMudarConfig(render);
 
   // FPS: média de 1 segundo
@@ -117,7 +120,9 @@ export function mountStats(opts: { sendPing(t: number): void; game?: Phaser.Game
       clearInterval(timer);
       pararConfig();
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", publicarFim);
       el.remove();
+      document.documentElement.style.removeProperty("--st-fim");
       style.remove();
     },
   };

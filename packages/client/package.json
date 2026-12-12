@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p .",
-    "test:sprites": "tsx test/sprites-core.test.ts"
+    "test:sprites": "tsx test/sprites-core.test.ts",
+    "test:arvore": "tsx test/arvore.test.ts"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.3.0",

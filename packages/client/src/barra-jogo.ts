@@ -21,7 +21,7 @@ export interface AtalhoJogo {
 const CSS = `
 /* computador: fileira discreta de ícones redondos no canto superior direito, ao lado do ☰ (estilo Albion); a seta recolhe e expande */
 .jg-bar{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 5px);right:66px;z-index:20;display:flex;align-items:center;gap:6px;pointer-events:none}
-.jg-list{display:flex;gap:6px;overflow:hidden;max-width:260px;transition:max-width .22s ease,opacity .18s ease}
+.jg-list{display:flex;gap:6px;overflow:hidden;max-width:320px;transition:max-width .22s ease,opacity .18s ease}
 .jg-bar.rec .jg-list{max-width:0;opacity:0}
 .jg-btn{pointer-events:auto;position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#e2c98e;padding:0;
   background:radial-gradient(circle at 50% 35%,rgba(40,52,72,.92),rgba(10,15,24,.92));border:1.5px solid rgba(201,164,92,.55);box-shadow:0 2px 6px rgba(0,0,0,.55);
@@ -51,7 +51,8 @@ const ICONE_BUILD = `<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6M9 7h3"/
 
 /** ícones dos atalhos de jogo, reaproveitados pelo menu */
 const ICONE_MEDIDOR = `<path d="M4 20V11M10 20V5M16 20v-7M21 20H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`; // barras de dano (medidor M)
-export const ICONES_JOGO = { diario: ICONE_DIARIO, mochila: ICONE_MOCHILA, talento: ICONE_TALENTO, variacao: ICONE_VARIACAO, build: ICONE_BUILD, medidor: ICONE_MEDIDOR };
+const ICONE_OFICIO = `<path d="M5 20L15 10M11 4c4 0 8 3 9 8-3-3-6-4-9-3z"/><path d="M4 6l3-2 4 4-3 3z"/>`;
+export const ICONES_JOGO = { destino: `<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="4" r="1.8"/><circle cx="19" cy="16" r="1.8"/><circle cx="5" cy="16" r="1.8"/><path d="M12 9.5V5.8M14.2 13.2l3.2 1.8M9.8 13.2L6.6 15"/>`, oficio: ICONE_OFICIO, diario: ICONE_DIARIO, mochila: ICONE_MOCHILA, talento: ICONE_TALENTO, variacao: ICONE_VARIACAO, build: ICONE_BUILD, medidor: ICONE_MEDIDOR, mapa: `<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>` };
 
 const REC_KEY = "frixep.atalhos.rec";
 let cssPronto = false;

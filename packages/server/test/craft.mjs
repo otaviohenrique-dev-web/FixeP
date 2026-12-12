@@ -7,8 +7,8 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const ROOM = "zone4"; // a ferreira fica na cidade (zona 4), em (29, 24); a loja (comerciante) em (19, 24)
-const SMITH = { npc: "smith", x: 29, y: 25.5 };
-const MERCHANT = { npc: "merchant", x: 19, y: 25.5 };
+const SMITH = { npc: "smith", x: 34, y: 22 };
+const MERCHANT = { npc: "merchant", x: 19, y: 21 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -71,6 +71,13 @@ await after(A, () => A.room.send("craft", { npc: SMITH.npc, tipo: "arma", famili
 check("arma comum sai na mochila", slotOf(A.st.snap, "espada_1m_common") >= 0, lastNotice(A));
 check("gasta 3 Ferro, 2 Couro, 2 Essência e 40 Tostões", count(A.st.snap, "mat_ferro_bruto") === 97 && count(A.st.snap, "mat_couro_curtido") === 98 && count(A.st.snap, "mat_essencia_arcana") === 98 && A.st.snap.iron === 50000 - 40, `${count(A.st.snap, "mat_ferro_bruto")}/${count(A.st.snap, "mat_couro_curtido")}/${count(A.st.snap, "mat_essencia_arcana")} iron ${A.st.snap.iron}`);
 check("a mensagem de sucesso diz o que foi gasto", /Craftado/.test(lastNotice(A)), lastNotice(A));
+
+await after(A, () => A.room.send("craft", { npc: SMITH.npc, tipo: "ferramenta", familia: "ferr_picareta_t1" }));
+check("ferramenta sem os materiais coletados: recusa e nada é gasto", /Faltam/.test(lastNotice(A)) && slotOf(A.st.snap, "ferr_picareta_t1") < 0 && A.st.snap.iron === 50000 - 40, lastNotice(A));
+await goto(A, MERCHANT.x, MERCHANT.y);
+await after(A, () => A.room.send("shop_buy", { npc: MERCHANT.npc, id: "ferr_picareta_t1", qty: 1 }));
+check("o comerciante não vende ferramenta", /não vende/i.test(lastNotice(A)) && slotOf(A.st.snap, "ferr_picareta_t1") < 0, lastNotice(A));
+await goto(A, SMITH.x, SMITH.y);
 
 console.log("\n== 4. Óbolos de Sangue: épico+ pede Óbolo (e só via craft)");
 await after(A, () => A.room.send("craft", { npc: SMITH.npc, tipo: "arma", familia: "espada_1m", raridade: "mythic" }));

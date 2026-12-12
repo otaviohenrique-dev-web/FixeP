@@ -1,0 +1,12 @@
+{
+  "background_job_id": "c98a5161-032e-495f-91ff-a84790add7b5",
+  "object_id": "10369c17-631a-4bed-ac04-79c4c6afe238",
+  "status": "completed",
+  "generations": 10,
+  "created_object_ids": [
+    "e6645ecd-353e-43e9-8dbd-7225c995c32b",
+    "ede54412-8507-4017-99f3-daca1ae2e4d6",
+    "e5a9b97a-5f61-46d5-ac52-36a42c1e3e4c",
+    "8ae4fa87-ecb3-40a8-a327-c2f726d182f1"
+  ]
+}

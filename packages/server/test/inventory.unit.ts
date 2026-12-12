@@ -8,7 +8,7 @@ import {
   INV_SLOTS, ITEMS, CLASS_DEFS, ACTION_IDS, ZONES, ZONE_IDS, RARITIES, RARITIES_ALL, RARITY_NAME, WEAPON_TYPES, RARITY_COLOR, PLAYABLE_CLASSES,
   maxHpFor, maxManaFor, rarityIndex, gearBonuses, effectiveAction, migrateItemId, kitLines, rarityLiberada, EPIC_PLUS_MIN_BOSS_LEVEL, type CharClass, type Rarity,
 } from "@frixep/shared";
-import { emptyInventory, addItem, equipFromSlot, unequip, dropSlot, consumeOne, bonuses, snapshot, sortInventory, migrateInventory } from "../src/game/inventory.js";
+import { emptyInventory, addItem, equipFromSlot, unequip, dropSlot, discardGmItem, consumeOne, bonuses, snapshot, sortInventory, migrateInventory } from "../src/game/inventory.js";
 import { rollMobLoot as rollMobLootAll, rollChestLoot as rollChestLootAll, pickGear, pickRarity } from "../src/game/loot.js";
 // as moedas (sacolas e Óbolos) são testadas em economy.unit.ts; aqui só o equipamento e a poção
 const rollMobLoot: typeof rollMobLootAll = (...a) => rollMobLootAll(...a).filter((d) => ITEMS[d.id]);
@@ -16,7 +16,7 @@ const rollChestLoot: typeof rollChestLootAll = (...a) => rollChestLootAll(...a).
 import { openDb } from "../src/db/index.js";
 import { Repo } from "../src/db/repo.js";
 // zonas de combate com inimigos comuns e chefe: fica de fora a cidade (segura) e a Arena Sangrenta (sem monstros, sem drops de abate)
-const COMBAT_ZONES = ZONE_IDS.filter((z) => !ZONES[z].safe && !ZONES[z].pvp);
+const COMBAT_ZONES = ZONE_IDS.filter((z) => !ZONES[z].safe && !ZONES[z].pvp && !ZONES[z].pacifica && !ZONES[z].risco);
 
 const results: boolean[] = [];
 const check = (name: string, ok: boolean, detail = "") => {
@@ -32,10 +32,10 @@ console.log("\n== Catálogo de itens ==");
   check("4 classes jogáveis, incluindo o Mago", PLAYABLE_CLASSES.length === 4 && PLAYABLE_CLASSES.includes("mage"));
   check("cada classe tem 3 ou mais tipos de arma", PLAYABLE_CLASSES.every((c) => Object.values(WEAPON_TYPES).filter((t) => t.cls === c).length >= 3));
   check("o Guerreiro tem 3 espadas de duas mãos e 1 de uma mão", Object.values(WEAPON_TYPES).filter((t) => t.cls === "warrior" && t.hands === 2).length === 3 && Object.values(WEAPON_TYPES).filter((t) => t.cls === "warrior" && t.hands === 1).length === 1);
-  check("toda arma tem tipo, classe e mãos; todo equipamento de classe tem classe válida", all.filter((i) => i.kind === "weapon").every((i) => i.wtype && i.cls && i.hands && WEAPON_TYPES[i.wtype]) && all.filter((i) => i.kind !== "potion" && i.kind !== "material").every((i) => i.cls && CLASS_DEFS[i.cls]));
+  check("toda arma tem tipo, classe e mãos; todo equipamento de classe tem classe válida", all.filter((i) => i.kind === "weapon").every((i) => i.wtype && i.cls && i.hands && WEAPON_TYPES[i.wtype]) && all.filter((i) => i.kind !== "potion" && i.kind !== "material" && !(i.kind === "cape" && !i.cls)).every((i) => i.cls && CLASS_DEFS[i.cls]));
   // materiais de craft (mat_*): sem classe, empilháveis, não equipáveis, vendáveis (o dev definiu os 3 tipos)
   check("materiais de craft: 3 tipos, empilháveis, sem classe e de tipo 'material'", ["mat_ferro_bruto", "mat_couro_curtido", "mat_essencia_arcana"].every((id) => ITEMS[id]?.kind === "material" && ITEMS[id].stack > 1 && !ITEMS[id].cls));
-  check("cada classe tem arma, mão secundária, elmo, armadura, botas e capa em TODAS as raridades", PLAYABLE_CLASSES.every((c) => RARITIES.every((r) => (["weapon", "offhand", "helmet", "armor", "boots", "cape"] as const).every((k) => all.some((i) => i.cls === c && i.rarity === r && i.kind === k)))));
+  check("cada classe tem arma, mão secundária, elmo, armadura, botas e capa em TODAS as raridades", PLAYABLE_CLASSES.every((c) => RARITIES.every((r) => (["weapon", "offhand", "helmet", "armor", "boots"] as const).every((k) => all.some((i) => i.cls === c && i.rarity === r && i.kind === k)) && all.some((i) => i.kind === "cape" && !i.cls && i.rarity === r))));
   check("raridade maior exige mais nível e dá mais poder", PLAYABLE_CLASSES.every((c) => { const w = RARITIES.map((r) => ITEMS[`${c}_armor_${r}`]); return w.every((x, i) => i === 0 || (x.minLevel >= w[i - 1].minLevel && (i === 1 || x.minLevel > w[i - 1].minLevel) && x.hp! > w[i - 1].hp!)); })); // Lixo e Comum: mesmo nível 1
   check("tipos mais exigentes pedem mais nível (Montante > Espada de Uma Mão)", ITEMS.montante_common.minLevel > ITEMS.espada_1m_common.minLevel);
   check("ids únicos e nomes não vazios", new Set(all.map((i) => i.id)).size === all.length && all.every((i) => i.name.length > 2));
@@ -77,6 +77,18 @@ console.log("\n== Equipar, trocar e desequipar ==");
 }
 
 console.log("\n== Entradas inválidas ==");
+{
+  const inv = emptyInventory();
+  addItem(inv, "espada_1m_common", 1, undefined, undefined, undefined, true);
+  addItem(inv, "pocao_de_vida", 1);
+  check("item GM não pode ser descartado sem confirmação", !discardGmItem(inv, 0, false).ok && !!inv.slots[0]);
+  check("item comum não pode ser descartado pela operação GM", !discardGmItem(inv, 1, true).ok && !!inv.slots[1]);
+  check("item GM é destruído sem criar drop ou recompensa", discardGmItem(inv, 0, true).ok && inv.slots[0] === null && inv.iron === 0);
+  addItem(inv, "espada_1m_common", 1, undefined, undefined, undefined, true);
+  check("item GM equipado mantém o vínculo", equipFromSlot(inv, 0, 99, "warrior").ok && snapshot(inv).equipGmv?.weapon === true);
+  check("item GM equipado pode ser descartado diretamente", discardGmItem(inv, "weapon", true).ok && inv.equip.weapon === null && !inv.equipGmv?.weapon);
+  check("equipamento comum não pode ser descartado pela operação GM", !discardGmItem(inv, "armor", true).ok);
+}
 {
   const lixo: unknown[] = [-1, INV_SLOTS, 99, 1.5, NaN, Infinity, "0", "x", null, undefined, {}, [], [0], true, { a: 1 }, "__proto__"];
   const inv2 = emptyInventory();
@@ -120,15 +132,15 @@ console.log("\n== Duas mãos, mão secundária e todos os espaços ==");
   addItem(inv, "escudo_guerra_common", 1);
   addItem(inv, "warrior_helmet_common", 1);
   addItem(inv, "warrior_boots_uncommon", 1);
-  addItem(inv, "warrior_cape_common", 1);
+  addItem(inv, "cape_sobrevivente_common", 1);
   check("espada de duas mãos bloqueia a mão secundária", equipFromSlot(inv, 0, 99, "warrior").ok && !equipFromSlot(inv, 2, 99, "warrior").ok && inv.equip.offhand === null);
   check("com espada de uma mão o escudo é aceito", equipFromSlot(inv, 1, 99, "warrior").ok && equipFromSlot(inv, 2, 99, "warrior").ok && inv.equip.offhand === "escudo_guerra_common");
   const mont = inv.slots.findIndex((s) => s?.id === "montante_common");
   check("equipar duas mãos devolve o escudo à mochila", equipFromSlot(inv, mont, 99, "warrior").ok && inv.equip.offhand === null && inv.slots.some((s) => s?.id === "escudo_guerra_common") && inv.equip.weapon === "montante_common");
-  for (const id of ["warrior_helmet_common", "warrior_boots_uncommon", "warrior_cape_common"]) equipFromSlot(inv, inv.slots.findIndex((s) => s?.id === id), 99, "warrior");
-  check("elmo, botas e capa vão cada um ao seu espaço", inv.equip.helmet === "warrior_helmet_common" && inv.equip.boots === "warrior_boots_uncommon" && inv.equip.cape === "warrior_cape_common");
+  for (const id of ["warrior_helmet_common", "warrior_boots_uncommon", "cape_sobrevivente_common"]) equipFromSlot(inv, inv.slots.findIndex((s) => s?.id === id), 99, "warrior");
+  check("elmo, botas e capa vão cada um ao seu espaço", inv.equip.helmet === "warrior_helmet_common" && inv.equip.boots === "warrior_boots_uncommon" && inv.equip.cape === "cape_sobrevivente_common");
   const b = bonuses(inv, "warrior");
-  check("os bônus somam todos os espaços (vida, recarga das botas, recurso por regeneração)", b.hp === 8 + 12 + 5 && b.regen > 0 && b.dmgPct === 10, JSON.stringify({ hp: b.hp, regen: b.regen, dmgPct: b.dmgPct }));
+  check("os bônus somam todos os espaços (vida, recarga das botas, recurso por regeneração)", b.hp === 8 + 12 && b.af.hpRegen > 0 && b.dmgPct === 10, JSON.stringify({ hp: b.hp, regen: b.regen, dmgPct: b.dmgPct }));
   // 2 mãos com mochila cheia e escudo equipado: não troca e não perde nada
   const apertado = emptyInventory();
   apertado.equip.weapon = "espada_1m_common";
@@ -176,7 +188,7 @@ console.log("\n== Recurso das classes (Fúria, Foco, Mana) ==");
   for (const cls of PLAYABLE_CLASSES) {
     const d = CLASS_DEFS[cls];
     check(`${d.name}: recurso "${d.resource.name}" com máximo, regeneração e ícone válidos`, d.resource.max > 0 && d.resource.regen > 0 && d.resource.perLevel >= 0 && ["flame", "eye", "drop"].includes(d.resource.icon));
-    check(`${d.name}: as 3 habilidades têm custo positivo e a Esquiva é de graça`, (["skill1", "skill2", "skill3"] as const).every((a) => (d.actions[a].cost ?? 0) > 0) && (d.actions.dodge.cost ?? 0) === 0);
+    check(`${d.name}: as 3 habilidades têm custo positivo`, (["skill1", "skill2", "skill3"] as const).every((a) => (d.actions[a].cost ?? 0) > 0));
     const total = (["skill1", "skill2", "skill3"] as const).reduce((n, a) => n + (d.actions[a].cost ?? 0), 0);
     check(`${d.name}: usar as 3 habilidades seguidas custa ${total} de ${d.resource.max} (cabe, mas pesa)`, total <= d.resource.max && total >= d.resource.max * 0.6);
   }
@@ -210,14 +222,14 @@ console.log("\n== Drops: raridade, teto por zona, taxas ==");
     check(`${z.name}: material de craft ≈ ${z.drops.material * 100}% por abate (muito frequente)`, Math.abs(mat / N - z.drops.material) < 0.02, `${((mat / N) * 100).toFixed(1)}%`);
     check(`${z.name}: itens de TODAS as classes caem (qualquer classe pode dropar qualquer classe)`, PLAYABLE_CLASSES.every((c) => (byCls[c] ?? 0) > gear * 0.18), JSON.stringify(byCls));
   }
-  // o dev mudou a regra: zona 1 agora tem raro (10%) na tabela; nada épico+ em nenhuma zona
-  check("zona 1: impossível épico ou melhor (raro é o teto)", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[1])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
-  check("zona 2: impossível épico ou melhor em inimigos comuns", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[2])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
-  // o dev mudou a regra: NENHUM épico+ de inimigo comum (antes lendário/mítico eram o teto de inimigos da zona 3)
+  // o dev mudou a regra: zona 6 (Orla) agora tem raro (10%) na tabela; nada épico+ em nenhuma zona
+  check("zona 6 (Orla): impossível épico ou melhor (raro é o teto)", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[6])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
+  check("zona 7 (Bosque): impossível épico ou melhor em inimigos comuns", Array.from({ length: 80000 }, () => rollMobLoot(ZONES[7])).flat().every((d) => idx(d.id) <= rarityIndex("rare")));
+  // o dev mudou a regra: NENHUM épico+ de inimigo comum (antes lendário/mítico eram o teto de inimigos da zona 8 (Fenda))
   check("épico, lendário e mítico NUNCA saem de inimigos comuns de nenhuma zona (nem o teto antigo de lendário)", COMBAT_ZONES.every((z) => Array.from({ length: 50000 }, () => rollMobLoot(ZONES[z])).flat().every((d) => idx(d.id) <= rarityIndex("rare"))));
-  check("todo drop sorteado existe no catálogo", Array.from({ length: 4000 }, () => rollMobLoot(ZONES[3])).flat().every((d) => ITEMS[d.id] && d.qty >= 1));
+  check("todo drop sorteado existe no catálogo", Array.from({ length: 4000 }, () => rollMobLoot(ZONES[8])).flat().every((d) => ITEMS[d.id] && d.qty >= 1));
   // rng fixo: deterministico
-  check("rng no zero dá o primeiro da tabela (Lixo); rng alto não dá nada", rollMobLoot(ZONES[1], () => 0).some((d) => ITEMS[d.id].rarity === "junk" && ITEMS[d.id].kind !== "potion") && rollMobLoot(ZONES[1], () => 0.999).length === 0);
+  check("rng no zero dá o primeiro da tabela (Lixo); rng alto não dá nada", rollMobLoot(ZONES[6], () => 0).some((d) => ITEMS[d.id].rarity === "junk" && ITEMS[d.id].kind !== "potion") && rollMobLoot(ZONES[6], () => 0.999).length === 0);
   check("pickGear respeita a raridade pedida", RARITIES.every((r) => Array.from({ length: 300 }, () => ITEMS[pickGear(r, Math.random)].rarity).every((x) => x === r)));
 }
 
@@ -226,11 +238,11 @@ console.log("\n== Baús de chefe ==");
   const idx = (id: string) => rarityIndex(ITEMS[id].rarity);
   const gearOf = (z: number) => Array.from({ length: 4000 }, () => rollChestLoot(ZONES[z])).map((c) => c.filter((d) => ITEMS[d.id].kind !== "potion"));
   // o dev mudou a regra (design definitivo): baús de chefe param no RARO (piso raro no 1º item); épico+ fica reservado a chefe de nível >= 45
-  check("zona 1: o baú tem o nº de itens certo, o 1º é raro ou melhor e nada passa de raro", gearOf(1).every((c) => c.length === ZONES[1].boss!.chest.count && c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
-  check("zona 2: o baú nunca passa de raro e o 1º item é raro", gearOf(2).every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
-  const z3 = gearOf(3);
-  check("zona 3: o baú nunca passa de raro (o antigo épico/lendário/mítico saiu) e o 1º é raro", z3.every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
-  check("zona 3: o baú dá raro (e nada acima dele em 4000 baús)", z3.flat().some((d) => idx(d.id) === 2) && z3.flat().every((d) => idx(d.id) <= rarityIndex("rare")));
+  check("zona 6 (Orla): o baú tem o nº de itens certo, o 1º é raro ou melhor e nada passa de raro", gearOf(6).every((c) => c.length === ZONES[6].boss!.chest.count && c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
+  check("zona 7 (Bosque): o baú nunca passa de raro e o 1º item é raro", gearOf(7).every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
+  const z3 = gearOf(8);
+  check("zona 8 (Fenda): o baú nunca passa de raro (o antigo épico/lendário/mítico saiu) e o 1º é raro", z3.every((c) => c.every((d) => idx(d.id) <= rarityIndex("rare")) && idx(c[0].id) >= rarityIndex("rare")));
+  check("zona 8 (Fenda): o baú dá raro (e nada acima dele em 4000 baús)", z3.flat().some((d) => idx(d.id) === 2) && z3.flat().every((d) => idx(d.id) <= rarityIndex("rare")));
   check("nenhuma zona atual dropa épico, lendário ou mítico: nem inimigos comuns (tabela) nem baús (tabela e piso)", COMBAT_ZONES.every((z) => Object.keys(ZONES[z].drops.weights).every((r) => rarityIndex(r as Rarity) <= rarityIndex("rare")) && Object.keys(ZONES[z].boss!.chest.weights).every((r) => rarityIndex(r as Rarity) <= rarityIndex("rare")) && rarityIndex(ZONES[z].boss!.chest.min) <= rarityIndex("rare")));
   check("chefe de nível 45 (hipotético) PODE sortear épico: a regra do sorteio libera; abaixo de 45 não", pickRarity({ epic: 1 }, () => 0, { chefe: EPIC_PLUS_MIN_BOSS_LEVEL }) === "epic" && pickRarity({ epic: 1 }, () => 0, { chefe: EPIC_PLUS_MIN_BOSS_LEVEL - 1 }) === "common" && rarityLiberada("mythic", { chefe: 60 }) && !rarityLiberada("epic", { chefe: 44 }));
   check("o mesmo sorteio num inimigo comum (sem origem de chefe) nunca dá épico, mesmo com peso total nele", Array.from({ length: 2000 }, () => pickRarity({ epic: 1, legendary: 1, mythic: 1 }, Math.random)).every((r) => rarityIndex(r) <= rarityIndex("rare")));
@@ -241,7 +253,7 @@ console.log("\n== Organizar a mochila ==");
 {
   const inv = emptyInventory();
   addItem(inv, "pocao_de_vida", 4);
-  addItem(inv, "warrior_cape_common", 1);
+  addItem(inv, "cape_sobrevivente_common", 1);
   addItem(inv, "espada_1m_rare", 1);
   addItem(inv, "pocao_de_vida", 3);
   inv.slots[10] = { id: "pocao_de_vida", qty: 2 };
@@ -284,7 +296,7 @@ console.log("\n== Persistência no banco ==");
   inv.equip.offhand = "escudo_guerra_epic";
   inv.equip.helmet = "warrior_helmet_legendary";
   inv.equip.boots = "warrior_boots_mythic";
-  inv.equip.cape = "warrior_cape_rare";
+  inv.equip.cape = "cape_sobrevivente_rare";
   inv.equipAf = { weapon: ["afiado"], offhand: ["afiado"], helmet: ["vigor"], armor: ["vigor"], boots: ["vigor"], cape: ["vigor"] }; // ordem dos EQUIP_SLOTS (o snapshot compara o JSON)
   await repo.saveInventory(id, inv);
   const back = await repo.loadInventory(id);

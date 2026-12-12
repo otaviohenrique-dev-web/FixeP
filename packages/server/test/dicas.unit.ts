@@ -5,7 +5,7 @@ import { DICAS, dicaValida, dicasValidas } from "@frixep/shared";
 const results: boolean[] = [];
 const check = (name: string, ok: boolean, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`); };
 
-check("lista tem as 7 dicas da Trilha Cru", DICAS.length === 7, String(DICAS.length));
+check("lista tem as 8 dicas (7 da Trilha Cru + Árvore do Destino)", DICAS.length === 8, String(DICAS.length));
 check("ids são únicos", new Set(DICAS).size === DICAS.length);
 check("ids são minúsculos, com sublinhado (sem espaço nem acento)", DICAS.every((d) => /^[a-z_]+$/.test(d)));
 check("cada dica da lista é válida", DICAS.every((d) => dicaValida(d)));

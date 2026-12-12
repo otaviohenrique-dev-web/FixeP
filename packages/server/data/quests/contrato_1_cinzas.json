@@ -11,11 +11,11 @@
       "tipo": "abater",
       "kind": "skeleton",
       "qtd": 15,
-      "zona": 1
+      "zona": 6
     }
   ],
   "recompensa": {
-    "xp": 250,
+    "xp": 63,
     "ferro": 40,
     "itens": [
       {

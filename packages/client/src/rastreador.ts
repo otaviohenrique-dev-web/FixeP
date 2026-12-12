@@ -122,7 +122,7 @@ export function mountRastreador(opts: RastreadorOpts): RastreadorUi {
     const item = el("div", "rq-m" + (est.estado === "pronta" ? " pronta" : ""));
     const nome = el("span", "rq-nome", def.nome);
     let linha: string;
-    if (est.estado === "pronta") linha = def.npc ? `Entregar a ${nomeNpc(def.npc)}` : "Entregar a missão";
+    if (est.estado === "pronta") linha = def.npc ? `Entregar a ${nomeNpc(def.npcEntrega ?? def.npc)}` : "Entregar a missão";
     else {
       const i = objetivoAtual(def, est.progresso);
       linha = i < 0 ? "Concluída" : linhaObjetivo(def.objetivos[i], est.progresso[i] ?? 0);

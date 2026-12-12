@@ -21,7 +21,7 @@ async function spawn(cls) {
   const name = (cls === "archer" ? "Arq" : "Cle") + Math.random().toString(10).slice(2, 7);
   const cr = await fetch(`${HTTP}/api/character`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, class: cls }) });
   if (!cr.ok) throw new Error(`criar ${cls}: ${cr.status} ${await cr.text()}`);
-  const room = await new Client(WS).joinOrCreate("zone", { token });
+  const room = await new Client(WS).joinOrCreate("zone6", { token });
   await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
   const ev = { proj: [], projend: [], hit: [], trap: [], heal: [], notice: [], tele: [], loot: [], died: [], swing: [], left: null };
   for (const k of ["proj", "projend", "hit", "trap", "heal", "notice", "loot", "died", "swing"]) room.onMessage(k, (m) => ev[k].push(m));
@@ -44,8 +44,8 @@ check("o Clérigo nasce com classe cleric e 100 de vida", C.me().cls === "cleric
 check("cada um vê a classe do outro (sincronizada para todos)", A.room.state.players.get(C.id)?.cls === "cleric" && C.room.state.players.get(A.id)?.cls === "archer");
 
 console.log("\n== 2. Arqueiro: flecha, perfurar, armadilha e chuva ==");
-A.room.send("move_to", { x: 25.2, y: 18.2 });
-await sleep(1800);
+A.room.send("move_to", { x: 133.2, y: 222.2 });
+await until(() => Math.hypot(A.me().x - 133.2, A.me().y - 222.2) < 0.8, 30000); // andar leva mais tempo no CI
 const dE = () => Math.hypot(e1.x - A.me().x, e1.y - A.me().y);
 A.act("attack", e1.x, e1.y);
 check("a flecha cria um projétil visível para todos", await until(() => A.ev.proj.some((p) => p.look === "arrow") && C.ev.proj.length > 0, 3000), `look=${A.ev.proj[0]?.look}`);
@@ -76,13 +76,17 @@ await until(() => e1.st === "dead", 30000, 300).then(async (dead) => {
 });
 check("o Arqueiro derruba o esqueleto só com ataques à distância", e1.st === "dead", `${dano}+ acertos | e1 ${e1.st} hp ${e1.hp} a ${Math.hypot(e1.x - A.me().x, e1.y - A.me().y).toFixed(1)} | A morto=${A.me().dead} hp ${A.me().hp}`);
 await sleep(500);
-// os itens caem no chão: anda até cada um (andar até o item pega sozinho)
+// os itens caem no chão: pede para pegar tudo o que está ao alcance e anda até o que faltar.
+// Só andar não basta: o movimento é em linha reta e um obstáculo do mapa pode prender o personagem antes de chegar ao item.
 async function collect(P, ms = 9000) {
   const t = Date.now();
   while (P.room.state.items.size > 0 && Date.now() - t < ms) {
-    let g = null;
-    P.room.state.items.forEach((x) => { g ??= x; });
-    P.room.send("move_to", { x: g.x, y: g.y });
+    let alvo = null;
+    P.room.state.items.forEach((g, id) => {
+      if (Math.hypot(g.x - P.me().x, g.y - P.me().y) <= 2.5) P.room.send("pickup", { id });
+      else alvo ??= g;
+    });
+    if (alvo) P.room.send("move_to", { x: alvo.x, y: alvo.y });
     await sleep(300);
   }
 }
@@ -92,7 +96,7 @@ check("o Arqueiro recebe XP e loot (o item do chão é dele; qualquer classe pod
 
 console.log("\n== 3. Clérigo: Compressor de Ar, Julgamento e ataque ==");
 // ambos vão para perto do esqueleto e2 (31,24): A fica no alcance de aggro, C um pouco atrás (dentro do raio de cura 4)
-A.room.send("move_to", { x: 28.2, y: 24 });
+A.room.send("move_to", { x: 136.2, y: 228 });
 const dAC = () => Math.hypot(A.me().x - C.me().x, A.me().y - C.me().y);
 // o Clérigo segue a posição REAL do aliado (o ponto fixo dependia do desenho do mapa e do tempo de caminhada)
 {
@@ -137,9 +141,9 @@ check("depois de alguns segundos ele renasce com a vida cheia", await until(() =
 
 console.log("\n== 5b. Chuva de flechas (esqueleto vivo) ==");
 {
-  // o inimigo que perdeu o alvo volta para casa (evade): o Arqueiro renasce longe e precisa chegar ao alcance da chuva (8 tiles)
-  A.room.send("move_to", { x: e2.x - 4.5, y: e2.y });
-  await sleep(1800);
+  // o inimigo que perdeu o alvo volta para casa (evade): o Arqueiro renasce longe e precisa chegar ao alcance da chuva (8 tiles; fica a 7,6, fora do aggro de 7)
+  A.room.send("move_to", { x: e2.x - 7.6, y: e2.y });
+  await until(() => Math.hypot(A.me().x - (e2.x - 7.6), A.me().y - e2.y) < 0.8, 30000);
   A.room.send("move_to", { x: A.me().x, y: A.me().y });
   await sleep(300);
   const teleAntes = A.ev.tele.filter((t) => t.friendly).length;
@@ -153,8 +157,8 @@ console.log("\n== 5b. Chuva de flechas (esqueleto vivo) ==");
 
 console.log("\n== 6. XP e loot em grupo ==");
 // Reagrupa: quem estiver caído renasce no ponto inicial com a vida cheia; ninguém começa esta parte morto.
-A.room.send("move_to", { x: 20, y: 20 });
-C.room.send("move_to", { x: 20, y: 20 });
+A.room.send("move_to", { x: 120, y: 235 });
+C.room.send("move_to", { x: 120, y: 235 });
 await until(() => !A.me().dead && !C.me().dead, 20000, 200);
 await until(() => Math.hypot(A.me().x - 20, A.me().y - 20) < 1 && Math.hypot(C.me().x - 20, C.me().y - 20) < 1, 10000, 200);
 C.act("skill1", 0, 0); // se algum ainda estiver ferido
@@ -171,15 +175,17 @@ const nearestAlive = (P) => {
 };
 const tk = Date.now();
 let alvo = null;
-A.room.send("move_to", { x: 27.5, y: 26 });
-C.room.send("move_to", { x: 26.6, y: 25.4 });
-await sleep(3500);
-while (Date.now() - tk < 60000 && !C.me().dead) {
+A.room.send("move_to", { x: 135.5, y: 230 });
+C.room.send("move_to", { x: 134.6, y: 229.4 });
+await until(() => Math.hypot(A.me().x - 135.5, A.me().y - 230) < 1 && Math.hypot(C.me().x - 134.6, C.me().y - 229.4) < 1, 30000);
+while (Date.now() - tk < 100000 && !C.me().dead) { // 100 s: a Chuva (E, 36 de dano) pode matar o esqueleto da parte 5; o respawn leva 45 s
   const diedA = A.ev.died.filter((d) => d.k === "e").length - died0.A;
   if (diedA >= 1) break; // um esqueleto caiu
   const e = nearestAlive(C);
   if (!e) { await sleep(500); continue; }
   alvo = e;
+  // a Chuva (E) da parte 5 agora mata os esqueletos próximos: o mais perto vivo pode estar longe, então os dois se aproximam antes de atacar
+  if (Math.hypot(e.x - A.me().x, e.y - A.me().y) > 6) { A.room.send("move_to", { x: e.x - 4, y: e.y }); C.room.send("move_to", { x: e.x - 5, y: e.y }); await sleep(700); continue; }
   if (!A.me().dead) A.act("attack", e.x, e.y); // quem estiver vivo ataca; o Clérigo também cura (o servidor ignora a recarga)
   C.act("attack", e.x, e.y);
   C.act("skill1", 0, 0);
@@ -188,7 +194,7 @@ while (Date.now() - tk < 60000 && !C.me().dead) {
 await sleep(700);
 {
   const kills = { A: A.ev.died.filter((d) => d.k === "e").length - died0.A, C: C.ev.died.filter((d) => d.k === "e").length - died0.C };
-  check("um esqueleto cai com os dois atacando", kills.A >= 1 && kills.C >= 1, `abates vistos: A=${kills.A} C=${kills.C} | A: hp ${A.me().hp} morto=${A.me().dead} | C: hp ${C.me().hp} morto=${C.me().dead} | ${((Date.now() - tk) / 1000).toFixed(0)}s`);
+  check("um esqueleto cai com os dois atacando", kills.A >= 1 && kills.C >= 1, `abates vistos: A=${kills.A} C=${kills.C} | inimigos ${[...A.room.state.enemies.values()].map((e) => e.st + ":" + Math.round(e.hp)).join(",")} | A em ${A.me().x.toFixed(1)},${A.me().y.toFixed(1)} | A: hp ${A.me().hp} morto=${A.me().dead} | C: hp ${C.me().hp} morto=${C.me().dead} | ${((Date.now() - tk) / 1000).toFixed(0)}s`);
 }
 check("o Arqueiro também ganha XP do abate", A.me().level > lvA0 || A.me().xp > xpA0, `xp ${xpA0} → ${A.me().xp}`);
 check("o Clérigo ganha XP mesmo sem dar o golpe final (rateio)", C.me().level > lvC0 || C.me().xp > xpC0, `xp ${xpC0} → ${C.me().xp} (nv ${C.me().level})`);

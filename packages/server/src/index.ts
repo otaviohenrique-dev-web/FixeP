@@ -7,6 +7,7 @@ import { ZoneRoom } from "./rooms/ZoneRoom.js";
 import { authRouter } from "./auth.js";
 import { apiRouter } from "./api.js";
 import { openDb } from "./db/index.js";
+import { databaseHealthy } from "./health.js";
 import { Repo } from "./db/repo.js";
 import { Balanceamento } from "./balanceamento.js";
 import { origemPermitida } from "./origens.js";
@@ -24,8 +25,11 @@ avisarConfiguracaoPainel();
 
 const app = express();
 app.set("trust proxy", 1); // atrás do proxy (Render): IP real nos limites de taxa
-// /health fica ANTES do CORS: sempre liberado, qualquer Origin
-app.get("/health", (_req, res) => res.json({ ok: true }));
+// /health fica ANTES do CORS e comprova que o banco ainda responde; sem expor detalhes da conexão.
+app.get("/health", async (_req, res) => {
+  const ok = await databaseHealthy(() => db.query("select 1"));
+  res.status(ok ? 200 : 503).json({ ok });
+});
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -52,7 +56,7 @@ const gameServer = new Server({
       permitida(info.origin) ? cb(true) : cb(false, 403, "Origem não permitida"),
   }),
 });
-for (const id of ZONE_IDS) gameServer.define(zoneRoomName(id), ZoneRoom, { repo, balance }); // uma sala por zona ("zone", "zone2", "zone3")
+for (const id of ZONE_IDS) gameServer.define(zoneRoomName(id), ZoneRoom, { repo, balance }); // uma sala por zona ("zone4" a "zone8")
 await gameServer.listen(port);
 // Porteiro HTTP na frente de TUDO (Express e matchmaking do Colyseus): Origin de fora da lista leva 403. /health é sempre liberado.
 const ouvintes = httpServer.listeners("request").slice(0) as http.RequestListener[];

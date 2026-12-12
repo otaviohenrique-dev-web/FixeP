@@ -1,13 +1,36 @@
 {
   "id": "tutorial_4_pocao",
-  "nome": "Provisões",
-  "texto": "Você tem uma Poção de Vida. Guarde-a na mochila e entregue para Garrick. Ele tem uma armadura para você.",
+  "nome": "Socorro nas Cinzas",
+  "texto": "Aldric, um batedor, sumiu ferido nas Cinzas. Leve uma Poção de Vida até ele: procure entre as árvores a leste da entrada.",
   "nivelMin": 1,
   "npc": "merchant",
-  "preRequisitos": ["tutorial_3_habilidade"],
-  "objetivos": [
-    { "tipo": "coletar", "itemId": "pocao_de_vida", "qtd": 1 }
+  "preRequisitos": [
+    "tutorial_3_habilidade"
   ],
-  "recompensa": { "xp": 320, "ferro": 20, "itens": [{ "id": "{classe}_armor_common", "qtd": 1 }, { "id": "mat_ferro_bruto", "qtd": 2 }] },
-  "dica": { "toque": "Abra a mochila e veja a Poção de Vida que você ganhou.", "teclado": "Abra a mochila (tecla I) e veja a Poção de Vida que você ganhou." }
+  "objetivos": [
+    {
+      "tipo": "coletar",
+      "itemId": "pocao_de_vida",
+      "qtd": 1
+    }
+  ],
+  "recompensa": {
+    "xp": 80,
+    "ferro": 20,
+    "itens": [
+      {
+        "id": "{classe}_armor_common",
+        "qtd": 1
+      },
+      {
+        "id": "mat_ferro_bruto",
+        "qtd": 2
+      }
+    ]
+  },
+  "dica": {
+    "toque": "Procure Aldric entre as árvores a leste da entrada das Cinzas e toque nele para entregar a poção.",
+    "teclado": "Procure Aldric entre as árvores a leste da entrada das Cinzas e clique nele para entregar a poção."
+  },
+  "npcEntrega": "ferido"
 }

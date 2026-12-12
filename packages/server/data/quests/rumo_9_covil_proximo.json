@@ -1,0 +1,32 @@
+{
+  "id": "rumo_9_covil_proximo",
+  "nome": "Perto do Covil",
+  "texto": "Perto do covil do Lobo Alfa a matilha é a mais brava do bosque. Abata 12 lobos nessa região.",
+  "nivelMin": 13,
+  "npc": "merchant",
+  "preRequisitos": [
+    "rumo_8_couro_grosso"
+  ],
+  "objetivos": [
+    {
+      "tipo": "abater",
+      "kind": "wolf",
+      "qtd": 12,
+      "zona": 7
+    }
+  ],
+  "recompensa": {
+    "xp": 230,
+    "ferro": 55,
+    "itens": [
+      {
+        "id": "pocao_de_vida",
+        "qtd": 2
+      },
+      {
+        "id": "mat_essencia_arcana",
+        "qtd": 2
+      }
+    ]
+  }
+}

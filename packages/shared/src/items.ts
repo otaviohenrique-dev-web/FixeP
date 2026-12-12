@@ -1,6 +1,9 @@
-import type { ActionDef, ActionId, CharClass } from "./index";
+import type { TipoFerramenta } from "./coleta";
+import { GRAUS, type Grau, PROFISSOES_LISTA } from "./profissoes";
+import type { ActionDef, ActionId, CharClass, SkillKey } from "./index";
 import { afixoStats, afixosValidos, emptyAfixoStats, type AfixoStats } from "./afixos";
 import { bonusRefino } from "./refino_stats"; // módulo folha (sem ciclo com items.ts)
+import { duValido } from "./durabilidade"; // módulo folha
 import { bonusGemas } from "./engaste"; // só funções puras; engaste.ts usa apenas tipos de items.ts
 
 /**
@@ -61,7 +64,7 @@ wt({ id: "cetro", cls: "cleric", name: "Cetro", hands: 1, focus: "Mais dano e ma
 wt({ id: "maca", cls: "cleric", name: "Maça", hands: 1, focus: "Misto de dano e cura; aceita escudo ou relicário.", minLevelAdd: 2, kit: { dmg: 1.1, heal: 1.1 } });
 // Mago
 wt({ id: "cajado_arcano", cls: "mage", name: "Cajado Arcano", hands: 2, focus: "Explosões maiores e mais fortes, em troca de recarga.", minLevelAdd: 2, kit: { dmg: 1.1, cd: 1.1, radius: 1.15 } });
-wt({ id: "varinha", cls: "mage", name: "Varinha", hands: 1, focus: "Conjuração rápida e barata; aceita tomo ou orbe.", minLevelAdd: 0, kit: { dmg: 0.95, cd: 0.8, cost: 0.85 } });
+wt({ id: "varinha", cls: "mage", name: "Varinha", hands: 1, focus: "Conjuração rápida e barata; aceita tomo ou orbe.", minLevelAdd: 0, kit: { dmg: 0.95, cd: 0.8, cost: 0.9 } });
 wt({ id: "orbe_instavel", cls: "mage", name: "Orbe Instável", hands: 2, focus: "Bola de Fogo e Meteoro devastadores; o resto mais lento.", minLevelAdd: 3, kit: { cd: 1.15, act: { skill1: { dmg: 1.2, radius: 1.2 }, ultimate: { dmg: 1.15 } } } });
 
 export interface ItemDef {
@@ -81,6 +84,11 @@ export interface ItemDef {
   mana?: number; // máximo do recurso da classe
   regen?: number; // regeneração do recurso (por segundo)
   heal?: number; // poção: cura
+  set?: string; // peça de conjunto: id do conjunto (sets.ts); capas e o resto não têm
+  moveFora?: number; // capa do Andarilho: % de velocidade de movimento fora de combate
+  hpRegen?: number; // capa do Sobrevivente: vida regenerada por segundo (o tempo todo, como o afixo Vitalidade)
+  profXp?: number; // capa do Estudioso: % a mais de XP de proficiência
+  tool?: { tipo: TipoFerramenta; tier: number }; // ferramenta de coleta: basta estar na mochila
   stack: number; // quantidade máxima por espaço
   desc: string;
 }
@@ -99,7 +107,6 @@ const ARMOR_HP = [8, 15, 30, 55, 90, 140, 210, 300];
 const ARMOR_DR = [0, 0, 1, 2, 3, 5, 7, 10];
 const BOOT_CDR = [0, 0, 0, 2, 4, 6, 9, 12];
 const HELM_MANA = [0, 0, 0, 5, 10, 18, 30, 45];
-const CAPE_REGEN = [0.1, 0.2, 0.4, 0.7, 1, 1.4, 2, 2.8];
 const OFF_PCT = [0, 1, 2, 3, 5, 7, 10, 14];
 /** Quanto do bônus percentual de arma cada classe recebe: as de dano em área (Arqueiro e Mago) ganham menos, para não passarem dos outros. */
 const WEAPON_PCT_SCALE: Record<CharClass, number> = { warrior: 1, cleric: 1, archer: 0.75, mage: 0.7 };
@@ -129,22 +136,55 @@ for (const f of OFFHANDS) {
   RARITIES.forEach((rarity, r) => add({ id: `${f.id}_${rarity}`, name: `${f.name} ${SUFFIX[r]}`, kind: "offhand", rarity, minLevel: LEVEL_BY_RARITY[r] + 1, cls: f.cls, desc: f.desc, ...f.stats(r) }));
 }
 
-/** Armadura, elmo, botas e capa de cada classe. */
-const GEAR_NAMES: Record<CharClass, Record<"armor" | "helmet" | "boots" | "cape", string>> = {
-  warrior: { armor: "Couraça", helmet: "Elmo", boots: "Grevas", cape: "Manto de Guerra" },
-  archer: { armor: "Gibão", helmet: "Capuz", boots: "Botas de Caçador", cape: "Capa de Caçador" },
-  cleric: { armor: "Vestes Sagradas", helmet: "Mitra", boots: "Sandálias", cape: "Manto Sagrado" },
-  mage: { armor: "Túnica Arcana", helmet: "Chapéu Arcano", boots: "Botas Arcanas", cape: "Capa Arcana" },
+/** Armadura, elmo e botas de cada classe, em 3 conjuntos (fase 2C). A capa agora é universal (abaixo). */
+const GEAR_NAMES: Record<CharClass, Record<"armor" | "helmet" | "boots", string>> = {
+  warrior: { armor: "Couraça", helmet: "Elmo", boots: "Grevas" },
+  archer: { armor: "Gibão", helmet: "Capuz", boots: "Botas de Mata" },
+  cleric: { armor: "Vestes Sagradas", helmet: "Mitra", boots: "Sandálias" },
+  mage: { armor: "Túnica Arcana", helmet: "Chapéu Arcano", boots: "Botas Arcanas" },
 };
 export const GEAR_CLASSES: readonly CharClass[] = ["warrior", "archer", "cleric", "mage"];
+export const SET_KEYS = ["s0", "s1", "s2"] as const;
+export type SetKey = (typeof SET_KEYS)[number];
+/** Nome (com artigo) dos 3 conjuntos de cada classe. O conjunto s0 mantém os ids antigos das peças (`<classe>_<peça>_<raridade>`): nada se perde nas mochilas. */
+export const SET_NOMES: Record<CharClass, readonly { id: string; nome: string; art: string }[]> = {
+  warrior: [{ id: "set_bastiao", nome: "Bastião", art: "do" }, { id: "set_carrasco", nome: "Carrasco", art: "do" }, { id: "set_vigia", nome: "Vigia", art: "do" }],
+  archer: [{ id: "set_cacador", nome: "Caçador", art: "do" }, { id: "set_franco_atirador", nome: "Franco-atirador", art: "do" }, { id: "set_sombra", nome: "Sombra", art: "da" }],
+  cleric: [{ id: "set_sacro", nome: "Sacro", art: "do" }, { id: "set_penitente", nome: "Penitente", art: "do" }, { id: "set_oraculo", nome: "Oráculo", art: "do" }],
+  mage: [{ id: "set_piromante", nome: "Piromante", art: "do" }, { id: "set_arcanista", nome: "Arcanista", art: "do" }, { id: "set_gelido", nome: "Gélido", art: "do" }],
+};
+/** id de uma peça de conjunto (`peca` = armor, helmet ou boots). */
+export const idPecaSet = (cls: CharClass, key: SetKey, peca: "armor" | "helmet" | "boots", rarity: Rarity): string => (key === "s0" ? `${cls}_${peca}_${rarity}` : `${cls}_${key}_${peca}_${rarity}`);
 for (const cls of GEAR_CLASSES) {
-  RARITIES.forEach((rarity, r) => {
-    const base = { rarity, minLevel: LEVEL_BY_RARITY[r], cls };
-    add({ ...base, id: `${cls}_armor_${rarity}`, name: `${GEAR_NAMES[cls].armor} ${SUFFIX[r]}`, kind: "armor", hp: ARMOR_HP[r], dr: ARMOR_DR[r], desc: "Proteção para o corpo." });
-    add({ ...base, id: `${cls}_helmet_${rarity}`, name: `${GEAR_NAMES[cls].helmet} ${SUFFIX[r]}`, kind: "helmet", hp: Math.round(ARMOR_HP[r] * 0.5), mana: HELM_MANA[r], desc: "Proteção para a cabeça." });
-    add({ ...base, id: `${cls}_boots_${rarity}`, name: `${GEAR_NAMES[cls].boots} ${SUFFIX[r]}`, kind: "boots", hp: Math.round(ARMOR_HP[r] * 0.4), cdr: BOOT_CDR[r], desc: "Passos leves: habilidades voltam mais cedo." });
-    add({ ...base, id: `${cls}_cape_${rarity}`, name: `${GEAR_NAMES[cls].cape} ${SUFFIX[r]}`, kind: "cape", hp: Math.round(ARMOR_HP[r] * 0.3), regen: CAPE_REGEN[r], dr: r >= 4 ? r - 3 : 0, desc: "Recupera o recurso da classe mais depressa." });
+  SET_KEYS.forEach((key, k) => {
+    const sn = SET_NOMES[cls][k];
+    RARITIES.forEach((rarity, r) => {
+      const base = { rarity, minLevel: LEVEL_BY_RARITY[r], cls, set: sn.id };
+      const nm = (p: "armor" | "helmet" | "boots") => `${GEAR_NAMES[cls][p]} ${sn.art} ${sn.nome} ${SUFFIX[r]}`;
+      add({ ...base, id: idPecaSet(cls, key, "armor", rarity), name: nm("armor"), kind: "armor", hp: ARMOR_HP[r], dr: ARMOR_DR[r], desc: "Proteção para o corpo." });
+      add({ ...base, id: idPecaSet(cls, key, "helmet", rarity), name: nm("helmet"), kind: "helmet", hp: Math.round(ARMOR_HP[r] * 0.5), mana: HELM_MANA[r], desc: "Proteção para a cabeça." });
+      add({ ...base, id: idPecaSet(cls, key, "boots", rarity), name: nm("boots"), kind: "boots", hp: Math.round(ARMOR_HP[r] * 0.4), cdr: BOOT_CDR[r], desc: "Passos leves: habilidades voltam mais cedo." });
+    });
   });
+}
+
+/**
+ * CAPAS UNIVERSAIS (fase 2C): servem a todas as classes, só dão passivas (sem skill, sem conjunto).
+ * Andarilho: velocidade de movimento fora de combate. Sobrevivente: regeneração de vida. Estudioso: XP de proficiência.
+ */
+export const CAPE_FAMILIAS = ["andarilho", "sobrevivente", "estudioso"] as const;
+export type CapeFamilia = (typeof CAPE_FAMILIAS)[number];
+export const idCapa = (fam: CapeFamilia, rarity: Rarity): string => `cape_${fam}_${rarity}`;
+const CAPE_MOVE = [2, 3, 4, 6, 8, 10, 13, 16]; // % de velocidade fora de combate
+const CAPE_HPREGEN = [0.5, 1, 1.5, 2.5, 4, 6, 9, 13]; // vida por segundo
+const CAPE_PROFXP = [2, 3, 4, 5, 6, 7, 8.5, 10]; // % de XP de proficiência
+const CAPES: Record<CapeFamilia, { name: string; stats: (r: number) => Partial<ItemDef>; desc: (r: number) => string }> = {
+  andarilho: { name: "Capa do Andarilho", stats: (r) => ({ moveFora: CAPE_MOVE[r] }), desc: (r) => `Passiva: +${CAPE_MOVE[r]}% de velocidade de movimento fora de combate.` },
+  sobrevivente: { name: "Capa do Sobrevivente", stats: (r) => ({ hpRegen: CAPE_HPREGEN[r] }), desc: (r) => `Passiva: regenera ${CAPE_HPREGEN[r]} de vida por segundo.` },
+  estudioso: { name: "Capa do Estudioso", stats: (r) => ({ profXp: CAPE_PROFXP[r] }), desc: (r) => `Passiva: +${CAPE_PROFXP[r]}% de XP de proficiência.` },
+};
+for (const fam of CAPE_FAMILIAS) {
+  RARITIES.forEach((rarity, r) => add({ id: idCapa(fam, rarity), name: `${CAPES[fam].name} ${SUFFIX[r]}`, kind: "cape", rarity, minLevel: LEVEL_BY_RARITY[r], ...CAPES[fam].stats(r), desc: CAPES[fam].desc(r) }));
 }
 
 add({ id: "pocao_de_vida", name: "Poção de Vida", kind: "potion", rarity: "common", minLevel: 1, heal: 40, stack: 10, desc: "Recupera 40 de vida." });
@@ -157,6 +197,42 @@ export const isMaterial = (id: string) => ITEMS[id]?.kind === "material";
 add({ id: "mat_ferro_bruto", name: "Ferro Bruto", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Ferro sem forja. Ingrediente de craft." });
 add({ id: "mat_couro_curtido", name: "Couro Curtido", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Couro tratado de lobo e bicho. Ingrediente de craft." });
 add({ id: "mat_essencia_arcana", name: "Essência Arcana", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Resíduo mágico de espectros e mortos-vivos. Ingrediente de craft." });
+// ---------------- coleta: materiais antigos (saíram dos nós, mas ficam definidos para não sumir de mochilas salvas) e as ferramentas
+add({ id: "minerio_cobre", name: "Minério de Cobre", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Tirado dos veios de cobre da Orla de Cinzas." });
+add({ id: "tora_pinheiro", name: "Tora de Pinheiro", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Madeira comum, cortada de pinheiros jovens." });
+add({ id: "folha_sangue", name: "Folha de Sangue-folha", kind: "material", rarity: "common", minLevel: 1, stack: 99, desc: "Folha rubra usada por boticários." });
+// Ferramentas em 3 graus (ids ferr_<tipo>_t<grau>; as já salvas em mochilas são as de grau 1). São feitas na Ferreira.
+const FERRAMENTAS: Record<TipoFerramenta, { desc: string; nomes: readonly [string, string, string] }> = {
+  picareta: { desc: "Extrai pedras e minérios.", nomes: ["Picareta de Ferro", "Picareta de Prata Pálida", "Picareta do Eclipse"] },
+  machado: { desc: "Derruba árvores.", nomes: ["Machado de Lenhador", "Machado de Sangue", "Machado da Árvore-Forca"] },
+  foice: { desc: "Colhe ervas e fibras.", nomes: ["Foice Curta", "Foice de Prata Pálida", "Foice do Vazio"] },
+  faca_esfola: { desc: "Esfola carcaças.", nomes: ["Faca de Esfola", "Faca de Obsidiana", "Faca de Demônio"] },
+};
+export const ferramentaId = (tipo: TipoFerramenta, grau: Grau): string => `ferr_${tipo}_t${grau}`;
+export const TOOL_IDS: readonly string[] = (Object.keys(FERRAMENTAS) as TipoFerramenta[]).flatMap((tipo) => FERRAMENTAS[tipo].nomes.map((name, i) => {
+  const grau = (i + 1) as Grau, id = ferramentaId(tipo, grau);
+  add({ id, name, kind: "material", rarity: GRAUS[grau].raridade, minLevel: 1, stack: 1, tool: { tipo, tier: grau }, desc: `${FERRAMENTAS[tipo].desc} Ferramenta de grau ${GRAUS[grau].nome}. Basta levar na mochila.` });
+  return id;
+}));
+// materiais das profissões (profissoes.ts); o Ferro Bruto já existe acima e é reaproveitado
+const USO_MATERIAL = { mineracao: "construções", herborismo: "roupas", esfolamento: "roupas", lenhador: "armas" } as const;
+for (const p of PROFISSOES_LISTA) for (const mat of [p.aMao, ...p.materiais]) {
+  const origem = mat === p.aMao ? "recolhido à mão" : GRAUS[mat.grau].nome;
+  const uso = mat === p.aMao ? "ferramentas" : USO_MATERIAL[p.id];
+  if (!ITEMS[mat.itemId]) add({ id: mat.itemId, name: mat.nome, kind: "material", rarity: GRAUS[mat.grau].raridade, minLevel: 1, stack: 99, desc: `Material ${origem} de ${p.area}. Ingrediente de ${uso}.` });
+}
+
+/**
+ * Id do arquivo de arte (item_<id>.png) de um item. Sem arte própria ainda: os conjuntos 2 e 3 usam a arte do conjunto base da classe
+ * e as capas universais usam a arte da capa do Guerreiro da mesma raridade (o cliente cai no ícone genérico do tipo se o arquivo não existir).
+ */
+export function arteDoItem(id: string): string {
+  const d = ITEMS[id];
+  if (!d) return id;
+  if (d.set) return id.replace(/^(warrior|archer|cleric|mage)_s[12]_/, "$1_");
+  if (d.kind === "cape" && !d.cls) return `warrior_cape_${d.rarity}`;
+  return id;
+}
 
 // ------------------------------------------------------------ itens antigos (migração)
 // Os itens da primeira versão viram o equivalente nas novas tabelas (mesma raridade e classe) quando o inventário é carregado.
@@ -171,6 +247,9 @@ const LEGACY_ARMOR: Record<string, Rarity> = { gibao_surrado: "common", cota_de_
 export function migrateItemId(id: string, cls: CharClass): string {
   if (LEGACY_WEAPON[id]) return LEGACY_WEAPON[id];
   if (LEGACY_ARMOR[id]) return `${cls}_armor_${LEGACY_ARMOR[id]}`;
+  // capas de classe (antes da fase 2C) viram a Capa do Sobrevivente (a mais próxima: regeneração) da mesma raridade
+  const capa = /^(warrior|archer|cleric|mage)_cape_(junk|common|uncommon|rare|epic|legendary|mythic|ancestral)$/.exec(id);
+  if (capa) return idCapa("sobrevivente", capa[2] as Rarity);
   return id;
 }
 
@@ -190,13 +269,15 @@ export function clampAutoPot(v: unknown): number {
 export const autoPotDispara = (hp: number, maxHp: number, at: number): boolean => at > 0 && maxHp > 0 && hp * 100 <= maxHp * at;
 
 /** Uma pilha da mochila. `af` = afixos do item (só equipamento de drop; itens antigos não têm). */
-export interface InvStack { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; gmv?: boolean } // gm: gemas engastadas (ver engaste.ts; ausente = sem gema) // rf: nível de refino (+N, ver refino.ts; ausente = +0)
+export interface InvStack { id: string; qty: number; af?: string[]; rf?: number; gm?: string[]; gmv?: boolean; du?: number } // du: durabilidade % (durabilidade.ts; ausente = 100) // gm: gemas engastadas (ver engaste.ts; ausente = sem gema) // rf: nível de refino (+N, ver refino.ts; ausente = +0)
 export interface InventorySnapshot {
   inv: (InvStack | null)[];
   equip: Record<EquipSlot, string | null>;
   equipAf?: Partial<Record<EquipSlot, string[]>>; // afixos do que está equipado (ver afixos.ts)
   equipRf?: Partial<Record<EquipSlot, number>>; // nível de refino do que está equipado (ausente = +0)
   equipGm?: Partial<Record<EquipSlot, string[]>>; // gemas engastadas no que está equipado (ver engaste.ts)
+  equipGmv?: Partial<Record<EquipSlot, boolean>>; // equipamento vestido vinculado ao GM
+  equipDu?: Partial<Record<EquipSlot, number>>; // durabilidade % do que está vestido (ausente = 100; ver durabilidade.ts)
   iron: number; // saldo de Tostões de Ferro
   obols: number; // saldo de Óbolos de Sangue
 }
@@ -205,9 +286,9 @@ export interface NoticeEvent { text: string; ok?: boolean } // ok: aviso de suce
 
 // ------------------------------------------------------------ bônus e kit do equipamento
 /** `af`: soma dos afixos de todo o equipamento (ver afixos.ts). Os campos de status (hp, dmgPct, dr...) já incluem os afixos. */
-export interface GearBonuses { dmgPct: number; hp: number; crit: number; dr: number; cdr: number; mana: number; regen: number; kit: WeaponKit; af: AfixoStats }
+export interface GearBonuses { dmgPct: number; hp: number; crit: number; dr: number; cdr: number; mana: number; regen: number; moveFora: number; profXp: number; kit: WeaponKit; af: AfixoStats }
 export const NO_KIT: WeaponKit = {};
-export const emptyBonuses = (): GearBonuses => ({ dmgPct: 0, hp: 0, crit: 0, dr: 0, cdr: 0, mana: 0, regen: 0, kit: NO_KIT, af: emptyAfixoStats() });
+export const emptyBonuses = (): GearBonuses => ({ dmgPct: 0, hp: 0, crit: 0, dr: 0, cdr: 0, mana: 0, regen: 0, moveFora: 0, profXp: 0, kit: NO_KIT, af: emptyAfixoStats() });
 export const MAX_CDR = 30; // redução de recarga: teto (%)
 export const MAX_DR = 60; // redução de dano de equipamento: teto (%)
 
@@ -215,12 +296,14 @@ export const MAX_DR = 60; // redução de dano de equipamento: teto (%)
  * Soma os bônus do que está equipado e escolhe o kit da arma. Item de outra classe NÃO conta (equipar já recusa; isto protege dados antigos).
  * `equipAf` (opcional): afixos de cada slot. Itens sem afixo (dados antigos) funcionam como antes.
  */
-export function gearBonuses(equip: Record<EquipSlot, string | null>, cls: CharClass, equipAf: Partial<Record<EquipSlot, string[]>> = {}, equipRf: Partial<Record<EquipSlot, number>> = {}, equipGm: Partial<Record<EquipSlot, string[]>> = {}): GearBonuses {
+export function gearBonuses(equip: Record<EquipSlot, string | null>, cls: CharClass, equipAf: Partial<Record<EquipSlot, string[]>> = {}, equipRf: Partial<Record<EquipSlot, number>> = {}, equipGm: Partial<Record<EquipSlot, string[]>> = {}, equipDu: Partial<Record<EquipSlot, number>> = {}): GearBonuses {
   const b = emptyBonuses();
   for (const s of EQUIP_SLOTS) {
     const d = equip[s] ? ITEMS[equip[s]!] : undefined;
     if (!d || (d.cls && d.cls !== cls)) continue;
+    if (equipDu[s] !== undefined && duValido(equipDu[s]) <= 0) continue; // peça quebrada: nenhum bônus até consertar
     b.dmgPct += d.dmgPct ?? 0; b.hp += d.hp ?? 0; b.crit += d.crit ?? 0; b.dr += d.dr ?? 0; b.cdr += d.cdr ?? 0; b.mana += d.mana ?? 0; b.regen += d.regen ?? 0;
+    b.moveFora += d.moveFora ?? 0; b.profXp += d.profXp ?? 0; b.af.hpRegen += d.hpRegen ?? 0; // passivas das capas universais
     const rf = bonusRefino(equipRf[s] ?? 0, d.kind, d.rarity); // refino (+N): soma no ataque (arma) ou na vida (defesa)
     b.dmgPct += rf.dmgPct; b.hp += rf.hp;
     const gm = bonusGemas(equipGm[s], d.kind); // gemas engastadas (C3.3): somam no mesmo stat
@@ -236,11 +319,12 @@ export function gearBonuses(equip: Record<EquipSlot, string | null>, cls: CharCl
 }
 
 /** A ação como o personagem a executa de fato: o kit da arma e a redução de recarga ajustam a definição da classe. */
-export function effectiveAction(def: ActionDef, a: ActionId, kit: WeaponKit, cdr = 0): ActionDef {
-  const m = (k: keyof ActionMod) => (kit[k] ?? 1) * (kit.act?.[a]?.[k] ?? 1);
+export function effectiveAction(def: ActionDef, a: SkillKey, kit: WeaponKit, cdr = 0): ActionDef {
+  const m = (k: keyof ActionMod) => (kit[k] ?? 1) * (kit.act?.[a as ActionId]?.[k] ?? 1);
   const out: ActionDef = { ...def, cd: def.cd * m("cd") * (1 - cdr / 100) };
   if (def.cost) out.cost = Math.round(def.cost * m("cost"));
   if (def.dmg) out.dmg = def.dmg * m("dmg");
+  if (def.zoneDmg) out.zoneDmg = def.zoneDmg * m("dmg"); // o dano da zona de fogo acompanha o do impacto (kit da arma)
   if (def.heal) out.heal = def.heal * m("heal");
   if (def.radius) out.radius = def.radius * m("radius");
   if (def.blast) out.blast = def.blast * m("radius");
@@ -249,7 +333,7 @@ export function effectiveAction(def: ActionDef, a: ActionId, kit: WeaponKit, cdr
   return out;
 }
 
-const ACTION_LABEL: Record<ActionId, string> = { attack: "Ataque", skill1: "Q", skill2: "W", skill3: "E", ultimate: "R", dodge: "Esquiva" };
+const ACTION_LABEL: Record<string, string> = { attack: "Ataque", skill1: "Q", skill2: "W", skill3: "E", ultimate: "R" };
 const FIELD_LABEL: Record<string, string> = { dmg: "dano", radius: "área", cost: "custo", cd: "recarga", range: "alcance", heal: "cura" };
 /** Linhas de texto do kit de um tipo de arma (para a mochila). */
 export function kitLines(k: WeaponKit): string[] {
@@ -259,7 +343,7 @@ export function kitLines(k: WeaponKit): string[] {
   for (const [f, name] of labels) if (k[f] && k[f] !== 1) out.push(`${name} ${pct(k[f]!)}`);
   if (k.crit) out.push(`Crítico +${k.crit}%`);
   for (const [a, mod] of Object.entries(k.act ?? {})) {
-    out.push(`${ACTION_LABEL[a as ActionId] ?? a}: ${Object.entries(mod).map(([f, v]) => `${FIELD_LABEL[f] ?? f} ${pct(v as number)}`).join(", ")}`);
+    out.push(`${ACTION_LABEL[a as ActionId] ?? a}: ${Object.entries(mod ?? {}).map(([f, v]) => `${FIELD_LABEL[f] ?? f} ${pct(v as number)}`).join(", ")}`);
   }
   return out;
 }

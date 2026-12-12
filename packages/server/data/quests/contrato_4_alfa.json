@@ -11,11 +11,11 @@
       "tipo": "abater",
       "kind": "frost_alpha",
       "qtd": 1,
-      "zona": 2
+      "zona": 7
     }
   ],
   "recompensa": {
-    "xp": 900,
+    "xp": 225,
     "ferro": 140,
     "itens": [
       {

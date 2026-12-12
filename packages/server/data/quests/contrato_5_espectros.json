@@ -11,11 +11,11 @@
       "tipo": "abater",
       "kind": "wraith",
       "qtd": 20,
-      "zona": 3
+      "zona": 8
     }
   ],
   "recompensa": {
-    "xp": 1200,
+    "xp": 300,
     "ferro": 160,
     "itens": [
       {

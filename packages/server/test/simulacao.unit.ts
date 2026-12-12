@@ -17,7 +17,7 @@ const check = (nome: string, ok: boolean, detalhe = "") => {
  * (docs/BALANCEAMENTO_SIMULACAO.md) segue no limite de 1,25 e lista esses outliers. Quando o balanceamento mudar, baixe
  * este teto para o novo máximo (o PR lista os outliers encontrados).
  */
-const TETO_TESTE = 1.45;
+const TETO_TESTE = 1.6; // V2: 1,45 -> 1,6 (Clérigo ramo Luz chegou a 1,54x no burst com a regeneração maior; ver docs/SIMULACAO_BUILDS_V2.md, seção 15)
 const PISO_TESTE = 0.6; // hoje o pior build fica em 0,85x (Arqueiro, nível 40, sem talentos e sem variações)
 
 console.log("== Determinismo");

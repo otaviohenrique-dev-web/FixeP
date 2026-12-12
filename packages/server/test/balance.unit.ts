@@ -24,11 +24,14 @@ for (const c of PLAYABLE_CLASSES) {
 console.log("\n== Mago e Arqueiro: dano reduzido, mas ainda classes de dano ==");
 for (const c of ["mage", "archer"] as const) {
   const n = CLASS_DEFS[c].name;
-  check(`${n}: DPS de alvo único caiu pelo menos 12%`, now[c].single <= BEFORE[c].single * 0.88, `${BEFORE[c].single} → ${now[c].single.toFixed(1)}`);
-  check(`${n}: DPS em área caiu pelo menos 20%`, now[c].aoe <= BEFORE[c].aoe * 0.8, `${BEFORE[c].aoe} → ${now[c].aoe.toFixed(1)}`);
+  // Ajuste de balanceamento V2 (docs/SIMULACAO_BUILDS_V2.md, seção 15): regeneração +20-30%, Q/W ~10% mais baratos e o Arqueiro com +dano em duelo
+  // devolveram parte do DPS: o Mago segue com queda de pelo menos 15% em área; o Arqueiro só não passa do número de antes do rebalance.
+  const quedaUnico = c === "archer" ? 1 : 0.88, quedaArea = c === "archer" ? 1 : 0.85;
+  check(`${n}: DPS de alvo único não passou do de antes do rebalance${c === "archer" ? "" : " (queda de pelo menos 12%)"}`, now[c].single <= BEFORE[c].single * quedaUnico, `${BEFORE[c].single} → ${now[c].single.toFixed(1)}`);
+  check(`${n}: DPS em área ${c === "archer" ? "não passou do de antes do rebalance" : "caiu pelo menos 15%"}`, now[c].aoe <= BEFORE[c].aoe * quedaArea, `${BEFORE[c].aoe} → ${now[c].aoe.toFixed(1)}`);
   // Rebalance de design (Guerreiro = tanque, com R de 120 para 40): o Guerreiro agora tem DPS único menor, então
-  // o limite do Mago/Arqueiro passa de "não passa do Guerreiro" para "no máximo 1,15x do Guerreiro".
-  check(`${n}: alvo único no máximo 1,15x o do Guerreiro (tanque)`, now[c].single <= now.warrior.single * 1.15, `${now[c].single.toFixed(1)} vs ${now.warrior.single.toFixed(1)}`);
+  // o limite do Mago/Arqueiro passa de "não passa do Guerreiro" para "no máximo 1,15x do Guerreiro" (V2: 1,25x, porque o Arqueiro ganhou dano para os duelos 1x1).
+  check(`${n}: alvo único no máximo 1,25x o do Guerreiro (tanque)`, now[c].single <= now.warrior.single * 1.25, `${now[c].single.toFixed(1)} vs ${now.warrior.single.toFixed(1)}`);
   check(`${n}: ainda é classe de dano (≥ 70% do alvo único do Guerreiro e ≥ 1,5x o Clérigo em área)`, now[c].single >= now.warrior.single * 0.7 && now[c].aoe >= now.cleric.aoe * 1.5, `área ${now[c].aoe.toFixed(1)} vs clérigo ${now.cleric.aoe.toFixed(1)}`);
   check(`${n}: nenhuma habilidade de dano passa de 150 (antes o Meteoro do Mago tinha 230)`, Object.values(CLASS_DEFS[c].actions).every((a) => (a.dmg ?? 0) <= 150));
 }
@@ -69,7 +72,7 @@ check("Cura em Área devolve mana, dá escudo leve e a Luz Divina purifica e dá
 console.log("\n== Mago: queimadura e controle ==");
 const M = CLASS_DEFS.mage.actions;
 // Queimadura saiu do Mago (é afixo de item, "Queimadura ao Acertar"): o controle vira lentidão (Q), enraizamento (E, R) e o atordoamento curto do Relâmpago (W).
-check("Mago sem queimadura: Q lentifica, E e R enraízam; Relâmpago (W) atordoa por pouco", (M.skill1.burnPct ?? 0) === 0 && (M.skill3.burnPct ?? 0) === 0 && (M.ultimate.burnPct ?? 0) === 0 && (M.skill1.slowPct ?? 0) > 0 && (M.skill3.rootS ?? 0) > 0 && (M.ultimate.rootS ?? 0) > 0 && (M.skill2.stunS ?? 0) > 0 && (M.skill2.stunS ?? 0) < 1.5);
+check("Mago sem queimadura: Q lentifica, E queima o chão (sem raiz) e R enraíza; Relâmpago (W) atordoa por pouco", (M.skill1.burnPct ?? 0) === 0 && (M.skill3.burnPct ?? 0) === 0 && (M.ultimate.burnPct ?? 0) === 0 && (M.skill1.slowPct ?? 0) > 0 && (M.skill3.rootS ?? 0) === 0 && (M.skill3.zoneDmg ?? 0) > 0 && (M.ultimate.rootS ?? 0) > 0 && (M.skill2.stunS ?? 0) > 0 && (M.skill2.stunS ?? 0) < 1.5);
 check("Meteoro (R) passou a ter dano médio, abaixo de 60 (antes 140)", M.ultimate.dmg! <= 60 && M.ultimate.dmg! >= 40);
 
 console.log("\n== Clérigo: dois Q ==");

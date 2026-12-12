@@ -71,7 +71,7 @@ check("o mesmo build recusa no nível 6 (menos pontos)", !nivel6.ok);
 
 console.log("\n== Resumo do slot");
 const resumo = resumoLoadout({ ...base, variacoes: { skill1: vQ.id }, talentos: pontos(3) }, cls);
-check("resumo lista as 4 habilidades", resumo.variacoes.length === 4 && resumo.variacoes[0] === `Q: ${vQ.nome}` && resumo.variacoes[1] === "W: base", resumo.variacoes.join(" | "));
+check("resumo lista as 3 habilidades (Q, W, E)", resumo.variacoes.length === 3 && resumo.variacoes[0] === `Q: ${vQ.nome}` && resumo.variacoes[1] === "W: base", resumo.variacoes.join(" | "));
 check("resumo lista só talentos com rank e conta os pontos", resumo.talentos.length >= 1 && resumo.pontos === 3, `${resumo.talentos.join(", ")} / ${resumo.pontos}`);
 const vazio = resumoLoadout(base, PLAYABLE_CLASSES[0]);
 check("slot sem escolhas: tudo base e nenhum talento", vazio.talentos.length === 0 && vazio.pontos === 0 && vazio.variacoes.every((l) => l.endsWith("base")));

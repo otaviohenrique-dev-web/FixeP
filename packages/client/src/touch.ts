@@ -1,6 +1,6 @@
 /**
- * Joystick virtual flutuante para o celular: o polegar esquerdo toca em qualquer ponto da metade de baixo, à esquerda,
- * e a base aparece ali. Arrastar indica a direção; soltar para. Assim ninguém precisa tocar no campo de visão para andar.
+ * Joystick virtual para o celular: só a área circular visível no canto inferior esquerdo captura o polegar.
+ * O restante da tela recebe toques do jogo para selecionar jogadores, NPCs e alvos.
  * Só reage a toque (pointerType "touch"); o mouse continua clicando no chão.
  */
 
@@ -11,14 +11,15 @@ export interface Joystick {
 }
 
 const CSS = `
-.js-zone{position:fixed;left:0;bottom:0;width:52vw;height:62vh;z-index:14;touch-action:none;-webkit-tap-highlight-color:transparent;display:none}
+.js-zone{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(28px,env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;z-index:14;touch-action:none;-webkit-tap-highlight-color:transparent;display:none}
 .js-zone.on{display:block}
 .js-base{position:fixed;z-index:14;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;pointer-events:none;display:none;
   background:radial-gradient(circle,rgba(12,18,28,.22),rgba(12,18,28,.42));border:2px solid rgba(201,164,92,.55);box-shadow:0 0 0 1px #000,inset 0 0 14px rgba(0,0,0,.6)}
 .js-knob{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;opacity:.9;border-radius:50%;background:linear-gradient(180deg,#3a4d6e,#172235);border:2px solid #c9a45c;box-shadow:0 3px 8px rgba(0,0,0,.6)}
-.js-rest{position:fixed;z-index:13;left:max(34px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 42px);width:84px;height:84px;border-radius:50%;pointer-events:none;display:none;
+.js-rest{position:fixed;z-index:13;left:calc(max(16px,env(safe-area-inset-left)) + 18px);bottom:calc(max(28px,env(safe-area-inset-bottom)) + 18px);width:84px;height:84px;border-radius:50%;pointer-events:none;display:none;
   border:2px dashed rgba(201,164,92,.22)}
 .js-rest.on{display:block}
+@media (max-width:420px){.js-zone{left:max(8px,env(safe-area-inset-left));width:108px;height:108px}.js-rest{left:calc(max(8px,env(safe-area-inset-left)) + 12px)}}
 `;
 
 export function mountJoystick(): Joystick & { setEnabled(on: boolean): void } {

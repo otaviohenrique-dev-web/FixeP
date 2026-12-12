@@ -5,6 +5,7 @@ import { Client } from "colyseus.js";
 const HTTP = process.env.SERVER ?? "http://localhost:2999";
 const WS = HTTP.replace(/^http/, "ws");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push({ name, ok });
@@ -20,7 +21,7 @@ const api = (token, path, body) =>
   });
 const joinOk = async (token) => {
   try {
-    const room = await new Client(WS).joinOrCreate("zone", { token });
+    const room = await new Client(WS).joinOrCreate("zone6", { token });
     await new Promise((r) => (room.state?.players ? r() : room.onStateChange.once(r)));
     return room;
   } catch { return null; }
@@ -109,16 +110,26 @@ console.log("\n== 3b. Corrida: pedidos simultâneos ==");
   check("12 criações simultâneas na mesma conta geram exatamente 4 personagens (o máximo)", created === 4, `${created} criados`);
 }
 
+/** o nome não vai no estado da sala: o servidor manda por mensagem o que cada um pode ver */
+async function nomeDe(r) {
+  let nome;
+  r.onMessage("nomes", (m) => { nome = m.nomes.find((n) => n.id === r.sessionId)?.nome ?? nome; });
+  r.send("nomes_sync", {});
+  for (let i = 0; i < 60 && !nome; i++) await sleep(50);
+  return nome;
+}
+
 console.log("\n== 4. Entrar no jogo e ganhar XP ==");
 let room = await joinOk(tk);
 check("conta com personagem entra na sala", room !== null);
 if (room) {
   const me = () => room.state.players.get(room.sessionId);
-  check("o jogador entra com o nome do personagem", me()?.name === name, me()?.name);
+  const meuNome = await nomeDe(room);
+  check("o jogador entra com o nome do personagem", meuNome === name, meuNome);
   check("o nível e o XP vêm do banco", me()?.level === 1 && me()?.xp === 0);
   const e1 = room.state.enemies.get("e1");
   room.send("move_to", { x: e1.x - 1.2, y: e1.y });
-  await sleep(4000);
+  await until(() => Math.hypot(me().x - e1.x, me().y - e1.y) < 2.6, 30000); // atacar antes de chegar interrompe a caminhada (o CI é mais lento)
   const t0 = Date.now();
   while (e1.st !== "dead" && Date.now() - t0 < 40000 && !me().dead) {
     room.send("act", { a: Math.random() < 0.5 ? "attack" : "skill1", ax: e1.x, ay: e1.y });
@@ -143,13 +154,14 @@ console.log("\n== 5. Escolher o personagem ao entrar ==");
   const tkE = await guest();
   await api(tkE, "/character", { name: `Esc${rnd()}`, class: "warrior" });
   const b = await (await api(tkE, "/character", { name: `Esd${rnd()}`, class: "archer" })).json();
-  const rb = await new Client(WS).joinOrCreate("zone", { token: tkE, charId: b.character.id });
+  const rb = await new Client(WS).joinOrCreate("zone6", { token: tkE, charId: b.character.id });
   await new Promise((r) => (rb.state?.players ? r() : rb.onStateChange.once(r)));
   const pb = rb.state.players.get(rb.sessionId);
-  check("entra com o personagem escolhido (charId)", pb?.cls === "archer" && pb?.name === b.character.name, `nome ${pb?.name} classe ${pb?.cls}`);
+  const nb = await nomeDe(rb);
+  check("entra com o personagem escolhido (charId)", pb?.cls === "archer" && nb === b.character.name, `nome ${nb} classe ${pb?.cls}`);
   rb.leave();
   await sleep(800);
-  const alheio = await new Client(WS).joinOrCreate("zone", { token: tkE, charId: "00000000-0000-0000-0000-000000000000" }).then(() => true, () => false);
+  const alheio = await new Client(WS).joinOrCreate("zone6", { token: tkE, charId: "00000000-0000-0000-0000-000000000000" }).then(() => true, () => false);
   check("personagem que não é da conta → recusado", alheio === false);
   const semEscolha = await joinOk(tkE);
   check("sem escolha entra no mais antigo (guerreiro)", semEscolha?.state.players.get(semEscolha.sessionId)?.cls === "warrior");

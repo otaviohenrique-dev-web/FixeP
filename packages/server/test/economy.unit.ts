@@ -51,12 +51,10 @@ console.log("\n== Moedas ==");
 console.log("\n== Compra ==");
 {
   const i = inv(1000);
-  const id = shopStock("warrior").find((x) => x === "espada_1m_common")!;
+  const id = "pocao_de_vida";
   const p = buyPrice(id);
-  // o dev mudou a regra: o comerciante NÃO vende mais verde (incomum); só comum e poção. Verdes saem de drop, quest e craft.
-  check("o comerciante vende poção e equipamento só COMUM, da classe do jogador", shopStock("mage")[0] === "pocao_de_vida" && shopStock("mage").slice(1).every((x) => ITEMS[x].cls === "mage" && ITEMS[x].rarity === "common") && shopStock("mage").length > 3);
-  check("nenhum item verde (incomum) ou acima aparece na loja de nenhuma classe", (["warrior", "archer", "cleric", "mage"] as const).every((c) => shopStock(c).every((x) => x === "pocao_de_vida" || ITEMS[x].rarity === "common")));
-  check("o verde do guerreiro (espada de uma mão incomum) não está à venda nem se compra", !shopStock("warrior").includes("espada_1m_uncommon") && !buyItem(i, "warrior", "espada_1m_uncommon", 1).ok);
+  check("o comerciante só vende poção, para qualquer classe", (["warrior", "archer", "cleric", "mage"] as const).every((c) => shopStock(c).join() === "pocao_de_vida"));
+  check("equipamento comum não se compra", !buyItem(i, "warrior", "espada_1m_common", 1).ok && !buyItem(i, "warrior", "warrior_armor_common", 1).ok);
   const r = buyItem(i, "warrior", id, 1);
   check("comprar cobra o preço e põe o item na mochila", r.ok && i.iron === 1000 - p && count(i, id) === 1, `iron ${i.iron}`);
   const before = JSON.stringify(snapshot(i));
@@ -110,44 +108,44 @@ console.log("\n== Fusão (ferreira) ==");
   const mk = (ids: string[], iron = 100000) => { const i = inv(iron); ids.forEach((id) => addItem(i, id, 1)); return i; };
   const three = (id: string) => [id, id, id];
   // o dev mudou a regra: nenhuma zona atual tem épico; o teto de cada zona (e da forja) é RARO. Épico+ só por craft (ou chefe de nível 45, futuro).
-  check("teto de cada zona vem das tabelas de drop e do baú (1, 2 e 3: raro)", zoneRarityCap(1) === "rare" && zoneRarityCap(2) === "rare" && zoneRarityCap(3) === "rare");
+  check("teto de cada zona vem das tabelas de drop e do baú (6, 7 e 8: raro)", zoneRarityCap(6) === "rare" && zoneRarityCap(7) === "rare" && zoneRarityCap(8) === "rare");
   let i = mk(three("warrior_armor_common"));
-  let r = mergeItems(i, [0, 1, 2], 1, seq(0.0, 0.0));
+  let r = mergeItems(i, [0, 1, 2], 6, seq(0.0, 0.0));
   check("3 comuns iguais viram 1 incomum (chance 100%) e cobram a taxa", r.ok && r.success && r.id === "warrior_armor_uncommon" && count(i, "warrior_armor_uncommon") === 1 && total(i) === 1 && i.iron < 100000, JSON.stringify(r));
   i = mk(three("warrior_armor_uncommon"));
-  // o dev mudou a regra: o teto de TODA zona atual é raro (épico é só craft ou chefe 45); então verde -> raro funciona na zona 1 também
-  r = mergeItems(i, [0, 1, 2], 1, seq(0.1, 0.0));
-  check("na zona 1 (teto raro) o verde funde para raro", r.ok && r.success && r.id === "warrior_armor_rare" && total(i) === 1);
+  // o dev mudou a regra: o teto de TODA zona atual é raro (épico é só craft ou chefe 45); então verde -> raro funciona na zona 6 (Orla) também
+  r = mergeItems(i, [0, 1, 2], 6, seq(0.1, 0.0));
+  check("na zona 6 (Orla) (teto raro) o verde funde para raro", r.ok && r.success && r.id === "warrior_armor_rare" && total(i) === 1);
   i = mk(three("warrior_armor_rare"));
-  const noCap = mergeItems(i, [0, 1, 2], 2, seq(0));
+  const noCap = mergeItems(i, [0, 1, 2], 7, seq(0));
   check("raro -> épico é recusado na forja (nada é consumido)", !noCap.ok && total(i) === 3 && i.iron === 100000);
   i = mk(three("warrior_armor_uncommon"));
-  r = mergeItems(i, [0, 1, 2], 2, seq(0.99, 0.0));
+  r = mergeItems(i, [0, 1, 2], 7, seq(0.99, 0.0));
   check("falha: perde a taxa e 1 dos 3 itens (os outros 2 voltam)", r.ok && !r.success && count(i, "warrior_armor_uncommon") === 2 && total(i) === 2 && i.iron < 100000, JSON.stringify(r));
   i = mk(["warrior_armor_common", "warrior_helmet_common", "warrior_armor_common"]);
-  check("tipos diferentes não se fundem", !mergeItems(i, [0, 1, 2], 1).ok && total(i) === 3);
+  check("tipos diferentes não se fundem", !mergeItems(i, [0, 1, 2], 6).ok && total(i) === 3);
   i = mk(["warrior_armor_common", "warrior_armor_common", "warrior_armor_uncommon"]);
-  check("raridades diferentes não se fundem", !mergeItems(i, [0, 1, 2], 1).ok);
+  check("raridades diferentes não se fundem", !mergeItems(i, [0, 1, 2], 6).ok);
   i = mk(["warrior_armor_common", "warrior_armor_common", "mage_armor_common"]);
-  check("classes diferentes não se fundem", !mergeItems(i, [0, 1, 2], 1).ok);
+  check("classes diferentes não se fundem", !mergeItems(i, [0, 1, 2], 6).ok);
   i = mk(three("warrior_armor_common"));
   check("espaços repetidos, quantidade errada e tipos inválidos são recusados", [[0, 0, 1], [0, 1], [0, 1, 2, 3], ["0", 1, 2], [0, 1, -1], [0, 1, 99], null, "abc", { a: 1 }].every((s) => !mergeItems(i, s, 1).ok) && total(i) === 3);
   i = mk(three("warrior_armor_common"), 0);
-  check("sem tostões para a taxa, não funde (e nada é consumido)", !mergeItems(i, [0, 1, 2], 1).ok && total(i) === 3);
+  check("sem tostões para a taxa, não funde (e nada é consumido)", !mergeItems(i, [0, 1, 2], 6).ok && total(i) === 3);
   i = mk(three("pocao_de_vida"));
-  check("poções não se fundem", !mergeItems(i, [0, 1, 2], 3).ok);
+  check("poções não se fundem", !mergeItems(i, [0, 1, 2], 8).ok);
   i = mk(three("warrior_armor_mythic"));
-  check("o mítico é o fim da linha", !mergeItems(i, [0, 1, 2], 3).ok);
+  check("o mítico é o fim da linha", !mergeItems(i, [0, 1, 2], 8).ok);
   // o dev mudou a regra: o teto da forja agora é RARO, então a fusão de verdes (incomum) é que sobe para raro
   i = mk(["montante_uncommon", "espada_larga_uncommon", "lamina_runica_uncommon"]);
-  const ck = checkMerge(["montante_uncommon", "espada_larga_uncommon", "lamina_runica_uncommon"], 2);
+  const ck = checkMerge(["montante_uncommon", "espada_larga_uncommon", "lamina_runica_uncommon"], 7);
   check("armas de famílias diferentes do mesmo tipo fundem e o resultado é de uma das famílias", ck.ok && ck.families.length === 3);
-  check("fundir raro -> épico é recusado (a forja para no raro: épico só por craft ou chefe de nível 45)", !checkMerge(["montante_rare", "espada_larga_rare", "lamina_runica_rare"], 2).ok);
+  check("fundir raro -> épico é recusado (a forja para no raro: épico só por craft ou chefe de nível 45)", !checkMerge(["montante_rare", "espada_larga_rare", "lamina_runica_rare"], 7).ok);
   const ids = new Set<string>();
-  for (let k = 0; k < 30; k++) { const j = mk(["montante_uncommon", "espada_larga_uncommon", "lamina_runica_uncommon"]); const rr = mergeItems(j, [0, 1, 2], 2, seq(0, Math.random())); if (rr.ok && rr.success) ids.add(rr.id); }
+  for (let k = 0; k < 30; k++) { const j = mk(["montante_uncommon", "espada_larga_uncommon", "lamina_runica_uncommon"]); const rr = mergeItems(j, [0, 1, 2], 7, seq(0, Math.random())); if (rr.ok && rr.success) ids.add(rr.id); }
   check("o resultado sai na raridade superior (raro) e na classe certa", [...ids].every((x) => ITEMS[x].rarity === "rare" && ITEMS[x].cls === "warrior" && ITEMS[x].kind === "weapon") && ids.size >= 1);
   check("a chance de sucesso cai com a raridade (Lixo e Comum sobem sempre; Ancestral é o teto)", (["common", "uncommon", "rare", "epic", "legendary", "mythic"] as const).map((r) => mergeChance(r)).every((c, k, a) => k === 0 || c < a[k - 1]) && mergeChance("junk") === 1 && mergeChance("ancestral") === 0);
-  check("nunca sobram nem faltam itens: total conservado ou reduzido em 1", (() => { let ok = true; for (let k = 0; k < 40; k++) { const j = mk(three("warrior_armor_uncommon")); mergeItems(j, [0, 1, 2], 2); ok &&= total(j) === 1 || total(j) === 2; } return ok; })());
+  check("nunca sobram nem faltam itens: total conservado ou reduzido em 1", (() => { let ok = true; for (let k = 0; k < 40; k++) { const j = mk(three("warrior_armor_uncommon")); mergeItems(j, [0, 1, 2], 7); ok &&= total(j) === 1 || total(j) === 2; } return ok; })());
   check("MERGE_COUNT é 3", MERGE_COUNT === 3);
 }
 
@@ -204,13 +202,13 @@ console.log("\n== Drops de moeda ==");
   process.env.LOOT_TEST = "";
   let bags = 0, obols = 0;
   const N = 20000;
-  for (let k = 0; k < N; k++) for (const d of rollMobLoot(ZONES[3], Math.random, "warrior", 15)) { if (d.id === "coin_iron") bags++; if (d.id === "coin_obol") obols++; }
-  check("a sacola de tostões cai em ~15% dos abates da zona 3", bags / N > 0.12 && bags / N < 0.18, `${(bags / N * 100).toFixed(1)}%`);
+  for (let k = 0; k < N; k++) for (const d of rollMobLoot(ZONES[8], Math.random, "warrior", 15)) { if (d.id === "coin_iron") bags++; if (d.id === "coin_obol") obols++; }
+  check("a sacola de tostões cai em ~15% dos abates da zona 8 (Fenda)", bags / N > 0.12 && bags / N < 0.18, `${(bags / N * 100).toFixed(1)}%`);
   check("o Óbolo de Sangue é raríssimo nos inimigos comuns (< 0,5%)", obols / N < 0.005, `${(obols / N * 100).toFixed(3)}%`);
   let chestBags = 0, chestObols = 0;
-  for (let k = 0; k < 4000; k++) for (const d of rollChestLoot(ZONES[1], Math.random, "warrior")) { if (d.id === "coin_iron") chestBags++; if (d.id === "coin_obol") chestObols++; }
-  check("todo baú de chefe traz uma sacola de tostões e o Óbolo cai só às vezes (zona 1: ~8%)", chestBags === 4000 && chestObols / 4000 > 0.05 && chestObols / 4000 < 0.12, `${(chestObols / 40).toFixed(1)}%`);
-  check("as moedas não atrapalham o sorteio de equipamento (todos os ids existem ou são moeda)", rollChestLoot(ZONES[3]).every((d) => ITEMS[d.id] || d.id.startsWith("coin_")));
+  for (let k = 0; k < 4000; k++) for (const d of rollChestLoot(ZONES[6], Math.random, "warrior")) { if (d.id === "coin_iron") chestBags++; if (d.id === "coin_obol") chestObols++; }
+  check("todo baú de chefe traz uma sacola de tostões e o Óbolo cai só às vezes (zona 6 (Orla): ~8%)", chestBags === 4000 && chestObols / 4000 > 0.05 && chestObols / 4000 < 0.12, `${(chestObols / 40).toFixed(1)}%`);
+  check("as moedas não atrapalham o sorteio de equipamento (todos os ids existem ou são moeda)", rollChestLoot(ZONES[8]).every((d) => ITEMS[d.id] || d.id.startsWith("coin_")));
 }
 
 console.log("\n== NPCs ==");
@@ -218,8 +216,8 @@ console.log("\n== NPCs ==");
   const hub = ZONES[HUB_ZONE];
   const inHub = zoneNpcs(HUB_ZONE);
   check("a cidade tem comerciante e ferreira, dentro do mapa", inHub.some((x) => x.kind === "merchant") && inHub.some((x) => x.kind === "smith") && inHub.every((x) => x.x >= 0 && x.y >= 0 && x.x < hub.w && x.y < hub.h));
-  check("NENHUMA outra zona tem NPC de ofício (só a cidade)", Object.values(ZONES).filter((z) => z.id !== HUB_ZONE).every((z) => zoneNpcs(z.id).length === 0));
-  check("a ferreira da cidade funde até o teto do mundo (a cidade não tem drops próprios)", zoneRarityCap(HUB_ZONE) === zoneRarityCap(3));
+  check("NENHUMA outra zona tem NPC de ofício (só a cidade)", Object.values(ZONES).filter((z) => z.id !== HUB_ZONE).every((z) => zoneNpcs(z.id).every((n) => n.kind === "ferido")));
+  check("a ferreira da cidade funde até o teto do mundo (a cidade não tem drops próprios)", zoneRarityCap(HUB_ZONE) === zoneRarityCap(8));
   check("o alcance de conversa é de alguns tiles", NPC_REACH >= 2 && NPC_REACH <= 6);
 }
 

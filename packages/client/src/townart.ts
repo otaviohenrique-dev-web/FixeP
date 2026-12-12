@@ -94,6 +94,15 @@ export interface HouseSpec {
   seed: number;
 }
 
+/** Boca da chaminé e respiro da empena da ferraria, em px a partir da âncora de `houseTex` (mesma geometria do desenho). */
+export function smithyFx(s: HouseSpec): { chimney: Pt; vent: Pt } {
+  const H = s.floors === 2 ? 78 : 48, rise = 16 + 9 * s.d, ov = 0.3, cw = 0.55, chH = 40;
+  const D: Pt = [-HX * s.w, -HY * s.w], C: Pt = [0, 0], B: Pt = [HX * s.d, -HY * s.d], A: Pt = [D[0] + B[0], D[1] + B[1]];
+  const Dr: Pt = [D[0] - 2 * HX * ov, D[1]], Cr: Pt = [C[0], C[1] + 2 * HY * ov], Br: Pt = [B[0] + 2 * HX * ov, B[1]], Ar: Pt = [A[0], A[1] - 2 * HY * ov];
+  const base = lerp(up(lerp(Dr, Cr, 0.2), H - 3), up(lerp(lerp(Dr, Ar, 0.5), lerp(Cr, Br, 0.5), 0.2), H + rise), 0.62);
+  return { chimney: [base[0], base[1] - chH - 16 * cw], vent: [HX * s.d / 2, -HY * s.d / 2 - H - rise * 0.32] };
+}
+
 export function houseTex(scene: Phaser.Scene, s: HouseSpec): Tex {
   const key = `town_h_${s.id}`;
   const { w, d } = s;
@@ -276,9 +285,25 @@ export function houseTex(scene: Phaser.Scene, s: HouseSpec): Tex {
     const Dr: Pt = [D[0] - 2 * HX * ov, D[1]], Cr: Pt = [C[0], C[1] + 2 * HY * ov], Br: Pt = [B[0] + 2 * HX * ov, B[1]], Ar: Pt = [A[0], A[1] - 2 * HY * ov];
     const he = H - 3, hr = H + rise;
     const eave = (u: number) => up(lerp(Dr, Cr, u), he);
+    const farEave = (u: number) => up(lerp(Ar, Br, u), he);
     const ridge = (u: number) => up(lerp(lerp(Dr, Ar, 0.5), lerp(Cr, Br, 0.5), u), hr);
     const roofL = s.roof, roofD = shade(s.roof, 0.7);
     const slope = (u: number, t: number): Pt => lerp(eave(u), ridge(u), t);
+    const farSlope = (u: number, t: number): Pt => lerp(farEave(u), ridge(u), t);
+    // A água posterior também precisa ser pintada: sem ela o telhado fica aberto
+    // e a área triangular da empena aparece como um corte na textura.
+    poly(c, [farEave(0), farEave(1), ridge(1), ridge(0)], roofD);
+    const farRows = 5 + 2 * d, farPer = Math.round(5 * (w + 0.6));
+    for (let r = 0; r < farRows; r++) {
+      const t0 = r / farRows, t1 = (r + 1) / farRows;
+      poly(c, [farSlope(0, t0), farSlope(1, t0), farSlope(1, t1), farSlope(0, t1)], shade(roofD, 0.92 + rnd() * 0.13));
+      for (let k = 0; k < farPer; k++) {
+        const u = (k + (r % 2) * 0.5) / farPer;
+        if (u <= 1) line(c, farSlope(u, t0), farSlope(u, t1), "rgba(0,0,0,0.20)", 1);
+      }
+      line(c, farSlope(0, t0), farSlope(1, t0), "rgba(0,0,0,0.32)", 1);
+    }
+    line(c, farEave(0), farEave(1), shade(roofD, 0.7), 3);
     poly(c, [eave(0), eave(1), ridge(1), ridge(0)], roofL);
     const rows = 5 + 2 * d, per = Math.round(5 * (w + 0.6));
     for (let r = 0; r < rows; r++) { // fileiras de telhas: faixas com tom próprio e juntas desencontradas
@@ -311,6 +336,35 @@ export function houseTex(scene: Phaser.Scene, s: HouseSpec): Tex {
     const ctop = up(cb, chH + 12);
     poly(c, [[ctop[0] - 32 * cw - 2, ctop[1] - 16 * cw], [ctop[0] + 0, ctop[1] + 2], [ctop[0] + 32 * cw + 2, ctop[1] - 16 * cw], [ctop[0], ctop[1] - 32 * cw - 2]], "#26221d");
     if (big) { c.save(); c.globalCompositeOperation = "lighter"; halo(c, ctop[0], ctop[1] - 8 - 16 * cw, 18, "255,120,40", 0.4); c.restore(); }
+  });
+  return tex;
+}
+
+/** Silhuetas discretas para os moradores da cidade, sem placa de comércio. */
+export function citizenTex(scene: Phaser.Scene, variant: number): Tex {
+  const key = `town_citizen_${variant}`;
+  const tex: Tex = { key, ax: 32, ay: 84, w: 64, h: 88 };
+  if (scene.textures.exists(key)) return tex;
+  const robes = ["#746342", "#4c6271", "#73536a", "#597052"];
+  const trims = ["#b89153", "#a9b8ae", "#b69a68", "#c3ab70"];
+  canvasTex(scene, key, tex.w, tex.h, (c) => {
+    c.fillStyle = "rgba(0,0,0,0.27)"; c.beginPath(); c.ellipse(32, 83, 17, 5, 0, 0, 7); c.fill();
+    c.fillStyle = "#2b2827"; c.fillRect(23, 74, 6, 8); c.fillRect(35, 74, 6, 8);
+    c.fillStyle = robes[variant % robes.length];
+    poly(c, [[20, 74], [44, 74], [39, 43], [25, 43]], robes[variant % robes.length], "#292322", 1.5);
+    c.fillRect(18, 46, 6, 20); c.fillRect(40, 46, 6, 20);
+    c.fillStyle = trims[variant % trims.length]; c.fillRect(23, 63, 18, 3);
+    c.fillStyle = "#aa8165"; c.beginPath(); c.arc(32, 32, 9, 0, 7); c.fill();
+    c.fillStyle = variant % 2 ? "#342c2b" : "#4b3c30";
+    c.beginPath(); c.ellipse(32, 27, 10, 7, 0, Math.PI, 2 * Math.PI); c.fill();
+    c.fillRect(23, 26, 4, 9);
+    c.fillStyle = "#252321"; c.fillRect(28, 33, 2, 2); c.fillRect(35, 33, 2, 2);
+    // Avental, coifa e chapéu diferenciam ofícios e idades, além da cor da roupa.
+    if(variant===0) {poly(c,[[26,48],[38,48],[41,73],[23,73]],"#c3b28a","#746244",1);line(c,[42,60],[50,69],"#92714c",5);}
+    if(variant===1) {poly(c,[[19,27],[45,27],[40,20],[26,19]],"#8b7051","#3d352b",1);line(c,[18,28],[46,28],"#443c30",3);}
+    if(variant===2) {poly(c,[[23,24],[41,24],[44,43],[39,38],[39,28],[25,28],[25,40],[20,43]],"#b6ad90","#615953",1);}
+    if(variant===3) {line(c,[24,48],[39,65],"#b4a17b",3);poly(c,[[35,59],[47,60],[45,72],[34,70]],"#92704b","#4a382a",1);}
+
   });
   return tex;
 }
@@ -422,10 +476,15 @@ export function bannerTex(scene: Phaser.Scene, v: 0 | 1): Tex {
     c.fillStyle = "#2c2824"; c.fillRect(ax - 2, ay - 100, 4, 100);
     line(c, [ax - 14, ay - 98], [ax + 14, ay - 98], "#2c2824", 3);
     c.fillStyle = "#d9b25a"; c.beginPath(); c.arc(ax - 14, ay - 98, 2.5, 0, 7); c.arc(ax + 14, ay - 98, 2.5, 0, 7); c.fill();
-    const col = v ? "#2c4a78" : "#7a2a2a";
+    const col = v ? "#2f4a86" : "#84303a";
     poly(c, [[ax - 12, ay - 96], [ax + 12, ay - 96], [ax + 12, ay - 44], [ax, ay - 34], [ax - 12, ay - 44]], col, "#d9b25a", 1.5);
     poly(c, [[ax - 12, ay - 96], [ax - 2, ay - 96], [ax - 2, ay - 38], [ax - 12, ay - 44]], "rgba(255,255,255,0.08)");
-    c.fillStyle = "#e8cf8a"; c.beginPath(); c.arc(ax, ay - 74, 6, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(ax + 2, ay - 75, 5, 0, 7); c.fill(); // lua crescente
+    c.fillStyle = v ? "#e9edf4" : "#e9c66a"; // flor-de-lis
+    const y = ay - 70;
+    poly(c, [[ax, y - 12], [ax + 3.5, y - 4], [ax, y + 4], [ax - 3.5, y - 4]], c.fillStyle as string);
+    for (const k of [-1, 1]) { c.beginPath(); c.moveTo(ax + k * 1.5, y + 3); c.quadraticCurveTo(ax + k * 4, y - 9, ax + k * 9, y - 3); c.quadraticCurveTo(ax + k * 5, y - 4, ax + k * 4, y + 3); c.fill(); }
+    c.fillRect(ax - 6, y + 3, 12, 3);
+    poly(c, [[ax - 2, y + 6], [ax + 2, y + 6], [ax, y + 12]], c.fillStyle as string);
   });
   return { key, ax, ay, w: W, h: H };
 }
@@ -464,36 +523,27 @@ export function fxTextures(scene: Phaser.Scene) {
 // FONTE DA PRAÇA
 // =====================================================================================================================
 export function fountainTex(scene: Phaser.Scene): Tex {
-  const key = "town_fountain", W = 260, H = 240, ax = 130, ay = 150; // ay = centro do piso da fonte
-  canvasTex(scene, key, W, H, (c) => {
-    const ell = (x: number, y: number, rx: number, ry: number, fill: string, stroke?: string, lw = 1) => { c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } };
-    groundShadow(c, ax + 16, ay + 8, 108, chaoH(88), 0.32);
-    // bacia: parede externa (cilindro), borda superior, água
-    const R = 92, RY = Math.round(R * ISO_K), wallH = 18;
-    const gr = c.createLinearGradient(ax - R, 0, ax + R, 0); gr.addColorStop(0, "#b3a88f"); gr.addColorStop(0.55, "#9a8f7a"); gr.addColorStop(1, "#6a604f");
-    c.fillStyle = gr; c.beginPath(); c.ellipse(ax, ay, R, RY, 0, 0, Math.PI); c.lineTo(ax - R, ay - wallH); c.lineTo(ax + R, ay - wallH); c.lineTo(ax + R, ay); c.closePath(); c.fill();
-    for (let i = 0; i < 14; i++) { const a = Math.PI * (i / 14); line(c, [ax + Math.cos(a) * R, ay + Math.sin(a) * RY], [ax + Math.cos(a) * R, ay + Math.sin(a) * RY - wallH], "rgba(0,0,0,0.16)", 1); }
-    ell(ax, ay - wallH, R, RY, "#c4b99f", "#4a4236", 2);
-    ell(ax, ay - wallH, R - 9, RY - 4.5, "#8a8068");
-    ell(ax, ay - wallH + 1, R - 12, RY - 6, "#2f7f98");
-    const wg = c.createRadialGradient(ax - 24, ay - wallH - 6, 4, ax, ay - wallH, R - 12); wg.addColorStop(0, "#7fd2e6"); wg.addColorStop(1, "#2a7690");
-    c.save(); c.beginPath(); c.ellipse(ax, ay - wallH + 1, R - 12, RY - 6, 0, 0, 7); c.clip(); c.fillStyle = wg; c.fillRect(ax - R, ay - wallH - RY, R * 2, RY * 2); c.restore();
-    // pedestal e taças
-    const py = ay - wallH;
-    poly(c, [[ax - 13, py], [ax - 8, py - 44], [ax + 8, py - 44], [ax + 13, py]], "#9a8f7a");
-    poly(c, [[ax + 1, py], [ax + 3, py - 44], [ax + 8, py - 44], [ax + 13, py]], "#6e6554");
-    ell(ax, py - 46, 36, 14, "#8a8068", "#4a4236", 1.5);
-    c.fillStyle = "#b9ae94"; c.beginPath(); c.ellipse(ax, py - 48, 36, 14, 0, 0, 7); c.fill(); c.strokeStyle = "#4a4236"; c.stroke();
-    ell(ax, py - 48, 28, 10.5, "#3a8aa4");
-    poly(c, [[ax - 8, py - 48], [ax - 5, py - 78], [ax + 5, py - 78], [ax + 8, py - 48]], "#9a8f7a");
-    ell(ax, py - 80, 17, 6.5, "#b9ae94", "#4a4236", 1);
-    ell(ax, py - 82, 12, 4.5, "#4aa2bc");
-    c.fillStyle = "#d4c9a8"; c.beginPath(); c.arc(ax, py - 92, 7, 0, 7); c.fill(); // pináculo
-    // jorro: gotas fixas
-    c.fillStyle = "rgba(220,245,255,0.85)";
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; const r = 8 + (i % 3) * 5; c.beginPath(); c.arc(ax + Math.cos(a) * r, py - 74 + Math.abs(Math.sin(a)) * (10 + (i % 2) * 6), 1.6, 0, 7); c.fill(); }
-  });
-  return { key, ax, ay, w: W, h: H };
+  const key="town_fountain_v3",w=240,h=200,ax=120,ay=155;
+  canvasTex(scene,key,w,h,c=>{
+    const ellipse=(x:number,y:number,rx:number,ry:number,color:string)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
+    groundShadow(c,ax+8,ay+6,90,42,0.3);
+    const rim=(y:number,r:number,color:string)=>{
+      const points:Pt[]=Array.from({length:8},(_,i)=>{const a=Math.PI*2*i/8;return [ax+Math.cos(a)*r,y+Math.sin(a)*r*0.48] as Pt;});
+      poly(c,points,color,"#494940",2);
+    };
+    rim(ay+5,85,"#746f60");rim(ay-3,80,"#b4aa90");rim(ay-13,75,"#908873");
+    ellipse(ax,ay-14,65,29,"#345f66");ellipse(ax,ay-16,61,26,"#548e96");
+    for(let i=0;i<8;i++) {const a=i*Math.PI/4;line(c,[ax+Math.cos(a)*66,ay-13+Math.sin(a)*31],[ax+Math.cos(a)*78,ay-3+Math.sin(a)*37],"#5a594d",1.5);}
+    poly(c,[[ax-12,ay-15],[ax-9,ay-69],[ax+9,ay-69],[ax+12,ay-15]],"#a59d87","#5d5c50",1.5);
+    poly(c,[[ax,ay-15],[ax,ay-69],[ax+9,ay-69],[ax+12,ay-15]],"#797867");
+    ellipse(ax,ay-67,30,14,"#777967");ellipse(ax,ay-73,31,13,"#beb59b");ellipse(ax,ay-74,24,9,"#5c9aa3");
+    for(const dx of [-23,-12,13,24]) {
+      c.beginPath();c.moveTo(ax+dx,ay-73);c.quadraticCurveTo(ax+dx*1.5,ay-65,ax+dx*1.7,ay-17);
+      c.strokeStyle="rgba(174,220,219,0.65)";c.lineWidth=2;c.stroke();
+      ellipse(ax+dx*1.7,ay-17,5,2,"#9bc4c3");
+    }
+    ellipse(ax,ay-88,7,4,"#b4aa90");line(c,[ax,ay-87],[ax,ay-73],"#b4aa90",7);
+  });return {key,w,h,ax,ay};
 }
 
 // =====================================================================================================================
@@ -544,4 +594,33 @@ export function chestTex(scene: Phaser.Scene): Tex {
     void bx;
   });
   return { key, ax, ay, w: W, h: H };
+}
+
+export function barrierTex(scene: Phaser.Scene,kind:"wall"|"fence"): Tex {
+  const key=`town_boundary_${kind}`,w=100,h=150,ax=50,ay=145;
+  canvasTex(scene,key,w,h,c=>{
+    const stone={top:"#a69d88",left:"#777364",right:"#57584f",edge:"#363b36"};
+    if(kind==="wall") {
+      isoBox(c,[ax,ay],1,1,88,stone);
+      for(let n=0;n<4;n++) isoBox(c,[ax+(n%2?16:-16),ay-70-Math.floor(n/2)*12],0.28,0.28,26,stone);
+      for(let n=1;n<5;n++) {line(c,[ax-32,ay-n*17-23],[ax,ay-n*17],"#4b4d45",1);line(c,[ax,ay-n*17],[ax+32,ay-n*17-23],"#42473f",1);}
+    } else {
+      const wood={top:"#b6a07b",left:"#776348",right:"#554b3b",edge:"#383a2c"};
+      isoBox(c,[ax,ay],0.17,0.17,38,wood);
+      for(const dx of [-30,30]) {line(c,[ax,ay-12],[ax+dx,ay-34],"#655740",5);line(c,[ax,ay-28],[ax+dx,ay-50],"#9b8766",4);}
+    }
+  });return {key,w,h,ax,ay};
+}
+
+export function dummyTex(scene: Phaser.Scene,heal:boolean):string {
+ const key=heal?"training_heal":"training_damage";
+ canvasTex(scene,key,64,80,c=>{
+  c.fillStyle="rgba(0,0,0,0.25)";c.beginPath();c.ellipse(32,73,23,6,0,0,7);c.fill();
+  line(c,[32,73],[32,23],"#6f5030",7);line(c,[10,33],[54,33],"#976c39",7);
+  poly(c,[[20,25],[44,25],[46,55],[18,55]],heal?"#426a60":"#625344","#2b302d",2);
+  c.fillStyle="#b79c60";c.beginPath();c.arc(32,16,10,0,7);c.fill();
+  for(let i=0;i<4;i++)line(c,[24+i*5,12],[26+i*5,22],"#685033",1);
+  c.fillStyle=heal?"#a5d1a2":"#b4a18a";c.fillRect(29,32,6,17);if(heal)c.fillRect(24,37,16,6);
+  line(c,[19,70],[45,70],"#83643f",5);
+ });return key;
 }

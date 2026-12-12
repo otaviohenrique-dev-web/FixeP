@@ -19,12 +19,14 @@ export const coinName = (id: string, qty: number) => (id === COIN_OBOL.id ? `${q
 const VALUE_BASE = [4, 12, 45, 170, 650, 2800, 13000, 60000]; // por raridade, na ordem de RARITIES (Lixo ... Ancestral), em tostões
 const VALUE_KIND: Partial<Record<ItemKind, number>> = { weapon: 1.4, offhand: 0.8, helmet: 0.8, armor: 1.2, boots: 0.7, cape: 0.7 };
 export const POTION_VALUE = 10;
+export const TOOL_VALUE: readonly [number, number, number] = [20, 80, 300]; // por grau da ferramenta
 export const MATERIAL_VALUE = 6; // material de craft: vende-se barato (vale mais para o craft do que para o comerciante)
 /** Preço médio de mercado de um item: raridade x tipo x nível exigido. */
 export function itemValue(def: ItemDef | string | undefined): number {
   const d = typeof def === "string" ? ITEMS[def] : def;
   if (!d) return 0;
   if (d.kind === "potion") return POTION_VALUE;
+  if (d.tool) return TOOL_VALUE[d.tool.tier - 1];
   if (d.kind === "material") return MATERIAL_VALUE;
   return Math.max(1, Math.round(VALUE_BASE[rarityIndex(d.rarity)] * (VALUE_KIND[d.kind] ?? 1) * (1 + d.minLevel * 0.015)));
 }
@@ -46,14 +48,14 @@ export const mobIron = (level: number, rng: () => number = Math.random) => Math.
 export const bossIron = (level: number, rng: () => number = Math.random) => Math.round((40 + 25 * level) * (0.9 + 0.2 * rng()));
 /** Chances de moeda no chão por zona: sacola de tostões (por abate) e Óbolo de Sangue (inimigo comum / chefe). */
 export const ZONE_COINS: Record<number, { bag: number; obol: number; bossObol: number }> = {
-  1: { bag: 0.1, obol: 0.0004, bossObol: 0.08 },
-  2: { bag: 0.12, obol: 0.0006, bossObol: 0.12 },
-  3: { bag: 0.15, obol: 0.001, bossObol: 0.18 },
+  6: { bag: 0.1, obol: 0.0004, bossObol: 0.08 }, // Orla de Cinzas
+  7: { bag: 0.12, obol: 0.0006, bossObol: 0.12 }, // Bosque Retorcido
+  8: { bag: 0.15, obol: 0.001, bossObol: 0.18 }, // Fenda do Eclipse
 };
-export const coinZone = (zoneId: number) => ZONE_COINS[zoneId] ?? ZONE_COINS[1];
+export const coinZone = (zoneId: number) => ZONE_COINS[zoneId] ?? ZONE_COINS[6];
 
 // ------------------------------------------------------------ NPCs
-export type NpcKind = "merchant" | "smith" | "auctioneer";
+export type NpcKind = "merchant" | "smith" | "auctioneer" | "ferido";
 export interface NpcDef { id: string; kind: NpcKind; name: string; title: string; x: number; y: number }
 /** Distância (tiles) até o NPC para conversar, comprar, vender e fundir. O servidor valida a cada pedido. */
 export const NPC_REACH = 3.5;
@@ -64,22 +66,16 @@ const npcPair = (mx: number, my: number, sx: number, sy: number, ax: number, ay:
 ];
 /** Os NPCs de ofício ficam só na cidade segura (zona 4), na praça: comerciante à esquerda da fonte, ferreira à direita. */
 export const ZONE_NPCS: Record<number, NpcDef[]> = {
-  4: npcPair(19, 24, 29, 24, 24, 18.5),
+  4: npcPair(18, 18, 34, 20, 18, 13),
+  // Orla de Cinzas: batedor ferido, escondido entre as árvores a leste da entrada (missão "Socorro nas Cinzas")
+  6: [{ id: "ferido", kind: "ferido", name: "Aldric", title: "Batedor ferido", x: 191, y: 227 }],
 };
 export const zoneNpcs = (zoneId: number): NpcDef[] => ZONE_NPCS[zoneId] ?? [];
 
 // ------------------------------------------------------------ comerciante
-/** O que o comerciante vende a uma classe: poção e o equipamento dela só COMUM.
- *  o dev mudou a regra (design definitivo): o comerciante NÃO vende mais verdes (incomum); verdes saem de drops, quests e craft, e raros para cima de drops/chefes/craft. */
-export const SHOP_MAX_RARITY: Rarity = "common";
-export function shopStock(cls: CharClass): string[] {
-  const out = ["pocao_de_vida"];
-  const cap = rarityIndex(SHOP_MAX_RARITY);
-  const order: ItemKind[] = ["weapon", "offhand", "helmet", "armor", "boots", "cape"];
-  const items = Object.values(ITEMS).filter((i) => i.cls === cls && i.rarity !== "junk" && rarityIndex(i.rarity) <= cap); // Lixo só cai de inimigo
-  items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rarityIndex(a.rarity) - rarityIndex(b.rarity) || a.name.localeCompare(b.name, "pt"));
-  for (const i of items) out.push(i.id);
-  return out;
+/** O que o comerciante vende: só poção. Equipamento (até o comum) se coleta e fabrica, ou vem de drops, quests e chefes. */
+export function shopStock(_cls: CharClass): string[] {
+  return ["pocao_de_vida"];
 }
 
 // ------------------------------------------------------------ ferreira: fusão

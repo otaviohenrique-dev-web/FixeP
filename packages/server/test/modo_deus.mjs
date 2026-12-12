@@ -22,7 +22,7 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  -> " + detail : ""}`);
 };
 const rnd = () => Math.random().toString(10).slice(2, 7);
-const AUCTIONEER = { x: 24, y: 18.5 }; // leiloeiro da zona 4 (shared/src/economy.ts)
+const AUCTIONEER = { x: 18, y: 13 }; // leiloeiro da zona 4 (shared/src/economy.ts)
 
 // chamada à API do painel: token do jogo sempre; token do painel quando houver
 async function api(metodo, caminho, { token, painel, corpo } = {}) {
@@ -78,7 +78,7 @@ async function monstros(ADM, B, painel) {
   check("há um monstro parado na zona", !!alvo);
   if (!alvo) return;
   await acao(painel, ADM.token, { acao: "modo", ligado: true, invis: true, invuln: false, vel: 1 });
-  await acao(painel, ADM.token, { acao: "teleporte", zona: 1, x: alvo.e.x + 1, y: alvo.e.y });
+  await acao(painel, ADM.token, { acao: "teleporte", zona: 6, x: alvo.e.x + 1, y: alvo.e.y });
   await sleep(300);
   // o alvo (targetId) é só do servidor: o cliente vê o estado do monstro (chase/windup/recover) e o HP do GM
   const persegue = () => ["chase", "windup", "recover"].includes(B.room.state.enemies.get(alvo.id)?.st);
@@ -91,8 +91,8 @@ async function monstros(ADM, B, painel) {
 
 // MODO_FASE=1: zona 4 (cidade, com o leiloeiro). MODO_FASE=2: zona 1 (com monstros), para a parte dos monstros.
 const FASE2 = process.env.MODO_FASE === "2";
-const ADM = await jogador("Adm", FASE2 ? "zone" : "zone4"); // o 1º convidado do servidor de teste é o admin
-const B = await jogador("Bea", FASE2 ? "zone" : "zone4"); // jogador comum, na mesma zona
+const ADM = await jogador("Adm", FASE2 ? "zone6" : "zone4"); // o 1º convidado do servidor de teste é o admin
+const B = await jogador("Bea", FASE2 ? "zone6" : "zone4"); // jogador comum, na mesma zona
 await rm(ARQ, { force: true });
 await sleep(150);
 
@@ -145,12 +145,12 @@ await until(() => Math.hypot(ADM.me().x - AUCTIONEER.x, ADM.me().y - AUCTIONEER.
 check("o admin chegou perto do leiloeiro", Math.hypot(ADM.me().x - AUCTIONEER.x, ADM.me().y - AUCTIONEER.y) < 1);
 // com o modo LIGADO a trava geral do personagem responde antes de tudo
 const slotG = slotDe(ADM, "pocao_de_vida", true);
-ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, price: 100 });
+ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, unitPrice: 100 });
 check("com o modo ligado, o mercado recusa o personagem", await until(() => ADM.ev.notices.some((t) => /Modo Deus ligado/.test(t))));
 // desliga o modo: a trava do ITEM continua valendo (o item é vinculado ao personagem)
 await acao(painel, ADM.token, { acao: "modo", ligado: false });
 await until(() => ADM.me().gm === false);
-ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, price: 100 });
+ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, unitPrice: 100 });
 // o personagem usou o Modo Deus (criou item): fica isolado da economia, mesmo com o modo desligado
 check("personagem gm não lista item no mercado", await until(() => ADM.ev.notices.some((t) => /usou o Modo Deus/.test(t))), JSON.stringify(ADM.ev.notices.at(-1)));
 check("nenhuma listagem foi criada", !ADM.ev.done.some((d) => d.ok && d.kind === "list"));

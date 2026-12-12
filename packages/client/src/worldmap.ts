@@ -1,4 +1,4 @@
-import { ZONES, type ZoneDef } from "@frixep/shared";
+import { RISCOS, ZONES, type ZoneDef } from "@frixep/shared";
 
 /**
  * Mapa-mundo do portão de Brasalume: lista de destinos montada a partir de ZONES (toda zona de combate nova aparece sozinha).
@@ -29,7 +29,15 @@ export function mountWorldMap(onPick: (zoneId: number) => void): WorldMap {
     const b = document.createElement("button");
     b.type = "button";
     b.style.cssText = "display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px;background:#3a2b20;color:inherit;border:1px solid #6a5238;border-radius:6px;cursor:pointer;font:inherit";
-    b.innerHTML = `<b style="font-size:16px">${z.name}</b><br><span style="font-size:12px;opacity:.8">Inimigos nível ${lo}–${hi} · saque x${z.lootMult}</span>`;
+    const r = z.risco ? RISCOS[z.risco] : null;
+    const linha = r ? `<span style="color:${r.cor};font-weight:700">${r.nome}</span> · ${r.resumo}` : `Inimigos nível ${lo}–${hi} · saque x${z.lootMult}`;
+    b.innerHTML = `<b style="font-size:16px">${r ? `${r.simbolo} ` : ""}${z.name}</b><br><span style="font-size:12px;opacity:.85">${linha}</span>`;
+    if (r) b.style.borderLeft = `6px solid ${r.cor}`;
+    if (z.pelaZona) { // zona funda: aparece no mapa, mas só se chega andando
+      b.disabled = true;
+      b.style.cursor = "default";
+      b.innerHTML += `<br><span style="font-size:11px;opacity:.65">Chega-se a pé, pelo portal norte de ${ZONES[z.pelaZona].name}</span>`;
+    }
     b.onclick = () => { api.close(); onPick(z.id); };
     box.append(b);
   }
