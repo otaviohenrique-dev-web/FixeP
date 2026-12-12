@@ -43,6 +43,7 @@ config_suite() {
   case "$1" in
     test/combate_novo.mjs) echo "API_RATE_MULT=100 TEST_START_ZONE=6 DANO_FIXO_TEST=1 ESQUELETOS_PERTO_TEST=1|" ;;
     test/morte.mjs) echo "CHEFE_PERTO_TEST=1|" ;;
+    test/ataque-alvo.mjs) echo "ATAQUE_SEM_ALVO_TEST=0 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|" ;;
     test/slots.mjs) echo "SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 DANO_FIXO_TEST=1 API_RATE_MULT=100|" ;;
     test/guerreiro2b.mjs) echo "GUERREIRO_2B_TEST=1 SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 ESQUELETOS_PERTO_TEST=1 API_RATE_MULT=100|" ;;
     test/cura-emergencia.mjs) echo "MAGO_TEST=1 SLOTS_LEGADO_TEST=0 ECON_TEST=1 VARIACAO_TEST_LEVEL=40 TEST_START_ZONE=6 SEM_INIMIGOS_TEST=1 API_RATE_MULT=100|" ;;
@@ -178,7 +179,7 @@ mkdir -p ../../.data
 start_server() {
   local port="$1" srv="$2"
   # shellcheck disable=SC2086
-  env PORT="$port" SLOTS_LEGADO_TEST=1 PGLITE_DIR=memory JWT_SECRET="$TEST_JWT" $srv npx tsx src/index.ts > "$LOG_DIR/server-$port.log" 2>&1 &
+  env PORT="$port" SLOTS_LEGADO_TEST=1 ATAQUE_SEM_ALVO_TEST=1 PGLITE_DIR=memory JWT_SECRET="$TEST_JWT" $srv npx tsx src/index.ts > "$LOG_DIR/server-$port.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 90); do
     if curl -sf "http://localhost:$port/health" > /dev/null 2>&1; then return 0; fi

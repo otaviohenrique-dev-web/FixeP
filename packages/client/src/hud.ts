@@ -37,6 +37,8 @@ export interface Hud {
   setSlots(defs: Partial<Record<SlotId, ActionDef | null>>, prov?: Partial<Record<SlotId, boolean>>): void;
   /** o servidor não executou a ação: devolve a recarga que o botão mostrou */
   clearCd(a: SlotId): void;
+  /** ataque básico só vale com alvo selecionado: sem alvo o botão fica apagado (classe "semalvo") */
+  setAtaqueAtivo(on: boolean): void;
   /** recarga global (troca de skill de peça): todas as habilidades ficam s segundos em recarga, mantendo a maior */
   lockAll(s: number): void;
   /** barra de vida vermelha (com a sombra que desce devagar ao levar dano) e os números "67/170" */
@@ -251,6 +253,7 @@ const CSS = `
 /* Auto-poção: lugar fixo no arco (antes dependia da posição automática e passava por cima do F quando a barra crescia) */
 .hd.touch .hd-auto{left:auto;top:auto;right:186px;bottom:200px;margin:0}
 /* slot SEM a peça/arma equipada: cinza, tracejado e desabilitado, com a silhueta da peça riscada (diferente de uma skill com ícone) */
+.hd-btn.semalvo{filter:grayscale(.8) brightness(.55);opacity:.55}
 .hd-btn.vazio{filter:grayscale(1) brightness(.6);border-style:dashed;border-color:#555;background:#14161b;cursor:not-allowed;box-shadow:none}
 .hd-btn.vazio .hd-cost,.hd-btn.vazio .hd-cd,.hd-btn.vazio .hd-cdn{display:none}
 .hd-sil{position:absolute;inset:18%;display:grid;place-items:center;pointer-events:none}
@@ -670,6 +673,7 @@ export function mountHud(opts: HudOptions): Hud {
   return {
     trigger,
     clearCd(a) { delete cdUntil[a]; },
+    setAtaqueAtivo(on) { const b = els.get("attack")?.btn; if (b && b.classList.contains("semalvo") === on) b.classList.toggle("semalvo", !on); },
     lockAll(s) {
       const now = performance.now(), ate = now + s * 1000;
       for (const a of order) {
