@@ -14,13 +14,13 @@ const check = (nome: string, ok: boolean, detalhe = "") => { if (!ok) falhas++; 
 // Faixas (configuração do teste; o doc docs/BALANCEAMENTO_FASE4.md explica a escolha)
 const FAIXA_OPCAO: [number, number] = [0.88, 1.15]; // média do poder da opção / média da classe
 const FAIXA_SET: [number, number] = [0.88, 1.12];
-const E_CD: [number, number] = [35, 45];
+const E_CD: [number, number] = [24, 45];
 const PECA_CD: [number, number] = [8, 25];
 const PECA_CUSTO: [number, number] = [20, 40];
 const TETO_DPS_AREA_PECA = 10; // dano por segundo em área (5 alvos) de uma skill de peça
 const TETO_DPS_AREA_E_RAZAO = 1.6; // E mais forte / mais fraca da MESMA classe (dano em área por segundo)
 
-console.log("== Skills de E (ultimate da arma): recarga 35–45 s");
+console.log("== Skills de E (ultimate da arma): recarga 24–45 (V2: a Chuva do Arqueiro é 24) s");
 for (const [arma, s] of Object.entries(ARMA_E)) {
   const cls = WEAPON_TYPES[arma].cls;
   const d = classAction(cls, s.skill, 0);

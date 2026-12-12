@@ -7,7 +7,7 @@ const A = CLASS_DEFS.archer.actions;
 
 console.log("== E por arma");
 check("Arco Longo = Salva Final", A[ARMA_E.arco_longo.skill].name === "Salva Final" && !ARMA_E.arco_longo.todo2b);
-check("Arco Curto = Chuva (acelera o ataque 60% por 5 s)", A[ARMA_E.arco_curto.skill].name === "Chuva" && A[ARMA_E.arco_curto.skill].hasteAtkPct === 60 && A[ARMA_E.arco_curto.skill].hasteS === 5);
+check("Arco Curto = Chuva (acelera o ataque 60% por 4 s)", A[ARMA_E.arco_curto.skill].name === "Chuva" && A[ARMA_E.arco_curto.skill].hasteAtkPct === 60 && A[ARMA_E.arco_curto.skill].hasteS === 4);
 const v = A[ARMA_E.besta.skill];
 check("Besta = Virote Explosivo (blast, dano alto, definitiva)", v.name === "Virote Explosivo" && v.kind === "blast" && (v.blast ?? 0) > 2 && (v.dmg ?? 0) >= 40 && !ARMA_E.besta.todo2b);
 

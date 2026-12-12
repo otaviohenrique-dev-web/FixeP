@@ -25,7 +25,7 @@ export type EscolhasVariacao = Partial<Record<VariacaoSlot, string>>;
 const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"], acao: ActionId = slot as ActionId): Variacao =>
   ({ id, classe, slot, acao, nome, mods: [{ id, slot: acao as ActionSlot, add }] });
 /** Variação do E: modifica a ação `acao` quando ela é a E da arma equipada. */
-const ve = (id: string, classe: CharClass, acao: "skill3" | "ultimate", nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
+const ve = (id: string, classe: CharClass, acao: ActionId, nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
 
 export const VARIACOES: Variacao[] = [
   // Guerreiro
@@ -45,12 +45,16 @@ export const VARIACOES: Variacao[] = [
   vr("a_cil_explosiva", "archer", "skill2", "Cilada Explosiva", { dmg: 2, radius: 0.5 }),
   vr("a_cil_duradoura", "archer", "skill2", "Cilada Duradoura", { lifeS: 15 }),
   vr("a_cil_dupla", "archer", "skill2", "Cilada Dupla", { maxActive: 1 }),
-  ve("a_chu_densa", "archer", "skill3", "Chuva Densa", { radius: 0.8 }),
-  ve("a_chu_certeira", "archer", "skill3", "Chuva Certeira", { dmg: 3 }),
-  ve("a_chu_frenetica", "archer", "skill3", "Chuva Frenética", { hasteAtkPct: 30, hasteS: 3 }),
-  ve("a_sal_pesada", "archer", "ultimate", "Salva Pesada", { dmg: 5 }),
-  ve("a_sal_ampla", "archer", "ultimate", "Salva Ampla", { radius: 1 }),
-  ve("a_sal_rapida", "archer", "ultimate", "Salva Rápida", { cd: -10 }),
+  // E (V2): três variações MODESTAS por E de arma do Arqueiro (nenhum número muda mais de 25%): Arco Curto (Chuva), Arco Longo (Salva Final) e Besta (Virote)
+  ve("a_chu_densa", "archer", "skill3", "Chuva Densa", { radius: 0.6 }), // 2,4 -> 3,0 tiles
+  ve("a_chu_certeira", "archer", "skill3", "Chuva Certeira", { dmg: 3 }), // 26 -> 29
+  ve("a_chu_frenetica", "archer", "skill3", "Chuva Frenética", { hasteAtkPct: 15, hasteS: 1 }), // 60% por 4 s -> 75% por 5 s (antes +30%/+3 s: valia mais que o dobro do dano da skill)
+  ve("a_sal_pesada", "archer", "ultimate", "Salva Pesada", { dmg: 5 }), // 46 -> 51
+  ve("a_sal_ampla", "archer", "ultimate", "Salva Ampla", { radius: 0.9 }), // 3,6 -> 4,5 tiles
+  ve("a_sal_rapida", "archer", "ultimate", "Salva Rápida", { cd: -10 }), // 40 -> 30 s
+  ve("a_vir_pesado", "archer", "x_virote", "Virote Pesado", { dmg: 5 }), // 48 -> 53
+  ve("a_vir_estilhaco", "archer", "x_virote", "Virote Estilhaçante", { blast: 0.5 }), // explosão 2,6 -> 3,1 tiles
+  ve("a_vir_agil", "archer", "x_virote", "Virote Ágil", { cd: -6 }), // 38 -> 32 s
   // Clérigo (o Q aqui é a Cura em Área: com a Cura Focada escolhida, a variação do Q não se aplica)
   vr("c_cur_abencoada", "cleric", "skill1", "Cura Abençoada", { heal: 4 }),
   vr("c_cur_serena", "cleric", "skill1", "Cura Serena", { guardPct: 10, guardS: 2 }),

@@ -110,7 +110,8 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "radius": 0.5,
     "pierce": true,
     "shredPct": 20,
-    "shredS": 6
+    "shredS": 6,
+    "shredPvpPct": 20
    },
    "skill2": {
     "kind": "trap",
@@ -133,15 +134,15 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "kind": "rain",
     "name": "Chuva",
     "key": "E",
-    "cd": 36,
-    "cost": 45,
-    "dmg": 36,
+    "cd": 24,
+    "cost": 35,
+    "dmg": 26,
     "radius": 2.4,
     "placeRange": 8,
     "delayS": 0.8,
     "fx": "arrows",
     "hasteAtkPct": 60,
-    "hasteS": 5
+    "hasteS": 4
    },
    "ultimate": {
     "kind": "rain",

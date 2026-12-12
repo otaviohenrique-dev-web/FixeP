@@ -97,7 +97,7 @@ import type { ActiveBuff, BuffsEvent } from "@frixep/shared";
 const DEFS = carregarQuests(questsDoServidor());
 import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } from "../game/vault.js";
 
-interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
+interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; shredPvpPct?: number; rootS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
 /** Skills que a 'Duplo Arcano' repete (as que lançam algo; buffs e deslocamentos não). */
 const DUPLICAVEIS = new Set<string>(["projectile", "blast", "rain", "chain", "nova", "trap"]);
 interface Trilha { owner: string; x: number; y: number; r: number; until: number; slowPct: number; slowS: number }
@@ -2967,7 +2967,7 @@ export class ZoneRoom extends Room<ZoneState> {
         const look = def.kind === "blast" ? "fire" : def.pierce ? "pierce" : p.cls === "mage" ? "arcane" : p.cls === "cleric" ? "bolt" : "arrow";
         const blast = def.kind === "blast" ? def.blast ?? 2 : 0;
         const alcance = (def.range ?? 8) * (a === "attack" && this.t < p.critUntil ? 1 + p.rangeBonus : 1); // Olhar de Águia
-        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: alcance, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: def.shredPct, shredS: def.shredS, burnDmg: def.burnPct ? Math.max(1, Math.round((dmg * def.burnPct) / 100)) : undefined, burnS: def.burnS, slowPct: def.slowPct, slowS: def.slowS });
+        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: alcance, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: def.shredPct, shredS: def.shredS, shredPvpPct: def.shredPvpPct, rootS: def.rootS, burnDmg: def.burnPct ? Math.max(1, Math.round((dmg * def.burnPct) / 100)) : undefined, burnS: def.burnS, slowPct: def.slowPct, slowS: def.slowS });
         this.broadcast(Evt.Proj, { id: pid, x: sx, y: sy, dir: p.face, speed: def.speed ?? 12, range: alcance, look, blast: blast || undefined });
         break;
       }
@@ -3294,8 +3294,8 @@ export class ZoneRoom extends Room<ZoneState> {
       }
       for (const [, eid, e] of cands) {
         pr.hit.add(eid);
-        if (e instanceof Player) { this.damagePvp(pr.owner, eid, e, pr.dmg); if (!(this.zone.safe && !this.dueling(pr.owner, eid))) this.debuffsEmJogador(eid, e, { slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPct, shredS: pr.shredS }); }
-        else { this.damageEnemy(pr.owner, eid, e, pr.dmg); if (pr.shredPct) this.shredEnemy(e, pr.shredPct, pr.shredS ?? 5); if (pr.burnDmg) this.burnEnemy(e, pr.owner, pr.burnDmg, pr.burnS ?? 0); if (pr.slowPct) this.slowEnemy(e, pr.slowPct, pr.slowS ?? 3); }
+        if (e instanceof Player) { this.damagePvp(pr.owner, eid, e, pr.dmg); if (!(this.zone.safe && !this.dueling(pr.owner, eid))) this.debuffsEmJogador(eid, e, { rootS: pr.rootS, slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPvpPct ?? pr.shredPct, shredS: pr.shredS }); } // raiz (Flecha de Rede) e quebra: em jogador, com raiz máx., resistência e valor de PvP próprio
+        else { this.damageEnemy(pr.owner, eid, e, pr.dmg); if (pr.rootS) this.rootEnemy(e, pr.rootS); if (pr.shredPct) this.shredEnemy(e, pr.shredPct, pr.shredS ?? 5); if (pr.burnDmg) this.burnEnemy(e, pr.owner, pr.burnDmg, pr.burnS ?? 0); if (pr.slowPct) this.slowEnemy(e, pr.slowPct, pr.slowS ?? 3); }
         if (!pr.pierce) { ended = true; break; } // flecha comum para no primeiro alvo
       }
       pr.x = nx;
