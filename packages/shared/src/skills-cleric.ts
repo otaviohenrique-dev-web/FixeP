@@ -10,7 +10,7 @@ export const CLERIC_EXTRA: Record<string, ActionSpec> = {
   cl_martelo: { kind: "rain", name: "Martelo Sagrado", key: "E", cd: 26, cost: 50, radius: 2.6, placeRange: 6, delayS: 0.5, fx: "holy", allyHealPct: 50, allyHealTargets: 3, icon: "healAoe", effects: [{ t: "damage", amount: 32 }] },
   // D (Elmo)
   cl_bencao: { kind: "support", name: "Bênção", key: "D", cd: 18, cost: 25, radius: 6, icon: "healAoe", effects: [{ t: "guard", pct: 22, s: 5 }] }, // guarda de grupo: não soma com outras guardas (vale a maior)
-  cl_prece_mana: { kind: "support", name: "Prece de Mana", key: "D", cd: 22, cost: 20, radius: 0.1, icon: "healFocus", effects: [{ t: "mana", amount: 40 }] }, // só em si: recupera mana mesmo com todos de vida cheia
+  cl_prece_mana: { kind: "support", name: "Prece de Mana", key: "D", cd: 22, cost: 20, radius: 0.1, icon: "healFocus", effects: [{ t: "mana", amount: 50 }] }, // só em si: recupera mana mesmo com todos de vida cheia
   cl_coragem: { kind: "support", name: "Aura de Coragem", key: "D", cd: 22, cost: 30, radius: 6, buffS: 5, dmgPct: 15, icon: "healAoe" }, // bônus de equipe: não soma com o Brado de Guerra (vale o maior)
   // R (Peitoral)
   cl_purificar: { kind: "support", name: "Purificar", key: "R", cd: 16, cost: 25, radius: 6, icon: "healAoe", effects: [{ t: "heal", amount: 18 }, { t: "cleanse" }] }, // tira atordoamento e raiz de TODOS os aliados da área

@@ -62,3 +62,14 @@ export function combinarMaior(atual: EfeitoTemp, novo: EfeitoTemp, agora: number
   if (novo.pct === atual.pct) return { pct: atual.pct, ate: Math.max(atual.ate, novo.ate) };
   return { ...atual };
 }
+
+/**
+ * Cura sobre o PRÓPRIO conjurador em duelo (ajuste de balanceamento do Clérigo): quando o curandeiro está sozinho (nenhum aliado
+ * no raio da cura) e há de 1 a DUELO_MAX_INIMIGOS jogadores hostis no raio, a cura que ele recebe de si mesmo vale CURA_PROPRIA_DUELO_MULT.
+ * A cura em ALIADOS nunca é reduzida (5x5 e grupos de PvE intactos).
+ */
+export const CURA_PROPRIA_DUELO_MULT = 0.4;
+export const DUELO_MAX_INIMIGOS = 2;
+export function multCuraPropria(aliadosNoRaio: number, inimigosNoRaio: number): number {
+  return aliadosNoRaio === 0 && inimigosNoRaio >= 1 && inimigosNoRaio <= DUELO_MAX_INIMIGOS ? CURA_PROPRIA_DUELO_MULT : 1;
+}

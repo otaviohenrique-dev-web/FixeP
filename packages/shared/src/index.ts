@@ -514,14 +514,14 @@ interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: R
 export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
   warrior: {
     id: "warrior", name: "Guerreiro", role: "Tanque", maxHp: 120, color: 0xff8a3d,
-    resource: { name: "Fúria", icon: "flame", color: 0xe0742a, max: 100, regen: 5, perLevel: 3 },
+    resource: { name: "Fúria", icon: "flame", color: 0xe0742a, max: 100, regen: 6.5, perLevel: 3 },
     actions: {
       // ataque básico: dano baixo (sem cura por golpe: roubo de vida é atributo de item, ver afixos.ts)
       attack: { kind: "melee", name: "Golpe", key: "ESPAÇO", cd: 0.55, offset: 1.0, radius: 1.25, effects: [{ t: "damage", amount: 10 }] },
       // Q: avanço com o escudo à frente; quem estiver no caminho leva mais dano e fica ATORDOADO por pouco (sem cura: recuperação de vida é afixo de item, ver afixos.ts)
-      skill1: { kind: "dashHit", name: "Investida", key: "Q", cd: 7, cost: 25, dash: 4.5, dashTime: 0.25, radius: 1.2, icon: "charge", effects: [{ t: "damage", amount: 14 }, { t: "stun", s: 1.2 }] },
+      skill1: { kind: "dashHit", name: "Investida", key: "Q", cd: 7, cost: 22, dash: 4.5, dashTime: 0.25, radius: 1.2, icon: "charge", effects: [{ t: "damage", amount: 14 }, { t: "stun", s: 1.2 }] },
       // W: correntes brotam do chão e ENRAIZAM os inimigos da área, que ainda ficam lentos
-      skill2: { kind: "rain", name: "Correntes", key: "W", cd: 10, cost: 30, radius: 2.8, placeRange: 6, delayS: 0.45, fx: "chains", icon: "chains", effects: [{ t: "damage", amount: 10 }, { t: "root", s: 3.5 }, { t: "slow", pct: 30, s: 3 }] },
+      skill2: { kind: "rain", name: "Correntes", key: "W", cd: 10, cost: 27, radius: 2.8, placeRange: 6, delayS: 0.45, fx: "chains", icon: "chains", effects: [{ t: "damage", amount: 10 }, { t: "root", s: 3.5 }, { t: "slow", pct: 30, s: 3 }] },
       // E: PROVOCA (inimigos próximos passam a mirar nele) e ergue o Escudo de Aço: menos dano recebido (sem reflexo: Espinhos é afixo de item)
       skill3: { kind: "reflectBuff", name: "Escudo de Aço", key: "E", cd: 14, cost: 35, buffS: 5, reduction: 0.5, tauntRadius: 7, tauntS: 4, icon: "shield" },
       // R: um colosso de aço desaba do céu (telegrafado): dano médio em área e atordoamento curto (ultimate de controle, não de dano)
@@ -530,20 +530,20 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
   },
   archer: {
     id: "archer", name: "Arqueiro", role: "Dano à distância", maxHp: 90, color: 0x6fcf6f,
-    resource: { name: "Foco", icon: "eye", color: 0x6fcf6f, max: 100, regen: 6, perLevel: 3 },
+    resource: { name: "Foco", icon: "eye", color: 0x6fcf6f, max: 100, regen: 7.5, perLevel: 3 },
     actions: {
-      attack: { kind: "projectile", name: "Flecha", key: "ESPAÇO", cd: 0.5, speed: 15, range: 9, radius: 0.35, effects: [{ t: "damage", amount: 9 }] },
+      attack: { kind: "projectile", name: "Flecha", key: "ESPAÇO", cd: 0.5, speed: 15, range: 9, radius: 0.35, effects: [{ t: "damage", amount: 10 }] },
       // Q (V2): a vulnerabilidade (20% por 6 s) vale também contra jogadores (valor de PvP em skills-arqueiro.ts); vários Perfurar não acumulam (maior efeito, sem soma)
-      skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 20, speed: 20, range: 12, radius: 0.5, pierce: true, shredPvpPct: PERFURAR_SHRED_PVP_PCT, effects: [{ t: "damage", amount: 15 }, { t: "shred", pct: 20, s: 6 }] },
+      skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 18, speed: 20, range: 12, radius: 0.5, pierce: true, shredPvpPct: PERFURAR_SHRED_PVP_PCT, effects: [{ t: "damage", amount: 17 }, { t: "shred", pct: 20, s: 6 }] },
       // W (V2): armadilha de antecipação (0,6 s para armar, até 3, lentidão de 50% = teto); vale contra monstros E jogadores, e quem a arma corre mais ao pegar qualquer alvo
-      skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 25, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }, { t: "stealSpeed", pct: 25, s: 3 }] }, // rouba metade da lentidão (50% -> +25%) por 3 s
+      skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 22, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }, { t: "stealSpeed", pct: 25, s: 3 }] }, // rouba metade da lentidão (50% -> +25%) por 3 s
       // E do Arco Curto (V2): ciclo curto de escaramuça (24 s, 35 de Foco, 26 de dano); ao acertar monstro OU jogador o ataque básico acelera por 4 s
       skill3: { kind: "rain", name: "Chuva", key: "E", cd: 24, cost: 35, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 26 }, { t: "hasteAttack", pct: 60, s: 4 }] },
       // E do Arco Longo (V2: mantida): área ampla, alcance longo, 40 s, sem controle adicional
       ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 46 }] },
       // ---- Fase 2B: skills de arma (E) e de peça (D/R/F) do Arqueiro (chaves x_*; ver OPCOES_PECA e ARMA_E em slots.ts)
       // E da Besta (V2: mantida): 48 de dano e explosão menor que a da Salva; é um tiro, então ACERTO e trajetória importam (o primeiro corpo na linha, monstro ou jogador, detona o virote)
-      x_virote: { kind: "blast", name: "Virote Explosivo", key: "E", cd: 38, cost: 70, speed: 16, range: 11, radius: 0.5, blast: 2.6, icon: "bolt", effects: [{ t: "damage", amount: 48 }] },
+      x_virote: { kind: "blast", name: "Virote Explosivo", key: "E", cd: 38, cost: 70, speed: 16, range: 11, radius: 0.5, blast: 2.6, icon: "bolt", effects: [{ t: "damage", amount: 54 }] },
       x_olhar_aguia: { kind: "selfBuff", name: "Olhar de Águia", key: "D", cd: 22, cost: 25, icon: "eye", effects: [{ t: "crit", pct: 20, s: 5 }, { t: "range", pct: 30 }] },
       x_marca: { kind: "projectile", name: "Marca do Caçador", key: "D", cd: 14, cost: 20, speed: 20, range: 12, radius: 0.5, icon: "eye", effects: [{ t: "damage", amount: 6 }, { t: "shred", pct: 15, s: 6 }] },
       // Disparo de Aviso (D, V2): atordoamento curto em pequena área (o atordoamento em jogador passa pela resistência progressiva); outra função que a Rede
@@ -565,30 +565,30 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
   },
   cleric: {
     id: "cleric", name: "Clérigo", role: "Suporte", maxHp: 100, color: 0xf2e6a0,
-    resource: { name: "Mana", icon: "drop", color: 0x4aa8ff, max: 120, regen: 6, perLevel: 4 },
+    resource: { name: "Mana", icon: "drop", color: 0x4aa8ff, max: 120, regen: 7.5, perLevel: 4 },
     actions: {
       attack: { kind: "projectile", name: "Raio", key: "ESPAÇO", cd: 0.7, cost: 4, speed: 12, range: 8, radius: 0.4, effects: [{ t: "damage", amount: 8 }] },
       // Q (A): cura todos em volta (mais que antes); cada uso devolve um pouco de mana ao Clérigo e dá um escudo leve (-15% de dano por 3 s) aos curados
-      skill1: { kind: "healAoe", name: "Cura em Área", key: "Q", cd: 5, cost: 26, radius: 5, icon: "healAoe", effects: [{ t: "heal", amount: 26 }, { t: "mana", amount: 8 }, { t: "guard", pct: 15, s: 3 }] },
+      skill1: { kind: "healAoe", name: "Cura em Área", key: "Q", cd: 5, cost: 30, radius: 5, icon: "healAoe", effects: [{ t: "heal", amount: 26 }, { t: "mana", amount: 8 }, { t: "guard", pct: 15, s: 3 }] },
       // W: puxa os inimigos para o centro, causa dano (V2: dá rotação ao Clérigo solo) e atordoa. Em PvP, puxão e atordoamento são UM controle (resistência progressiva)
-      skill2: { kind: "pull", name: "Compressor de Ar", key: "W", cd: 12, cost: 30, radius: 4.5, placeRange: 6, effects: [{ t: "damage", amount: 12 }, { t: "pull", s: 0.45 }, { t: "stun", s: 1.2 }] },
+      skill2: { kind: "pull", name: "Compressor de Ar", key: "W", cd: 12, cost: 27, radius: 4.5, placeRange: 6, effects: [{ t: "damage", amount: 12 }, { t: "pull", s: 0.45 }, { t: "stun", s: 1.2 }] },
       // E (Cetro): V2, pressão periódica de recarga curta (antes 36 s / 55 de Mana / 44 de dano / raio 3)
       skill3: { kind: "rain", name: "Julgamento", key: "E", cd: 18, cost: 35, radius: 2.6, placeRange: 7, delayS: 0.6, fx: "holy", effects: [{ t: "damage", amount: 28 }] },
       // R: cura em área grande, escudo curto (-25% de dano por 4 s) e purifica atordoamento e raízes dos aliados
       ultimate: { kind: "healAoe", name: "Luz Divina", key: "R", cd: 45, cost: 90, radius: 6, icon: "healAoe", effects: [{ t: "heal", amount: 80 }, { t: "guard", pct: 25, s: 4 }, { t: "cleanse" }] },
     },
     // Q (B): cura focada em UM jogador (o selecionado, o mais próximo da mira ou o próprio). Cada uso no mesmo aliado soma um acúmulo (até 3, 8 s): cada acúmulo dá +10% às curas do Clérigo nele
-    skill1Alt: { kind: "healFocus", name: "Cura Focada", key: "Q", cd: 4, cost: 30, range: 9, icon: "healFocus", effects: [{ t: "heal", amount: 30 }, { t: "stacks", max: 3, pct: 10, s: 8 }] },
+    skill1Alt: { kind: "healFocus", name: "Cura Focada", key: "Q", cd: 4, cost: 27, range: 9, icon: "healFocus", effects: [{ t: "heal", amount: 30 }, { t: "stacks", max: 3, pct: 10, s: 8 }] },
   },
   mage: {
     id: "mage", name: "Mago", role: "Dano explosivo", maxHp: 75, color: 0xa070ff,
-    resource: { name: "Mana", icon: "drop", color: 0xa070ff, max: 140, regen: 7, perLevel: 5 },
+    resource: { name: "Mana", icon: "drop", color: 0xa070ff, max: 140, regen: 9, perLevel: 5 },
     actions: {
       attack: { kind: "projectile", name: "Dardo Arcano", key: "ESPAÇO", cd: 0.8, cost: 4, speed: 13, range: 9, radius: 0.4, effects: [{ t: "damage", amount: 13 }] },
       // Q (fogo): explode ao acertar, ferindo uma área, e LENTIFICA quem é atingido (controle básico; queimadura é afixo de item)
-      skill1: { kind: "blast", name: "Bola de Fogo", key: "Q", cd: 5, cost: 30, speed: 11, range: 10, radius: 0.45, blast: 2.3, effects: [{ t: "damage", amount: 24 }, { t: "slow", pct: 30, s: 3 }] },
+      skill1: { kind: "blast", name: "Bola de Fogo", key: "Q", cd: 5, cost: 27, speed: 11, range: 10, radius: 0.45, blast: 2.3, effects: [{ t: "damage", amount: 24 }, { t: "slow", pct: 30, s: 3 }] },
       // W (raio): dano em área menor e ATORDOA por pouco (garantido; chefes resistem)
-      skill2: { kind: "rain", name: "Relâmpago", key: "W", cd: 7, cost: 28, radius: 1.7, placeRange: 9, delayS: 0.35, fx: "lightning", effects: [{ t: "damage", amount: 20 }, { t: "stun", s: 0.8 }] },
+      skill2: { kind: "rain", name: "Relâmpago", key: "W", cd: 7, cost: 25, radius: 1.7, placeRange: 9, delayS: 0.35, fx: "lightning", effects: [{ t: "damage", amount: 20 }, { t: "stun", s: 0.8 }] },
       // E do Cajado Arcano (V2): chuva de chamas em área ampla. Dano inicial de 28 e depois o chão queima por 4 s (dano periódico total de até 24), SEM raiz:
       // controla a área por permanência (quem sai da zona para de queimar), em vez de prender como o Meteoro. 30 s de recarga, 65 de Mana.
       skill3: { kind: "rain", name: "Chuva de Fogo", key: "E", cd: 30, cost: 65, radius: 3.1, placeRange: 8, delayS: 0.9, fx: "firerain", zoneS: 4, zoneDmg: 24, effects: [{ t: "damage", amount: 28 }] },

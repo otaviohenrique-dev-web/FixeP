@@ -1,6 +1,8 @@
 /** Seções manuais do relatório (achados, bugs e recomendações). Escritas a partir das tabelas geradas; se os números mudarem, releia as tabelas antes de reaproveitar. */
 export const ACHADOS = `## 12. Achados
 
+> Seções 12 a 14: texto escrito sobre o relatório ANTERIOR aos ajustes (os números citados são os antigos); o resultado dos ajustes está na seção 15.
+
 ### 12.1 Builds fortes ou fracas demais (faixa 0,6x–1,5x da mediana da classe)
 
 - **Só um desvio passa dos limites (seção 8): o Mago PvE solo (Varinha, E barata de 36 s e kit de custo −15%) fica em ~1,56x da mediana da classe contra o chefe** (76 de DPS contra 43 a 56 das outras três builds do Mago); nos demais cenários fica em 0,9x–1,3x. Nenhuma build fica abaixo de 0,6x. O Mago de grupo (Cajado + Mente Clara/Duplo/Rastro) fica na faixa baixa porque Rastro Gélido e a parte defensiva de Mente Clara não são medidos.
@@ -28,7 +30,7 @@ Nenhum bug claro de números; nada foi alterado em \`balance\`/definições. Ite
 4. **Martelo Sagrado**: confirmado no código que o teto de cura usa o dano **já escalado** (\`dmg\` com o poder do jogador) e não o dano base da tabela; o texto "dano de até 3 alvos" está correto, e a cura do Martelo é, portanto, proporcional ao poder (não é bug, mas a "Cura Piedosa/Piedoso" +10 pontos só pesa em grupos com vários feridos).
 5. **Fúria Sanguinária** e outras habilidades com \`hpCostPct\` são reconhecidas pelo simulador; o \`hpKeepPct\` impede o uso abaixo da margem (ok).
 
-## 14. Recomendações de ajuste numérico (não aplicadas)
+## 14. Recomendações de ajuste numérico (aplicadas; ver seção 15)
 
 1. **Arqueiro em PvP 1x1** (a classe mais fraca nos duelos): subir o dano sustentado em duelo em ~25–30% (de ~26 para ~33 de DPS, paridade com o Mago de PvP solo). Opções de menor risco: **Flecha básica +8%**, **Perfurar 15 → 17 de dano** ou **Virote Explosivo 48 → 54**; evitar mexer na Cilada (já sobe o controle). Reavaliar depois com o 5x5, onde o Arqueiro de Arco Longo está em paridade.
 2. **Clérigo em 1x1**: a Cura em Área recupera mais que um adversário causa. Em vez de reduzir a cura (ela é o papel do Clérigo no 5x5), **reduzir a cura sobre o próprio conjurador em duelo** (por exemplo 70% quando só há um inimigo no raio e nenhum aliado ferido) ou **subir o custo de 26 para 30**; ou aceitar o Clérigo como duelista de resistência e rebaixar a vantagem do Cetro (dano +20%).
@@ -38,7 +40,93 @@ Nenhum bug claro de números; nada foi alterado em \`balance\`/definições. Ite
 6. **Variações de raio/duração/limite**: sem efeito medível aqui; antes de ajustar, medir em 5x5 real (contagem de alvos atingidos por conjuração).
 7. **Mago PvE solo (Varinha) no chefe**: ~1,56x da mediana da classe; se confirmado em jogo, a saída mais simples é reduzir o bônus de custo da Varinha (−15% → −10%) em vez de mexer em dano.
 
-## 15. Como reproduzir
+## 15. Antes e depois dos ajustes de balanceamento
+
+Ajustes aplicados a partir das recomendações da seção 14. As seções 12 a 14 são o texto escrito ANTES dos ajustes (com os números antigos); o "antes" abaixo vem do relatório anterior (commit 2448595). Mesmas 24 sementes e mesmo modelo; a coluna "depois" é a leitura do relatório gerado com os valores abaixo.
+
+**O que mudou**
+
+| Item | Mudança |
+|---|---|
+| Clérigo (duelo) | Debuff de cura: a cura sobre o PRÓPRIO conjurador (Cura em Área, Luz Divina, Cura Focada em si) vale **×0,40** quando ele está sozinho (nenhum aliado no raio) contra 1 ou 2 jogadores hostis; no servidor (\`ZoneRoom.multCuraPropria\`) e no simulador, pela mesma função (\`multCuraPropria\` em \`efeitos.ts\`). Cura em aliados, PvE e grupos não mudam. Custo da Cura em Área 26 → 30. O ×0,70 sugerido na recomendação 2 não bastou: com a regeneração maior o Clérigo de PvP solo foi a 76%; ×0,60 deu 63%; ×0,50 com custo 30 deu ~55% (antes do auto-ataque que não erra, #337); depois do #337 o ×0,50 voltou a 67% e o ×0,40 deu ~48% |
+| Regeneração base | Fúria 5 → 6,5; Foco 6 → 7,5; Mana do Clérigo 6 → 7,5; Mana do Mago 7 → 9 (+29%); Prece de Mana 40 → 50 (+25%) |
+| Custo de Q/W de uso contínuo (−10% aprox.) | Investida 25→22, Correntes 30→27, Perfurar 20→18, Cilada 25→22, Compressor de Ar 30→27, Cura Focada 30→27, Bola de Fogo 30→27, Relâmpago 28→25 |
+| Arqueiro | Perfurar 15 → 17; Virote Explosivo 48 → 54; Flecha básica 9 → 10. Cilada intocada |
+| Flecha Gelada | lentidão 25% por 3 s → 20% por 2 s |
+| Variações de recarga (Q/W) | Investida Veloz −2 → −1,5 s; Compressor Rápido −4 → −3 s; Bola Veloz −1,5 → −1 s; Raio Veloz −2 → −1,5 s; Flecha Veloz −1,5 → −1 s (cada ganho cai 25–33%) |
+| Varinha | bônus de custo do kit −15% → −10% |
+| Variações do Q do Clérigo | os textos de Cura Abençoada, Serena e Ampla avisam "Não vale para a Cura Focada" |
+| \`m_chu_persistente\` | id mantido (renomear exigiria migrar escolhas salvas); o texto e o comentário esclarecem que é o "Fogo Econômico" (−8 de custo) |
+
+**Vitória em PvP 1x1**
+
+| Build | Antes | Depois |
+|---|---:|---:|
+| Guerreiro PvE solo | 82% | 70% |
+| Guerreiro PvE grupo | 69% | 78% |
+| Guerreiro PvP solo | 78% | 83% |
+| Guerreiro PvP 5x5 | 33% | 21% |
+| Arqueiro PvE solo | 66% | 82% |
+| Arqueiro PvE grupo | 13% | 25% |
+| Arqueiro PvP solo | 17% | 23% |
+| Arqueiro PvP 5x5 | 15% | 22% |
+| Clérigo PvE solo | 100% | 96% |
+| Clérigo PvE grupo (Q Focada) | 36% | 48% |
+| Clérigo PvE grupo (Q Área) | 59% | 46% |
+| Clérigo PvP solo | 64% | 48% |
+| Clérigo PvP 5x5 (Q Área) | 84% | 61% |
+| Clérigo PvP 5x5 (Q Focada) | 64% | 68% |
+| Mago PvE solo | 65% | 39% |
+| Mago PvE grupo | 6% | 1% |
+| Mago PvP solo | 39% | 43% |
+| Mago PvP 5x5 | 7% | 3% |
+
+**% sem recurso no chefe**
+
+| Build | Antes | Depois |
+|---|---:|---:|
+| Guerreiro PvE solo | 64% | 39% |
+| Guerreiro PvE grupo | 74% | 66% |
+| Guerreiro PvP solo | 76% | 65% |
+| Guerreiro PvP 5x5 | 81% | 65% |
+| Arqueiro PvE solo | 66% | 37% |
+| Arqueiro PvE grupo | 72% | 36% |
+| Arqueiro PvP solo | 49% | 3% |
+| Arqueiro PvP 5x5 | 64% | 34% |
+| Clérigo PvE solo | 44% | 37% |
+| Clérigo PvE grupo (Q Focada) | 56% | 54% |
+| Clérigo PvE grupo (Q Área) | 47% | 49% |
+| Clérigo PvP solo | 42% | 39% |
+| Clérigo PvP 5x5 (Q Área) | 46% | 42% |
+| Clérigo PvP 5x5 (Q Focada) | 55% | 50% |
+| Mago PvE solo | 56% | 43% |
+| Mago PvE grupo | 83% | 76% |
+| Mago PvP solo | 81% | 77% |
+| Mago PvP 5x5 | 86% | 76% |
+
+**Vitória 1x1 das armas neutras (seção 9)**
+
+| Arma | Antes | Depois |
+|---|---:|---:|
+| Montante | 70% | 49% |
+| Espada Larga | 82% | 70% |
+| Lâmina Rúnica | 65% | 32% |
+| Espada de Uma Mão | 85% | 68% |
+| Arco Longo | 27% | 26% |
+| Arco Curto | 54% | 67% |
+| Besta | 30% | 32% |
+| Cajado Sagrado | 96% | 91% |
+| Cetro | 96% | 77% |
+| Maça | 85% | 75% |
+| Orbe Instável | 20% | 3% |
+| Cajado Arcano | 26% | 11% |
+| Varinha | 42% | 17% |
+
+**Leitura.** O Clérigo de PvP solo foi de 64% para ~48% de vitórias em 1x1 (depois do #337) e o Arqueiro de PvP solo de 17% para ~23% (as armas neutras do Arqueiro, de 27–54% para 43–69%). O tempo sem recurso no chefe caiu para ~40% no Guerreiro PvE solo e no Arqueiro PvE (e ~5% no Arqueiro de PvP solo), mas **continua alto no Mago (45–79%) e no Guerreiro de grupo/PvP (~65%)**: o gasto deles é dominado por E/R de 65–100 de recurso, que a regeneração e o corte de Q/W não resolvem; o custo das E/R é o próximo passo. As armas neutras do Clérigo seguem acima de 80% porque usam a Cura de Emergência (peça R comum, canalizada, não coberta pelo debuff) e, no Cajado, o kit de cura +25%. Os valores de 1x1 têm ruído de alguns pontos (ver seção 10).
+
+**Outliers depois:** a seção 8 regenerada mostra o estado final (nenhuma build fora de 0,6x–1,5x, inclusive o Mago PvE solo no chefe). A Flecha Gelada passou de +136% / +149% para ~+72% / ~+99% no valor da skill.
+
+## 16. Como reproduzir
 
 \`\`\`powershell
 npx.cmd tsx scripts/simular-builds-v2.ts --escrever

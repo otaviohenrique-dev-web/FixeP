@@ -30,7 +30,7 @@ const ve = (id: string, classe: CharClass, acao: SkillKey, nome: string, add: Ac
 export const VARIACOES: Variacao[] = [
   // Guerreiro
   vr("w_inv_pesada", "warrior", "skill1", "Investida Pesada", { dmg: 2 }),
-  vr("w_inv_veloz", "warrior", "skill1", "Investida Veloz", { cd: -2 }),
+  vr("w_inv_veloz", "warrior", "skill1", "Investida Veloz", { cd: -1.5 }),
   vr("w_inv_atord", "warrior", "skill1", "Investida Atordoante", { stunS: 0.6 }),
   vr("w_cor_gelo", "warrior", "skill2", "Correntes de Gelo", { slowPct: 20, slowS: 2 }),
   vr("w_cor_pesada", "warrior", "skill2", "Correntes Pesadas", { dmg: 2 }),
@@ -50,9 +50,9 @@ export const VARIACOES: Variacao[] = [
   ve("w_cru_amplo", "warrior", "w_cruzado", "Cruzado Amplo", { radius: 0.4 }),
   ve("w_cru_veloz", "warrior", "w_cruzado", "Cruzado Veloz", { cd: -3 }),
   // Arqueiro
-  vr("a_per_gelada", "archer", "skill1", "Flecha Gelada", { slowPct: 25, slowS: 3 }),
+  vr("a_per_gelada", "archer", "skill1", "Flecha Gelada", { slowPct: 20, slowS: 2 }),
   vr("a_per_pesada", "archer", "skill1", "Flecha Pesada", { dmg: 3 }),
-  vr("a_per_veloz", "archer", "skill1", "Flecha Veloz", { cd: -1.5 }),
+  vr("a_per_veloz", "archer", "skill1", "Flecha Veloz", { cd: -1 }),
   vr("a_cil_explosiva", "archer", "skill2", "Cilada Explosiva", { dmg: 2, radius: 0.5 }),
   vr("a_cil_duradoura", "archer", "skill2", "Cilada Duradoura", { lifeS: 15 }),
   vr("a_cil_dupla", "archer", "skill2", "Cilada Dupla", { maxActive: 1 }),
@@ -72,7 +72,7 @@ export const VARIACOES: Variacao[] = [
   vr("c_cur_ampla", "cleric", "skill1", "Cura Ampla", { radius: 1.5 }),
   vr("c_com_firme", "cleric", "skill2", "Compressor Firme", { radius: 1 }),
   vr("c_com_atord", "cleric", "skill2", "Compressor Atordoante", { stunS: 0.6 }),
-  vr("c_com_rapido", "cleric", "skill2", "Compressor Rápido", { cd: -4 }),
+  vr("c_com_rapido", "cleric", "skill2", "Compressor Rápido", { cd: -3 }),
   // E do Clérigo (V2): uma por arma; só valem com a arma certa equipada. Todas modestas (≤ ~20% do valor base) e dentro das regras da base:
   // a proteção usa a MAIOR guarda ativa (não soma com Bênção/Escudo da Fé) e a cura do Martelo continua com o teto por uso.
   ve("c_jul_sagrado", "cleric", "skill3", "Julgamento Sagrado", { dmg: 5 }), // Cetro: 28 -> 33 de dano
@@ -87,11 +87,12 @@ export const VARIACOES: Variacao[] = [
   // Mago
   vr("m_bol_chama", "mage", "skill1", "Chama Econômica", { cost: -6 }),
   vr("m_bol_pesada", "mage", "skill1", "Bola Pesada", { dmg: 4 }),
-  vr("m_bol_veloz", "mage", "skill1", "Bola Veloz", { cd: -1.5 }),
+  vr("m_bol_veloz", "mage", "skill1", "Bola Veloz", { cd: -1 }),
   vr("m_rel_longo", "mage", "skill2", "Relâmpago Longo", { stunS: 0.4 }),
   vr("m_rel_concentrado", "mage", "skill2", "Raio Concentrado", { dmg: 4 }),
-  vr("m_rel_veloz", "mage", "skill2", "Raio Veloz", { cd: -2 }),
+  vr("m_rel_veloz", "mage", "skill2", "Raio Veloz", { cd: -1.5 }),
   // E do Cajado Arcano: Chuva de Fogo (V2: impacto de 28 + zona de fogo de 4 s). Modestas: nenhuma mexe no controle (a Chuva não enraíza).
+  // id histórico: o nome é "Fogo Econômico" (só custo); mantido para não invalidar escolhas salvas (ver skilltips)
   ve("m_chu_persistente", "mage", "skill3", "Fogo Econômico", { cost: -8 }),
   ve("m_chu_ampla", "mage", "skill3", "Chuva Ampla", { radius: 0.8 }),
   ve("m_chu_ardente", "mage", "skill3", "Chuva Ardente", { dmg: 5, zoneDmg: 4 }),
