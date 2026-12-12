@@ -18,6 +18,8 @@ export interface PartyOptions {
   /** nome da zona em que o jogador está agora (para só mostrar a zona de quem está em outra) */
   getZone(): number;
   myName: string;
+  /** "Sussurrar": abre o chat no canal Sussurro com o destinatário preenchido */
+  onWhisper?(name: string): void;
   /** o menu do jogador selecionado foi fechado (Esc, X ou uma opção escolhida) */
   onMenuClose?(): void;
   /** clicou no nome de um membro do grupo: foca nele (seleção, como clicar no personagem no mapa) */
@@ -448,7 +450,7 @@ export function mountParty(opts: PartyOptions): PartyUi {
         item("Duelo",()=>openDuelOffer(t.name,opts.send)),
       );
       // o que ainda não existe fica por último: no celular deitado o menu rola e as ações úteis têm de aparecer primeiro
-      menu.append(item("Inspecionar (Y)", () => opts.send("inspect", t.id ? { id: t.id } : { name: t.name })), item("Pedido de amizade", null, soon), item("Sussurrar", null, soon), item("Bloquear", null, soon));
+      menu.append(item("Inspecionar (Y)", () => opts.send("inspect", t.id ? { id: t.id } : { name: t.name })), item("Pedido de amizade", null, soon), item("Sussurrar", opts.onWhisper ? () => opts.onWhisper!(t.name) : null, opts.onWhisper ? undefined : soon), item("Bloquear", null, soon));
       menu.append(item("Denunciar", () => denunciar(t.name), undefined, true)); // sempre por último no menu do jogador
     }
     menu.classList.add("on");

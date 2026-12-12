@@ -28,6 +28,8 @@ export function createComerciante(opts: { card: HTMLElement; send(type: string, 
   let confirming = false; // venda de item raro: pede um segundo clique
   let npc: NpcDef | null = null;
   let snap: InventorySnapshot;
+  /** venda enviada ao servidor: ao chegar o novo inventário, a seleção acompanha a mochila */
+  let pendingSell: { slot: number; snap: InventorySnapshot } | null = null;
 
   const equippedOf = (kind: string): ItemDef | null => { const id = (snap.equip as Record<string, string | null>)[kind]; return id ? ITEMS[id] ?? null : null; };
   const owned = (id: string) => snap.inv.reduce((n, s) => n + (s?.id === id ? s.qty : 0), 0);
@@ -78,8 +80,27 @@ export function createComerciante(opts: { card: HTMLElement; send(type: string, 
     if (d.kind === "potion") act.append(button("np-go alt", `Comprar 5 · ${num(p * 5)}`, () => send(5), snap.iron >= p * 5));
   }
 
+  /** item válido (existe e tem definição) na posição da mochila */
+  const sellable = (i: number) => { const st = snap.inv[i]; return !!st && !!ITEMS[st.id]; };
+
+  /**
+   * Depois de uma venda, escolhe o próximo item: o que ocupou a mesma posição; se era o último, o anterior.
+   * Pilha que ainda tem unidades fica no mesmo slot (cai no primeiro caso). Mochila vazia: sem seleção.
+   */
+  function followSale(slot: number) {
+    if (sellable(slot)) { sellSlot = slot; return; }
+    for (let i = slot + 1; i < snap.inv.length; i++) if (sellable(i)) { sellSlot = i; return; }
+    for (let i = Math.min(slot, snap.inv.length) - 1; i >= 0; i--) if (sellable(i)) { sellSlot = i; return; }
+    sellSlot = -1;
+  }
+
   function sell({ pick, bench, act }: ReturnType<typeof mountNpcPanel>) {
-    if (!snap.inv[sellSlot]) { sellSlot = -1; confirming = false; }
+    if (pendingSell && snap !== pendingSell.snap) {
+      followSale(pendingSell.slot);
+      confirming = false;
+      pendingSell = null;
+    }
+    if (!sellable(sellSlot)) { sellSlot = -1; confirming = false; }
     const cards: HTMLElement[] = [];
     snap.inv.forEach((st, i) => {
       if (!st || !ITEMS[st.id]) return;
@@ -102,10 +123,11 @@ export function createComerciante(opts: { card: HTMLElement; send(type: string, 
     act.append(button("np-go", confirming ? "Confirmar venda?" : `Vender · ${num(each)}`, () => {
       if (strong && !confirming) { confirming = true; redraw(); return; }
       confirming = false;
+      pendingSell = { slot, snap };
       opts.send(Msg.ShopSell, { npc: npc!.id, slot, qty: 1 });
     }));
-    if (st.qty > 1) act.append(button("np-go alt", `Vender tudo (${st.qty}) · ${num(each * st.qty)}`, () => opts.send(Msg.ShopSell, { npc: npc!.id, slot, qty: st.qty })));
+    if (st.qty > 1) act.append(button("np-go alt", `Vender tudo (${st.qty}) · ${num(each * st.qty)}`, () => { confirming = false; pendingSell = { slot, snap }; opts.send(Msg.ShopSell, { npc: npc!.id, slot, qty: st.qty }); }));
   }
 
-  return { render, reset() { tab = "buy"; buyId = ""; sellSlot = -1; confirming = false; } };
+  return { render, reset() { tab = "buy"; buyId = ""; sellSlot = -1; confirming = false; pendingSell = null; } };
 }

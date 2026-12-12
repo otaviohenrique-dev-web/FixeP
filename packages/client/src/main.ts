@@ -471,19 +471,12 @@ class WorldScene extends Phaser.Scene {
     this.worldMap = mountWorldMap((to) => { this.room.send(Msg.Travel, { to }); }); // o load só aparece quando o servidor aprova (Evt.Travel)
     this.vault = mountVault({ send: (t, p) => this.room?.send(t, p) });
     const chat = mountChat({
-      send: (text) => {
-        const cmd = /^\/(pt|g)(?:\s+([\s\S]*))?$/i.exec(text);
-        if (!cmd) return this.room?.send(Msg.Chat, { text });
-        const arg = (cmd[2] ?? "").trim();
-        if (cmd[1].toLowerCase() === "pt") {
-          if (arg) this.room?.send(Msg.PartyInvite, { name: arg });
-          else chat.system("Use /pt nome_do_jogador para convidar para o grupo.");
-        } else if (arg) this.room?.send(Msg.PartyChat, { text: arg });
-        else chat.system("Use /g mensagem para falar só com o grupo.");
-      },
+      send: (text, canal, para) => this.room?.send(Msg.Chat, { text, canal, para }),
+      invite: (name) => this.room?.send(Msg.PartyInvite, { name }),
+      myName: () => this.meuNome,
     });
     this.chatUi = chat;
-    this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: this.meuNome, onFocus: (nome) => this.focarMembro(nome) });
+    this.party = mountParty({ send: (t, p) => this.room?.send(t, p), getZone: () => this.zoneId, myName: this.meuNome, onFocus: (nome) => this.focarMembro(nome), onWhisper: (nome) => this.chatUi.abrirCanal("sussurro", nome) });
     this.party.setTouch(this.touchMode);
     this.inspect = mountInspect();
     window.addEventListener("keydown", (e) => {
@@ -765,8 +758,11 @@ class WorldScene extends Phaser.Scene {
     this.room.send(Msg.QuestSync, {}); // pede o estado e as definições das quests (depois de registrar os receptores)
     this.room.send(Msg.DicasSync, {}); // pede as dicas já vistas (C1.6)
     room.onMessage(Evt.Chat, (m: ChatEvent) => {
-      this.chatUi.add(String(m.name), String(m.text), m.id === this.room.sessionId);
-      if (m.id !== "system") this.say(String(m.id), String(m.text)); // balão sobre a cabeça de quem falou (apenas jogadores)
+      const mine = m.id === this.room.sessionId;
+      if (m.canal) this.chatUi.addCanal(m.canal, String(m.name), String(m.text), mine, m.para ? String(m.para) : undefined);
+      else this.chatUi.add(String(m.name), String(m.text), mine);
+      // balão sobre a cabeça de quem falou: só nos canais públicos (nunca sussurro nem grupo); avisos do sistema não têm balão
+      if (m.id !== "system" && (m.canal === "global" || m.canal === "local")) this.say(String(m.id), String(m.text));
     });
     room.onMessage(Evt.Party, (m: PartyEvent) => this.party.setParty(m));
     room.onMessage(Evt.PartyInvite, (m: PartyInviteEvent) => this.party.showInvite(m));
