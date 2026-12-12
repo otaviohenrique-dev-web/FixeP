@@ -1495,6 +1495,13 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     if (m.forma === "uivo") { this.ring(m.x, m.y, m.r, 0xffb347, m.ms, 0.18); sfx.warn(); return; }
+    if (m.forma === "brasas") { // zona de fogo da Chuva de Fogo: o chão fica em brasa pelo tempo da zona (sem som: o aviso já veio no impacto)
+      const { sx, sy } = toScreen(m.x, m.y);
+      const z = this.add.ellipse(sx, sy, m.r * ELL_W, m.r * ELL_H, 0xff6a1a, 0.26).setStrokeStyle(3, 0xffb347, 0.9).setDepth(0.5);
+      this.tweens.add({ targets: z, fillAlpha: 0.42, duration: 500, yoyo: true, repeat: -1 });
+      this.time.delayedCall(m.ms + 120, () => { this.tweens.killTweensOf(z); z.destroy(); });
+      return;
+    }
     const { sx, sy } = toScreen(m.x, m.y);
     const w = m.r * ELL_W, h = m.r * ELL_H;
     const col = m.friendly ? 0x66ccff : 0xff2a2a;

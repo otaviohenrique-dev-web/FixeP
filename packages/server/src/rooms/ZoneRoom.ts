@@ -97,9 +97,12 @@ import type { ActiveBuff, BuffsEvent } from "@frixep/shared";
 const DEFS = carregarQuests(questsDoServidor());
 import { deposit, withdraw, moveInVault, moveCoins, vaultSnapshot, type Vault } from "../game/vault.js";
 
-interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number }
-/** Skills que a 'Duplo Arcano' repete (as que lançam algo; buffs e deslocamentos não). */
-const DUPLICAVEIS = new Set<string>(["projectile", "blast", "rain", "chain", "nova", "trap"]);
+import { DUPLO_COPIA_PVP, recargaMenteClara } from "@frixep/shared";
+interface Proj { id: string; owner: string; x: number; y: number; dx: number; dy: number; speed: number; left: number; radius: number; dmg: number; pierce: boolean; blast: number; hit: Set<string>; shredPct?: number; shredS?: number; burnDmg?: number; burnS?: number; slowPct?: number; slowS?: number; pvpMult?: number /* fração do dano contra jogadores (cópia do Duplo Arcano) */ }
+/** Skills que a 'Duplo Arcano' repete (as que lançam algo; buffs e deslocamentos não; armadilha fica de fora: a cópia nunca ativa nem planta armadilha). */
+const DUPLICAVEIS = new Set<string>(["projectile", "blast", "rain", "chain", "nova"]);
+/** Intervalo (s) entre os tiques da zona de fogo (Chuva de Fogo). */
+const ZONA_TIQUE_S = 1;
 interface Trilha { owner: string; x: number; y: number; r: number; until: number; slowPct: number; slowS: number }
 interface Trap { id: string; owner: string; x: number; y: number; r: number; dmg: number; armAt: number; expireAt: number; slowPct?: number; slowS?: number; stealPct?: number; stealS?: number }
 interface Trade { a: string; b: string; offer: Record<string, TradeOffer>; ready: Record<string, boolean>; rev: number; seq: Record<string, number> }
@@ -949,16 +952,16 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Debuffs de um golpe sobre um jogador (PvP): os mesmos que valem contra monstros, com imunidade, resistência e tetos. Provocar NÃO entra: só afeta monstros. */
-  private debuffsEmJogador(oid: string, o: Player, cc?: { stunS?: number; rootS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }) {
+  private debuffsEmJogador(oid: string, o: Player, cc?: { stunS?: number; rootS?: number; rootPvpS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }) {
     if (!cc) return;
     if (cc.stunS) this.stunPlayer(oid, o, cc.stunS);
-    if (cc.rootS) this.rootPlayer(oid, o, cc.rootS);
+    if (cc.rootS) this.rootPlayer(oid, o, cc.rootPvpS ? Math.min(cc.rootS, cc.rootPvpS) : cc.rootS); // rootPvpS: teto da própria skill contra jogadores (Meteoro: 1,5 s)
     if (cc.slowPct) this.slowPlayer(o, cc.slowPct, cc.slowS ?? 3);
     if (cc.shredPct) this.shredPlayer(o, cc.shredPct, cc.shredS ?? 5);
   }
 
   /** Dano de área em jogadores (PvP) com os debuffs do golpe. Devolve quantos jogadores acertou (gatilhos "ao acertar" contam monstros E jogadores). */
-  private hitPlayers(by: string, baseDmg: number, inArea: (o: Player) => boolean, cc?: { stunS?: number; rootS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }): number {
+  private hitPlayers(by: string, baseDmg: number, inArea: (o: Player) => boolean, cc?: { stunS?: number; rootS?: number; rootPvpS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }): number {
     let n = 0;
     this.state.players.forEach((o, oid) => {
       if (!this.canPvpHit(by, o, oid) || !inArea(o)) return;
@@ -2860,12 +2863,12 @@ export class ZoneRoom extends Room<ZoneState> {
     if (aimDist < 0.01) { dx = Math.cos(p.face); dy = Math.sin(p.face); } else { dx /= aimDist; dy /= aimDist; }
     p.face = Math.atan2(dy, dx);
     if (!repeat) {
-      const cdMult = a !== "attack" && this.t < p.cdrBuffUntil ? 1 - p.cdrBuffPct / 100 : 1; // Mente Clara
-      p.cdUntil[a] = this.t + (a === "attack" ? def.cd / Math.max(0.2, p.atkSpeed * (this.t < p.hasteUntil ? 1 + p.hastePct : 1)) : def.cd * cdMult); // ataque básico: intervalo pela velocidade de ataque
+      const mente = a !== "attack" && this.t < p.cdrBuffUntil; // Mente Clara: só a recarga que COMEÇA na janela encurta (nunca uma já em curso); a E não volta antes de a janela acabar (recargaMenteClara)
+      p.cdUntil[a] = this.t + (a === "attack" ? def.cd / Math.max(0.2, p.atkSpeed * (this.t < p.hasteUntil ? 1 + p.hastePct : 1)) : recargaMenteClara(def.cd, mente ? p.cdrBuffPct : 0, slot === "e", p.cdrBuffUntil - this.t)); // ataque básico: intervalo pela velocidade de ataque
     }
     if (!repeat && slot === "e") p.cdUntil["slot:e"] = p.cdUntil[a]; // trava do slot E: vale para qualquer arma
     if (!repeat && a !== "attack") this.questUso(id, p, a);
-    if (!repeat && this.t < p.doubleUntil && DUPLICAVEIS.has(def.kind)) { // Duplo Arcano: esta skill sai de novo logo depois (sem custo nem recarga)
+    if (!repeat && a !== "attack" && this.t < p.doubleUntil && DUPLICAVEIS.has(def.kind)) { // Duplo Arcano: esta skill (o ataque básico não conta) sai de novo logo depois, sem custo nem recarga, SÓ repetindo dano (ver `fx`)
       p.doubleUntil = 0;
       this.pending.push({ at: this.t + 0.45, run: () => { if (!p.dead && this.state.players.get(id) === p) this.doAction(id, p, slot, ax, ay, a, true); } });
     } // a habilidade disparou (quests "usar")
@@ -2886,6 +2889,10 @@ export class ZoneRoom extends Room<ZoneState> {
     };
 
     if (def.cleanse && def.kind !== "healAoe") p.rootUntil = 0; // Passo Fantasma: purifica as raízes ANTES de avançar
+    // Duplo Arcano: a CÓPIA (repeat) só repete dano. `fx` = a ação sem nenhum efeito além do dano (sem atordoamento, raiz, lentidão, quebra, queimadura, cura, aceleração, zona
+    // nem empurrão); contra jogadores o dano da cópia vale DUPLO_COPIA_PVP (teto do par cópia+original por alvo). Conjuração normal: fx = def e pvpMult = 1.
+    const fx: ActionDef = repeat ? { ...def, stunS: undefined, rootS: undefined, rootPvpS: undefined, slowPct: undefined, slowS: undefined, shredPct: undefined, shredS: undefined, burnPct: undefined, burnS: undefined, allyHealPct: undefined, hasteAtkPct: undefined, hasteS: undefined, zoneS: undefined, zoneDmg: undefined, knock: 0, selfHeal: undefined } : def;
+    const pvpMult = repeat ? DUPLO_COPIA_PVP : 1;
     switch (def.kind) {
       case "selfBuff": { // Olhar de Águia, Rajada Rápida: reforço só em si mesmo
         if (def.hasteAtkPct) { p.hasteUntil = this.t + (def.hasteS ?? 5); p.hastePct = def.hasteAtkPct / 100; }
@@ -2967,7 +2974,7 @@ export class ZoneRoom extends Room<ZoneState> {
         const look = def.kind === "blast" ? "fire" : def.pierce ? "pierce" : p.cls === "mage" ? "arcane" : p.cls === "cleric" ? "bolt" : "arrow";
         const blast = def.kind === "blast" ? def.blast ?? 2 : 0;
         const alcance = (def.range ?? 8) * (a === "attack" && this.t < p.critUntil ? 1 + p.rangeBonus : 1); // Olhar de Águia
-        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: alcance, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: def.shredPct, shredS: def.shredS, burnDmg: def.burnPct ? Math.max(1, Math.round((dmg * def.burnPct) / 100)) : undefined, burnS: def.burnS, slowPct: def.slowPct, slowS: def.slowS });
+        this.projs.push({ id: pid, owner: id, x: sx, y: sy, dx, dy, speed: def.speed ?? 12, left: alcance, radius: def.radius ?? 0.4, dmg, pierce: !!def.pierce, blast, hit: new Set(), shredPct: fx.shredPct, shredS: fx.shredS, burnDmg: fx.burnPct ? Math.max(1, Math.round((dmg * fx.burnPct) / 100)) : undefined, burnS: fx.burnS, slowPct: fx.slowPct, slowS: fx.slowS, pvpMult: repeat ? pvpMult : undefined });
         this.broadcast(Evt.Proj, { id: pid, x: sx, y: sy, dir: p.face, speed: def.speed ?? 12, range: alcance, look, blast: blast || undefined });
         break;
       }
@@ -2992,17 +2999,18 @@ export class ZoneRoom extends Room<ZoneState> {
           let hits = 0;
           this.hitEnemies(id, dmg, (e) => {
             const hit = dist(e.x, e.y, pos.x, pos.y) <= r + enemyKind(e.kind).radius;
-            if (hit && def.stunS) this.stunEnemy(e, def.stunS);
-            if (hit && def.rootS) this.rootEnemy(e, def.rootS);
-            if (hit && def.slowPct) this.slowEnemy(e, def.slowPct, def.slowS ?? 3);
-            if (hit && def.shredPct) this.shredEnemy(e, def.shredPct, def.shredS ?? 5);
-            if (hit && def.burnPct) this.burnEnemy(e, id, Math.max(1, Math.round((dmg * def.burnPct) / 100)), def.burnS ?? 0);
+            if (hit && fx.stunS) this.stunEnemy(e, fx.stunS);
+            if (hit && fx.rootS) this.rootEnemy(e, fx.rootS);
+            if (hit && fx.slowPct) this.slowEnemy(e, fx.slowPct, fx.slowS ?? 3);
+            if (hit && fx.shredPct) this.shredEnemy(e, fx.shredPct, fx.shredS ?? 5);
+            if (hit && fx.burnPct) this.burnEnemy(e, id, Math.max(1, Math.round((dmg * fx.burnPct) / 100)), fx.burnS ?? 0);
             if (hit) hits++;
             return hit;
           });
-          hits += this.hitPlayers(id, dmg, (o) => dist(o.x, o.y, pos.x, pos.y) <= r + PLAYER_RADIUS, def); // gatilhos de acerto valem em monstros E jogadores
-          if (hits > 0 && def.allyHealPct) this.healAlliesNear(id, p, pos.x, pos.y, r, Math.round((dmg * def.allyHealPct) / 100)); // Martelo Sagrado: aliados na área curam parte do dano causado
-          if (hits > 0 && def.hasteAtkPct) { p.hasteUntil = this.t + (def.hasteS ?? 5); p.hastePct = def.hasteAtkPct / 100; } // acertou: o ataque básico acelera
+          hits += this.hitPlayers(id, dmg * pvpMult, (o) => dist(o.x, o.y, pos.x, pos.y) <= r + PLAYER_RADIUS, fx); // gatilhos de acerto valem em monstros E jogadores
+          if (hits > 0 && fx.allyHealPct) this.healAlliesNear(id, p, pos.x, pos.y, r, Math.round((dmg * fx.allyHealPct) / 100)); // Martelo Sagrado: aliados na área curam parte do dano causado
+          if (hits > 0 && fx.hasteAtkPct) { p.hasteUntil = this.t + (fx.hasteS ?? 5); p.hastePct = fx.hasteAtkPct / 100; } // acertou: o ataque básico acelera
+          if (fx.zoneS && fx.zoneDmg) this.zonaDeFogo(id, p, pos.x, pos.y, r, fx.zoneS, fx.zoneDmg * power); // Chuva de Fogo: depois do impacto o chão queima (a cópia do Duplo Arcano não repete a zona)
         } });
         break;
       }
@@ -3105,39 +3113,43 @@ export class ZoneRoom extends Room<ZoneState> {
         });
         break;
       }
-      case "chain": { // Raio em Cadeia: o primeiro alvo é o inimigo mais perto da mira (dentro do alcance); depois salta para o mais próximo ainda não atingido
-        const R = def.range ?? 9;
-        const vivos = (): [string, Enemy][] => { const l: [string, Enemy][] = []; this.state.enemies.forEach((e, eid) => { if (e.st !== "dead") l.push([eid, e]); }); return l; };
-        let cur = vivos().filter(([, e]) => dist(e.x, e.y, p.x, p.y) <= R + enemyKind(e.kind).radius).sort((x, y) => dist(x[1].x, x[1].y, ax, ay) - dist(y[1].x, y[1].y, ax, ay))[0];
+      case "chain": { // Raio em Cadeia (V2): o primeiro alvo é o mais perto da mira (monstro ou, em PvP, jogador hostil) dentro do alcance; depois salta para o mais próximo ainda não atingido. Cada salto leva chainFalloff do dano anterior (38 / 27 / 19)
+        const R = def.range ?? 9, salto = def.radius ?? 4, queda = def.chainFalloff ?? 1;
+        type AlvoCadeia = { k: string; x: number; y: number; raio: number; bate: (d: number) => void };
+        const alvos = (): AlvoCadeia[] => {
+          const l: AlvoCadeia[] = [];
+          this.state.enemies.forEach((e, eid) => { if (e.st !== "dead") l.push({ k: `e:${eid}`, x: e.x, y: e.y, raio: enemyKind(e.kind).radius, bate: (d) => this.damageEnemy(id, eid, e, d) }); });
+          this.state.players.forEach((o, oid) => { if (this.canPvpHit(id, o, oid)) l.push({ k: `p:${oid}`, x: o.x, y: o.y, raio: PLAYER_RADIUS, bate: (d) => this.damagePvp(id, oid, o, d * pvpMult) }); }); // a cópia do Duplo Arcano vale menos contra jogadores
+          return l;
+        };
+        let cur: AlvoCadeia | undefined = alvos().filter((t) => dist(t.x, t.y, p.x, p.y) <= R + t.raio).sort((u, v) => dist(u.x, u.y, ax, ay) - dist(v.x, v.y, ax, ay))[0];
         const atingidos = new Set<string>();
-        let from = { x: p.x, y: p.y };
         for (let n = 0; cur && n < (def.chainJumps ?? 3); n++) {
-          const [eid, e] = cur;
-          atingidos.add(eid);
-          this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: e.x, y: e.y, r: 0.9, ms: 220 + n * 90, friendly: true, fx: def.fx });
-          this.damageEnemy(id, eid, e, dmg);
-          from = { x: e.x, y: e.y };
-          cur = vivos().filter(([k, o]) => !atingidos.has(k) && dist(o.x, o.y, from.x, from.y) <= (def.radius ?? 4))
-            .sort((x, y) => dist(x[1].x, x[1].y, from.x, from.y) - dist(y[1].x, y[1].y, from.x, from.y))[0];
+          const alvo: AlvoCadeia = cur;
+          atingidos.add(alvo.k);
+          this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: alvo.x, y: alvo.y, r: 0.9, ms: 220 + n * 90, friendly: true, fx: def.fx });
+          alvo.bate(dmg * queda ** n);
+          cur = alvos().filter((t) => !atingidos.has(t.k) && dist(t.x, t.y, alvo.x, alvo.y) <= salto)
+            .sort((u, v) => dist(u.x, u.y, alvo.x, alvo.y) - dist(v.x, v.y, alvo.x, alvo.y))[0];
         }
         break;
       }
-      case "nova": { // explosão ao redor: dano e empurrão (chefes não são empurrados)
-        const r = def.radius ?? 3, k = def.knock ?? 3;
+      case "nova": { // explosão ao redor: dano e empurrão (chefes não são empurrados). A cópia do Duplo Arcano não empurra (fx.knock = 0)
+        const r = def.radius ?? 3, k = fx.knock ?? 3;
         this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: p.x, y: p.y, r, ms: 350, friendly: true, fx: "lightning" });
         this.hitEnemies(id, dmg, (e) => {
           const hit = dist(e.x, e.y, p.x, p.y) <= r + enemyKind(e.kind).radius;
-          if (hit && !enemyKind(e.kind).boss) {
+          if (hit && k > 0 && !enemyKind(e.kind).boss) {
             const d = dist(e.x, e.y, p.x, p.y) || 1, until = this.t + 0.25;
             e.pullUntil = until; e.pullX = e.x + ((e.x - p.x) / d) * k; e.pullY = e.y + ((e.y - p.y) / d) * k;
             e.st = "recover"; e.recoverEnd = until + 0.2;
           }
           return hit;
         });
-        this.state.players.forEach((o, oid) => { // PvP: empurrão também vale em jogadores (resistência a deslocamento)
+        if (k > 0) this.state.players.forEach((o, oid) => { // PvP: empurrão também vale em jogadores (resistência a deslocamento, imunidade e raiz bloqueiam)
           if (this.canPvpHit(id, o, oid) && dist(o.x, o.y, p.x, p.y) <= r + PLAYER_RADIUS && !(this.zone.safe && !this.dueling(id, oid))) this.knockPlayer(oid, o, p.x, p.y, k);
         });
-        this.hitPlayers(id, dmg, (o) => dist(o.x, o.y, p.x, p.y) <= r + PLAYER_RADIUS);
+        this.hitPlayers(id, dmg * pvpMult, (o) => dist(o.x, o.y, p.x, p.y) <= r + PLAYER_RADIUS);
         break;
       }
       case "blink": { // teleporte curto até onde a mira pede (máx. def.dash); o servidor anda o caminho em passos e para antes de qualquer bloqueio
@@ -3186,7 +3198,21 @@ export class ZoneRoom extends Room<ZoneState> {
         break;
       }
     }
-    if (def.selfHeal) this.healPlayer(id, p, Math.round(def.selfHeal * power)); // cura do próprio jogador ao usar (Guerreiro)
+    if (fx.selfHeal) this.healPlayer(id, p, Math.round(fx.selfHeal * power)); // cura do próprio jogador ao usar (Guerreiro); a cópia do Duplo Arcano não cura
+  }
+
+  /**
+   * Zona de fogo (Chuva de Fogo): depois do impacto o chão queima por `s` segundos. A cada ZONA_TIQUE_S machuca (monstros e, em PvP, jogadores hostis) quem estiver
+   * DENTRO naquele instante, com `total / tiques` de dano base por tique (quem fica até o fim leva `total`; quem sai para de queimar). Sem controle: só dano.
+   */
+  private zonaDeFogo(id: string, p: Player, x: number, y: number, r: number, s: number, total: number) {
+    const tiques = Math.max(1, Math.round(s / ZONA_TIQUE_S)), dano = total / tiques;
+    this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x, y, r, ms: tiques * ZONA_TIQUE_S * 1000, friendly: true, forma: "brasas" });
+    for (let i = 1; i <= tiques; i++) this.pending.push({ at: this.t + i * ZONA_TIQUE_S, run: () => {
+      if (this.state.players.get(id) !== p) return; // o dono saiu da sala: a zona some
+      this.hitEnemies(id, dano, (e) => dist(e.x, e.y, x, y) <= r + enemyKind(e.kind).radius);
+      this.hitPlayers(id, dano, (o) => dist(o.x, o.y, x, y) <= r + PLAYER_RADIUS);
+    } });
   }
 
   /** Bloqueia só a REGENERAÇÃO AUTOMÁTICA em repouso: apanhou há pouco, ou algum inimigo vivo está focando este jogador. Poções, habilidades de cura e aliados não passam por aqui. */
@@ -3294,7 +3320,7 @@ export class ZoneRoom extends Room<ZoneState> {
       }
       for (const [, eid, e] of cands) {
         pr.hit.add(eid);
-        if (e instanceof Player) { this.damagePvp(pr.owner, eid, e, pr.dmg); if (!(this.zone.safe && !this.dueling(pr.owner, eid))) this.debuffsEmJogador(eid, e, { slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPct, shredS: pr.shredS }); }
+        if (e instanceof Player) { this.damagePvp(pr.owner, eid, e, pr.dmg * (pr.pvpMult ?? 1)); if (!(this.zone.safe && !this.dueling(pr.owner, eid))) this.debuffsEmJogador(eid, e, { slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPct, shredS: pr.shredS }); }
         else { this.damageEnemy(pr.owner, eid, e, pr.dmg); if (pr.shredPct) this.shredEnemy(e, pr.shredPct, pr.shredS ?? 5); if (pr.burnDmg) this.burnEnemy(e, pr.owner, pr.burnDmg, pr.burnS ?? 0); if (pr.slowPct) this.slowEnemy(e, pr.slowPct, pr.slowS ?? 3); }
         if (!pr.pierce) { ended = true; break; } // flecha comum para no primeiro alvo
       }
@@ -3317,7 +3343,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (hit && pr.slowPct) this.slowEnemy(e, pr.slowPct, pr.slowS ?? 3); // Bola de Fogo: lentidão na área da explosão
       return hit;
     });
-    this.hitPlayers(pr.owner, pr.dmg, (o) => dist(o.x, o.y, pr.x, pr.y) <= pr.blast + PLAYER_RADIUS, { slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPct, shredS: pr.shredS });
+    this.hitPlayers(pr.owner, pr.dmg * (pr.pvpMult ?? 1), (o) => dist(o.x, o.y, pr.x, pr.y) <= pr.blast + PLAYER_RADIUS, { slowPct: pr.slowPct, slowS: pr.slowS, shredPct: pr.shredPct, shredS: pr.shredS });
   }
 
   private removeTrap(tr: Trap, s: "boom" | "gone") {
