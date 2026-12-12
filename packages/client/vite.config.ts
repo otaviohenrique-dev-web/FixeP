@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(here, "../../assets");
 const MAPAS = path.resolve(here, "../server/data/mapas");
-const TYPES: Record<string, string> = { ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" };
+const TYPES: Record<string, string> = { ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" };
 // "source" tem os arquivos editáveis (.aseprite, .psd): pesados e não pertencem ao jogo publicado.
 const BLOCKED = new Set(["source"]);
 
