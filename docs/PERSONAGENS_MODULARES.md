@@ -89,6 +89,20 @@ O `ActorView` mantém o sprite do corpo como mestre e um sprite filho por camada
 | Arte a gerar | por peça (escala linear) | por peça | por combinação (explode) |
 | Download (PNG indexado ~2 KB/quadro) | ~140 KB por camada-variante; ~**7 MB** para ver as 51 acima, sob demanda | igual a A | enorme |
 
+### 2.5 Medição real do M1 (12/12/2026)
+
+Prévia `http://localhost:5173/camadas.html` (`?bench=1` mede sozinha; botão "Medir"). Camadas = **placeholders** do Guerreiro (corpo, couraça + acento, espada + acento; 5 atlas `loco` trimados, **1,75 MB de textura no total**; `combat` baixa só no 1º ataque, +0,9 MB). GPU: AMD RX 6600M (ANGLE/D3D11), Chrome embutido no app. Média de ~4 s andando:
+
+| Atores | Sprites | CPU lógica+sync (ms/quadro) | Draw calls | (base: 1 sprite/ator) lógica / draw calls |
+|---|---|---|---|---|
+| 1 | 5 | 0,27 | 1 | 0,19 / 1 |
+| 10 | 56 (inclui cópias aditivas) | 0,32 | 13 | 0,23 / 1 |
+| 30 | 174 | 0,70 | 9 | 0,24 / 1 |
+
+- **FPS não medido de forma confiável**: o painel do navegador do app estava oculto e o Chrome limitou o `requestAnimationFrame` (até o modo base com 1 sprite caiu para ~30 e 4 FPS). Falta rodar "Medir" num celular e num PC com a aba em primeiro plano.
+- Custo de CPU das camadas é pequeno (0,7 ms com 30 atores). O risco real é **draw calls**: a cópia aditiva (Lendário+, só os 8 mais próximos) e a mistura de texturas quebram o lote; 13 com 10 atores, dentro da meta (≤ 60).
+- Memória: bem abaixo da estimativa da tabela acima porque as peças de teste são simples; os números reais só valem com a arte do M2.
+
 **Recomendação: A.** É a única que escala linearmente com a arte, aceita trocar equipamento e raridade ao vivo e é testável pelo servidor (só ids). Riscos de A (CPU de muitos sprites, draw calls) são medidos no M1, com **metas: ≤ 60 draw calls totais na cena, 60 FPS num celular médio com 20 jogadores**. Se estourar, ligar B2 **só** para jogadores distantes/parados (otimização futura, sem mudar assets nem rede). Meta de memória: ≤ 80 MB de texturas de personagem no celular, com despejo LRU de camadas fora de vista.
 
 ## 3. Raridade por cor
