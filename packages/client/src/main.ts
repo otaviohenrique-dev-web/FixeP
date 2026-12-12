@@ -753,7 +753,7 @@ class WorldScene extends Phaser.Scene {
       else this.inv.toast(t[0], t[1]);
     });
     room.onMessage(Evt.Retorno, (m: RetornoEvent) => this.onRetorno(m));
-    room.onMessage(Evt.Notice, (m: NoticeEvent) => { this.inv.toast(String(m.text), m.ok ? "#9fe0a8" : "#ffb3a6"); this.econ.questNotice(String(m.text), !!m.ok); if (!m.ok) this.dicaDoAviso(String(m.text)); });
+    room.onMessage(Evt.Notice, (m: NoticeEvent) => { this.inv.toast(String(m.text), m.ok ? "#9fe0a8" : "#ffb3a6"); this.econ.questNotice(String(m.text), !!m.ok); if (!m.ok) { this.dicaDoAviso(String(m.text)); if (/trocar de build|alterar a build|Você está morto/.test(String(m.text))) this.builds?.bloqueio(String(m.text)); } });
     room.onMessage(Evt.Quests, (m: QuestEvent) => { this.qEstados = m?.quests ?? []; this.marcarEntregas(); this.econ.setQuests(m); this.diario.setQuests(m); this.tutorial.setQuests(m); this.rastreador.setQuests(m); });
     room.onMessage(Evt.QuestDefs, (m: QuestDefsEvent) => { this.qDefs = new Map((m?.defs ?? []).map((d) => [d.id, d])); this.marcarEntregas(); this.econ.setQuestDefs(m); this.diario.setDefs(m); this.tutorial.setDefs(m); this.rastreador.setDefs(m); });
     room.onMessage(Evt.DicasVistas, (m: DicasVistasEvent) => this.dicas.carregar(m)); // dicas já vistas por este personagem (C1.6)
@@ -1270,7 +1270,7 @@ class WorldScene extends Phaser.Scene {
       case "trail":
         break;
       case "tauntBuff":
-        if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Camuflagem: sem provocação, só o brilho
+        if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Cobertura de Folhas: sem provocação, só o brilho
         this.ring(gx, gy, def.tauntRadius ?? 5, 0xff9a4d, 650, 0.2, false);
         this.ring(gx, gy, 1.2, 0xffd08a, 400, 0.4);
         if (mine) sfx.shout();
@@ -1495,6 +1495,13 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     if (m.forma === "uivo") { this.ring(m.x, m.y, m.r, 0xffb347, m.ms, 0.18); sfx.warn(); return; }
+    if (m.forma === "brasas") { // zona de fogo da Chuva de Fogo: o chão fica em brasa pelo tempo da zona (sem som: o aviso já veio no impacto)
+      const { sx, sy } = toScreen(m.x, m.y);
+      const z = this.add.ellipse(sx, sy, m.r * ELL_W, m.r * ELL_H, 0xff6a1a, 0.26).setStrokeStyle(3, 0xffb347, 0.9).setDepth(0.5);
+      this.tweens.add({ targets: z, fillAlpha: 0.42, duration: 500, yoyo: true, repeat: -1 });
+      this.time.delayedCall(m.ms + 120, () => { this.tweens.killTweensOf(z); z.destroy(); });
+      return;
+    }
     const { sx, sy } = toScreen(m.x, m.y);
     const w = m.r * ELL_W, h = m.r * ELL_H;
     const col = m.friendly ? 0x66ccff : 0xff2a2a;

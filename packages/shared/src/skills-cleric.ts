@@ -10,7 +10,7 @@ export const CLERIC_EXTRA: Record<string, ActionSpec> = {
   cl_martelo: { kind: "rain", name: "Martelo Sagrado", key: "E", cd: 36, cost: 70, radius: 2.6, placeRange: 6, delayS: 0.5, fx: "holy", allyHealPct: 50, icon: "healAoe", effects: [{ t: "damage", amount: 44 }] },
   // D (Elmo)
   cl_bencao: { kind: "support", name: "Bênção", key: "D", cd: 18, cost: 25, radius: 6, icon: "healAoe", effects: [{ t: "guard", pct: 22, s: 5 }] },
-  cl_foco: { kind: "support", name: "Foco Divino", key: "D", cd: 22, cost: 20, radius: 0.1, icon: "healFocus", effects: [{ t: "mana", amount: 40 }] },
+  cl_prece_mana: { kind: "support", name: "Prece de Mana", key: "D", cd: 22, cost: 20, radius: 0.1, icon: "healFocus", effects: [{ t: "mana", amount: 40 }] },
   cl_coragem: { kind: "support", name: "Aura de Coragem", key: "D", cd: 22, cost: 30, radius: 6, buffS: 5, dmgPct: 15, icon: "healAoe" },
   // R (Peitoral)
   cl_purificar: { kind: "support", name: "Purificar", key: "R", cd: 16, cost: 25, radius: 6, icon: "healAoe", effects: [{ t: "heal", amount: 18 }, { t: "cleanse" }] },

@@ -13,9 +13,29 @@ export type MagoSkillId =
 
 export const MAGO_SKILL_IDS: readonly MagoSkillId[] = ["mg_chain", "mg_focus", "mg_barrier", "mg_clear", "mg_nova", "mg_ice", "mg_double", "mg_blink", "mg_trail", "mg_haste"];
 
+/**
+ * Skills V2 (docs/REVISAO_SKILLS_5X5.md), regras do Mago que o servidor lê:
+ *  - Duplo Arcano: a cópia SÓ repete dano (sem atordoamento, raiz, lentidão, quebra, cura, empurrão, zona nem armadilha) e, contra
+ *    JOGADORES, vale esta fração do dano. Teto de dano do par por alvo = 1 + DUPLO_COPIA_PVP vezes o dano de uma conjuração.
+ *  - Mente Clara (trava): ver recargaMenteClara.
+ */
+export const DUPLO_COPIA_PVP = 0.5;
+
+/**
+ * Recarga (s) de uma skill que COMEÇA agora, com a redução da Mente Clara. Trava V2:
+ *  - a redução vale só para recargas que começam durante a janela (o servidor a aplica ao usar a skill, nunca sobre uma recarga que já corria:
+ *    uma E em recarga continua com o tempo que tinha);
+ *  - a E (`ehE`) nunca volta antes de a janela acabar (`restanteJanelaS`): não dá para usar a E duas vezes dentro da janela.
+ */
+export function recargaMenteClara(cd: number, reducaoPct: number, ehE: boolean, restanteJanelaS: number): number {
+  const reduzida = cd * (1 - Math.max(0, reducaoPct) / 100);
+  return ehE && reducaoPct > 0 ? Math.max(reduzida, restanteJanelaS) : reduzida;
+}
+
 export const MAGO_SPECS: Record<MagoSkillId, ActionSpec> = {
-  // Raio que salta entre até 3 inimigos (o primeiro é o mais perto da mira)
-  mg_chain: { kind: "chain", name: "Raio em Cadeia", key: "E", cd: 36, cost: 60, range: 9, radius: 4, chainJumps: 3, fx: "lightning", icon: "lightning", effects: [{ t: "damage", amount: 58 }] },
+  // Raio que salta entre até 3 alvos (monstros ou, em PvP, jogadores hostis; o primeiro é o mais perto da mira). V2: o dano cai a cada salto
+  // (chainFalloff 0,71 => 38 / 27 / 19), em vez de 58 por alvo sem perda.
+  mg_chain: { kind: "chain", name: "Raio em Cadeia", key: "E", cd: 36, cost: 60, range: 9, radius: 4, chainJumps: 3, chainFalloff: 0.71, fx: "lightning", icon: "lightning", effects: [{ t: "damage", amount: 38 }] },
   // Concentração: a mana volta bem mais rápido por 6 s
   mg_focus: { kind: "selfBuff", name: "Concentração", key: "D", cd: 24, cost: 20, buffS: 6, manaRegenPct: 100, icon: "mana" },
   // Barreira Arcana: -35% de dano recebido por 5 s

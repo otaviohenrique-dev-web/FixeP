@@ -69,7 +69,7 @@ check("Cura em Área devolve mana, dá escudo leve e a Luz Divina purifica e dá
 console.log("\n== Mago: queimadura e controle ==");
 const M = CLASS_DEFS.mage.actions;
 // Queimadura saiu do Mago (é afixo de item, "Queimadura ao Acertar"): o controle vira lentidão (Q), enraizamento (E, R) e o atordoamento curto do Relâmpago (W).
-check("Mago sem queimadura: Q lentifica, E e R enraízam; Relâmpago (W) atordoa por pouco", (M.skill1.burnPct ?? 0) === 0 && (M.skill3.burnPct ?? 0) === 0 && (M.ultimate.burnPct ?? 0) === 0 && (M.skill1.slowPct ?? 0) > 0 && (M.skill3.rootS ?? 0) > 0 && (M.ultimate.rootS ?? 0) > 0 && (M.skill2.stunS ?? 0) > 0 && (M.skill2.stunS ?? 0) < 1.5);
+check("Mago sem queimadura: Q lentifica, E queima o chão (sem raiz) e R enraíza; Relâmpago (W) atordoa por pouco", (M.skill1.burnPct ?? 0) === 0 && (M.skill3.burnPct ?? 0) === 0 && (M.ultimate.burnPct ?? 0) === 0 && (M.skill1.slowPct ?? 0) > 0 && (M.skill3.rootS ?? 0) === 0 && (M.skill3.zoneDmg ?? 0) > 0 && (M.ultimate.rootS ?? 0) > 0 && (M.skill2.stunS ?? 0) > 0 && (M.skill2.stunS ?? 0) < 1.5);
 check("Meteoro (R) passou a ter dano médio, abaixo de 60 (antes 140)", M.ultimate.dmg! <= 60 && M.ultimate.dmg! >= 40);
 
 console.log("\n== Clérigo: dois Q ==");

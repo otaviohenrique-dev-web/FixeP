@@ -89,11 +89,11 @@ export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
   },
   archer: {
     d: [o("x_olhar_aguia", false), o("x_rede", false), o("x_aviso", false)],
-    r: [o(CURA_EMERGENCIA, false), o("x_rajada", false), o("x_camuflagem", false)],
+    r: [o(CURA_EMERGENCIA, false), o("x_rajada", false), o("x_cobertura_folhas", false)],
     f: [o("x_rolamento", false), o("x_passo", false), o("x_estrepes", false)],
   },
   cleric: {
-    d: [o("cl_bencao", false), o("cl_foco", false), o("cl_coragem", false)],
+    d: [o("cl_bencao", false), o("cl_prece_mana", false), o("cl_coragem", false)],
     r: [o(CURA_EMERGENCIA, false), o("cl_purificar", false), o("cl_escudo_fe", false)],
     f: [o("cl_passo", false), o("cl_pes_alados", false), o("cl_ancora", false)],
   },

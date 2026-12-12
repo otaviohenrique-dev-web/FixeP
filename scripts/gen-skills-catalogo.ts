@@ -32,18 +32,19 @@ const P: Record<string, string> = {
   "Flecha de Rede": "flecha com rede de cordas abrindo e prendendo",
   "Disparo de Aviso": "flecha com ponta de sino/estrondo e anel de choque amarelo",
   "Rajada Rápida": "três flechas em sequência com rastros de velocidade verdes",
-  "Camuflagem": "capuz de arqueiro dissolvendo-se em folhas verdes",
+  "Cobertura de Folhas": "manto de folhas verdes amortecendo um golpe, sem sugerir invisibilidade",
   "Rolamento Longo": "figura encapuzada rolando, rastro curvo azul-claro",
   "Passo Fantasma": "pegadas espectrais translúcidas com raízes se soltando",
   "Estrepes": "punhado de estrepes de ferro espalhados no chão",
   "Raio": "raio de luz dourada em linha reta",
+  "Cura Focada": "mão de luz dourada curando um único aliado, com acúmulos de brilho",
   "Cura em Área": "círculo de luz verde-dourada com cruz de cura no centro",
   "Compressor de Ar": "redemoinho de vento azul puxando para dentro, com setas convergentes",
   "Luz Divina": "coluna de luz sagrada branco-dourada caindo do céu, com cruz",
   "Julgamento": "martelo/raio de luz sagrada caindo, círculo de runas no chão",
   "Martelo Sagrado": "martelo de guerra dourado envolto em luz, com cruz",
   "Bênção": "duas mãos abertas erguidas com luz suave dourada",
-  "Foco Divino": "sol azulado de fé com aura de mana, símbolo sagrado",
+  "Prece de Mana": "mãos em oração com um pequeno reservatório azul de mana, sem sugerir cura de aliados",
   "Aura de Coragem": "chama dourada-laranja em forma de coroa de luz",
   "Purificar": "brilho branco-azulado limpando, cristal de pureza",
   "Escudo da Fé": "escudo de luz dourada com cruz, flutuando sobre uma mão",
@@ -69,8 +70,8 @@ const P: Record<string, string> = {
 const linhas: string[] = [];
 const vistos = new Set<string>();
 const esc = (x: string) => x.replace(/\|/g, "/");
-function row(cls: CharClass, slot: string, key: string) {
-  const d = classAction(cls, key as never);
+function row(cls: CharClass, slot: string, key: string, qMode = 0) {
+  const d = classAction(cls, key as never, qMode);
   if (d.name === "Cura de Emergência") { if (vistos.has(d.name + slot)) return; }
   const id = `${cls}|${slot}|${d.name}`;
   if (vistos.has(id)) return; vistos.add(id);
@@ -105,6 +106,7 @@ O ícone é achado **pelo nome** da skill. "Cura de Emergência" é a mesma skil
 for (const cls of GEAR_CLASSES as readonly CharClass[]) {
   linhas.length = 0; vistos.clear();
   for (const [s, k] of Object.entries(SLOT_FIXO)) row(cls, s === "attack" ? "Básico (ESPAÇO)" : s.toUpperCase(), k as string);
+  if (CLASS_DEFS[cls].skill1Alt) row(cls, "Q alternativo", "skill1", 1); // Q alternativo de classe (Cura Focada do Clérigo)
   for (const w of Object.values(WEAPON_TYPES)) if (w.cls === cls) row(cls, `E — arma: ${w.name ?? w.id}`, ARMA_E[w.id].skill);
   for (const [s, lab] of [["d", "D"], ["r", "R"], ["f", "F"]] as const) OPCOES_PECA[cls][s].forEach((o) => row(cls, `${lab} — ${SLOT_PECA_NOME[s]}`, o.skill));
   out.push(`## ${CLASS_DEFS[cls].name} (${CLASS_DEFS[cls].resource.name})\n\n| Slot | Nome | Ícone (assets/ui/skills/) | Recarga | Custo | Números principais | Descrição | Prompt de imagem |\n|---|---|---|---|---|---|---|---|\n${linhas.join("\n")}\n`);

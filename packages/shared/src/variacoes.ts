@@ -1,26 +1,31 @@
-import type { ActionModifier, ActionSlot, CharClass } from "./index";
+import type { ActionId, ActionModifier, ActionSlot, CharClass, SkillKey } from "./index";
 
 /**
  * Variações de habilidade (C2.2). Cada uma das 4 habilidades de cada classe (Q, W, E e R) tem 3 variações,
  * que são modificadores sobre a ação base (ver resolveAction). O jogador escolhe UMA por habilidade, ou a base.
  *
  * Regra de desbloqueio (a escolha só existe quando a habilidade chega ao nível):
- *   Q (skill1) no nível 10 · W (skill2) no nível 20 · E (skill3) no nível 30 · R (ultimate) no nível 40.
+ *   Q (skill1) no nível 10 · W (skill2) no nível 20 · E (a skill da ARMA equipada) no nível 30.
+ * Skills V2: o slot "e" substitui os antigos "skill3" e "ultimate" (que eram ações legadas, não a E da arma). Cada variação de E
+ * diz qual ação modifica (`acao`); ela só vale quando a E da arma equipada é essa ação (as demais ficam guardadas, sem efeito).
+ * Há UMA escolha de E por vez. R, D e F (peças) não têm variações.
  * Troca livre, sem custo e sem recarga, só dentro da cidade (zona segura). O servidor decide e grava.
  * Balanceamento: nenhuma variação muda o dano base mais que 25% (o teste variacoes.unit.ts confere).
  * Os textos ficam em skilltips.ts (VARIACAO_TEXT).
  */
-export const VARIACAO_SLOTS = ["skill1", "skill2", "skill3", "ultimate"] as const;
+export const VARIACAO_SLOTS = ["skill1", "skill2", "e"] as const;
 export type VariacaoSlot = (typeof VARIACAO_SLOTS)[number];
-export const VARIACAO_NIVEL: Record<VariacaoSlot, number> = { skill1: 10, skill2: 20, skill3: 30, ultimate: 40 };
+export const VARIACAO_NIVEL: Record<VariacaoSlot, number> = { skill1: 10, skill2: 20, e: 30 };
 
-export interface Variacao { id: string; classe: CharClass; slot: VariacaoSlot; nome: string; mods: ActionModifier[] }
+export interface Variacao { id: string; classe: CharClass; slot: VariacaoSlot; /** ação do pool da classe que a variação modifica (Q/W: a própria; E: a skill da arma, ex.: "skill3", "ultimate" ou "mg_chain") */ acao: SkillKey; nome: string; mods: ActionModifier[] }
 /** Escolha do personagem: habilidade -> id da variação. Sem a chave = base. */
 export type EscolhasVariacao = Partial<Record<VariacaoSlot, string>>;
 
 /** Uma variação = um modificador (só para o próprio slot) com o id da variação. */
-const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"]): Variacao =>
-  ({ id, classe, slot, nome, mods: [{ id, slot: slot as ActionSlot, add }] });
+const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"], acao: SkillKey = slot as ActionId): Variacao =>
+  ({ id, classe, slot, acao, nome, mods: [{ id, slot: acao as ActionSlot, add }] });
+/** Variação do E: modifica a ação `acao` (a chave da skill da arma em ARMA_E) quando ela é a E da arma equipada. */
+const ve = (id: string, classe: CharClass, acao: SkillKey, nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
 
 export const VARIACOES: Variacao[] = [
   // Guerreiro
@@ -30,12 +35,9 @@ export const VARIACOES: Variacao[] = [
   vr("w_cor_gelo", "warrior", "skill2", "Correntes de Gelo", { slowPct: 20, slowS: 2 }),
   vr("w_cor_pesada", "warrior", "skill2", "Correntes Pesadas", { dmg: 2 }),
   vr("w_cor_longa", "warrior", "skill2", "Correntes Longas", { rootS: 1.5 }),
-  vr("w_esc_espinhos", "warrior", "skill3", "Escudo Firme", { tauntS: 2 }),
-  vr("w_esc_ferro", "warrior", "skill3", "Escudo de Ferro", { reduction: 0.15 }),
-  vr("w_esc_provoca", "warrior", "skill3", "Escudo Provocador", { tauntS: 3, tauntRadius: 3 }),
-  vr("w_col_sismo", "warrior", "ultimate", "Colosso Sísmico", { radius: 1.2 }),
-  vr("w_col_pesado", "warrior", "ultimate", "Colosso Pesado", { dmg: 8 }),
-  vr("w_col_agil", "warrior", "ultimate", "Colosso Ágil", { cd: -10 }),
+  ve("w_col_sismo", "warrior", "ultimate", "Colosso Sísmico", { radius: 1.2 }),
+  ve("w_col_pesado", "warrior", "ultimate", "Colosso Pesado", { dmg: 8 }),
+  ve("w_col_agil", "warrior", "ultimate", "Colosso Ágil", { cd: -10 }),
   // Arqueiro
   vr("a_per_gelada", "archer", "skill1", "Flecha Gelada", { slowPct: 25, slowS: 3 }),
   vr("a_per_pesada", "archer", "skill1", "Flecha Pesada", { dmg: 3 }),
@@ -43,12 +45,12 @@ export const VARIACOES: Variacao[] = [
   vr("a_cil_explosiva", "archer", "skill2", "Cilada Explosiva", { dmg: 2, radius: 0.5 }),
   vr("a_cil_duradoura", "archer", "skill2", "Cilada Duradoura", { lifeS: 15 }),
   vr("a_cil_dupla", "archer", "skill2", "Cilada Dupla", { maxActive: 1 }),
-  vr("a_chu_densa", "archer", "skill3", "Chuva Densa", { radius: 0.8 }),
-  vr("a_chu_certeira", "archer", "skill3", "Chuva Certeira", { dmg: 3 }),
-  vr("a_chu_frenetica", "archer", "skill3", "Chuva Frenética", { hasteAtkPct: 30, hasteS: 3 }),
-  vr("a_sal_pesada", "archer", "ultimate", "Salva Pesada", { dmg: 5 }),
-  vr("a_sal_ampla", "archer", "ultimate", "Salva Ampla", { radius: 1 }),
-  vr("a_sal_rapida", "archer", "ultimate", "Salva Rápida", { cd: -10 }),
+  ve("a_chu_densa", "archer", "skill3", "Chuva Densa", { radius: 0.8 }),
+  ve("a_chu_certeira", "archer", "skill3", "Chuva Certeira", { dmg: 3 }),
+  ve("a_chu_frenetica", "archer", "skill3", "Chuva Frenética", { hasteAtkPct: 30, hasteS: 3 }),
+  ve("a_sal_pesada", "archer", "ultimate", "Salva Pesada", { dmg: 5 }),
+  ve("a_sal_ampla", "archer", "ultimate", "Salva Ampla", { radius: 1 }),
+  ve("a_sal_rapida", "archer", "ultimate", "Salva Rápida", { cd: -10 }),
   // Clérigo (o Q aqui é a Cura em Área: com a Cura Focada escolhida, a variação do Q não se aplica)
   vr("c_cur_abencoada", "cleric", "skill1", "Cura Abençoada", { heal: 4 }),
   vr("c_cur_serena", "cleric", "skill1", "Cura Serena", { guardPct: 10, guardS: 2 }),
@@ -56,12 +58,12 @@ export const VARIACOES: Variacao[] = [
   vr("c_com_firme", "cleric", "skill2", "Compressor Firme", { radius: 1 }),
   vr("c_com_atord", "cleric", "skill2", "Compressor Atordoante", { stunS: 0.6 }),
   vr("c_com_rapido", "cleric", "skill2", "Compressor Rápido", { cd: -4 }),
-  vr("c_jul_sagrado", "cleric", "skill3", "Julgamento Sagrado", { dmg: 5 }),
-  vr("c_jul_amplo", "cleric", "skill3", "Julgamento Amplo", { radius: 1 }),
-  vr("c_jul_veloz", "cleric", "skill3", "Julgamento Veloz", { cd: -2 }),
-  vr("c_luz_abundante", "cleric", "ultimate", "Luz Abundante", { heal: 16 }),
-  vr("c_luz_protetora", "cleric", "ultimate", "Luz Protetora", { guardPct: 15, guardS: 3 }),
-  vr("c_luz_breve", "cleric", "ultimate", "Luz Breve", { cd: -15 }),
+  ve("c_jul_sagrado", "cleric", "skill3", "Julgamento Sagrado", { dmg: 5 }),
+  ve("c_jul_amplo", "cleric", "skill3", "Julgamento Amplo", { radius: 1 }),
+  ve("c_jul_veloz", "cleric", "skill3", "Julgamento Veloz", { cd: -2 }),
+  ve("c_luz_abundante", "cleric", "ultimate", "Luz Abundante", { heal: 16 }),
+  ve("c_luz_protetora", "cleric", "ultimate", "Luz Protetora", { guardPct: 15, guardS: 3 }),
+  ve("c_luz_breve", "cleric", "ultimate", "Luz Breve", { cd: -15 }),
   // Mago
   vr("m_bol_chama", "mage", "skill1", "Chama Econômica", { cost: -6 }),
   vr("m_bol_pesada", "mage", "skill1", "Bola Pesada", { dmg: 4 }),
@@ -69,13 +71,30 @@ export const VARIACOES: Variacao[] = [
   vr("m_rel_longo", "mage", "skill2", "Relâmpago Longo", { stunS: 0.4 }),
   vr("m_rel_concentrado", "mage", "skill2", "Raio Concentrado", { dmg: 4 }),
   vr("m_rel_veloz", "mage", "skill2", "Raio Veloz", { cd: -2 }),
-  vr("m_chu_persistente", "mage", "skill3", "Fogo Econômico", { cost: -8 }),
-  vr("m_chu_ampla", "mage", "skill3", "Chuva Ampla", { radius: 0.8 }),
-  vr("m_chu_ardente", "mage", "skill3", "Chuva Ardente", { dmg: 5 }),
-  vr("m_met_pesado", "mage", "ultimate", "Meteoro Pesado", { dmg: 10 }),
-  vr("m_met_gelido", "mage", "ultimate", "Meteoro Gélido", { rootS: 1.5 }),
-  vr("m_met_veloz", "mage", "ultimate", "Meteoro Veloz", { cd: -10 }),
+  // E do Cajado Arcano: Chuva de Fogo (V2: impacto de 28 + zona de fogo de 4 s). Modestas: nenhuma mexe no controle (a Chuva não enraíza).
+  ve("m_chu_persistente", "mage", "skill3", "Fogo Econômico", { cost: -8 }),
+  ve("m_chu_ampla", "mage", "skill3", "Chuva Ampla", { radius: 0.8 }),
+  ve("m_chu_ardente", "mage", "skill3", "Chuva Ardente", { dmg: 5, zoneDmg: 4 }),
+  // E do Orbe Instável: Meteoro. O Gélido alonga a raiz nos monstros (+1,5 s) e, em jogadores, de 1,5 s para 2 s (o teto do sistema).
+  ve("m_met_pesado", "mage", "ultimate", "Meteoro Pesado", { dmg: 10 }),
+  ve("m_met_gelido", "mage", "ultimate", "Meteoro Gélido", { rootS: 1.5, rootPvpS: 0.5 }),
+  ve("m_met_veloz", "mage", "ultimate", "Meteoro Veloz", { cd: -10 }),
+  // E da Varinha: Raio em Cadeia (V2). Modestas: o primeiro alvo leva até +10% e a proporção dos saltos (38/27/19) não muda.
+  ve("m_cad_longa", "mage", "mg_chain", "Cadeia Longa", { radius: 1 }),
+  ve("m_cad_forte", "mage", "mg_chain", "Cadeia Forte", { dmg: 4 }),
+  ve("m_cad_veloz", "mage", "mg_chain", "Cadeia Veloz", { cd: -6 }),
 ];
+
+/**
+ * Migração das escolhas salvas antes das Skills V2: "skill3" (E) e "ultimate" (R) viram o slot "e". Se havia as duas, vale a
+ * "ultimate" (a de nível maior). Ids que não existem mais (ex.: Escudo Firme/de Ferro/Provocador) caem para a base ao validar.
+ */
+export function migrarEscolhasLegadas(o: Record<string, unknown>): Record<string, unknown> {
+  if (!("skill3" in o) && !("ultimate" in o)) return o;
+  const { skill3, ultimate, ...resto } = o;
+  if (resto.e === undefined) { const antigo = [ultimate, skill3].find((x) => typeof x === "string" && variacaoPorId(x)?.slot === "e"); if (antigo) resto.e = antigo; }
+  return resto;
+}
 
 /** Variações de uma classe (as 3 de cada habilidade, na ordem do catálogo). */
 export const variacoesDaClasse = (cls: CharClass): Variacao[] => VARIACOES.filter((v) => v.classe === cls);
@@ -92,6 +111,7 @@ export function limparEscolhas(raw: unknown, cls: CharClass, level: number): Esc
   if (typeof raw === "string") { try { o = JSON.parse(raw); } catch { o = null; } }
   const out: EscolhasVariacao = {};
   if (!o || typeof o !== "object") return out;
+  o = migrarEscolhasLegadas(o as Record<string, unknown>);
   for (const s of VARIACAO_SLOTS) {
     const id = (o as Record<string, unknown>)[s];
     if (typeof id !== "string") continue;

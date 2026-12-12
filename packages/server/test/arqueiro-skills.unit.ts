@@ -12,7 +12,7 @@ const v = A[ARMA_E.besta.skill];
 check("Besta = Virote Explosivo (blast, dano alto, definitiva)", v.name === "Virote Explosivo" && v.kind === "blast" && (v.blast ?? 0) > 2 && (v.dmg ?? 0) >= 40 && !ARMA_E.besta.todo2b);
 
 console.log("\n== Peças: 3 opções definitivas por slot");
-const nomes: Record<SlotPeca, string[]> = { d: ["Olhar de Águia", "Flecha de Rede", "Disparo de Aviso"], r: ["Cura de Emergência", "Rajada Rápida", "Camuflagem"], f: ["Rolamento Longo", "Passo Fantasma", "Estrepes"] };
+const nomes: Record<SlotPeca, string[]> = { d: ["Olhar de Águia", "Flecha de Rede", "Disparo de Aviso"], r: ["Cura de Emergência", "Rajada Rápida", "Cobertura de Folhas"], f: ["Rolamento Longo", "Passo Fantasma", "Estrepes"] };
 for (const s of SLOTS_PECA) {
   const ops = opcoesDaPeca("archer", s);
   check(`slot ${s.toUpperCase()}: ${nomes[s].join(" / ")}`, ops.length === 3 && ops.every((o, i) => classAction("archer", o.skill).name === nomes[s][i] && !o.todo2b), ops.map((o) => classAction("archer", o.skill).name).join(", "));
@@ -27,7 +27,7 @@ check("Marca do Caçador: +15% de dano por 6 s", A.x_marca.shredPct === 15 && A.
 check("Disparo de Aviso: atordoa 0,8 s", A.x_aviso.stunS === 0.8);
 check("Tiro Certeiro: projétil único, dano > Perfurar e > Salva", A.x_tiro_certeiro.kind === "projectile" && !A.x_tiro_certeiro.pierce && (A.x_tiro_certeiro.dmg ?? 0) > (A.skill1.dmg ?? 0) * 3);
 check("Rajada Rápida: +80% por 4 s", A.x_rajada.hasteAtkPct === 80 && A.x_rajada.hasteS === 4);
-check("Camuflagem: -40% de dano por 3 s", A.x_camuflagem.reduction === 0.4 && A.x_camuflagem.buffS === 3);
+check("Cobertura de Folhas: -40% de dano por 3 s", A.x_cobertura_folhas.reduction === 0.4 && A.x_cobertura_folhas.buffS === 3);
 check("Rolamento Longo: deslocamento longo com invulnerabilidade", A.x_rolamento.kind === "dodge" && (A.x_rolamento.dash ?? 0) > 5 && (A.x_rolamento.invulnS ?? 0) > 0);
 check("Passo Fantasma: corrida que purifica (não é um 2º rolamento)", A.x_passo.cleanse === true && A.x_passo.kind === "selfBuff" && (A.x_passo.moveHastePct ?? 0) > 0);
 check("Flecha de Rede: projétil que enraíza (a Cilada só lentifica)", A.x_rede.kind === "projectile" && (A.x_rede.rootS ?? 0) > 0);

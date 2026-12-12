@@ -8,18 +8,21 @@ import { fileURLToPath } from "node:url";
 let falhas = 0;
 const check = (nome: string, ok: boolean, det = "") => { if (!ok) falhas++; console.log(`${ok ? "PASS" : "FAIL"}  ${nome}${det ? "  -> " + det : ""}`); };
 
-interface Linha { cls: CharClass; slot: string; key: string; name: string }
+interface Linha { cls: CharClass; slot: string; key: string; name: string; qMode?: number }
 const linhas: Linha[] = [];
 for (const c of GEAR_CLASSES as readonly CharClass[]) {
   for (const [s, k] of Object.entries(SLOT_FIXO)) linhas.push({ cls: c, slot: s, key: k as string, name: classAction(c, k as never).name });
+  if (CLASS_DEFS[c].skill1Alt) linhas.push({ cls: c, slot: "q-alt", key: "skill1", name: classAction(c, "skill1", 1).name, qMode: 1 }); // Q alternativo (Cura Focada)
   for (const w of Object.values(WEAPON_TYPES)) if (w.cls === c) linhas.push({ cls: c, slot: "e", key: ARMA_E[w.id].skill, name: classAction(c, ARMA_E[w.id].skill).name });
   for (const s of ["d", "r", "f"] as const) for (const o of OPCOES_PECA[c][s]) linhas.push({ cls: c, slot: s, key: o.skill, name: classAction(c, o.skill).name });
 }
 check("há skills para auditar", linhas.length >= 50, String(linhas.length));
+check("Q alternativo Cura Focada do Clérigo está na auditoria", linhas.some((l) => l.cls === "cleric" && l.slot === "q-alt" && l.name === "Cura Focada"));
+check("Cura Focada tem PNG final", ARTE_PROPRIA.has("Cura Focada"));
 
 const dir = fileURLToPath(new URL("../../../assets/ui/skills/", import.meta.url));
 for (const l of linhas) {
-  const d = classAction(l.cls, l.key as never);
+  const d = classAction(l.cls, l.key as never, l.qMode ?? 0);
   const t = skillTooltip(d, CLASS_DEFS[l.cls].resource.name);
   const id = `${l.cls}/${l.slot}/${d.name}`;
   const t0 = SKILL_TEXT[d.name];
@@ -34,7 +37,7 @@ for (const l of linhas) {
 // ícone único: skills DIFERENTES (por nome) nunca repetem a identidade visual (arquivo de arte ou glifo do placeholder)
 const porId = new Map<string, Set<string>>();
 for (const l of linhas) {
-  const nome = classAction(l.cls, l.key as never).name;
+  const nome = classAction(l.cls, l.key as never, l.qMode ?? 0).name;
   const id = ARTE_PROPRIA.has(nome) ? `arte:${skillImage(nome)}` : `glifo:${SKILL_ICONE[nome]?.g}`;
   if (!porId.has(id)) porId.set(id, new Set());
   porId.get(id)!.add(nome);

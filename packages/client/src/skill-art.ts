@@ -73,11 +73,11 @@ export const SKILL_ICONE: Record<string, { g: Glifo; cor: string }> = {
   "Grito de Guerra": { g: "megafone", cor: "#ff7a4a" }, "Muralha Inabalável": { g: "escudoCruz", cor: "#9fb4cf" }, "Pisão": { g: "ondaChoque", cor: "#c9a36a" },
   // Arqueiro
   "Virote Explosivo": { g: "explosao", cor: "#ff8a3d" }, "Olhar de Águia": { g: "olhoMira", cor: "#ffe08a" }, "Flecha de Rede": { g: "rede", cor: "#b9e27a" },
-  "Disparo de Aviso": { g: "alvoSeta", cor: "#ffd25a" }, "Rajada Rápida": { g: "tresSetas", cor: "#9be86f" }, "Camuflagem": { g: "folha", cor: "#6fcf6f" },
+  "Disparo de Aviso": { g: "alvoSeta", cor: "#ffd25a" }, "Rajada Rápida": { g: "tresSetas", cor: "#9be86f" }, "Cobertura de Folhas": { g: "folha", cor: "#6fcf6f" },
   "Rolamento Longo": { g: "rolo", cor: "#a9d6ff" }, "Passo Fantasma": { g: "fantasma", cor: "#cfd8ff" }, "Estrepes": { g: "estrepes", cor: "#c8b07a" },
   "Marca do Caçador": { g: "alvoSeta", cor: "#ff7a7a" }, "Tiro Certeiro": { g: "alvoSeta", cor: "#ffffff" }, "Armadilha Veloz": { g: "armadilha", cor: "#c8b07a" },
   // Clérigo
-  "Martelo Sagrado": { g: "martelo", cor: "#ffe28a" }, "Bênção": { g: "maos", cor: "#fff1b0" }, "Foco Divino": { g: "sol", cor: "#7cc4ff" },
+  "Martelo Sagrado": { g: "martelo", cor: "#ffe28a" }, "Bênção": { g: "maos", cor: "#fff1b0" }, "Prece de Mana": { g: "sol", cor: "#7cc4ff" },
   "Aura de Coragem": { g: "chama", cor: "#ffb85a" }, "Purificar": { g: "brilho", cor: "#e8f6ff" }, "Escudo da Fé": { g: "escudoCruz", cor: "#ffe9a0" },
   "Passo Sagrado": { g: "pegadas", cor: "#fff1b0" }, "Pés Alados": { g: "asas", cor: "#bfe8ff" }, "Âncora Santa": { g: "ancora", cor: "#d6c48a" },
   "Prece Rápida": { g: "cruzCura", cor: "#ffe28a" },

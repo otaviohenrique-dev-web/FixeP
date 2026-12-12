@@ -40,8 +40,8 @@ check("usar de novo em recarga é recusado (recarga própria da skill)", S.denie
 await sleep(2500); // regenera Foco
 r = await usa("x_rajada");
 check("Rajada Rápida dispara e acelera o ataque (buff 'haste')", r.ok && S.buffs.some((b) => b.id === "haste"), JSON.stringify(S.buffs));
-r = await usa("x_camuflagem");
-check("Camuflagem dispara sem provocar (sem erro)", r.ok);
+r = await usa("x_cobertura_folhas");
+check("Cobertura de Folhas dispara sem provocar (sem erro)", r.ok);
 
 console.log("\n== Projéteis");
 await sleep(4000);

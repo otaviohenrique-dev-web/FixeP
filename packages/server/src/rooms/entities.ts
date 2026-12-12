@@ -1,7 +1,7 @@
 import type { Golpe } from "@frixep/shared";
 import type { XpProfissoes, XpProficiencia } from "@frixep/shared";
 import { Schema, MapSchema, type } from "@colyseus/schema";
-import { SPAWN, CLASS_DEFS, SKELETON, emptyBonuses, type GearBonuses } from "@frixep/shared";
+import { SPAWN, CLASS_DEFS, SKELETON, emptyBonuses, historicoCcVazio, type HistoricoCc, type GearBonuses } from "@frixep/shared";
 import { emptyInventory, type Inventory } from "../game/inventory.js";
 import type { Vault } from "../game/vault.js";
 import type { QuestMap } from "../game/quests.js";
@@ -69,6 +69,9 @@ export class Player extends Schema {
   queued: { a: string; key?: string; ax: number; ay: number; until: number } | null = null;
   furiaUntil = 0; furiaPct = 0; // Fúria Sanguinária: bônus de dano próprio
   speedUntil = 0; speedPct = 0; // +% de velocidade de movimento (Pés Alados), relógio da simulação
+  slowUntil = 0; slowPct = 0; // lentidão sofrida (PvP): anda -slowPct% até slowUntil (maior efeito ativo, teto LENTIDAO_TETO_PCT)
+  shredUntil = 0; shredPct = 0; // quebra de armadura/vulnerabilidade sofrida (PvP): recebe +shredPct% de dano (fração) até shredUntil
+  ccHist: HistoricoCc = historicoCcVazio(); // resistência progressiva a controle (shared/efeitos.ts)
   ccImmuneUntil = 0; // imune a atordoamento/raiz/puxada até este instante (Âncora Santa)
   hasteUntil = 0; // bônus temporário de velocidade de ataque (Chuva)
   hastePct = 0;
