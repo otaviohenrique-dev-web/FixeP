@@ -527,7 +527,7 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       x_aviso: { kind: "rain", name: "Disparo de Aviso", key: "D", cd: 12, cost: 20, radius: 1.3, placeRange: 9, delayS: 0.3, fx: "arrows", icon: "bolt", effects: [{ t: "damage", amount: 8 }, { t: "stun", s: 0.8 }] },
       x_tiro_certeiro: { kind: "projectile", name: "Tiro Certeiro", key: "R", cd: 18, cost: 40, speed: 26, range: 13, radius: 0.4, icon: "bolt", effects: [{ t: "damage", amount: 70 }] },
       x_rajada: { kind: "selfBuff", name: "Rajada Rápida", key: "R", cd: 20, cost: 30, icon: "bolt", effects: [{ t: "hasteAttack", pct: 80, s: 4 }] },
-      x_camuflagem: { kind: "tauntBuff", name: "Camuflagem", key: "R", cd: 25, cost: 30, buffS: 3, reduction: 0.4, icon: "shield" },
+      x_cobertura_folhas: { kind: "tauntBuff", name: "Cobertura de Folhas", key: "R", cd: 25, cost: 30, buffS: 3, reduction: 0.4, icon: "shield" },
       x_rolamento: { kind: "dodge", name: "Rolamento Longo", key: "F", cd: 12, cost: 20, dash: 7.5, dashTime: 0.3, invulnS: 0.4 },
       // Passo Fantasma: não é mais um 2º rolamento; vira fuga sustentada (corre mais rápido e solta raízes)
       x_passo: { kind: "selfBuff", name: "Passo Fantasma", key: "F", cd: 16, cost: 20, buffS: 3, moveHastePct: 45, icon: "haste", effects: [{ t: "cleanse" }] },
@@ -740,6 +740,7 @@ export * from "./zones";
 export * from "./vault";
 export * from "./skilltips";
 export * from "./variacoes";
+export * from "./efeitos";
 export * from "./talentos";
 export * from "./loadouts";
 export * from "./buffs";

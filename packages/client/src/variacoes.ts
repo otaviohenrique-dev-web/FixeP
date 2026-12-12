@@ -59,8 +59,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
   return e;
 };
 
-const TECLA: Record<VariacaoSlot, string> = { skill1: "Q", skill2: "W", skill3: "E", ultimate: "R" };
-const ACAO: Record<VariacaoSlot, ActionId> = { skill1: "skill1", skill2: "skill2", skill3: "skill3", ultimate: "ultimate" };
+const TECLA: Record<VariacaoSlot, string> = { skill1: "Q", skill2: "W", e: "E" };
+const ACAO: Record<VariacaoSlot, ActionId> = { skill1: "skill1", skill2: "skill2", e: "skill3" };
 
 export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
   const style = el("style");
@@ -101,7 +101,7 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
     const escolhas = limparEscolhas(st?.variacoes, opts.cls, level);
     for (const slot of VARIACAO_SLOTS) {
       const liberada = variacaoDesbloqueada(slot, level);
-      const nomeHab = CLASS_DEFS[opts.cls].actions[ACAO[slot]]?.name ?? slot;
+      const nomeHab = slot === "e" ? "Habilidade da arma" : CLASS_DEFS[opts.cls].actions[ACAO[slot]]?.name ?? slot;
       const sec = el("div", "va-sec" + (liberada ? "" : " lock"));
       sec.append(`${TECLA[slot]} · ${nomeHab}`);
       sec.append(el("small", "", liberada ? "" : `libera no nível ${VARIACAO_NIVEL[slot]}`));
@@ -110,7 +110,7 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
       const grade = el("div", "va-opts");
       const opcoes: { id: string | null; nome: string; txt: string }[] = [
         { id: null, nome: "Base", txt: "A habilidade como é." },
-        ...variacoesDaClasse(opts.cls).filter((v) => v.slot === slot).map((v) => ({ id: v.id, nome: v.nome, txt: VARIACAO_TEXT[v.id] ?? "" })),
+        ...variacoesDaClasse(opts.cls).filter((v) => v.slot === slot).map((v) => ({ id: v.id, nome: v.nome, txt: (slot === "e" ? `${CLASS_DEFS[opts.cls].actions[v.acao]?.name ?? ""}: ` : "") + (VARIACAO_TEXT[v.id] ?? "") })),
       ];
       for (const o of opcoes) {
         const atual = (escolhas[slot] ?? null) === o.id;

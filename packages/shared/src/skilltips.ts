@@ -6,12 +6,12 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Golpe": { desc: "Golpe do escudo e da espada à frente.", tip: "Ataque básico que se paga: use entre as habilidades para se manter de pé." },
   "Investida": { desc: "Avança com o escudo, causa dano e atordoa por pouco quem está no caminho.", tip: "Entre no meio do grupo e siga com Correntes ou Escudo de Aço." },
   "Correntes": { desc: "Correntes brotam do chão: enraízam e deixam lentos os inimigos da área.", tip: "Prenda os alvos e deixe o grupo atacar à vontade; chefes resistem." },
-  "Escudo de Aço": { desc: "Provoca os inimigos próximos (eles passam a atacar você) e reduz o dano que você recebe por alguns segundos.", tip: "Ative antes de puxar um grupo grande: você segura o aggro e o grupo não vai para cima dos aliados." },
+  "Escudo de Aço": { desc: "Provoca os monstros próximos (eles passam a atacar você; não afeta jogadores) e reduz o dano que você recebe por alguns segundos.", tip: "Ative antes de puxar um grupo grande: você segura o aggro e o grupo não vai para cima dos aliados." },
   "Queda do Colosso": { desc: "Um colosso de aço desaba no local marcado: dano médio em área e atordoamento curto.", tip: "Controle de grupo, não dano: use sobre inimigos já presos pelas Correntes." },
   "Redemoinho de Lâminas": { desc: "Gira a lâmina ao redor: dano em área e lentidão nos inimigos atingidos.", tip: "Use no meio do grupo cercado; a lentidão dá tempo de reposicionar." },
   "Sentença Rúnica": { desc: "Um selo rúnico marca o chão e explode depois de um breve atraso: dano e quebra de armadura (alvo recebe mais dano).", tip: "Abra a luta com ela: todo o grupo aproveita o dano extra." },
   "Golpe Cruzado": { desc: "Avanço curto com dois golpes seguidos; o segundo é crítico garantido.", tip: "Bom para fechar um alvo isolado ou entrar na luta." },
-  "Grito de Guerra": { desc: "Provoca os inimigos próximos: eles passam a atacar você.", tip: "Segure o aggro do grupo sem gastar a defesa." },
+  "Grito de Guerra": { desc: "Provoca os monstros próximos: eles passam a atacar você (não afeta jogadores).", tip: "Segure o aggro do grupo sem gastar a defesa." },
   "Olhar Aterrador": { desc: "Um olhar de pavor: os inimigos ao redor ficam lentos e baixam a guarda (recebem mais dano).", tip: "Para escapar ou para segurar um grupo perto dos aliados." },
   "Foco de Batalha": { desc: "Seu ataque básico fica bem mais rápido por alguns segundos.", tip: "Use e siga com ataques básicos." },
   "Muralha Inabalável": { desc: "Você e os aliados próximos recebem menos dano por alguns segundos.", tip: "Use antes de um golpe forte do chefe." },
@@ -34,7 +34,7 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Disparo de Aviso": { desc: "Flecha rápida na área marcada: atordoa por pouco quem for atingido.", tip: "Interrompe um inimigo que corre até você; chefes resistem." },
   "Tiro Certeiro": { desc: "Um único tiro muito veloz e de dano muito alto.", tip: "Guarde para o alvo mais valioso; não atravessa inimigos." },
   "Rajada Rápida": { desc: "Seu ataque básico fica muito mais rápido por alguns segundos.", tip: "Combine com Olhar de Águia para o máximo de dano contínuo." },
-  "Camuflagem": { desc: "Você se funde ao cenário e recebe bem menos dano por poucos segundos.", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
+  "Cobertura de Folhas": { desc: "Um manto de folhas amortece os golpes: você recebe bem menos dano por poucos segundos (não deixa você invisível).", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
   "Rolamento Longo": { desc: "Rolamento longo com invulnerabilidade curta.", tip: "Saia de cercos e atravesse a área de um golpe grande." },
   "Passo Fantasma": { desc: "Solta as raízes que prendiam você e corre bem mais rápido por alguns segundos.", tip: "Contra inimigos que enraízam: use para abrir distância e voltar a atirar." },
   "Flecha de Rede": { desc: "Flecha com rede: dano leve e enraíza o alvo atingido por alguns segundos.", tip: "Prenda quem corre até você; chefes resistem." },
@@ -48,7 +48,7 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Julgamento": { desc: "Luz sagrada cai na área marcada, depois de um breve atraso.", tip: "Combine com o Compressor de Ar para acertar o grupo inteiro." },
   "Martelo Sagrado": { desc: "Um martelo de luz cai na área marcada: dano em área, e os aliados próximos recebem parte do dano causado como cura.", tip: "Use no meio do grupo: causa dano e cura ao mesmo tempo." },
   "Bênção": { desc: "Aliados próximos recebem menos dano por um tempo.", tip: "Use antes de um pulso ou de uma pancada em área." },
-  "Foco Divino": { desc: "Concentra a fé e devolve Mana ao Clérigo.", tip: "Barata e com ganho líquido: use quando a Mana estiver baixa." },
+  "Prece de Mana": { desc: "Reza em silêncio e recupera a própria Mana do Clérigo, mesmo sem ninguém ferido.", tip: "Barata e com ganho líquido: use quando a Mana estiver baixa." },
   "Aura de Coragem": { desc: "Aliados próximos causam mais dano por um tempo.", tip: "Abra o combate com ela quando o grupo for atacar junto." },
   "Purificar": { desc: "Remove atordoamento e raízes dos aliados próximos e cura um pouco.", tip: "Guarde para quando o grupo for controlado." },
   "Escudo da Fé": { desc: "Uma barreira protege UM aliado (o selecionado ou o mais próximo da mira).", tip: "Ótimo no tanque antes de um golpe forte." },
@@ -83,9 +83,6 @@ export const VARIACAO_TEXT: Record<string, string> = {
   w_cor_gelo: "As correntes também deixam os inimigos lentos por mais tempo.",
   w_cor_pesada: "Correntes que machucam mais (+2 de dano).",
   w_cor_longa: "Os inimigos ficam enraizados por mais tempo.",
-  w_esc_espinhos: "O escudo provoca os inimigos por mais tempo (+2 s).",
-  w_esc_ferro: "Reduz mais o dano que você recebe (+15%).",
-  w_esc_provoca: "A provocação dura mais e alcança mais inimigos.",
   w_col_sismo: "O impacto cobre uma área maior.",
   w_col_pesado: "Um colosso mais pesado (+8 de dano).",
   w_col_agil: "Recarga menor: o colosso cai de novo mais cedo.",
@@ -154,7 +151,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.buffS && d.kind !== "channel") s.push(`Duração: ${f(d.buffS)} s`);
   if (d.reduction) s.push(`Dano recebido: -${Math.round(d.reduction * 100)}%`);
   if (d.reflect) s.push(`Reflete: ${Math.round(d.reflect * 100)}% do dano`);
-  if (d.tauntRadius) s.push(`Provoca em ${f(d.tauntRadius)} tiles por ${f(d.tauntS ?? 0)} s`);
+  if (d.tauntRadius) s.push(`Provoca monstros em ${f(d.tauntRadius)} tiles por ${f(d.tauntS ?? 0)} s`);
   if (d.invulnS) s.push(`Invulnerável: ${f(d.invulnS)} s`);
   if (d.dash && d.kind === "dodge") s.push(`Distância: ${f(d.dash)} tiles`);
   if (d.lifeS) s.push(`Dura ${f(d.lifeS)} s (até ${d.maxActive ?? 1} ativas)`);
