@@ -119,38 +119,38 @@
 
 | Build | DPS | Cura ef./s | Controle aplicado s/s | Controle sofrido s/s | Eficiência do CC | Acerto hab. | Custo/s | Sem recurso | Vitória |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Guerreiro PvE solo | 37,7 | 15,6 | 0,17 | 0,12 | 59% | 65% | 14,7 | 1% | 70% |
-| Guerreiro PvE grupo | 41,7 | 0,0 | 0,19 | 0,13 | 63% | 64% | 18,5 | 10% | 75% |
-| Guerreiro PvP solo | 46,8 | 0,0 | 0,18 | 0,13 | 61% | 63% | 18,2 | 3% | 76% |
-| Guerreiro PvP 5x5 | 35,4 | 0,0 | 0,17 | 0,12 | 58% | 64% | 17,8 | 7% | 18% |
+| Guerreiro PvE solo | 37,4 | 15,7 | 0,17 | 0,12 | 59% | 65% | 14,5 | 1% | 70% |
+| Guerreiro PvE grupo | 41,8 | 0,0 | 0,19 | 0,13 | 63% | 64% | 18,7 | 9% | 78% |
+| Guerreiro PvP solo | 46,9 | 0,0 | 0,18 | 0,13 | 62% | 63% | 18,4 | 3% | 83% |
+| Guerreiro PvP 5x5 | 35,4 | 0,0 | 0,17 | 0,12 | 58% | 64% | 17,8 | 7% | 21% |
 
 **Arqueiro**
 
 | Build | DPS | Cura ef./s | Controle aplicado s/s | Controle sofrido s/s | Eficiência do CC | Acerto hab. | Custo/s | Sem recurso | Vitória |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Arqueiro PvE solo | 42,4 | 17,2 | 0,00 | 0,12 | 100% | 56% | 17,4 | 0% | 81% |
-| Arqueiro PvE grupo | 45,9 | 0,0 | 0,00 | 0,15 | 100% | 58% | 19,5 | 0% | 22% |
-| Arqueiro PvP solo | 40,8 | 0,0 | 0,12 | 0,14 | 100% | 60% | 16,4 | 0% | 20% |
-| Arqueiro PvP 5x5 | 38,4 | 0,0 | 0,03 | 0,13 | 100% | 55% | 19,7 | 0% | 21% |
+| Arqueiro PvE solo | 42,2 | 17,4 | 0,00 | 0,12 | 100% | 55% | 17,4 | 0% | 82% |
+| Arqueiro PvE grupo | 46,0 | 0,0 | 0,00 | 0,15 | 100% | 58% | 19,6 | 0% | 25% |
+| Arqueiro PvP solo | 40,8 | 0,0 | 0,12 | 0,14 | 100% | 60% | 16,4 | 0% | 23% |
+| Arqueiro PvP 5x5 | 38,4 | 0,0 | 0,03 | 0,13 | 100% | 55% | 19,7 | 0% | 22% |
 
 **Clérigo**
 
 | Build | DPS | Cura ef./s | Controle aplicado s/s | Controle sofrido s/s | Eficiência do CC | Acerto hab. | Custo/s | Sem recurso | Vitória |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Clérigo PvE solo | 25,2 | 27,2 | 0,08 | 0,09 | 80% | 53% | 19,4 | 0% | 100% |
-| Clérigo PvE grupo (Q Focada) | 18,2 | 19,5 | 0,06 | 0,09 | 87% | 57% | 14,8 | 30% | 66% |
-| Clérigo PvE grupo (Q Área) | 19,6 | 15,8 | 0,07 | 0,09 | 87% | 57% | 16,2 | 21% | 53% |
-| Clérigo PvP solo | 25,6 | 14,4 | 0,08 | 0,09 | 86% | 51% | 20,6 | 6% | 67% |
-| Clérigo PvP 5x5 (Q Área) | 19,8 | 21,6 | 0,08 | 0,09 | 83% | 57% | 16,1 | 8% | 72% |
-| Clérigo PvP 5x5 (Q Focada) | 19,3 | 26,4 | 0,07 | 0,09 | 87% | 57% | 14,9 | 18% | 76% |
+| Clérigo PvE solo | 25,4 | 24,6 | 0,09 | 0,10 | 81% | 55% | 19,6 | 0% | 96% |
+| Clérigo PvE grupo (Q Focada) | 18,7 | 17,3 | 0,06 | 0,09 | 84% | 59% | 15,3 | 32% | 48% |
+| Clérigo PvE grupo (Q Área) | 19,6 | 14,3 | 0,07 | 0,09 | 88% | 55% | 16,7 | 20% | 46% |
+| Clérigo PvP solo | 25,6 | 11,8 | 0,08 | 0,09 | 86% | 51% | 20,8 | 4% | 48% |
+| Clérigo PvP 5x5 (Q Área) | 20,0 | 19,5 | 0,08 | 0,09 | 84% | 55% | 16,6 | 7% | 61% |
+| Clérigo PvP 5x5 (Q Focada) | 19,6 | 22,7 | 0,07 | 0,09 | 89% | 56% | 15,4 | 19% | 68% |
 
 **Mago**
 
 | Build | DPS | Cura ef./s | Controle aplicado s/s | Controle sofrido s/s | Eficiência do CC | Acerto hab. | Custo/s | Sem recurso | Vitória |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Mago PvE solo | 33,4 | 15,7 | 0,06 | 0,12 | 76% | 54% | 21,7 | 0% | 36% |
+| Mago PvE solo | 33,4 | 15,6 | 0,06 | 0,12 | 76% | 54% | 21,7 | 0% | 39% |
 | Mago PvE grupo | 33,1 | 0,0 | 0,06 | 0,14 | 85% | 50% | 27,0 | 0% | 1% |
-| Mago PvP solo | 41,9 | 0,0 | 0,10 | 0,13 | 87% | 61% | 24,8 | 0% | 35% |
+| Mago PvP solo | 42,1 | 0,0 | 0,10 | 0,13 | 88% | 61% | 24,9 | 0% | 43% |
 | Mago PvP 5x5 | 32,9 | 0,0 | 0,12 | 0,13 | 87% | 56% | 25,1 | 0% | 3% |
 
 ## 6. PvP 5x5
@@ -180,7 +180,7 @@
 | Clérigo PvE solo | 57,7 | 54,0 | 0,31 | 0,93 | 55% | 74% | 21,9 | 0% | 29% | 29% |
 | Clérigo PvE grupo (Q Focada) | 22,0 | 73,4 | 0,31 | 0,75 | 44% | 71% | 24,5 | 2% | 17% | 17% |
 | Clérigo PvE grupo (Q Área) | 21,9 | 78,9 | 0,30 | 0,72 | 43% | 71% | 22,8 | 5% | 38% | 38% |
-| Clérigo PvP solo | 51,0 | 69,8 | 0,22 | 0,52 | 34% | 88% | 25,1 | 1% | 25% | 25% |
+| Clérigo PvP solo | 51,1 | 69,7 | 0,22 | 0,52 | 34% | 88% | 25,1 | 1% | 25% | 25% |
 | Clérigo PvP 5x5 (Q Área) | 23,2 | 115,5 | 0,37 | 0,63 | 46% | 78% | 20,4 | 3% | 38% | 42% |
 | Clérigo PvP 5x5 (Q Focada) | 22,3 | 118,6 | 0,39 | 0,67 | 50% | 77% | 23,3 | 1% | 25% | 33% |
 
@@ -243,7 +243,7 @@ Razão = índice da build / mediana do índice das builds da MESMA classe no mes
 
 | Classe | Build | PvE solo | Chefe | PvP 1x1 | PvP 5x5 |
 |---|---:|---:|---:|---:|---:|
-| Guerreiro | Guerreiro PvE solo | 1,12 | 1,16 | 1,12 | 0,95 |
+| Guerreiro | Guerreiro PvE solo | 1,12 | 1,16 | 1,11 | 0,95 |
 | Guerreiro | Guerreiro PvE grupo | 0,94 | 0,94 | 0,90 | 0,73 |
 | Guerreiro | Guerreiro PvP solo | 1,06 | 1,06 | 1,09 | 1,05 |
 | Guerreiro | Guerreiro PvP 5x5 | 0,93 | 0,82 | 0,91 | 1,12 |
@@ -251,14 +251,14 @@ Razão = índice da build / mediana do índice das builds da MESMA classe no mes
 | Arqueiro | Arqueiro PvE grupo | 1,01 | 0,98 | 0,99 | 0,90 |
 | Arqueiro | Arqueiro PvP solo | 0,99 | 1,02 | 1,01 | 1,10 |
 | Arqueiro | Arqueiro PvP 5x5 | 0,94 | 0,87 | 0,90 | 1,13 |
-| Clérigo | Clérigo PvE solo | 1,39 | 1,40 | 1,26 | 0,98 |
-| Clérigo | Clérigo PvE grupo (Q Focada) | 0,90 | 0,93 | 0,91 | 0,86 |
-| Clérigo | Clérigo PvE grupo (Q Área) | 0,95 | 0,95 | 0,87 | 0,90 |
+| Clérigo | Clérigo PvE solo | 1,39 | 1,40 | 1,28 | 0,98 |
+| Clérigo | Clérigo PvE grupo (Q Focada) | 0,90 | 0,93 | 0,92 | 0,86 |
+| Clérigo | Clérigo PvE grupo (Q Área) | 0,95 | 0,95 | 0,88 | 0,90 |
 | Clérigo | Clérigo PvP solo | 1,24 | 1,25 | 0,98 | 1,02 |
 | Clérigo | Clérigo PvP 5x5 (Q Área) | 1,02 | 1,02 | 1,02 | 1,22 |
-| Clérigo | Clérigo PvP 5x5 (Q Focada) | 0,98 | 0,98 | 1,10 | 1,24 |
-| Mago | Mago PvE solo | 1,05 | 1,42 | 1,20 | 0,82 |
-| Mago | Mago PvE grupo | 0,97 | 0,96 | 0,90 | 0,60 ⚠ fraca |
+| Clérigo | Clérigo PvP 5x5 (Q Focada) | 0,98 | 0,98 | 1,08 | 1,24 |
+| Mago | Mago PvE solo | 1,05 | 1,42 | 1,19 | 0,82 |
+| Mago | Mago PvE grupo | 0,97 | 0,96 | 0,89 | 0,60 ⚠ fraca |
 | Mago | Mago PvP solo | 1,02 | 1,04 | 1,10 | 1,18 |
 | Mago | Mago PvP 5x5 | 0,98 | 0,90 | 0,90 | 1,29 |
 
@@ -267,7 +267,7 @@ Razão = índice da build / mediana do índice das builds da MESMA classe no mes
 | Classe | Build | PvE solo | Chefe | PvP 1x1 |
 |---|---:|---:|---:|---:|
 | Guerreiro | Montante (neutra) | 0,90 | 0,90 | 0,96 |
-| Guerreiro | Espada Larga (neutra) | 1,14 | 1,10 | 1,12 |
+| Guerreiro | Espada Larga (neutra) | 1,14 | 1,10 | 1,11 |
 | Guerreiro | Lâmina Rúnica (neutra) | 0,91 | 0,94 | 0,87 |
 | Guerreiro | Espada de Uma Mão (neutra) | 1,09 | 1,06 | 1,04 |
 | Arqueiro | Arco Longo (neutra) | 0,97 | 1,00 | 0,98 |
@@ -275,7 +275,7 @@ Razão = índice da build / mediana do índice das builds da MESMA classe no mes
 | Arqueiro | Besta (neutra) | 1,00 | 1,00 | 1,00 |
 | Clérigo | Cajado Sagrado (neutra) | 0,88 | 0,94 | 1,00 |
 | Clérigo | Cetro (neutra) | 1,09 | 1,09 | 1,01 |
-| Clérigo | Maça (neutra) | 1,00 | 1,00 | 0,97 |
+| Clérigo | Maça (neutra) | 1,00 | 1,00 | 0,98 |
 | Mago | Orbe Instável (neutra) | 0,97 | 0,92 | 0,96 |
 | Mago | Cajado Arcano (neutra) | 1,00 | 1,00 | 1,00 |
 | Mago | Varinha (neutra) | 1,06 | 1,03 | 1,09 |
@@ -292,26 +292,26 @@ Razão = índice da build / mediana do índice das builds da MESMA classe no mes
 
 | Arma | E | DPS solo | Cura/s solo | DPS chefe | Controle s/s PvP | Vitória 1x1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Montante | Queda do Colosso | 182 | 10,5 | 99 | 0,16 | 47% |
+| Montante | Queda do Colosso | 182 | 10,5 | 99 | 0,16 | 49% |
 | Espada Larga | Redemoinho de Lâminas | 237 | 10,4 | 123 | 0,17 | 70% |
 | Lâmina Rúnica | Sentença Rúnica | 181 | 10,9 | 102 | 0,14 | 32% |
-| Espada de Uma Mão | Golpe Cruzado | 231 | 10,5 | 121 | 0,15 | 66% |
+| Espada de Uma Mão | Golpe Cruzado | 231 | 10,5 | 121 | 0,15 | 68% |
 
 **Arqueiro**
 
 | Arma | E | DPS solo | Cura/s solo | DPS chefe | Controle s/s PvP | Vitória 1x1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Arco Longo | Salva Final | 115 | 7,1 | 108 | 0,00 | 22% |
-| Arco Curto | Chuva | 149 | 6,6 | 143 | 0,00 | 66% |
-| Besta | Virote Explosivo | 122 | 6,1 | 108 | 0,00 | 31% |
+| Arco Longo | Salva Final | 115 | 7,1 | 108 | 0,00 | 26% |
+| Arco Curto | Chuva | 149 | 6,6 | 143 | 0,00 | 67% |
+| Besta | Virote Explosivo | 122 | 6,1 | 108 | 0,00 | 32% |
 
 **Clérigo**
 
 | Arma | E | DPS solo | Cura/s solo | DPS chefe | Controle s/s PvP | Vitória 1x1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Cajado Sagrado | Luz Divina | 51 | 27,3 | 46 | 0,08 | 99% |
-| Cetro | Julgamento | 78 | 21,0 | 64 | 0,08 | 92% |
-| Maça | Martelo Sagrado | 67 | 23,5 | 56 | 0,08 | 90% |
+| Cajado Sagrado | Luz Divina | 51 | 27,3 | 46 | 0,07 | 91% |
+| Cetro | Julgamento | 78 | 21,0 | 64 | 0,09 | 77% |
+| Maça | Martelo Sagrado | 67 | 23,5 | 56 | 0,08 | 75% |
 
 **Mago**
 
@@ -327,74 +327,74 @@ Cada variação é comparada com a mesma build sem ela (peças neutras; a E usa 
 
 | Classe | Slot | Variação | Δ valor da skill PvE solo | Δ valor da skill PvP 1x1 | Δ índice total PvE solo | Marca |
 |---|---:|---:|---:|---:|---:|---:|
-| Guerreiro | Q | Investida Pesada | +6,4% | +3,5% | -0,3% |  |
-| Guerreiro | Q | Investida Veloz | +3,3% | +22,9% | -0,3% |  |
-| Guerreiro | Q | Investida Atordoante | +24,1% | +24,3% | +2,5% |  |
-| Guerreiro | W | Correntes de Gelo | +13,5% | +26,4% | +2,6% | grande |
-| Guerreiro | W | Correntes Pesadas | +2,5% | +2,5% | -0,3% |  |
+| Guerreiro | Q | Investida Pesada | +6,4% | +3,6% | -0,3% |  |
+| Guerreiro | Q | Investida Veloz | +3,3% | +23,1% | -0,3% |  |
+| Guerreiro | Q | Investida Atordoante | +24,1% | +24,2% | +2,5% |  |
+| Guerreiro | W | Correntes de Gelo | +13,5% | +26,6% | +2,6% | grande |
+| Guerreiro | W | Correntes Pesadas | +2,5% | +2,3% | -0,3% |  |
 | Guerreiro | W | Correntes Longas | +24,9% | +0,0% | +5,4% |  |
 | Guerreiro | E (Montante) | Colosso Sísmico | +0,0% | +0,0% | +0,0% | inerte |
-| Guerreiro | E (Montante) | Colosso Pesado | +15,1% | +16,2% | +1,0% |  |
+| Guerreiro | E (Montante) | Colosso Pesado | +15,1% | +16,1% | +1,0% |  |
 | Guerreiro | E (Montante) | Colosso Ágil | +0,0% | +0,0% | +0,0% | inerte |
 | Guerreiro | E (Espada Larga) | Redemoinho Amplo | +0,0% | +0,0% | +0,0% | inerte |
-| Guerreiro | E (Espada Larga) | Redemoinho Cortante | +8,1% | +5,4% | -0,2% |  |
-| Guerreiro | E (Espada Larga) | Redemoinho Veloz | +17,5% | +3,3% | +0,1% |  |
-| Guerreiro | E (Lâmina Rúnica) | Sentença Pesada | +11,7% | +13,3% | -0,2% |  |
-| Guerreiro | E (Lâmina Rúnica) | Sentença Duradoura | +0,0% | +0,6% | +0,0% | inerte |
-| Guerreiro | E (Lâmina Rúnica) | Sentença Veloz | +13,4% | +11,8% | +0,8% |  |
-| Guerreiro | E (Espada de Uma Mão) | Cruzado Pesado | +22,3% | +14,2% | -0,1% |  |
+| Guerreiro | E (Espada Larga) | Redemoinho Cortante | +8,1% | +6,4% | -0,2% |  |
+| Guerreiro | E (Espada Larga) | Redemoinho Veloz | +17,5% | +13,2% | +0,1% |  |
+| Guerreiro | E (Lâmina Rúnica) | Sentença Pesada | +11,7% | +13,4% | -0,2% |  |
+| Guerreiro | E (Lâmina Rúnica) | Sentença Duradoura | +0,0% | -0,3% | +0,0% | inerte |
+| Guerreiro | E (Lâmina Rúnica) | Sentença Veloz | +13,4% | +9,2% | +0,8% |  |
+| Guerreiro | E (Espada de Uma Mão) | Cruzado Pesado | +22,3% | +15,4% | -0,1% |  |
 | Guerreiro | E (Espada de Uma Mão) | Cruzado Amplo | +0,0% | +0,0% | +0,0% | inerte |
-| Guerreiro | E (Espada de Uma Mão) | Cruzado Veloz | +54,0% | +8,6% | -0,0% | grande |
-| Arqueiro | Q | Flecha Gelada | +76,2% | +83,4% | +14,0% | grande |
-| Arqueiro | Q | Flecha Pesada | +13,6% | +7,7% | +2,3% |  |
-| Arqueiro | Q | Flecha Veloz | +40,1% | +14,4% | +5,1% | grande |
+| Guerreiro | E (Espada de Uma Mão) | Cruzado Veloz | +54,0% | +9,5% | -0,0% | grande |
+| Arqueiro | Q | Flecha Gelada | +76,2% | +83,3% | +14,0% | grande |
+| Arqueiro | Q | Flecha Pesada | +13,6% | +7,8% | +2,3% |  |
+| Arqueiro | Q | Flecha Veloz | +40,1% | +14,8% | +5,1% | grande |
 | Arqueiro | W | Cilada Explosiva | +5,1% | +2,1% | +0,8% |  |
 | Arqueiro | W | Cilada Duradoura | +0,0% | +0,0% | +0,0% | inerte |
 | Arqueiro | W | Cilada Dupla | +0,0% | +0,0% | +0,0% | inerte |
 | Arqueiro | E (Arco Curto) | Chuva Densa | +0,0% | +0,0% | +0,0% | inerte |
-| Arqueiro | E (Arco Curto) | Chuva Certeira | +8,5% | +12,0% | +0,9% |  |
-| Arqueiro | E (Arco Curto) | Chuva Frenética | -5,2% | +0,8% | +0,8% |  |
-| Arqueiro | E (Arco Longo) | Salva Pesada | +7,9% | +12,0% | +2,1% |  |
+| Arqueiro | E (Arco Curto) | Chuva Certeira | +8,5% | +11,5% | +0,9% |  |
+| Arqueiro | E (Arco Curto) | Chuva Frenética | -5,2% | +1,5% | +0,8% |  |
+| Arqueiro | E (Arco Longo) | Salva Pesada | +7,9% | +12,3% | +2,1% |  |
 | Arqueiro | E (Arco Longo) | Salva Ampla | +0,0% | +0,0% | +0,0% | inerte |
 | Arqueiro | E (Arco Longo) | Salva Rápida | +24,2% | +0,0% | +0,4% |  |
-| Arqueiro | E (Besta) | Virote Pesado | -0,1% | +10,6% | +1,6% |  |
+| Arqueiro | E (Besta) | Virote Pesado | -0,1% | +10,9% | +1,6% |  |
 | Arqueiro | E (Besta) | Virote Estilhaçante | +0,0% | +0,0% | +0,0% | inerte |
 | Arqueiro | E (Besta) | Virote Ágil | +5,1% | +0,0% | +0,5% |  |
-| Clérigo | Q | Cura Abençoada | +6,6% | +10,8% | +0,0% |  |
+| Clérigo | Q | Cura Abençoada | +6,6% | +9,7% | +0,0% |  |
 | Clérigo | Q | Cura Abençoada (com Q Focada) | +0,0% | +0,0% | +0,0% | inerte |
-| Clérigo | Q | Cura Serena | -8,7% | -1,9% | -2,8% |  |
+| Clérigo | Q | Cura Serena | -8,7% | -3,7% | -2,8% |  |
 | Clérigo | Q | Cura Serena (com Q Focada) | +0,0% | +0,0% | +0,0% | inerte |
 | Clérigo | Q | Cura Ampla | +0,0% | +0,0% | +0,0% | inerte |
 | Clérigo | Q | Cura Ampla (com Q Focada) | +0,0% | +0,0% | +0,0% | inerte |
 | Clérigo | W | Compressor Firme | +0,0% | +0,0% | +0,0% | inerte |
-| Clérigo | W | Compressor Atordoante | +17,5% | +24,6% | +2,2% |  |
-| Clérigo | W | Compressor Rápido | +23,5% | +20,0% | +6,3% |  |
-| Clérigo | E (Cetro) | Julgamento Sagrado | +9,2% | +17,7% | +2,3% |  |
+| Clérigo | W | Compressor Atordoante | +17,5% | +22,1% | +2,2% |  |
+| Clérigo | W | Compressor Rápido | +23,5% | +24,3% | +6,3% |  |
+| Clérigo | E (Cetro) | Julgamento Sagrado | +9,2% | +18,9% | +2,3% |  |
 | Clérigo | E (Cetro) | Julgamento Amplo | +0,0% | +0,0% | +0,0% | inerte |
-| Clérigo | E (Cetro) | Julgamento Veloz | +3,9% | +26,5% | -2,1% | grande |
-| Clérigo | E (Cajado Sagrado) | Luz Abundante | -0,9% | +0,1% | -0,2% | inerte |
-| Clérigo | E (Cajado Sagrado) | Luz Protetora | +0,0% | -0,3% | -0,8% | inerte |
-| Clérigo | E (Cajado Sagrado) | Luz Breve | +12,5% | +20,9% | -1,1% |  |
-| Clérigo | E (Maça) | Martelo Pesado | +17,2% | +15,6% | +1,9% |  |
-| Clérigo | E (Maça) | Martelo Piedoso | +1,0% | +3,7% | +0,4% |  |
-| Clérigo | E (Maça) | Martelo Veloz | +7,3% | +4,9% | -2,6% |  |
-| Mago | Q | Chama Econômica | +9,0% | +4,4% | +2,6% |  |
-| Mago | Q | Bola Pesada | +4,3% | +4,4% | +1,9% |  |
-| Mago | Q | Bola Veloz | +19,2% | +25,1% | +5,8% | grande |
-| Mago | W | Relâmpago Longo | +17,7% | +17,3% | +2,7% |  |
-| Mago | W | Raio Concentrado | +10,5% | +6,6% | +3,4% |  |
-| Mago | W | Raio Veloz | +19,0% | +2,3% | -0,2% |  |
+| Clérigo | E (Cetro) | Julgamento Veloz | +3,9% | +8,4% | -2,1% |  |
+| Clérigo | E (Cajado Sagrado) | Luz Abundante | -0,9% | +3,5% | -0,2% |  |
+| Clérigo | E (Cajado Sagrado) | Luz Protetora | +0,0% | -1,2% | -0,8% |  |
+| Clérigo | E (Cajado Sagrado) | Luz Breve | +12,5% | +13,4% | -1,1% |  |
+| Clérigo | E (Maça) | Martelo Pesado | +17,2% | +19,2% | +1,9% |  |
+| Clérigo | E (Maça) | Martelo Piedoso | +1,0% | +2,9% | +0,4% |  |
+| Clérigo | E (Maça) | Martelo Veloz | +7,3% | +25,1% | -2,6% | grande |
+| Mago | Q | Chama Econômica | +9,0% | +4,5% | +2,6% |  |
+| Mago | Q | Bola Pesada | +4,3% | +4,2% | +1,9% |  |
+| Mago | Q | Bola Veloz | +19,2% | +25,8% | +5,8% | grande |
+| Mago | W | Relâmpago Longo | +17,7% | +17,2% | +2,7% |  |
+| Mago | W | Raio Concentrado | +10,5% | +6,7% | +3,4% |  |
+| Mago | W | Raio Veloz | +19,0% | +1,8% | -0,2% |  |
 | Mago | E (Cajado Arcano) | Fogo Econômico | +2,0% | +0,3% | +0,8% |  |
 | Mago | E (Cajado Arcano) | Chuva Ampla | +0,0% | +0,0% | +0,0% | inerte |
 | Mago | E (Cajado Arcano) | Chuva Ardente | +17,5% | +19,3% | +1,8% |  |
-| Mago | E (Orbe Instável) | Meteoro Pesado | +21,3% | +10,1% | +2,5% |  |
+| Mago | E (Orbe Instável) | Meteoro Pesado | +21,3% | +10,2% | +2,5% |  |
 | Mago | E (Orbe Instável) | Meteoro Gélido | +25,6% | +14,7% | +2,7% | grande |
 | Mago | E (Orbe Instável) | Meteoro Veloz | +33,9% | +0,0% | +3,9% | grande |
 | Mago | E (Varinha) | Cadeia Longa | +0,0% | +0,0% | +0,0% | inerte |
-| Mago | E (Varinha) | Cadeia Forte | +14,0% | +11,1% | +2,3% |  |
-| Mago | E (Varinha) | Cadeia Veloz | +15,3% | +10,8% | -1,0% |  |
+| Mago | E (Varinha) | Cadeia Forte | +14,0% | +11,2% | +2,3% |  |
+| Mago | E (Varinha) | Cadeia Veloz | +15,3% | +10,7% | -1,0% |  |
 
-**Ruído da simulação.** Reexecutando as 26 builds neutras com outro conjunto de 24 sementes, o índice total muda |Δ| = 1,0% (mediana), 4,0% (percentil 90) e 4,9% (máximo). Diferenças de variação menores que isso são acaso; no valor de uma única skill o ruído é maior (poucas conjurações por luta).
+**Ruído da simulação.** Reexecutando as 26 builds neutras com outro conjunto de 24 sementes, o índice total muda |Δ| = 1,1% (mediana), 4,0% (percentil 90) e 4,8% (máximo). Diferenças de variação menores que isso são acaso; no valor de uma única skill o ruído é maior (poucas conjurações por luta).
 
 ## 11. Sensibilidade da vitória em PvP 1x1 à premissa de acerto
 
@@ -402,23 +402,23 @@ Vitória das builds de PvP solo quando as probabilidades de acerto em jogador s�
 
 | Build | acerto ×0,8 | acerto ×1,0 | acerto ×1,2 |
 |---|---:|---:|---:|
-| Guerreiro PvE solo | 74% | 70% | 66% |
-| Guerreiro PvE grupo | 74% | 75% | 72% |
-| Guerreiro PvP solo | 71% | 76% | 77% |
-| Guerreiro PvP 5x5 | 16% | 18% | 23% |
-| Arqueiro PvE solo | 79% | 81% | 75% |
-| Arqueiro PvE grupo | 25% | 22% | 17% |
-| Arqueiro PvP solo | 13% | 20% | 24% |
-| Arqueiro PvP 5x5 | 21% | 21% | 25% |
-| Clérigo PvE solo | 100% | 100% | 99% |
-| Clérigo PvE grupo (Q Focada) | 73% | 66% | 59% |
-| Clérigo PvE grupo (Q Área) | 68% | 53% | 49% |
-| Clérigo PvP solo | 68% | 67% | 56% |
-| Clérigo PvP 5x5 (Q Área) | 78% | 72% | 67% |
-| Clérigo PvP 5x5 (Q Focada) | 80% | 76% | 73% |
-| Mago PvE solo | 45% | 36% | 38% |
+| Guerreiro PvE solo | 75% | 70% | 67% |
+| Guerreiro PvE grupo | 77% | 78% | 79% |
+| Guerreiro PvP solo | 81% | 83% | 83% |
+| Guerreiro PvP 5x5 | 18% | 21% | 26% |
+| Arqueiro PvE solo | 80% | 82% | 75% |
+| Arqueiro PvE grupo | 26% | 25% | 19% |
+| Arqueiro PvP solo | 16% | 23% | 28% |
+| Arqueiro PvP 5x5 | 25% | 22% | 29% |
+| Clérigo PvE solo | 96% | 96% | 94% |
+| Clérigo PvE grupo (Q Focada) | 60% | 48% | 38% |
+| Clérigo PvE grupo (Q Área) | 55% | 46% | 36% |
+| Clérigo PvP solo | 53% | 48% | 44% |
+| Clérigo PvP 5x5 (Q Área) | 69% | 61% | 61% |
+| Clérigo PvP 5x5 (Q Focada) | 76% | 68% | 58% |
+| Mago PvE solo | 48% | 39% | 43% |
 | Mago PvE grupo | 2% | 1% | 2% |
-| Mago PvP solo | 41% | 35% | 44% |
+| Mago PvP solo | 44% | 43% | 47% |
 | Mago PvP 5x5 | 7% | 3% | 4% |
 
 ## 12. Achados
@@ -470,7 +470,7 @@ Ajustes aplicados a partir das recomendações da seção 14. As seções 12 a 1
 
 | Item | Mudança |
 |---|---|
-| Clérigo (duelo) | Debuff de cura: a cura sobre o PRÓPRIO conjurador (Cura em Área, Luz Divina, Cura Focada em si) vale **×0,50** quando ele está sozinho (nenhum aliado no raio) contra 1 ou 2 jogadores hostis; no servidor (`ZoneRoom.multCuraPropria`) e no simulador, pela mesma função (`multCuraPropria` em `efeitos.ts`). Cura em aliados, PvE e grupos não mudam. Custo da Cura em Área 26 → 30. O ×0,70 sugerido na recomendação 2 não bastou: com a regeneração maior o Clérigo de PvP solo foi a 76%; ×0,60 deu 63%; ×0,50 com custo 30 deu ~55% |
+| Clérigo (duelo) | Debuff de cura: a cura sobre o PRÓPRIO conjurador (Cura em Área, Luz Divina, Cura Focada em si) vale **×0,40** quando ele está sozinho (nenhum aliado no raio) contra 1 ou 2 jogadores hostis; no servidor (`ZoneRoom.multCuraPropria`) e no simulador, pela mesma função (`multCuraPropria` em `efeitos.ts`). Cura em aliados, PvE e grupos não mudam. Custo da Cura em Área 26 → 30. O ×0,70 sugerido na recomendação 2 não bastou: com a regeneração maior o Clérigo de PvP solo foi a 76%; ×0,60 deu 63%; ×0,50 com custo 30 deu ~55% (antes do auto-ataque que não erra, #337); depois do #337 o ×0,50 voltou a 67% e o ×0,40 deu ~48% |
 | Regeneração base | Fúria 5 → 6,5; Foco 6 → 7,5; Mana do Clérigo 6 → 7,5; Mana do Mago 7 → 9 (+29%); Prece de Mana 40 → 50 (+25%) |
 | Custo de Q/W de uso contínuo (−10% aprox.) | Investida 25→22, Correntes 30→27, Perfurar 20→18, Cilada 25→22, Compressor de Ar 30→27, Cura Focada 30→27, Bola de Fogo 30→27, Relâmpago 28→25 |
 | Arqueiro | Perfurar 15 → 17; Virote Explosivo 48 → 54; Flecha básica 9 → 10. Cilada intocada |
@@ -484,67 +484,67 @@ Ajustes aplicados a partir das recomendações da seção 14. As seções 12 a 1
 
 | Build | Antes | Depois |
 |---|---:|---:|
-| Guerreiro PvE solo | 82% | 80% |
-| Guerreiro PvE grupo | 69% | 89% |
-| Guerreiro PvP solo | 78% | 81% |
-| Guerreiro PvP 5x5 | 33% | 38% |
-| Arqueiro PvE solo | 66% | 72% |
-| Arqueiro PvE grupo | 13% | 19% |
-| Arqueiro PvP solo | 17% | 28% |
-| Arqueiro PvP 5x5 | 15% | 27% |
-| Clérigo PvE solo | 100% | 100% |
-| Clérigo PvE grupo (Q Focada) | 36% | 51% |
-| Clérigo PvE grupo (Q Área) | 59% | 39% |
-| Clérigo PvP solo | 64% | 56% |
-| Clérigo PvP 5x5 (Q Área) | 84% | 69% |
-| Clérigo PvP 5x5 (Q Focada) | 64% | 71% |
-| Mago PvE solo | 65% | 63% |
-| Mago PvE grupo | 6% | 3% |
-| Mago PvP solo | 39% | 36% |
-| Mago PvP 5x5 | 7% | 10% |
+| Guerreiro PvE solo | 82% | 70% |
+| Guerreiro PvE grupo | 69% | 78% |
+| Guerreiro PvP solo | 78% | 83% |
+| Guerreiro PvP 5x5 | 33% | 21% |
+| Arqueiro PvE solo | 66% | 82% |
+| Arqueiro PvE grupo | 13% | 25% |
+| Arqueiro PvP solo | 17% | 23% |
+| Arqueiro PvP 5x5 | 15% | 22% |
+| Clérigo PvE solo | 100% | 96% |
+| Clérigo PvE grupo (Q Focada) | 36% | 48% |
+| Clérigo PvE grupo (Q Área) | 59% | 46% |
+| Clérigo PvP solo | 64% | 48% |
+| Clérigo PvP 5x5 (Q Área) | 84% | 61% |
+| Clérigo PvP 5x5 (Q Focada) | 64% | 68% |
+| Mago PvE solo | 65% | 39% |
+| Mago PvE grupo | 6% | 1% |
+| Mago PvP solo | 39% | 43% |
+| Mago PvP 5x5 | 7% | 3% |
 
 **% sem recurso no chefe**
 
 | Build | Antes | Depois |
 |---|---:|---:|
-| Guerreiro PvE solo | 64% | 40% |
+| Guerreiro PvE solo | 64% | 39% |
 | Guerreiro PvE grupo | 74% | 66% |
 | Guerreiro PvP solo | 76% | 65% |
 | Guerreiro PvP 5x5 | 81% | 65% |
-| Arqueiro PvE solo | 66% | 40% |
-| Arqueiro PvE grupo | 72% | 41% |
-| Arqueiro PvP solo | 49% | 5% |
-| Arqueiro PvP 5x5 | 64% | 38% |
+| Arqueiro PvE solo | 66% | 37% |
+| Arqueiro PvE grupo | 72% | 36% |
+| Arqueiro PvP solo | 49% | 3% |
+| Arqueiro PvP 5x5 | 64% | 34% |
 | Clérigo PvE solo | 44% | 37% |
-| Clérigo PvE grupo (Q Focada) | 56% | 55% |
+| Clérigo PvE grupo (Q Focada) | 56% | 54% |
 | Clérigo PvE grupo (Q Área) | 47% | 49% |
-| Clérigo PvP solo | 42% | 38% |
-| Clérigo PvP 5x5 (Q Área) | 46% | 39% |
+| Clérigo PvP solo | 42% | 39% |
+| Clérigo PvP 5x5 (Q Área) | 46% | 42% |
 | Clérigo PvP 5x5 (Q Focada) | 55% | 50% |
-| Mago PvE solo | 56% | 45% |
-| Mago PvE grupo | 83% | 77% |
-| Mago PvP solo | 81% | 79% |
-| Mago PvP 5x5 | 86% | 78% |
+| Mago PvE solo | 56% | 43% |
+| Mago PvE grupo | 83% | 76% |
+| Mago PvP solo | 81% | 77% |
+| Mago PvP 5x5 | 86% | 76% |
 
 **Vitória 1x1 das armas neutras (seção 9)**
 
 | Arma | Antes | Depois |
 |---|---:|---:|
-| Montante | 70% | 60% |
-| Espada Larga | 82% | 80% |
-| Lâmina Rúnica | 65% | 58% |
-| Espada de Uma Mão | 85% | 86% |
-| Arco Longo | 27% | 41% |
-| Arco Curto | 54% | 64% |
-| Besta | 30% | 36% |
-| Cajado Sagrado | 96% | 100% |
-| Cetro | 96% | 89% |
-| Maça | 85% | 85% |
-| Orbe Instável | 20% | 22% |
-| Cajado Arcano | 26% | 26% |
-| Varinha | 42% | 48% |
+| Montante | 70% | 49% |
+| Espada Larga | 82% | 70% |
+| Lâmina Rúnica | 65% | 32% |
+| Espada de Uma Mão | 85% | 68% |
+| Arco Longo | 27% | 26% |
+| Arco Curto | 54% | 67% |
+| Besta | 30% | 32% |
+| Cajado Sagrado | 96% | 91% |
+| Cetro | 96% | 77% |
+| Maça | 85% | 75% |
+| Orbe Instável | 20% | 3% |
+| Cajado Arcano | 26% | 11% |
+| Varinha | 42% | 17% |
 
-**Leitura.** O Clérigo de PvP solo foi de 64% para ~55% de vitórias em 1x1 e o Arqueiro de PvP solo de 17% para ~28% (as armas neutras do Arqueiro, de 27–54% para 43–69%). O tempo sem recurso no chefe caiu para ~40% no Guerreiro PvE solo e no Arqueiro PvE (e ~5% no Arqueiro de PvP solo), mas **continua alto no Mago (45–79%) e no Guerreiro de grupo/PvP (~65%)**: o gasto deles é dominado por E/R de 65–100 de recurso, que a regeneração e o corte de Q/W não resolvem; o custo das E/R é o próximo passo. As armas neutras do Clérigo seguem acima de 80% porque usam a Cura de Emergência (peça R comum, canalizada, não coberta pelo debuff) e, no Cajado, o kit de cura +25%. Os valores de 1x1 têm ruído de alguns pontos (ver seção 10).
+**Leitura.** O Clérigo de PvP solo foi de 64% para ~48% de vitórias em 1x1 (depois do #337) e o Arqueiro de PvP solo de 17% para ~23% (as armas neutras do Arqueiro, de 27–54% para 43–69%). O tempo sem recurso no chefe caiu para ~40% no Guerreiro PvE solo e no Arqueiro PvE (e ~5% no Arqueiro de PvP solo), mas **continua alto no Mago (45–79%) e no Guerreiro de grupo/PvP (~65%)**: o gasto deles é dominado por E/R de 65–100 de recurso, que a regeneração e o corte de Q/W não resolvem; o custo das E/R é o próximo passo. As armas neutras do Clérigo seguem acima de 80% porque usam a Cura de Emergência (peça R comum, canalizada, não coberta pelo debuff) e, no Cajado, o kit de cura +25%. Os valores de 1x1 têm ruído de alguns pontos (ver seção 10).
 
 **Outliers depois:** a seção 8 regenerada mostra o estado final (nenhuma build fora de 0,6x–1,5x, inclusive o Mago PvE solo no chefe). A Flecha Gelada passou de +136% / +149% para ~+72% / ~+99% no valor da skill.
 

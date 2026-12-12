@@ -68,7 +68,7 @@ export function combinarMaior(atual: EfeitoTemp, novo: EfeitoTemp, agora: number
  * no raio da cura) e há de 1 a DUELO_MAX_INIMIGOS jogadores hostis no raio, a cura que ele recebe de si mesmo vale CURA_PROPRIA_DUELO_MULT.
  * A cura em ALIADOS nunca é reduzida (5x5 e grupos de PvE intactos).
  */
-export const CURA_PROPRIA_DUELO_MULT = 0.5;
+export const CURA_PROPRIA_DUELO_MULT = 0.4;
 export const DUELO_MAX_INIMIGOS = 2;
 export function multCuraPropria(aliadosNoRaio: number, inimigosNoRaio: number): number {
   return aliadosNoRaio === 0 && inimigosNoRaio >= 1 && inimigosNoRaio <= DUELO_MAX_INIMIGOS ? CURA_PROPRIA_DUELO_MULT : 1;

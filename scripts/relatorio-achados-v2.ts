@@ -48,7 +48,7 @@ Ajustes aplicados a partir das recomendações da seção 14. As seções 12 a 1
 
 | Item | Mudança |
 |---|---|
-| Clérigo (duelo) | Debuff de cura: a cura sobre o PRÓPRIO conjurador (Cura em Área, Luz Divina, Cura Focada em si) vale **×0,50** quando ele está sozinho (nenhum aliado no raio) contra 1 ou 2 jogadores hostis; no servidor (\`ZoneRoom.multCuraPropria\`) e no simulador, pela mesma função (\`multCuraPropria\` em \`efeitos.ts\`). Cura em aliados, PvE e grupos não mudam. Custo da Cura em Área 26 → 30. O ×0,70 sugerido na recomendação 2 não bastou: com a regeneração maior o Clérigo de PvP solo foi a 76%; ×0,60 deu 63%; ×0,50 com custo 30 deu ~55% |
+| Clérigo (duelo) | Debuff de cura: a cura sobre o PRÓPRIO conjurador (Cura em Área, Luz Divina, Cura Focada em si) vale **×0,40** quando ele está sozinho (nenhum aliado no raio) contra 1 ou 2 jogadores hostis; no servidor (\`ZoneRoom.multCuraPropria\`) e no simulador, pela mesma função (\`multCuraPropria\` em \`efeitos.ts\`). Cura em aliados, PvE e grupos não mudam. Custo da Cura em Área 26 → 30. O ×0,70 sugerido na recomendação 2 não bastou: com a regeneração maior o Clérigo de PvP solo foi a 76%; ×0,60 deu 63%; ×0,50 com custo 30 deu ~55% (antes do auto-ataque que não erra, #337); depois do #337 o ×0,50 voltou a 67% e o ×0,40 deu ~48% |
 | Regeneração base | Fúria 5 → 6,5; Foco 6 → 7,5; Mana do Clérigo 6 → 7,5; Mana do Mago 7 → 9 (+29%); Prece de Mana 40 → 50 (+25%) |
 | Custo de Q/W de uso contínuo (−10% aprox.) | Investida 25→22, Correntes 30→27, Perfurar 20→18, Cilada 25→22, Compressor de Ar 30→27, Cura Focada 30→27, Bola de Fogo 30→27, Relâmpago 28→25 |
 | Arqueiro | Perfurar 15 → 17; Virote Explosivo 48 → 54; Flecha básica 9 → 10. Cilada intocada |
@@ -62,67 +62,67 @@ Ajustes aplicados a partir das recomendações da seção 14. As seções 12 a 1
 
 | Build | Antes | Depois |
 |---|---:|---:|
-| Guerreiro PvE solo | 82% | 80% |
-| Guerreiro PvE grupo | 69% | 89% |
-| Guerreiro PvP solo | 78% | 81% |
-| Guerreiro PvP 5x5 | 33% | 38% |
-| Arqueiro PvE solo | 66% | 72% |
-| Arqueiro PvE grupo | 13% | 19% |
-| Arqueiro PvP solo | 17% | 28% |
-| Arqueiro PvP 5x5 | 15% | 27% |
-| Clérigo PvE solo | 100% | 100% |
-| Clérigo PvE grupo (Q Focada) | 36% | 51% |
-| Clérigo PvE grupo (Q Área) | 59% | 39% |
-| Clérigo PvP solo | 64% | 56% |
-| Clérigo PvP 5x5 (Q Área) | 84% | 69% |
-| Clérigo PvP 5x5 (Q Focada) | 64% | 71% |
-| Mago PvE solo | 65% | 63% |
-| Mago PvE grupo | 6% | 3% |
-| Mago PvP solo | 39% | 36% |
-| Mago PvP 5x5 | 7% | 10% |
+| Guerreiro PvE solo | 82% | 70% |
+| Guerreiro PvE grupo | 69% | 78% |
+| Guerreiro PvP solo | 78% | 83% |
+| Guerreiro PvP 5x5 | 33% | 21% |
+| Arqueiro PvE solo | 66% | 82% |
+| Arqueiro PvE grupo | 13% | 25% |
+| Arqueiro PvP solo | 17% | 23% |
+| Arqueiro PvP 5x5 | 15% | 22% |
+| Clérigo PvE solo | 100% | 96% |
+| Clérigo PvE grupo (Q Focada) | 36% | 48% |
+| Clérigo PvE grupo (Q Área) | 59% | 46% |
+| Clérigo PvP solo | 64% | 48% |
+| Clérigo PvP 5x5 (Q Área) | 84% | 61% |
+| Clérigo PvP 5x5 (Q Focada) | 64% | 68% |
+| Mago PvE solo | 65% | 39% |
+| Mago PvE grupo | 6% | 1% |
+| Mago PvP solo | 39% | 43% |
+| Mago PvP 5x5 | 7% | 3% |
 
 **% sem recurso no chefe**
 
 | Build | Antes | Depois |
 |---|---:|---:|
-| Guerreiro PvE solo | 64% | 40% |
+| Guerreiro PvE solo | 64% | 39% |
 | Guerreiro PvE grupo | 74% | 66% |
 | Guerreiro PvP solo | 76% | 65% |
 | Guerreiro PvP 5x5 | 81% | 65% |
-| Arqueiro PvE solo | 66% | 40% |
-| Arqueiro PvE grupo | 72% | 41% |
-| Arqueiro PvP solo | 49% | 5% |
-| Arqueiro PvP 5x5 | 64% | 38% |
+| Arqueiro PvE solo | 66% | 37% |
+| Arqueiro PvE grupo | 72% | 36% |
+| Arqueiro PvP solo | 49% | 3% |
+| Arqueiro PvP 5x5 | 64% | 34% |
 | Clérigo PvE solo | 44% | 37% |
-| Clérigo PvE grupo (Q Focada) | 56% | 55% |
+| Clérigo PvE grupo (Q Focada) | 56% | 54% |
 | Clérigo PvE grupo (Q Área) | 47% | 49% |
-| Clérigo PvP solo | 42% | 38% |
-| Clérigo PvP 5x5 (Q Área) | 46% | 39% |
+| Clérigo PvP solo | 42% | 39% |
+| Clérigo PvP 5x5 (Q Área) | 46% | 42% |
 | Clérigo PvP 5x5 (Q Focada) | 55% | 50% |
-| Mago PvE solo | 56% | 45% |
-| Mago PvE grupo | 83% | 77% |
-| Mago PvP solo | 81% | 79% |
-| Mago PvP 5x5 | 86% | 78% |
+| Mago PvE solo | 56% | 43% |
+| Mago PvE grupo | 83% | 76% |
+| Mago PvP solo | 81% | 77% |
+| Mago PvP 5x5 | 86% | 76% |
 
 **Vitória 1x1 das armas neutras (seção 9)**
 
 | Arma | Antes | Depois |
 |---|---:|---:|
-| Montante | 70% | 60% |
-| Espada Larga | 82% | 80% |
-| Lâmina Rúnica | 65% | 58% |
-| Espada de Uma Mão | 85% | 86% |
-| Arco Longo | 27% | 41% |
-| Arco Curto | 54% | 64% |
-| Besta | 30% | 36% |
-| Cajado Sagrado | 96% | 100% |
-| Cetro | 96% | 89% |
-| Maça | 85% | 85% |
-| Orbe Instável | 20% | 22% |
-| Cajado Arcano | 26% | 26% |
-| Varinha | 42% | 48% |
+| Montante | 70% | 49% |
+| Espada Larga | 82% | 70% |
+| Lâmina Rúnica | 65% | 32% |
+| Espada de Uma Mão | 85% | 68% |
+| Arco Longo | 27% | 26% |
+| Arco Curto | 54% | 67% |
+| Besta | 30% | 32% |
+| Cajado Sagrado | 96% | 91% |
+| Cetro | 96% | 77% |
+| Maça | 85% | 75% |
+| Orbe Instável | 20% | 3% |
+| Cajado Arcano | 26% | 11% |
+| Varinha | 42% | 17% |
 
-**Leitura.** O Clérigo de PvP solo foi de 64% para ~55% de vitórias em 1x1 e o Arqueiro de PvP solo de 17% para ~28% (as armas neutras do Arqueiro, de 27–54% para 43–69%). O tempo sem recurso no chefe caiu para ~40% no Guerreiro PvE solo e no Arqueiro PvE (e ~5% no Arqueiro de PvP solo), mas **continua alto no Mago (45–79%) e no Guerreiro de grupo/PvP (~65%)**: o gasto deles é dominado por E/R de 65–100 de recurso, que a regeneração e o corte de Q/W não resolvem; o custo das E/R é o próximo passo. As armas neutras do Clérigo seguem acima de 80% porque usam a Cura de Emergência (peça R comum, canalizada, não coberta pelo debuff) e, no Cajado, o kit de cura +25%. Os valores de 1x1 têm ruído de alguns pontos (ver seção 10).
+**Leitura.** O Clérigo de PvP solo foi de 64% para ~48% de vitórias em 1x1 (depois do #337) e o Arqueiro de PvP solo de 17% para ~23% (as armas neutras do Arqueiro, de 27–54% para 43–69%). O tempo sem recurso no chefe caiu para ~40% no Guerreiro PvE solo e no Arqueiro PvE (e ~5% no Arqueiro de PvP solo), mas **continua alto no Mago (45–79%) e no Guerreiro de grupo/PvP (~65%)**: o gasto deles é dominado por E/R de 65–100 de recurso, que a regeneração e o corte de Q/W não resolvem; o custo das E/R é o próximo passo. As armas neutras do Clérigo seguem acima de 80% porque usam a Cura de Emergência (peça R comum, canalizada, não coberta pelo debuff) e, no Cajado, o kit de cura +25%. Os valores de 1x1 têm ruído de alguns pontos (ver seção 10).
 
 **Outliers depois:** a seção 8 regenerada mostra o estado final (nenhuma build fora de 0,6x–1,5x, inclusive o Mago PvE solo no chefe). A Flecha Gelada passou de +136% / +149% para ~+72% / ~+99% no valor da skill.
 
