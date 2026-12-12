@@ -8,7 +8,7 @@ const C = (k: string) => classAction("cleric", k);
 check("Cajado = Luz Divina, Cetro = Julgamento, Maça = Martelo Sagrado", C(ARMA_E.cajado_sagrado.skill).name === "Luz Divina" && C(ARMA_E.cetro.skill).name === "Julgamento" && C(ARMA_E.maca.skill).name === "Martelo Sagrado");
 check("nenhuma skill do Clérigo é mais provisória", !ARMA_E.cajado_sagrado.todo2b && !ARMA_E.cetro.todo2b && !ARMA_E.maca.todo2b && (["d", "r", "f"] as const).every((s) => OPCOES_PECA.cleric[s].every((o) => !o.todo2b)));
 const nomes = (s: "d" | "r" | "f") => OPCOES_PECA.cleric[s].map((o) => C(o.skill).name).join(", ");
-check("Elmo: Bênção, Foco Divino, Aura de Coragem", nomes("d") === "Bênção, Foco Divino, Aura de Coragem", nomes("d"));
+check("Elmo: Bênção, Prece de Mana, Aura de Coragem", nomes("d") === "Bênção, Prece de Mana, Aura de Coragem", nomes("d"));
 check("Peitoral: Cura de Emergência, Purificar, Escudo da Fé", nomes("r") === "Cura de Emergência, Purificar, Escudo da Fé", nomes("r"));
 check("Botas: Passo Sagrado, Pés Alados, Âncora Santa", nomes("f") === "Passo Sagrado, Pés Alados, Âncora Santa", nomes("f"));
 check("Q e W seguem fixas (Cura em Área/Focada e Compressor de Ar)", C("skill1").name === "Cura em Área" && C("skill2").name === "Compressor de Ar" && classAction("cleric", "skill1", 1).name === "Cura Focada");
@@ -17,10 +17,10 @@ const eq = { weapon: "maca_common", helmet: "cleric_helmet_common", armor: "cler
 check("slots resolvem as skills novas pelo equipamento", skillDoSlot("cleric", "e", eq, {}) === "cl_martelo" && skillDoSlot("cleric", "d", eq, { d: 2 }) === "cl_coragem" && skillDoSlot("cleric", "r", eq, { r: 2 }) === "cl_escudo_fe" && skillDoSlot("cleric", "f", eq, {}) === "cl_passo");
 check("sem provisória marcada", !slotProvisorio("cleric", "e", eq, {}) && !slotProvisorio("cleric", "d", eq, {}));
 
-const m = C("cl_martelo"), b = C("cl_bencao"), fo = C("cl_foco"), co = C("cl_coragem"), pu = C("cl_purificar"), es = C("cl_escudo_fe"), pr = C("cl_prece"), pa = C("cl_passo"), pe = C("cl_pes_alados"), an = C("cl_ancora");
+const m = C("cl_martelo"), b = C("cl_bencao"), fo = C("cl_prece_mana"), co = C("cl_coragem"), pu = C("cl_purificar"), es = C("cl_escudo_fe"), pr = C("cl_prece"), pa = C("cl_passo"), pe = C("cl_pes_alados"), an = C("cl_ancora");
 check("Martelo: dano em área e cura de aliados por % do dano", m.kind === "rain" && !!m.dmg && m.allyHealPct === 50);
 check("Bênção: -22% de dano recebido por 5 s", b.kind === "support" && b.guardPct === 22 && b.guardS === 5);
-check("Foco Divino: devolve mais mana do que custa", fo.kind === "support" && (fo.manaGain ?? 0) > (fo.cost ?? 0));
+check("Prece de Mana: devolve mais mana do que custa", fo.kind === "support" && (fo.manaGain ?? 0) > (fo.cost ?? 0));
 check("Aura de Coragem: +15% de dano por 5 s", co.kind === "support" && co.dmgPct === 15 && co.buffS === 5);
 check("Purificar: purifica e cura pouco", pu.cleanse === true && (pu.heal ?? 0) > 0 && (pu.heal ?? 0) < (CLASS_DEFS.cleric.actions.skill1.heal ?? 99));
 check("Escudo da Fé: barreira em 1 aliado, sem cura", es.kind === "healFocus" && !es.heal && (es.guardPct ?? 0) > 0);

@@ -1270,7 +1270,7 @@ class WorldScene extends Phaser.Scene {
       case "trail":
         break;
       case "tauntBuff":
-        if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Camuflagem: sem provocação, só o brilho
+        if (!def.tauntRadius) { this.ring(gx, gy, 1.4, 0x9fb89a, 500, 0.3); if (mine) sfx.shout(); break; } // Cobertura de Folhas: sem provocação, só o brilho
         this.ring(gx, gy, def.tauntRadius ?? 5, 0xff9a4d, 650, 0.2, false);
         this.ring(gx, gy, 1.2, 0xffd08a, 400, 0.4);
         if (mine) sfx.shout();

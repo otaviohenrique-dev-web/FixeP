@@ -1,5 +1,5 @@
 import type { CharClass } from "./index";
-import { VARIACAO_SLOTS, VARIACAO_NIVEL, variacaoPorId, variacaoDesbloqueada, type EscolhasVariacao, type VariacaoSlot } from "./variacoes";
+import { migrarEscolhasLegadas, VARIACAO_SLOTS, VARIACAO_NIVEL, variacaoPorId, variacaoDesbloqueada, type EscolhasVariacao, type VariacaoSlot } from "./variacoes";
 import { limparTalentos, pontosGastos, pontosTotais, talentosDaClasse, type EscolhasTalentos } from "./talentos";
 import { ITEMS, EQUIP_SLOTS, type EquipSlot } from "./items";
 import { afixosValidos } from "./afixos";
@@ -47,7 +47,7 @@ export interface Loadouts {
   slots: LoadoutSlot[];
 }
 
-const TECLA: Record<VariacaoSlot, string> = { skill1: "Q", skill2: "W", skill3: "E", ultimate: "Final" };
+const TECLA: Record<VariacaoSlot, string> = { skill1: "Q", skill2: "W", e: "E" };
 
 export const loadoutNomePadrao = (i: number): string => `Build ${i + 1}`;
 
@@ -179,7 +179,7 @@ function lerObjeto(raw: unknown): Record<string, unknown> {
 }
 
 function variacoesBrutas(raw: unknown, cls: CharClass): EscolhasVariacao {
-  const o = lerObjeto(raw);
+  const o = migrarEscolhasLegadas(lerObjeto(raw));
   const out: EscolhasVariacao = {};
   for (const s of VARIACAO_SLOTS) {
     const id = o[s];
