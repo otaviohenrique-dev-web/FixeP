@@ -37,7 +37,12 @@ export interface ScreenHandle extends LoginHandle {
   button(label: string, badge: string, main: boolean, fn: () => void | Promise<void>): HTMLButtonElement;
 }
 
-const CSS = `
+export const BACKDROP_CSS = `
+@keyframes fx-in{from{opacity:0}to{opacity:1}}
+@keyframes fx-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fx-root{animation:none}}
+@media (orientation:portrait){.fx-root{--focus:${LOGIN_BG.focusMobile}}}
+
 .fx-root{position:fixed;inset:0;overflow:hidden;color:#3a2614;font-family:"Cinzel",Georgia,"Times New Roman",serif;z-index:10;animation:fx-in .6s ease-out both;-webkit-tap-highlight-color:transparent;user-select:none;
   --focus:${LOGIN_BG.focus};
   background:radial-gradient(ellipse 90% 70% at 70% 28%,#3a2a3c 0%,transparent 60%),radial-gradient(ellipse 70% 50% at 20% 70%,#2a1a14 0%,transparent 65%),linear-gradient(180deg,#0b0a14 0%,#171220 45%,#241416 78%,#0a0709 100%)}
@@ -45,6 +50,9 @@ const CSS = `
 .fx-root.has-bg .fx-bg{display:block}
 .fx-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 40%,rgba(3,2,5,.6) 85%,rgba(2,1,3,.88) 100%),linear-gradient(180deg,rgba(4,3,7,.55) 0%,rgba(4,3,7,.12) 30%,rgba(4,3,7,.12) 72%,rgba(4,3,7,.5) 100%)}
 /* conteúdo rola quando não cabe; o rodapé (~14% da altura) fica livre para a assinatura FrixeP da própria arte */
+`;
+
+const CSS = `
 .fx-ui{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,2vh,20px);overflow-y:auto;overflow-x:hidden;
   padding:max(clamp(10px,3vh,40px),env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(clamp(10px,14vh,130px),env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .fx-ui::before,.fx-ui::after{content:"";flex:1 0 0;min-height:0}
@@ -69,21 +77,35 @@ const CSS = `
 .fx-msg{min-height:0;margin:0;text-align:center;font:400 13px/1.4 Georgia,serif;letter-spacing:.02em;color:#6b2a1a}
 .fx-msg:empty{display:none}
 .fx-copy{margin:2px 0 0;text-align:center;font:400 10px/1.3 Georgia,serif;letter-spacing:.06em;color:rgba(58,38,20,.6)}
-@keyframes fx-in{from{opacity:0}to{opacity:1}}
-@keyframes fx-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.fx-root,.fx-panel{animation:none}}
-@media (orientation:portrait){.fx-root{--focus:${LOGIN_BG.focusMobile}}}
+@media (prefers-reduced-motion:reduce){.fx-panel{animation:none}}
 @media (max-width:420px){.fx-btn{letter-spacing:.04em;font-size:13px;gap:8px}}
 @media (max-height:620px){.fx-ui{padding-bottom:max(10px,env(safe-area-inset-bottom))}.fx-tag{display:none}.fx-panel{gap:5px}}
 @media (max-height:420px){.fx-ui{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;align-content:center;gap:14px 28px}.fx-ui::before,.fx-ui::after{display:none}.fx-logo h1{font-size:34px}.fx-btn{min-height:34px;font-size:12px}.fx-head{font-size:11px;padding:6px}}
 `;
-
 /** Primeira imagem que existe de verdade (o servidor pode devolver index.html em vez de 404, o que não decodifica como imagem). */
-function firstImage(urls: string[]): Promise<string | null> {
+export function firstImage(urls: string[]): Promise<string | null> {
   return urls.reduce<Promise<string | null>>(
     (p, u) => p.then((found) => found ?? new Promise((res) => { const i = new Image(); i.onload = () => res(u); i.onerror = () => res(null); i.src = u; })),
     Promise.resolve(null),
   );
+}
+
+/** Fundo ilustrado + vinheta (compartilhado por login, seleção e criação). `content` entra por cima. */
+export function mountBackdrop(content: string): { root: HTMLElement; destroy(): void } {
+  const style = document.createElement("style");
+  style.textContent = BACKDROP_CSS + CSS;
+  document.head.append(style);
+  const root = document.createElement("div");
+  root.className = "fx-root";
+  root.setAttribute("role", "main");
+  root.innerHTML = `<img class="fx-bg" alt="" draggable="false"><div class="fx-vig"></div>${content}`;
+  document.body.append(root);
+  // retrato usa a versão mobile (se existir); cai para a de paisagem e, sem nenhuma, fica o gradiente
+  const bg = root.querySelector<HTMLImageElement>(".fx-bg")!;
+  const portrait = window.matchMedia?.("(orientation: portrait)").matches ?? false;
+  let alive = true;
+  void firstImage(portrait ? [...LOGIN_BG.mobile, ...LOGIN_BG.desktop] : LOGIN_BG.desktop).then((u) => { if (alive && u) { bg.src = u; root.classList.add("has-bg"); } });
+  return { root, destroy() { alive = false; root.remove(); style.remove(); } };
 }
 
 export function mountLogin(opts: LoginOptions): LoginHandle {
@@ -97,16 +119,7 @@ export function mountLogin(opts: LoginOptions): LoginHandle {
 }
 
 export function mountScreen(heading: string, message?: string): ScreenHandle {
-  const style = document.createElement("style");
-  style.textContent = CSS;
-  document.head.append(style);
-
-  const root = document.createElement("div");
-  root.className = "fx-root";
-  root.setAttribute("role", "main");
-  root.innerHTML = `
-    <img class="fx-bg" alt="" draggable="false">
-    <div class="fx-vig"></div>
+  const back = mountBackdrop(`
     <div class="fx-ui">
       <header class="fx-logo">
         <h1 aria-label="FrixeP">Frixe<b>P</b></h1>
@@ -117,15 +130,8 @@ export function mountScreen(heading: string, message?: string): ScreenHandle {
         <p class="fx-msg" role="alert"></p>
         <p class="fx-copy">&copy; 2026 FrixeP. Todos os direitos reservados.</p>
       </section>
-    </div>`;
-  document.body.append(root);
-
-  // fundo: retrato usa a versão mobile (se existir); cai para a de paisagem e, sem nenhuma, fica o gradiente
-  const bg = root.querySelector<HTMLImageElement>(".fx-bg")!;
-  const portrait = window.matchMedia?.("(orientation: portrait)").matches ?? false;
-  const wanted = portrait ? [...LOGIN_BG.mobile, ...LOGIN_BG.desktop] : LOGIN_BG.desktop;
-  let alive = true;
-  void firstImage(wanted).then((u) => { if (alive && u) { bg.src = u; root.classList.add("has-bg"); } });
+    </div>`);
+  const root = back.root;
 
   const panel = root.querySelector<HTMLElement>(".fx-panel")!;
   const msg = root.querySelector<HTMLElement>(".fx-msg")!;
@@ -153,10 +159,6 @@ export function mountScreen(heading: string, message?: string): ScreenHandle {
     panel,
     msg,
     button: mkBtn,
-    destroy() {
-      alive = false;
-      root.remove();
-      style.remove();
-    },
+    destroy: back.destroy,
   };
 }
