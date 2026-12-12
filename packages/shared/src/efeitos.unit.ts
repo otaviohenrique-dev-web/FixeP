@@ -46,8 +46,7 @@ check("combinarMaior: novo mais forte substitui (Brado 12% depois Aura 15%)", co
 check("combinarMaior: novo mais fraco não soma nem prolonga o forte", (() => { const r = combinarMaior({ pct: 15, ate: 6 }, { pct: 12, ate: 20 }, 3); return r.pct === 15 && r.ate === 6; })());
 check("combinarMaior: igual => vale o prazo maior", combinarMaior({ pct: 12, ate: 6 }, { pct: 12, ate: 9 }, 3).ate === 9);
 
-console.log("
-== Debuff de cura própria em duelo (Clérigo)");
+console.log("== Debuff de cura própria em duelo (Clérigo)");
 check("sozinho contra 1 ou 2 jogadores: cura em si vale o multiplicador", multCuraPropria(0, 1) === CURA_PROPRIA_DUELO_MULT && multCuraPropria(0, 2) === CURA_PROPRIA_DUELO_MULT && CURA_PROPRIA_DUELO_MULT < 1);
 check("com aliado no raio (grupo/5x5) não reduz", multCuraPropria(1, 1) === 1 && multCuraPropria(3, 5) === 1);
 check("sem inimigo (PvE) ou contra muitos inimigos não reduz", multCuraPropria(0, 0) === 1 && multCuraPropria(0, 3) === 1);
