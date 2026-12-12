@@ -2,7 +2,7 @@ import { CLASS_DEFS, CRIT, DAMAGE_VARIANCE, BOSS_CC_RESIST, bossDmgMult, bossEnr
 import { effectiveAction, gearBonuses, idPecaSet, ITEMS, type EquipSlot, type GearBonuses } from "./items";
 import { slotAction, SLOT_IDS, OPCOES_PECA, type EscolhasPeca, type SlotId, type SlotPeca } from "./slots";
 import { modificadoresDaEscolha, type EscolhasVariacao } from "./variacoes";
-import { aplicarResistenciaCc, combinarMaior, historicoCcVazio, lentidaoEfetiva, quebraEfetiva, raizEmJogador, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, type EfeitoTemp, type HistoricoCc, type TipoCc } from "./efeitos";
+import { aplicarResistenciaCc, combinarMaior, multCuraPropria, historicoCcVazio, lentidaoEfetiva, quebraEfetiva, raizEmJogador, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, type EfeitoTemp, type HistoricoCc, type TipoCc } from "./efeitos";
 import { hitsFor } from "./balance";
 import { DUPLO_COPIA_PVP } from "./skills-mago";
 import { CANAL_TICK_S } from "./skills-peca";
@@ -256,7 +256,8 @@ function conjurar(m: Mundo, a: Ag, slot: SlotId | "attack", key: SkillKey, def: 
     for (const al of alvosCura) {
       if (def.heal && def.kind !== "channel") {
         const bonus = m.t < al.stacksAte ? 1 + (al.stacks * (def.stackPct ?? 0)) / 100 : 1;
-        curar(m, a, al, def.heal * f.cura * bonus);
+        const proprio = al === a && (def.kind === "healAoe" || def.kind === "healFocus") ? multCuraPropria(aliados.length - 1, inim.filter((x) => !x.mob).length) : 1; // duelo: a cura sobre si mesmo cai (como no servidor)
+        curar(m, a, al, def.heal * f.cura * bonus * proprio);
       }
       if (def.stackMax) { const cont = m.t < al.stacksAte ? al.stacks : 0; al.stacks = Math.min(def.stackMax, cont + 1); al.stacksAte = m.t + (def.stackS ?? 6); }
       if (def.guardPct && def.guardS) al.guard = combinarMaior(al.guard, { pct: def.guardPct, ate: m.t + def.guardS }, m.t);

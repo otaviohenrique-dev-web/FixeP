@@ -1,5 +1,5 @@
 import type { ActionDef, ActionKind } from "./index";
-import { RAIZ_MAX_PVP_S } from "./efeitos";
+import { RAIZ_MAX_PVP_S, CURA_PROPRIA_DUELO_MULT } from "./efeitos";
 
 /** Texto do balão de cada habilidade: os números vêm da própria ActionDef; aqui ficam só o resumo e a dica de uso (chave = nome da ação). */
 export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
@@ -96,7 +96,7 @@ export const VARIACAO_TEXT: Record<string, string> = {
   w_cru_pesado: "Golpes mais fortes (+3 de dano em cada).",
   w_cru_amplo: "Os golpes alcançam uma faixa mais larga.",
   w_cru_veloz: "Recarga menor: o Golpe Cruzado volta mais cedo.",
-  a_per_gelada: "A flecha deixa os inimigos atingidos bem mais lentos.",
+  a_per_gelada: "A flecha deixa os inimigos atingidos mais lentos (20% por 2 s).",
   a_per_pesada: "Flecha mais forte (+3 de dano).",
   a_per_veloz: "Recarga menor: você atira Perfurar mais vezes.",
   a_cil_explosiva: "A armadilha explode com mais força numa área um pouco maior.",
@@ -112,8 +112,8 @@ export const VARIACAO_TEXT: Record<string, string> = {
   a_vir_estilhaco: "A explosão do virote cobre uma área um pouco maior.",
   a_vir_agil: "Recarga menor: o Virote Explosivo volta mais cedo.",
   c_cur_abencoada: "Cura em Área mais forte (+4). Não vale para a Cura Focada.",
-  c_cur_serena: "Os curados pela Cura em Área recebem menos dano por mais tempo.",
-  c_cur_ampla: "A Cura em Área alcança uma área maior.",
+  c_cur_serena: "Os curados pela Cura em Área recebem menos dano por mais tempo. Não vale para a Cura Focada.",
+  c_cur_ampla: "A Cura em Área alcança uma área maior. Não vale para a Cura Focada.",
   c_com_firme: "Puxa os inimigos de uma área maior.",
   c_com_atord: "Atordoa por mais tempo.",
   c_com_rapido: "Recarga menor: o Compressor volta mais cedo.",
@@ -132,7 +132,7 @@ export const VARIACAO_TEXT: Record<string, string> = {
   m_rel_longo: "Atordoa por mais tempo.",
   m_rel_concentrado: "Raio mais forte (+4 de dano).",
   m_rel_veloz: "Recarga menor: o Relâmpago volta mais cedo.",
-  m_chu_persistente: "A Chuva de Fogo gasta menos mana (-8).",
+  m_chu_persistente: "A Chuva de Fogo gasta menos mana (-8). (O id antigo \"persistente\" é mantido por compatibilidade com escolhas salvas.)",
   m_chu_ampla: "As chamas e a zona de fogo cobrem uma área maior.",
   m_chu_ardente: "Chamas mais fortes (+5 de dano no impacto e +4 na zona de fogo).",
   m_met_pesado: "Meteoro mais forte (+10 de dano).",
@@ -161,6 +161,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.zoneDmg && d.zoneS) s.push(`Zona de fogo: até ${f(d.zoneDmg)} de dano em ${f(d.zoneS)} s (a cada 1 s, em quem ficar dentro)`);
   if (d.chainFalloff && d.dmg && d.chainJumps) s.push(`Dano por alvo: ${Array.from({ length: d.chainJumps }, (_, i) => Math.round(d.dmg! * d.chainFalloff! ** i)).join(" / ")}`);
   if (d.heal) s.push(d.kind === "channel" ? `Cura: ${d.heal} ao longo de ${f(d.buffS ?? 0)} s (em pulsos)` : `Cura: ${d.heal}`);
+  if (d.heal && (d.kind === "healAoe" || d.kind === "healFocus")) s.push(`Em duelo (sozinho contra 1 ou 2 jogadores), a cura sobre você vale ${Math.round(CURA_PROPRIA_DUELO_MULT * 100)}%; a de aliados não muda`);
   if (d.channelSlowPct) s.push(`Canalizando: anda ${d.channelSlowPct}% mais devagar`);
   if (d.radius && d.kind !== "projectile" && d.kind !== "blast") s.push(d.kind === "support" && d.radius < 1 ? "Alvo: só você" : `Raio: ${f(d.radius)} tiles`); // reforço de raio mínimo (Prece de Mana, Âncora Santa) não é aura de grupo
   if (d.blast) s.push(`Explosão: ${f(d.blast)} tiles`);

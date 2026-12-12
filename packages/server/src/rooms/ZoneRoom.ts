@@ -4,7 +4,7 @@ import {
   Msg, Evt, MoveToPayload, ActPayload, ALVO_ALCANCE, ATAQUE_ALVO_FOLGA, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SKILL_TROCA_CD_S, mantemMovimento, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
   TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
   CLASS_DEFS, type ClassDef, type CharClass, MOVE_SPEED, RESPAWN_S, SHARE_RADIUS,
-  PLAYER_RADIUS, aplicarResistenciaCc, raizEmJogador, lentidaoEfetiva, quebraEfetiva, combinarMaior, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
+  PLAYER_RADIUS, aplicarResistenciaCc, multCuraPropria, raizEmJogador, lentidaoEfetiva, quebraEfetiva, combinarMaior, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
   LEVEL_CAP, poderTotal, statsDoPersonagem, xpToNext, enemyHp, enemyDmg, enemyXp, maxHpFor, maxManaFor, dmgMult, defenseMult, HEAL_BLOCK_AFTER_HIT_S, ITEMS, POTION_COOLDOWN_S, effectiveAction, rarityIndex, clampAutoPot, autoPotDispara,
   LOOT_LOCK_S, CHEST_LOCK_S, GROUND_TTL_S, PICKUP_AUTO, PICKUP_REACH, GROUND_MAX, type Rarity,
   COIN_OBOL, isCoinItem, mobIron, bossIron, zoneNpcs, NPC_REACH,
@@ -3089,11 +3089,12 @@ export class ZoneRoom extends Room<ZoneState> {
       }
       case "healAoe": {
         const base = (def.heal ?? 0) * power;
+        const multProprio = this.multCuraPropria(id, p, def.radius ?? 0); // duelo: a cura sobre si mesmo cai (aliados não)
         let healed = 0;
         if(this.zone.id===HUB_ZONE) for(const d of BRASALUME_DUMMIES) if(d.heal&&dist(d.x,d.y,p.x,p.y)<=(def.radius??0)) this.healDummy(d.id,Math.round(base),id);
         this.state.players.forEach((o, oid) => {
           if ((this.duelFor(oid)?.[1].active&&oid!==id) || o.dead || this.hostile(id, p, oid, o) || dist(o.x, o.y, p.x, p.y) > (def.radius ?? 0)) return;
-          this.healPlayer(oid, o, Math.round(base * this.healStackMult(o)), undefined, true, id); // área: sem "from" (só a cura focada desenha o raio do curandeiro); `by` diz quem curou (medidor)
+          this.healPlayer(oid, o, Math.round(base * this.healStackMult(o) * (oid === id ? multProprio : 1)), undefined, true, id); // área: sem "from" (só a cura focada desenha o raio do curandeiro); `by` diz quem curou (medidor)
           if (def.guardPct) this.grantGuard(o, def.guardPct, def.guardS ?? 0);
           if (def.cleanse) { o.stunUntil = 0; o.rootUntil = 0; } // purifica: aliado curado sai do atordoamento e das raízes
           healed++;
@@ -3114,7 +3115,7 @@ export class ZoneRoom extends Room<ZoneState> {
         const dummy=BRASALUME_DUMMIES.filter(d=>d.heal&&this.zone.id===HUB_ZONE&&dist(d.x,d.y,p.x,p.y)<=(def.range??9)&&dist(d.x,d.y,ax,ay)<=2.2).sort((a,b)=>dist(a.x,a.y,ax,ay)-dist(b.x,b.y,ax,ay))[0];
         if(dummy) {this.healDummy(dummy.id,Math.round((def.heal??0)*power),id);break;}
         const [tid, t] = target;
-        if ((def.heal ?? 0) > 0) this.healPlayer(tid, t, Math.round((def.heal ?? 0) * power * this.healStackMult(t)), id, true); // acúmulos atuais valem para esta cura
+        if ((def.heal ?? 0) > 0) this.healPlayer(tid, t, Math.round((def.heal ?? 0) * power * this.healStackMult(t) * (tid === id ? this.multCuraPropria(id, p, def.range ?? 9) : 1)), id, true); // acúmulos atuais valem para esta cura
         if (def.guardPct) this.grantGuard(t, def.guardPct, def.guardS ?? 0); // Escudo da Fé: barreira no alvo
         if (def.cleanse) { t.stunUntil = 0; t.rootUntil = 0; }
         if (def.stackMax) this.addHealStack(t, def.stackMax, def.stackPct ?? 0, def.stackS ?? 0); // e este uso soma mais um
@@ -3271,6 +3272,16 @@ export class ZoneRoom extends Room<ZoneState> {
     const healed=Math.min(amount,e.maxHp-e.hp);e.hp+=healed;
     e.trainingTotal+=healed;e.lastHurt=this.t;
     this.broadcast(Evt.Heal,{id,amount:healed,x:e.x,y:e.y,by});
+  }
+
+  /** Multiplicador da cura que o conjurador faz em si mesmo: sozinho (sem aliado no raio) contra 1-2 hostis => CURA_PROPRIA_DUELO_MULT (ver efeitos.ts). */
+  private multCuraPropria(id: string, p: Player, raio: number): number {
+    let aliados = 0, inimigos = 0;
+    this.state.players.forEach((o, oid) => {
+      if (oid === id || o.dead || o.traveling || dist(o.x, o.y, p.x, p.y) > raio) return;
+      if (this.hostile(id, p, oid, o)) inimigos++; else aliados++;
+    });
+    return multCuraPropria(aliados, inimigos);
   }
 
   private healBlocked(id: string, p: Player): boolean {

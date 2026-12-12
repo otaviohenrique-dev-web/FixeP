@@ -64,7 +64,7 @@ wt({ id: "cetro", cls: "cleric", name: "Cetro", hands: 1, focus: "Mais dano e ma
 wt({ id: "maca", cls: "cleric", name: "Maça", hands: 1, focus: "Misto de dano e cura; aceita escudo ou relicário.", minLevelAdd: 2, kit: { dmg: 1.1, heal: 1.1 } });
 // Mago
 wt({ id: "cajado_arcano", cls: "mage", name: "Cajado Arcano", hands: 2, focus: "Explosões maiores e mais fortes, em troca de recarga.", minLevelAdd: 2, kit: { dmg: 1.1, cd: 1.1, radius: 1.15 } });
-wt({ id: "varinha", cls: "mage", name: "Varinha", hands: 1, focus: "Conjuração rápida e barata; aceita tomo ou orbe.", minLevelAdd: 0, kit: { dmg: 0.95, cd: 0.8, cost: 0.85 } });
+wt({ id: "varinha", cls: "mage", name: "Varinha", hands: 1, focus: "Conjuração rápida e barata; aceita tomo ou orbe.", minLevelAdd: 0, kit: { dmg: 0.95, cd: 0.8, cost: 0.9 } });
 wt({ id: "orbe_instavel", cls: "mage", name: "Orbe Instável", hands: 2, focus: "Bola de Fogo e Meteoro devastadores; o resto mais lento.", minLevelAdd: 3, kit: { cd: 1.15, act: { skill1: { dmg: 1.2, radius: 1.2 }, ultimate: { dmg: 1.15 } } } });
 
 export interface ItemDef {

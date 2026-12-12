@@ -73,9 +73,9 @@ console.log("\n== Escolha muda o efeito");
 const mods = modificadoresDaEscolha({ skill1: flechaGelada });
 const perf = resolveAction("archer", "skill1", mods);
 const base = resolveAction("archer", "skill1");
-check("Flecha Gelada: Perfurar ganha lentidão extra", perf.slowPct === 25 && perf.slowS === 3 && base.slowPct === undefined, `slow ${perf.slowPct}/${perf.slowS}`);
+check("Flecha Gelada: Perfurar ganha lentidão extra", perf.slowPct === 20 && perf.slowS === 2 && base.slowPct === undefined, `slow ${perf.slowPct}/${perf.slowS}`);
 const veloz = resolveAction("archer", "skill1", modificadoresDaEscolha({ skill1: "a_per_veloz" }));
-check("Flecha Veloz: recarga de Perfurar cai de 4 para 2,5 s", veloz.cd === 2.5, `cd ${veloz.cd}`);
+check("Flecha Veloz: recarga de Perfurar cai de 4 para 3 s", veloz.cd === 3, `cd ${veloz.cd}`);
 
 console.log(`\n${total - falhas}/${total} verificações passaram`);
 if (falhas) process.exit(1);

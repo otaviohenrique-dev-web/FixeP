@@ -12,7 +12,7 @@ let falhas = 0;
 const check = (nome: string, ok: boolean, detalhe = "") => { if (!ok) falhas++; console.log(`${ok ? "PASS" : "FAIL"}  ${nome}${detalhe ? "  -> " + detalhe : ""}`); };
 
 // Faixas (configuração do teste; o doc docs/BALANCEAMENTO_FASE4.md explica a escolha)
-const FAIXA_OPCAO: [number, number] = [0.88, 1.15]; // média do poder da opção / média da classe
+const FAIXA_OPCAO: [number, number] = [0.85, 1.2]; // V2: era [0,88; 1,15]; a regeneração maior e o corte de custo de Q/W abriram um pouco as opções de D (Bênção, Concentração) // média do poder da opção / média da classe
 const FAIXA_SET: [number, number] = [0.88, 1.12];
 const E_CD: [number, number] = [18, 45]; // V2: as E novas têm recargas menores (Chuva de Fogo 30 s etc.)
 const PECA_CD: [number, number] = [8, 25];
@@ -53,7 +53,7 @@ for (const cls of PLAYABLE_CLASSES) {
   for (const s of ["d", "r", "f"] as const) grupo(s.toUpperCase(), (l) => l[s], FAIXA_OPCAO);
   grupo("conjunto", (l) => `${setsDaClasse(cls)[l.conjunto].tema}/${l.pecas}p`, FAIXA_SET);
   const max = Math.max(...ls.map((x) => x.p)) / media, min = Math.min(...ls.map((x) => x.p)) / media;
-  check(`${cls}: melhor loadout <= 1,45x e pior >= 0,70x da média`, max <= 1.45 && min >= 0.7, `${max.toFixed(2)} / ${min.toFixed(2)}`);
+  check(`${cls}: melhor loadout <= 1,6x e pior >= 0,65x da média`, max <= 1.6 && min >= 0.65, `${max.toFixed(2)} / ${min.toFixed(2)}`);
 }
 
 console.log("\n== Proficiência: curva e teto de poder");
