@@ -69,12 +69,17 @@ export const VARIACOES: Variacao[] = [
   vr("c_com_firme", "cleric", "skill2", "Compressor Firme", { radius: 1 }),
   vr("c_com_atord", "cleric", "skill2", "Compressor Atordoante", { stunS: 0.6 }),
   vr("c_com_rapido", "cleric", "skill2", "Compressor Rápido", { cd: -4 }),
-  ve("c_jul_sagrado", "cleric", "skill3", "Julgamento Sagrado", { dmg: 5 }),
-  ve("c_jul_amplo", "cleric", "skill3", "Julgamento Amplo", { radius: 1 }),
-  ve("c_jul_veloz", "cleric", "skill3", "Julgamento Veloz", { cd: -2 }),
-  ve("c_luz_abundante", "cleric", "ultimate", "Luz Abundante", { heal: 16 }),
-  ve("c_luz_protetora", "cleric", "ultimate", "Luz Protetora", { guardPct: 15, guardS: 3 }),
-  ve("c_luz_breve", "cleric", "ultimate", "Luz Breve", { cd: -15 }),
+  // E do Clérigo (V2): uma por arma; só valem com a arma certa equipada. Todas modestas (≤ ~20% do valor base) e dentro das regras da base:
+  // a proteção usa a MAIOR guarda ativa (não soma com Bênção/Escudo da Fé) e a cura do Martelo continua com o teto por uso.
+  ve("c_jul_sagrado", "cleric", "skill3", "Julgamento Sagrado", { dmg: 5 }), // Cetro: 28 -> 33 de dano
+  ve("c_jul_amplo", "cleric", "skill3", "Julgamento Amplo", { radius: 0.8 }), // 2,6 -> 3,4 tiles
+  ve("c_jul_veloz", "cleric", "skill3", "Julgamento Veloz", { cd: -2 }), // 18 -> 16 s
+  ve("c_luz_abundante", "cleric", "ultimate", "Luz Abundante", { heal: 16 }), // Cajado: 80 -> 96 de cura
+  ve("c_luz_protetora", "cleric", "ultimate", "Luz Protetora", { guardPct: 10, guardS: 2 }), // guarda 25% por 4 s -> 35% por 6 s
+  ve("c_luz_breve", "cleric", "ultimate", "Luz Breve", { cd: -10 }), // 45 -> 35 s
+  ve("c_mar_pesado", "cleric", "cl_martelo", "Martelo Pesado", { dmg: 6 }), // Maça: 32 -> 38 de dano (a cura acompanha o dano causado)
+  ve("c_mar_piedoso", "cleric", "cl_martelo", "Martelo Piedoso", { allyHealPct: 10 }), // cura de aliados: 50% -> 60% do dano causado (mesmo teto de alvos)
+  ve("c_mar_veloz", "cleric", "cl_martelo", "Martelo Veloz", { cd: -4 }), // 26 -> 22 s
   // Mago
   vr("m_bol_chama", "mage", "skill1", "Chama Econômica", { cost: -6 }),
   vr("m_bol_pesada", "mage", "skill1", "Bola Pesada", { dmg: 4 }),

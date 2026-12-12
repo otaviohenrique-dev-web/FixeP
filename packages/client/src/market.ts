@@ -1,14 +1,15 @@
 import {
-  ITEMS, Msg, RARITY_COLOR, RARITY_NAME, RARITIES, COIN_IRON, COIN_OBOL, MARKET_PRICE, MARKET_CURRENCY_NAME, minListingPrice, MARKET_FEE_PCT, MARKET_DAYS, MARKET_MIN_PRICE, MARKET_MAX_PRICE, MARKET_MAX_ACTIVE, priceHeadline, sortByUnitPrice,
-  EQUIP_SLOT_NAME, CLASS_DEFS, itemValue, listingFee, suggestedPrice,
+  ITEMS, Msg, RARITY_COLOR, RARITY_NAME, RARITIES, COIN_IRON, COIN_OBOL, MARKET_CURRENCY_NAME, MARKET_FEE_PCT, MARKET_DAYS, MARKET_MAX_PRICE, MARKET_MAX_ACTIVE, priceHeadline, sortByUnitPrice,
+  EQUIP_SLOT_NAME, CLASS_DEFS, itemValue, suggestedUnitPrice, checkUnitPrice, unitPriceMessage, priceSliderPlan, priceRefLabel, type PriceSliderPlan,
   type InventorySnapshot, type ItemDef, type NpcDef, type MarketPage, type MarketMineEvent, type MarketDoneEvent, type MarketFilter, type MarketPricesEvent, type MyListing, type MarketCurrency, type CharClass, type ItemKind, type Rarity, arteDoItem } from "@frixep/shared";
 import { type ItemTipData } from "./itemtip";
 import { bindJanelaItem } from "./item-janela";
-import { button, el, empty, grid, itemCard, list, money, mountNpcPanel, setVoltaMissoes, num, preview, row, title, type NpcPanel } from "./npcpanel";
+import { button, el, empty, grid, img, itemCard, list, mountNpcPanel, setVoltaMissoes, num, preview, row, title, type NpcPanel } from "./npcpanel";
 
 /**
  * Janela do leiloeiro (mercado dos jogadores), em DOM. O servidor decide tudo (taxa, custódia, limites, quem comprou primeiro):
  * aqui só se mostram as listagens e se pedem as ações. Abas: Comprar, Vender e Minhas vendas.
+ * O PREÇO é sempre POR UNIDADE (em destaque); o total do lote (unidade x quantidade) aparece em segundo plano. A compra é do lote inteiro.
  */
 export interface MarketUi {
   open(npc: NpcDef, voltarMissoes?: () => void): void;
@@ -30,11 +31,37 @@ const CSS = `
 .mk-prices{display:flex;flex-direction:column;gap:4px;margin-top:6px}
 .mk-ph{font:700 12px/1.35 "Cinzel",Georgia,serif}
 .mk-pl{display:flex;flex-direction:column;gap:3px}
-.mk-pline{display:grid;grid-template-columns:36px 1fr auto;gap:6px;align-items:center;min-height:44px;padding:3px 6px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--tx);font-size:12px;text-align:left}
+.mk-pline{display:grid;grid-template-columns:minmax(64px,auto) 1fr;gap:8px;align-items:center;min-height:44px;padding:3px 6px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--tx);font-size:12px;text-align:left}
 .mk-pline.mine{border-color:var(--ac)}
 .mk-pline span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-pline .mk-pu{font-weight:700;color:var(--ok)}
+.mk-pline .mk-pu{font-weight:700;font-size:13px;color:var(--ok)}
+.mk-pline .mk-pm{color:var(--mut)}
 .mk-pnote{font-size:11px;color:var(--mut)}
+.np-end.mk-pe{flex-direction:column;align-items:flex-end;gap:2px}
+.mk-pe1{display:flex;align-items:center;gap:4px}
+.np-row .mk-pe1 small{display:inline;font:400 11px/1 Georgia,serif;color:var(--mut)}
+.np-row .mk-pe2{font:400 10.5px/1.1 Georgia,serif;color:var(--mut)}
+.np-end.no .mk-pe2{color:var(--no)}
+.np-fields>.mk-price{flex:1 1 100%}
+.mk-pgrid{display:grid;grid-template-columns:minmax(96px,128px) minmax(0,1fr);gap:2px 10px;align-items:center}
+.mk-pgrid input[type=number]{width:100%}
+.np input.mk-range{-webkit-appearance:none;appearance:none;width:100%;min-height:44px;padding:0;border:0;background:transparent;accent-color:var(--ac);touch-action:pan-y;cursor:pointer}
+.mk-range::-webkit-slider-runnable-track{height:8px;border-radius:4px;border:1px solid var(--wood2);background:linear-gradient(90deg,var(--line),var(--brass))}
+.mk-range::-moz-range-track{height:8px;border-radius:4px;border:1px solid var(--wood2);background:linear-gradient(90deg,var(--line),var(--brass))}
+.mk-range::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12px;border-radius:50%;border:3px solid var(--brass);background:var(--ac);box-shadow:0 2px 0 #0006}
+.mk-range::-moz-range-thumb{width:24px;height:24px;border-radius:50%;border:3px solid var(--brass);background:var(--ac);box-shadow:0 2px 0 #0006}
+.mk-range:disabled{opacity:.4;cursor:default}
+.mk-range:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.mk-ends[hidden]{display:none}
+.mk-ends{grid-column:2;display:flex;justify-content:space-between;font:400 10.5px/1 Georgia,serif;color:var(--mut)}
+.mk-ref{grid-column:1/-1;margin-top:2px;font:400 11.5px/1.3 Georgia,serif;color:var(--mut)}
+.mk-calc{display:flex;flex-direction:column;gap:3px;margin:4px 0 8px;padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:var(--card)}
+.mk-cr{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:12px}
+.mk-cr b{margin-left:auto;font:700 12.5px/1.35 Georgia,serif;text-align:right}
+.mk-cr.mk-big b{font-size:15px}
+.mk-cr.mk-net{margin-top:2px;padding-top:3px;border-top:1px dotted var(--line)}
+.mk-cr.mk-net b{color:var(--ok)}
+.mk-cr.dim{color:var(--mut)}
 `;
 
 const icon = (id: string) => `/assets/items/item_${arteDoItem(id)}.png`;
@@ -60,6 +87,28 @@ function timeLeft(ms: number): string {
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : m ? `${m}min` : `${s}s`;
 }
+/** Canto direito de uma linha: preço por UNIDADE em destaque e, em segundo plano, o total do lote ("≈" quando a listagem é antiga e o total não é múltiplo da quantidade). */
+function priceEnd(cur: MarketCurrency, unit: number, qty: number, total: number, missing = false): HTMLElement {
+  const w = el("span", "np-end mk-pe" + (missing ? " no" : ""));
+  const top = el("span", "mk-pe1");
+  top.append(img(coinIcon(cur)), document.createTextNode(`${unit * qty !== total ? "≈ " : ""}${num(unit)}`));
+  if (qty > 1) top.append(el("small", "", "/un"));
+  w.append(top);
+  if (qty > 1) w.append(el("small", "mk-pe2", `total ${num(total)}`));
+  return w;
+}
+/** Quadro de contas (rótulo e valor por linha); `set` troca só os valores, para a conta ao vivo do formulário. */
+function calcBlock(rows: [label: string, value: string, cls?: string][]): { box: HTMLElement; set(values: string[]): void } {
+  const box = el("div", "mk-calc");
+  const vals = rows.map(([label, value, cls]) => {
+    const r = el("div", "mk-cr" + (cls ? " " + cls : ""));
+    const v = el("b", "", value);
+    r.append(el("span", "", label), v);
+    box.append(r);
+    return v;
+  });
+  return { box, set: (values) => vals.forEach((v, i) => { v.textContent = values[i] ?? ""; }) };
+}
 export function mountMarket(opts: { send(type: string, payload: unknown): void; toast(text: string, color?: string): void; getClass(): CharClass }): MarketUi {
   const style = el("style");
   style.textContent = CSS;
@@ -80,13 +129,14 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   let mine: MarketMineEvent | null = null;
   let listSlot = -1; // aba Vender: espaço escolhido
   let pickedId: unknown = null; // abas Comprar e Vendas: listagem aberta na bancada
-  let draft: { slot: number; id: string; qty: number; cur: MarketCurrency; price: number } | null = null; // sobrevive ao redesenho
+  let draft: { slot: number; id: string; qty: number; cur: MarketCurrency; unit: number } | null = null; // sobrevive ao redesenho; `unit` = preço de UMA unidade
+  let cheapestSeen: { itemId: string; cur: MarketCurrency; unit: number | null } | null = null; // último "menor preço por unidade à venda" que o servidor mandou (referência da barra)
   let busy = false; // esperando a resposta do servidor a uma ação (evita clique duplo)
   let tick: ReturnType<typeof setInterval> | undefined;
   let browseTimer: ReturnType<typeof setTimeout> | undefined;
   let priceTick: ReturnType<typeof setInterval> | undefined; // atualiza a janela de preços enquanto o formulário está aberto
-  // formulário de venda aberto: item, moeda, quantidade atual e como preencher o preço ao tocar numa linha
-  let formCtx: { itemId: string; cur: () => MarketCurrency; qty: () => number; panel: HTMLElement; fill: (unit: number) => void } | null = null;
+  // formulário de venda aberto: item, moeda, onde mostrar a janela de preços, como preencher o preço por unidade ao tocar numa linha e como refazer a faixa da barra
+  let formCtx: { itemId: string; cur: () => MarketCurrency; panel: HTMLElement; fill: (unit: number) => void; replan: () => void } | null = null;
 
   const close = () => { back.classList.remove("open"); npc = null; clearInterval(tick); clearInterval(priceTick); clearTimeout(browseTimer); busy = false; formCtx = null; };
   const send = (type: string, extra: Record<string, unknown> = {}) => { if (npc) opts.send(type, { npc: npc.id, ...extra }); };
@@ -98,7 +148,7 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
 
   function open(n: NpcDef, voltarMissoes?: () => void) {
     setVoltaMissoes(card, voltarMissoes);
-    npc = n; tab = "buy"; listSlot = -1; pickedId = null; draft = null; busy = false; page = null; mine = null;
+    npc = n; tab = "buy"; listSlot = -1; pickedId = null; draft = null; busy = false; page = null; mine = null; cheapestSeen = null;
     delete card.dataset.service;
     back.classList.add("open");
     browse(); askMine();
@@ -131,7 +181,7 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
     const pending = mine ? mine.listings.filter((l) => l.status !== "active").length : 0;
     const panel = mountNpcPanel(card, {
       name: `${npc.name}, o ${npc.title}`,
-      say: tab === "buy" ? "Compre dos outros jogadores. Sem taxa sobre a venda." : tab === "sell" ? `Taxa de listagem: ${MARKET_FEE_PCT}% na moeda do preço, e ela não volta.` : "O dinheiro das vendas fica guardado até você recolher.",
+      say: tab === "buy" ? "Compre o lote inteiro dos outros jogadores. O preço em destaque é o de cada unidade." : tab === "sell" ? `Defina o preço de cada unidade. Taxa de listagem: ${MARKET_FEE_PCT}% do total, e ela não volta.` : "O dinheiro das vendas fica guardado até você recolher.",
       portrait: "/assets/placeholder/npc_auctioneer.png",
       services: [{ id: "buy", label: "Comprar", icon: icon(COIN_IRON.id) }, { id: "sell", label: "Vender", icon: icon("coin_bag") }, { id: "mine", label: pending ? `Vendas (${pending})` : "Vendas", icon: icon("mat_couro_curtido") }],
       current: tab,
@@ -183,11 +233,11 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
       select("cls", "Classe", "c",[["all", "Todas as classes"], ...(["warrior", "archer", "cleric", "mage"] as CharClass[]).map((c) => [c, CLASS_DEFS[c].name] as [string, string])], filter.cls, (v) => { setF({ cls: v as typeof filter.cls }); render(); }),
       select("rarity", "Raridade", "c", [["all", "Raridade"], ...RARITIES.map((r) => [r, RARITY_NAME[r]] as [string, string])], filter.rarity, (v) => { setF({ rarity: v as Rarity | "all" }); render(); }),
       select("cur", "Moeda", "c", [["all", "Moeda"], ["iron", "Tostões"], ["obols", "Óbolos de Sangue"]], filter.currency, (v) => { setF({ currency: v as typeof filter.currency }); render(); }),
-      input("min", "Preço mínimo", "p", "number", filter.minPrice ? String(filter.minPrice) : "", "Preço mín.", (v) => setF({ minPrice: Math.max(0, Math.floor(Number(v) || 0)) })),
-      input("max", "Preço máximo", "p", "number", filter.maxPrice < MARKET_MAX_PRICE ? String(filter.maxPrice) : "", "Preço máx.", (v) => setF({ maxPrice: v === "" ? MARKET_MAX_PRICE : Math.max(0, Math.floor(Number(v) || 0)) })),
+      input("min", "Preço mínimo por unidade", "p", "number", filter.minPrice ? String(filter.minPrice) : "", "Mín./un.", (v) => setF({ minPrice: Math.max(0, Math.floor(Number(v) || 0)) })),
+      input("max", "Preço máximo por unidade", "p", "number", filter.maxPrice < MARKET_MAX_PRICE ? String(filter.maxPrice) : "", "Máx./un.", (v) => setF({ maxPrice: v === "" ? MARKET_MAX_PRICE : Math.max(0, Math.floor(Number(v) || 0)) })),
     );
     const order = el("div", "np-chips");
-    for (const [v, label] of [["price_asc", "Mais barato"], ["price_desc", "Mais caro"], ["rarity", "Raridade"]] as const) {
+    for (const [v, label] of [["price_asc", "Mais barato (un.)"], ["price_desc", "Mais caro (un.)"], ["rarity", "Raridade"]] as const) {
       const b = button("", label, () => { filter = { ...filter, sort: v, page: 0 }; render(); browse(); });
       b.setAttribute("aria-pressed", String(filter.sort === v));
       order.append(b);
@@ -199,7 +249,7 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
       const poor = (l.currency === "obols" ? snap.obols : snap.iron) < l.price;
       return row({
         icon: icon(l.itemId), name: ITEMS[l.itemId].name + (l.qty > 1 ? ` ×${l.qty}` : ""), color: color(l.itemId),
-        lines: [`${l.mine ? "Sua venda · " : ""}expira em ${timeLeft(l.expiresAt)}`], end: money(coinIcon(l.currency), l.price, !l.mine && poor),
+        lines: [`${l.mine ? "Sua venda · " : ""}expira em ${timeLeft(l.expiresAt)}`], end: priceEnd(l.currency, l.unit, l.qty, l.price, !l.mine && poor), // o saldo que importa é o do TOTAL
         selected: l.id === pickedId, onClick: () => { pickedId = l.id; render(); },
       });
     })));
@@ -218,10 +268,15 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
     if (!l || !d) { bench.append(empty("Escolha uma listagem para ver o item.")); return; }
     const poor = (l.currency === "obols" ? snap.obols : snap.iron) < l.price;
     show(bench, l.itemId, d.name + (l.qty > 1 ? ` ×${l.qty}` : ""), [brief(d), `Expira em ${timeLeft(l.expiresAt)}`], l);
-    bench.append(title("Preço total"), el("p", "np-box", `${num(l.price)} ${MARKET_CURRENCY_NAME[l.currency]}`));
-    if (l.currency === "iron") bench.append(el("p", "np-text", `Valor médio de referência: ${num(suggestedPrice(l.itemId, l.qty))} Tostões.`));
-    if (!l.mine && poor) act.append(el("p", "bad", `${MARKET_CURRENCY_NAME[l.currency]} insuficientes.`));
-    act.append(button("np-go", l.mine ? "Sua listagem" : `Comprar · ${num(l.price)}`, () => { busy = true; send(Msg.MarketBuy, { id: l.id }); render(); }, !(l.mine || poor || busy)));
+    const cn = MARKET_CURRENCY_NAME[l.currency];
+    bench.append(calcBlock([
+      ["Preço por unidade", `${l.unit * l.qty !== l.price ? "≈ " : ""}${num(l.unit)} ${cn}`, "mk-big"],
+      ...(l.qty > 1 ? [["Quantidade do lote", `×${num(l.qty)}`] as [string, string], ["Total do lote", `${num(l.price)} ${cn}`, "mk-net"] as [string, string, string]] : []),
+    ]).box);
+    if (l.currency === "iron") bench.append(el("p", "np-text", `Valor-base do item: ${num(itemValue(l.itemId))} Tostões por unidade.`));
+    if (l.qty > 1) bench.append(el("p", "np-text", "A compra é do lote inteiro."));
+    if (!l.mine && poor) act.append(el("p", "bad", `${cn} insuficientes.`));
+    act.append(button("np-go", l.mine ? "Sua listagem" : l.qty > 1 ? `Comprar lote ×${num(l.qty)} · ${num(l.price)}` : `Comprar · ${num(l.price)}`, () => { busy = true; send(Msg.MarketBuy, { id: l.id }); render(); }, !(l.mine || poor || busy)));
   }
 
   // ---------------------------------------------------------------- vender
@@ -245,47 +300,79 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
   }
 
   function listForm(slot: number, id: string, max: number, bench: HTMLElement, act: HTMLElement) {
-    if (!draft || draft.slot !== slot || draft.id !== id) draft = { slot, id, qty: max, cur: "iron", price: suggestedPrice(id, max) };
+    if (!draft || draft.slot !== slot || draft.id !== id) draft = { slot, id, qty: max, cur: "iron", unit: suggestedUnitPrice(id, max, "iron") };
     const df = draft;
     df.qty = Math.min(df.qty, max);
     const form = el("div", "np-fields");
     form.style.marginTop = "8px";
     const sum = el("p");
-    const go = button("np-go", "Pôr à venda", () => { busy = true; send(Msg.MarketList, { slot, qty: df.qty, price: df.price, currency: df.cur }); paint(); });
+    const go = button("np-go", "Pôr à venda", () => { busy = true; send(Msg.MarketList, { slot, qty: df.qty, unitPrice: df.unit, currency: df.cur }); paint(); });
     const pricePanel = el("div", "mk-prices");
     pricePanel.setAttribute("aria-live", "polite");
     pricePanel.append(el("div", "mk-ph", "Consultando preços…"));
     let askTimer: ReturnType<typeof setTimeout> | undefined;
     const askSoon = () => { clearTimeout(askTimer); askTimer = setTimeout(askPrices, 300); };
+
+    // preço por unidade: campo numérico + barra deslizante (opcional) com o mesmo valor, sempre em sincronia
+    const ip = el("input"); ip.type = "number"; ip.step = "1"; ip.value = String(df.unit); ip.dataset.k = "lp"; ip.inputMode = "numeric"; ip.setAttribute("aria-label", "Preço por unidade");
+    const sl = el("input", "mk-range"); sl.type = "range"; sl.dataset.k = "ls"; sl.setAttribute("aria-label", "Ajustar o preço por unidade com a barra");
+    const endMin = el("span"), endMax = el("span");
+    const ends = el("div", "mk-ends"); ends.append(endMin, endMax);
+    const ref = el("div", "mk-ref");
+    const calc = calcBlock([["Total do lote", ""], [`Taxa do mercado (${MARKET_FEE_PCT}% do total)`, "", "dim"], ["Líquido para você", "", "mk-net mk-big"]]);
+    let plan: PriceSliderPlan = priceSliderPlan(id, df.qty, df.cur, null);
+    const known = () => (cheapestSeen && cheapestSeen.itemId === id && cheapestSeen.cur === df.cur ? cheapestSeen.unit : null);
+    const syncSlider = () => { if (Number.isFinite(df.unit)) sl.value = String(Math.min(plan.max, Math.max(plan.min, df.unit))); };
+    /** faixa da barra e limites do campo: dependem da quantidade, da moeda e do menor preço à venda; o preço digitado nunca é mexido aqui */
+    function replan() {
+      plan = priceSliderPlan(id, df.qty, df.cur, known());
+      const lim = checkUnitPrice(id, df.qty, df.unit, df.cur);
+      ip.min = String(lim.min); ip.max = String(lim.max);
+      sl.min = String(plan.min); sl.max = String(plan.max); sl.step = String(plan.step);
+      sl.disabled = plan.min >= plan.max;
+      endMin.textContent = num(plan.min); endMax.textContent = num(plan.max);
+      ends.hidden = sl.disabled;
+      ref.textContent = priceRefLabel(plan, df.cur);
+      syncSlider();
+    }
     function paint() {
-      const lim = MARKET_PRICE[df.cur], cn = MARKET_CURRENCY_NAME[df.cur];
+      const cn = MARKET_CURRENCY_NAME[df.cur];
       const have = df.cur === "obols" ? snap.obols : snap.iron;
-      const minP = Math.max(lim.min, minListingPrice(id, df.qty, df.cur));
-      const low = Number.isInteger(df.price) && df.price < minP;
-      const bad = !(Number.isInteger(df.price) && df.price >= minP && df.price <= lim.max) || df.qty < 1 || df.qty > max;
-      const fee = bad ? 0 : listingFee(df.price);
+      const qtyOk = Number.isInteger(df.qty) && df.qty >= 1 && df.qty <= max;
+      const chk = checkUnitPrice(id, df.qty, df.unit, df.cur); // a mesma regra do servidor
+      const bad = !chk.ok || !qtyOk;
+      const fee = chk.ok ? chk.fee : 0;
       sum.className = bad || have < fee ? "bad" : "";
-      sum.textContent = bad ? (low ? `Preço mínimo para este item: ${num(minP)} ${cn}.` : `Preço de ${num(minP)} a ${num(lim.max)} ${cn}.`)
-        : `Taxa de listagem: ${num(fee)} ${cn} · você recebe ${num(df.price)} (o preço inteiro) quando vender.${df.cur === "iron" ? ` Valor médio: ${num(itemValue(id) * df.qty)}.` : ""}${have < fee ? ` ${cn} insuficientes para a taxa.` : ""}`;
+      sum.textContent = !qtyOk ? `Quantidade de 1 a ${num(max)}.` : !chk.ok ? unitPriceMessage(chk, df.cur)
+        : have < fee ? `${cn} insuficientes para a taxa de listagem (${num(fee)}).`
+        : `A taxa (${num(fee)} ${cn}) é paga agora e não volta; ao vender você recolhe o total inteiro.`;
+      calc.set(chk.ok && qtyOk
+        ? [`${num(df.qty)} × ${num(chk.unit)} = ${num(chk.total)} ${cn}`, `− ${num(chk.fee)} ${cn}`, `${num(chk.net)} ${cn}`]
+        : ["—", "—", "—"]);
       go.disabled = bad || have < fee || busy;
     }
     const field = (label: string, control: HTMLElement) => { const l = el("label", "", label); l.append(control); form.append(l); };
     if (max > 1) {
       const iq = el("input"); iq.type = "number"; iq.min = "1"; iq.max = String(max); iq.value = String(df.qty); iq.dataset.k = "lq";
-      iq.oninput = () => { df.qty = Math.max(1, Math.min(max, Math.floor(Number(iq.value) || 1))); paint(); askSoon(); };
+      iq.oninput = () => { df.qty = Math.max(1, Math.min(max, Math.floor(Number(iq.value) || 1))); replan(); paint(); askSoon(); };
       field("Quantidade", iq);
     }
     const sc = el("select"); sc.dataset.k = "lc"; sc.setAttribute("aria-label", "Moeda do preço");
     for (const [v, t] of [["iron", "Tostões"], ["obols", "Óbolos de Sangue"]] as const) { const o = el("option", "", t); o.value = v; o.selected = v === df.cur; sc.append(o); }
     field("Moeda", sc);
-    const ip = el("input"); ip.type = "number"; ip.min = String(MARKET_PRICE[df.cur].min); ip.max = String(MARKET_PRICE[df.cur].max); ip.value = String(df.price); ip.dataset.k = "lp"; ip.inputMode = "numeric";
-    ip.oninput = () => { df.price = Math.floor(Number(ip.value)); paint(); };
-    sc.onchange = () => { df.cur = sc.value as MarketCurrency; df.price = df.cur === "obols" ? 1 : suggestedPrice(id, df.qty); ip.value = String(df.price); ip.min = String(MARKET_PRICE[df.cur].min); ip.max = String(MARKET_PRICE[df.cur].max); paint(); askPrices(); };
-    field("Preço total", ip);
-    bench.append(form, pricePanel);
+    ip.oninput = () => { df.unit = Math.floor(Number(ip.value)); syncSlider(); paint(); };
+    sl.oninput = () => { df.unit = Number(sl.value); ip.value = String(df.unit); paint(); };
+    sc.onchange = () => { df.cur = sc.value as MarketCurrency; df.unit = suggestedUnitPrice(id, df.qty, df.cur); ip.value = String(df.unit); replan(); paint(); askPrices(); };
+    const price = el("label", "mk-price", "Preço por unidade");
+    const pg = el("div", "mk-pgrid");
+    pg.append(ip, sl, ends, ref);
+    price.append(pg);
+    form.append(price);
+    bench.append(form, calc.box, pricePanel);
     act.append(sum, go);
-    // tocar numa linha da janela: preço = preço por unidade x quantidade escolhida (o servidor confere o resto)
-    formCtx = { itemId: id, cur: () => df.cur, qty: () => df.qty, panel: pricePanel, fill: (unit) => { df.price = Math.max(0, Math.round(unit * df.qty)); ip.value = String(df.price); paint(); } };
+    // tocar numa linha da janela de preços: o preço por UNIDADE dela vira o seu (o servidor confere o resto)
+    formCtx = { itemId: id, cur: () => df.cur, panel: pricePanel, replan: () => { replan(); paint(); }, fill: (unit) => { df.unit = Math.max(0, Math.round(unit)); ip.value = String(df.unit); syncSlider(); paint(); } };
+    replan();
     paint();
     askPrices();
   }
@@ -300,13 +387,21 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
     else if (!ls.length) pick.append(empty("Você não tem listagens. Use a aba Vender."));
     pick.append(list(ls.map((l) => row({
       icon: icon(l.itemId), name: (ITEMS[l.itemId]?.name ?? l.itemId) + (l.qty > 1 ? ` ×${l.qty}` : ""), lines: [status(l)],
-      color: l.status === "active" ? "#2f6b24" : l.status === "sold" ? "#c9a45c" : "#a32414", end: money(coinIcon(l.currency), l.price),
+      color: l.status === "active" ? "#2f6b24" : l.status === "sold" ? "#c9a45c" : "#a32414", end: priceEnd(l.currency, l.unit, l.qty, l.price),
       selected: l.id === pickedId, onClick: () => { pickedId = l.id; render(); },
     }))));
     const l = ls.find((x) => x.id === pickedId);
     if (l) {
       const d = ITEMS[l.itemId];
       show(bench, l.itemId, (d?.name ?? l.itemId) + (l.qty > 1 ? ` ×${l.qty}` : ""), [d ? brief(d) : "", status(l)], l);
+      const cn = MARKET_CURRENCY_NAME[l.currency];
+      bench.append(calcBlock([
+        ["Preço por unidade", `${l.unit * l.qty !== l.price ? "≈ " : ""}${num(l.unit)} ${cn}`, "mk-big"],
+        ...(l.qty > 1 ? [["Quantidade do lote", `×${num(l.qty)}`] as [string, string]] : []),
+        ["Total do lote", `${num(l.price)} ${cn}`],
+        ["Taxa paga ao listar", `${num(l.fee)} ${cn}`, "dim"],
+        ...(l.status !== "expired" ? [[l.status === "sold" ? "Líquido da venda" : "Líquido se vender", `${num(l.price - l.fee)} ${cn}`, "mk-net"] as [string, string, string]] : []),
+      ]).box);
       bench.append(el("p", "np-text", l.status === "active" ? "Cancelar devolve o item à mochila; a taxa de listagem não volta." : l.status === "sold" ? "Recolha para receber o dinheiro da venda." : "Receba o item de volta."));
       act.append(button("np-go", l.status === "active" ? "Cancelar venda" : l.status === "sold" ? "Recolher" : "Devolver", () => { busy = true; send(l.status === "sold" ? Msg.MarketClaim : Msg.MarketCancel, { id: l.id }); render(); }, !busy));
     } else bench.append(empty("Escolha uma listagem."));
@@ -327,8 +422,10 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
     setPage(p) { page = p; if (p.page !== filter.page) filter = { ...filter, page: p.page }; if (npc) render(); },
     setMine(m) { mine = m; if (npc) render(); },
     setPrices(p) {
+      cheapestSeen = { itemId: p.itemId, cur: p.currency, unit: p.cheapest }; // referência da barra (fica guardada: refazer a tela não a perde)
       const c = formCtx;
       if (!c || c.itemId !== p.itemId || c.cur() !== p.currency) return; // resposta de outro item ou moeda: ignora
+      c.replan();
       const cn = MARKET_CURRENCY_NAME[p.currency];
       const f = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
       c.panel.replaceChildren(el("div", "mk-ph", priceHeadline(p, cn)));
@@ -337,9 +434,9 @@ export function mountMarket(opts: { send(type: string, payload: unknown): void; 
       for (const r of sortByUnitPrice(p.rows, p.currency)) {
         const line = el("button", "mk-pline" + (r.row.mine ? " mine" : ""));
         line.type = "button";
-        line.title = `Usar ${f(r.unit)} ${cn} por unidade (x ${c.qty()}) no preço`;
-        line.setAttribute("aria-label", `${r.qty} por ${num(r.price)} ${cn}, ${f(r.unit)} por unidade, vendedor ${r.row.seller}`);
-        line.append(el("span", "", `x${r.qty}`), el("span", "", `${num(r.price)} · ${r.row.seller}${r.row.mine ? " (você)" : ""}`), el("span", "mk-pu", `${f(r.unit)}/un`));
+        line.title = `Usar ${f(r.unit)} ${cn} por unidade no preço`;
+        line.setAttribute("aria-label", `${f(r.unit)} por unidade, lote de ${r.qty} por ${num(r.price)} ${cn}, vendedor ${r.row.seller}`);
+        line.append(el("span", "mk-pu", `${f(r.unit)}/un`), el("span", "mk-pm", `×${r.qty} · total ${num(r.price)} · ${r.row.seller}${r.row.mine ? " (você)" : ""}`));
         line.onclick = () => c.fill(r.unit);
         list.append(line);
       }

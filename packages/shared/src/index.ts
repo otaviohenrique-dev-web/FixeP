@@ -7,6 +7,7 @@ import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
 export * from "./diario";
+export * from "./missoes_npc";
 export * from "./dicas";
 export * from "./poder";
 export * from "./sets";
@@ -75,7 +76,7 @@ export const Msg = {
   VaultCoins: "vault_coins", // { coin: "iron" | "obols", amount, dir: "in" | "out" }: deposita ou retira moedas
   MarketBrowse: "market_browse", // { npc, filter }: pede uma página de listagens (Evt.MarketPage)
   MarketMy: "market_my", // { npc }: pede as minhas listagens e vendas a recolher (Evt.MarketMine)
-  MarketList: "market_list", // { npc, slot, qty, price, currency: "iron" | "obols" }: põe um item da mochila à venda (cobra a taxa de listagem)
+  MarketList: "market_list", // { npc, slot, qty, unitPrice, currency: "iron" | "obols" }: põe um item da mochila à venda; unitPrice = preço de UMA unidade (o servidor calcula o total do lote e cobra a taxa de listagem sobre ele)
   MarketBuy: "market_buy", // { npc, id }: compra uma listagem
   MarketCancel: "market_cancel", // { npc, id }: cancela uma listagem ativa (o item volta; a taxa não)
   MarketPrices: "market_prices", // { npc, itemId, currency }: pede as listagens ativas de um item (Evt.MarketPrices), para comparar preços ao listar
@@ -364,7 +365,9 @@ export interface ActionDef {
   heal?: number;
   dmgPct?: number; // bônus de dano da Brasa (%)
   hpPct?: number; // vida com que o aliado volta
-  allyHealPct?: number; // cura os aliados na área por esta % do dano causado (Martelo Sagrado)
+  allyHealPct?: number; // cura os aliados na área por esta % do dano EFETIVAMENTE causado a monstros ou jogadores (Martelo Sagrado)
+  allyHealTargets?: number; // teto por uso da cura acima: o dano de, no máximo, tantos alvos (vezes o dano base do golpe) conta para a cura
+  dashFree?: number; // dashAlly: avanço (tiles) quando NÃO há aliado para alcançar; nunca passa do ponto mirado (Passo Sagrado)
   speedPct?: number; // +% de velocidade de movimento dos aliados na área por speedS (Pés Alados)
   speedS?: number;
   ccImmuneS?: number; // imune a atordoamento, raiz e puxada por este tempo (Âncora Santa)
@@ -550,9 +553,10 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       attack: { kind: "projectile", name: "Raio", key: "ESPAÇO", cd: 0.7, cost: 4, speed: 12, range: 8, radius: 0.4, effects: [{ t: "damage", amount: 8 }] },
       // Q (A): cura todos em volta (mais que antes); cada uso devolve um pouco de mana ao Clérigo e dá um escudo leve (-15% de dano por 3 s) aos curados
       skill1: { kind: "healAoe", name: "Cura em Área", key: "Q", cd: 5, cost: 26, radius: 5, icon: "healAoe", effects: [{ t: "heal", amount: 26 }, { t: "mana", amount: 8 }, { t: "guard", pct: 15, s: 3 }] },
-      // W: puxa o grupo para o centro e atordoa
-      skill2: { kind: "pull", name: "Compressor de Ar", key: "W", cd: 12, cost: 30, radius: 4.5, placeRange: 6, effects: [{ t: "pull", s: 0.45 }, { t: "stun", s: 1.2 }] },
-      skill3: { kind: "rain", name: "Julgamento", key: "E", cd: 36, cost: 55, radius: 3, placeRange: 7, delayS: 0.6, fx: "holy", effects: [{ t: "damage", amount: 44 }] },
+      // W: puxa os inimigos para o centro, causa dano (V2: dá rotação ao Clérigo solo) e atordoa. Em PvP, puxão e atordoamento são UM controle (resistência progressiva)
+      skill2: { kind: "pull", name: "Compressor de Ar", key: "W", cd: 12, cost: 30, radius: 4.5, placeRange: 6, effects: [{ t: "damage", amount: 12 }, { t: "pull", s: 0.45 }, { t: "stun", s: 1.2 }] },
+      // E (Cetro): V2, pressão periódica de recarga curta (antes 36 s / 55 de Mana / 44 de dano / raio 3)
+      skill3: { kind: "rain", name: "Julgamento", key: "E", cd: 18, cost: 35, radius: 2.6, placeRange: 7, delayS: 0.6, fx: "holy", effects: [{ t: "damage", amount: 28 }] },
       // R: cura em área grande, escudo curto (-25% de dano por 4 s) e purifica atordoamento e raízes dos aliados
       ultimate: { kind: "healAoe", name: "Luz Divina", key: "R", cd: 45, cost: 90, radius: 6, icon: "healAoe", effects: [{ t: "heal", amount: 80 }, { t: "guard", pct: 25, s: 4 }, { t: "cleanse" }] },
     },
