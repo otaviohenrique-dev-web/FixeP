@@ -643,8 +643,8 @@ def lamina_espada(nome, ref, osso, z0=-0.10):
     """lâmina numa malha só, seção em losango (fio dos dois lados, nervura no meio), afinando de forma contínua até a
     ponta, que fica exatamente no eixo da lâmina (sem peça separada: nada de 'seta' deslocada)"""
     # (fração do comprimento, meia-largura, meia-espessura da nervura)
-    perfil = [(0.0, 0.031, 0.0085), (0.10, 0.030, 0.0082), (0.55, 0.026, 0.0072), (0.80, 0.022, 0.0062),
-              (0.90, 0.016, 0.0050), (0.96, 0.008, 0.0032)]
+    perfil = [(0.0, 0.046, 0.0130), (0.10, 0.045, 0.0125), (0.55, 0.040, 0.0110), (0.80, 0.033, 0.0095),
+              (0.90, 0.024, 0.0075), (0.96, 0.012, 0.0048)]   # M2: lâmina ~50% mais larga/grossa (aprovado pelo usuário)
     bm = bmesh.new(); aneis = []
     for fr, w, t in perfil:
         z = z0 - fr * COMP
@@ -664,8 +664,8 @@ def lamina_espada(nome, ref, osso, z0=-0.10):
     mover_para(o, "espada"); return o
 peca_em("cabo", "primitive_cylinder_add", (0, 0, 0.0), (1, 1, 1), COURO, REF, "hand_r", "espada", vertices=10, radius=0.018, depth=0.15)
 peca_em("pomo", "primitive_uv_sphere_add", (0, 0, 0.088), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "espada", bevel=0, segments=12, ring_count=8, radius=0.026)
-peca_em("guarda", "primitive_cube_add", (0, 0, -0.088), (0.15, 0.026, 0.022), ACO_CLARO, REF, "hand_r", "espada", bevel=0.006, size=1)
-peca_em("guarda_acab", "primitive_cube_add", (0, 0, -0.088), (0.158, 0.03, 0.009), ACENTO, REF, "hand_r", "espada", bevel=0, size=1)
+peca_em("guarda", "primitive_cube_add", (0, 0, -0.088), (0.19, 0.030, 0.026), ACO_CLARO, REF, "hand_r", "espada", bevel=0.006, size=1)
+peca_em("guarda_acab", "primitive_cube_add", (0, 0, -0.088), (0.198, 0.034, 0.011), ACENTO, REF, "hand_r", "espada", bevel=0, size=1)
 lamina_espada("lamina", REF, "hand_r", z0=-0.099)
 
 # ---- ESCUDO REDONDO no antebraço esquerdo: face de aço claro, umbo, aro, 4 placas laranja na borda; costas com alças de couro

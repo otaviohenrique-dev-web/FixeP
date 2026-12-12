@@ -210,4 +210,8 @@ Idle 6 + walk 8 quadros por direção. Cores: pele (corpo, cabelo, roupa) 14 + e
 
 Medição na prévia (Chrome do app, aba em primeiro plano, RX 6600M, monitor ~165 Hz; **não vale para celular**): 30 atores = 204 sprites, **9 draw calls**, CPU lógica 0,24 ms/quadro, FPS no teto do monitor; 3,2 MB de textura (7 atlas `loco`). Falta repetir num celular médio.
 
-Pontos para aprovar: (1) ordem de camadas SE/NE (tabela §1.2: roupa sob couraça, cabelo sobre couraça, espada por último); (2) encaixe (couraça cobre pernas; braço, punho e espada ao andar); (3) a espada é fina e fica atrás da perna em SE (aprovar a forma ou pedir lâmina mais larga/guarda maior); (4) o acento da couraça é só a faixa da cintura, então o tint Normal × Épica aparece pouco (aprovar ou ampliar o acento: ombreiras/friso); (5) o cabelo é um capuz curto de ~16 px de altura.
+**Aprovado pelo usuário (12/12/2026):** corpo/aparência do personagem; ordem de camadas (§1.2); espada mais larga (feito); tint Normal × Épica **só para este primeiro momento** (o acento final do jogo será maior: ombreiras, friso etc.); cabelo discreto.
+
+**Regra de encaixe decidida:** a armadura (peitoral) cobre tronco, quadris, braços até as mãos e pernas até o tornozelo; as **botas** assumem a partir da canela; o **elmo** cobre a cabeça inteira; a **capa** cobre as costas. Roupa básica e cabelo somem sob armadura e elmo, respectivamente.
+
+**Correção pós-revisão:** em SW/NW o espelho de SE/NE deslocava a couraça do corpo (a pose não é simétrica). Agora corpo, cabelo, roupa, couraça e espada têm as **4 diagonais desenhadas** (56 quadros por camada em `loco`; atlases ainda abaixo de 1 MB cada).
