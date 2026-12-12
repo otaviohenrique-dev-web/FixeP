@@ -1,5 +1,5 @@
 import {
-  CLASS_DEFS, VARIACAO_SLOTS, VARIACAO_NIVEL, VARIACAO_TEXT, variacoesDaClasse, variacaoDesbloqueada, limparEscolhas,
+  CLASS_DEFS, classAction, VARIACAO_SLOTS, VARIACAO_NIVEL, VARIACAO_TEXT, variacoesDaClasse, variacaoDesbloqueada, limparEscolhas,
   type CharClass, type VariacaoSlot, type ActionId,
 } from "@frixep/shared";
 import { isTypingTarget } from "./keys";
@@ -110,7 +110,7 @@ export function mountVariacoes(opts: VariacoesOpts): VariacoesUi {
       const grade = el("div", "va-opts");
       const opcoes: { id: string | null; nome: string; txt: string }[] = [
         { id: null, nome: "Base", txt: "A habilidade como é." },
-        ...variacoesDaClasse(opts.cls).filter((v) => v.slot === slot).map((v) => ({ id: v.id, nome: v.nome, txt: (slot === "e" ? `${CLASS_DEFS[opts.cls].actions[v.acao]?.name ?? ""}: ` : "") + (VARIACAO_TEXT[v.id] ?? "") })),
+        ...variacoesDaClasse(opts.cls).filter((v) => v.slot === slot).map((v) => ({ id: v.id, nome: v.nome, txt: (slot === "e" ? `${classAction(opts.cls, v.acao).name}: ` : "") + (VARIACAO_TEXT[v.id] ?? "") })),
       ];
       for (const o of opcoes) {
         const atual = (escolhas[slot] ?? null) === o.id;

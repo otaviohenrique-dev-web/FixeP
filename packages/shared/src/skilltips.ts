@@ -59,19 +59,19 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Luz Divina": { desc: "Grande cura em todos os aliados num raio amplo, com escudo curto e purificação (sai de atordoamento e raízes).", tip: "Reserve para momentos críticos, como o pulso sombrio dos chefes." },
   // Mago
   "Dardo Arcano": { desc: "Dardo arcano em linha reta.", tip: "Ataque básico: regenere mana com ele entre as magias." },
-  "Bola de Fogo": { desc: "Projétil que explode ao acertar, ferindo uma área, e lentifica quem for atingido.", tip: "Dano em área com controle básico: use para abrir caminho antes de Relâmpago." },
-  "Relâmpago": { desc: "Raio cai na área marcada quase na hora e atordoa por pouco quem é atingido.", tip: "Controle rápido: atordoa alvos que estão se movendo ou chegando perto." },
-  "Chuva de Fogo": { desc: "Chuva de chamas em área ampla, depois de um atraso. Quem for atingido fica enraizado.", tip: "Jogue sobre o grupo: enraizados, eles não fogem da área." },
-  "Meteoro": { desc: "Um meteoro desaba na área marcada: dano alto em área e enraíza por mais tempo.", tip: "Telegrafado: use em grupos que não podem fugir; chefes resistem ao controle." },
-  "Raio em Cadeia": { desc: "Raio que acerta o inimigo mais perto da mira e salta entre os inimigos vizinhos.", tip: "Ótimo contra grupos juntos; chefes sozinhos só levam um golpe." },
+  "Bola de Fogo": { desc: "Projétil que explode ao acertar, ferindo uma área, e lentifica quem for atingido (monstros e jogadores).", tip: "Dano em área com controle básico: use para abrir caminho antes de Relâmpago ou para segurar quem foge." },
+  "Relâmpago": { desc: "Raio cai numa área pequena quase na hora (aviso curto) e atordoa por pouco quem é atingido. Contra jogadores, atordoamentos seguidos duram cada vez menos.", tip: "Interrompe conjurações e canalizações: use quando o alvo estiver parado ou chegando perto." },
+  "Chuva de Fogo": { desc: "Chuva de chamas em área ampla, depois de um atraso: dano no impacto e o chão fica em brasa por alguns segundos, queimando quem ficar dentro. Não enraíza.", tip: "Controla espaço por permanência: jogue onde o grupo precisa segurar ou onde os inimigos vão passar; quem sai da zona para de queimar." },
+  "Meteoro": { desc: "Um meteoro desaba na área marcada depois de um atraso bem visível: é o maior dano em área do Mago e enraíza quem for atingido (contra jogadores, por menos tempo).", tip: "Telegrafado: use sobre quem não pode fugir (preso, canalizando ou sem mobilidade); chefes e jogadores resistem ao controle." },
+  "Raio em Cadeia": { desc: "Raio que acerta o alvo mais perto da mira (monstro ou jogador inimigo) e salta para os vizinhos: cada salto causa menos dano que o anterior.", tip: "Ótimo contra grupos juntos; chefes sozinhos só levam um golpe." },
   "Concentração": { desc: "Sua mana volta muito mais rápido por alguns segundos.", tip: "Use antes de uma sequência de magias caras." },
   "Barreira Arcana": { desc: "Uma barreira arcana reduz o dano que você recebe por alguns segundos.", tip: "Ative ao ver o aviso vermelho de um golpe forte." },
-  "Mente Clara": { desc: "As recargas das suas skills ficam menores por alguns segundos.", tip: "Abra com ela e solte tudo em sequência." },
-  "Nova Arcana": { desc: "Explosão ao seu redor: dano e empurrão nos inimigos (chefes não são empurrados).", tip: "Saída de emergência quando cercado; depois use Piscar para fugir." },
+  "Mente Clara": { desc: "As recargas das skills que você usar nos próximos segundos ficam menores. Não encurta uma recarga que já está correndo, e a E não volta antes de a janela acabar.", tip: "Abra com ela e solte as skills em sequência; ativá-la com a E em recarga não a adianta." },
+  "Nova Arcana": { desc: "Explosão ao seu redor: dano e empurrão nos inimigos, inclusive jogadores (chefes não são empurrados; empurrões seguidos no mesmo jogador perdem alcance).", tip: "Saída de emergência quando cercado; depois use Piscar para fugir." },
   "Escudo de Gelo": { desc: "Absorve uma boa quantidade de dano por alguns segundos e deixa lento o inimigo que te acerta.", tip: "Quem bate fica lento: dá tempo de recuar e conjurar." },
-  "Duplo Arcano": { desc: "A próxima skill de ataque que você usar (a tempo) sai duas vezes.", tip: "Combine com Meteoro ou Chuva de Fogo para dano dobrado." },
-  "Piscar": { desc: "Teleporte curto na direção da mira; para antes de paredes e obstáculos.", tip: "Mire para onde quer ir; não funciona enraizado." },
-  "Rastro Gélido": { desc: "Por alguns segundos, o chão por onde você passa lentifica quem pisar.", tip: "Corra em volta dos inimigos para segurar a perseguição." },
+  "Duplo Arcano": { desc: "A próxima skill de ataque que você usar (a tempo) sai de novo logo depois, só repetindo o dano: a cópia não repete atordoamento, raiz, lentidão, quebra de armadura, cura nem zona, e contra jogadores causa menos dano. O ataque básico não conta.", tip: "Combine com Meteoro, Raio em Cadeia ou Chuva de Fogo para um pico de dano preparado." },
+  "Piscar": { desc: "Teleporte curto na direção da mira; para antes de paredes e obstáculos e não funciona enraizado.", tip: "Mire para onde quer ir; enraizado, o Piscar não sai e não gasta mana." },
+  "Rastro Gélido": { desc: "Por alguns segundos, o chão por onde você passa lentifica quem pisar (monstros e jogadores).", tip: "Corra em volta dos inimigos para segurar a perseguição." },
   "Impulso Arcano": { desc: "Você anda mais rápido por alguns segundos.", tip: "Para reposicionar ou fugir; combina com Rastro Gélido." },
 };
 
@@ -120,11 +120,14 @@ export const VARIACAO_TEXT: Record<string, string> = {
   m_rel_concentrado: "Raio mais forte (+4 de dano).",
   m_rel_veloz: "Recarga menor: o Relâmpago volta mais cedo.",
   m_chu_persistente: "A Chuva de Fogo gasta menos mana (-8).",
-  m_chu_ampla: "As chamas cobrem uma área maior.",
-  m_chu_ardente: "Chamas mais fortes (+5 de dano).",
+  m_chu_ampla: "As chamas e a zona de fogo cobrem uma área maior.",
+  m_chu_ardente: "Chamas mais fortes (+5 de dano no impacto e +4 na zona de fogo).",
   m_met_pesado: "Meteoro mais forte (+10 de dano).",
-  m_met_gelido: "O meteoro enraíza por mais tempo.",
+  m_met_gelido: "O meteoro enraíza por mais tempo (+1,5 s nos monstros; em jogadores, até 2 s).",
   m_met_veloz: "Recarga menor: o Meteoro volta mais cedo.",
+  m_cad_longa: "Os saltos do raio alcançam alvos mais distantes (+1 tile).",
+  m_cad_forte: "Raio mais forte (+4 de dano no primeiro alvo; os saltos mantêm a proporção).",
+  m_cad_veloz: "Recarga menor: o Raio em Cadeia volta mais cedo (-6 s).",
 };
 
 const TYPE: Partial<Record<ActionKind, string>> = {
@@ -142,6 +145,8 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   const s: string[] = [];
   const type = d.rootS || d.stunS ? (d.dmg ? "Dano e controle" : "Controle") : TYPE[d.kind] ?? "Habilidade";
   if (d.dmg) s.push(`Dano base: ${d.dmg}`);
+  if (d.zoneDmg && d.zoneS) s.push(`Zona de fogo: até ${f(d.zoneDmg)} de dano em ${f(d.zoneS)} s (a cada 1 s, em quem ficar dentro)`);
+  if (d.chainFalloff && d.dmg && d.chainJumps) s.push(`Dano por alvo: ${Array.from({ length: d.chainJumps }, (_, i) => Math.round(d.dmg! * d.chainFalloff! ** i)).join(" / ")}`);
   if (d.heal) s.push(d.kind === "channel" ? `Cura: ${d.heal} ao longo de ${f(d.buffS ?? 0)} s (em pulsos)` : `Cura: ${d.heal}`);
   if (d.channelSlowPct) s.push(`Canalizando: anda ${d.channelSlowPct}% mais devagar`);
   if (d.radius && d.kind !== "projectile" && d.kind !== "blast") s.push(`Raio: ${f(d.radius)} tiles`);
@@ -151,6 +156,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.dash && d.kind === "dashHit") s.push(`Avanço: ${f(d.dash)} tiles`);
   if (d.stunS) s.push(`Atordoa: ${f(d.stunS)} s`);
   if (d.rootS) s.push(`Enraíza: ${f(d.rootS)} s`);
+  if (d.rootS && d.rootPvpS) s.push(`Contra jogadores: enraíza no máximo ${f(Math.min(d.rootS, d.rootPvpS))} s`);
   if (d.buffS && d.kind !== "channel") s.push(`Duração: ${f(d.buffS)} s`);
   if (d.reduction) s.push(`Dano recebido: -${Math.round(d.reduction * 100)}%`);
   if (d.reflect) s.push(`Reflete: ${Math.round(d.reflect * 100)}% do dano`);
@@ -167,7 +173,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
   if (d.selfHeal) s.push(`Cura ao usar: ${d.selfHeal}`);
   if (d.hitHeal) s.push(`Cura por golpe que acerta: ${d.hitHeal}`);
-  if (d.chainJumps) s.push(`Atinge até ${d.chainJumps} inimigos (salta entre eles)`);
+  if (d.chainJumps) s.push(`Atinge até ${d.chainJumps} alvos (salta entre eles)`);
   if (d.manaRegenPct) s.push(`Regeneração de ${resourceName}: +${d.manaRegenPct}% por ${f(d.buffS ?? 0)} s`);
   if (d.cdrPct) s.push(`Recargas das suas skills: -${d.cdrPct}% por ${f(d.buffS ?? 0)} s`);
   if (d.absorb) s.push(`Absorve ${d.absorb} de dano por ${f(d.buffS ?? 0)} s`);

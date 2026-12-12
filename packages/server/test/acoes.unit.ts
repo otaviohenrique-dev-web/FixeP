@@ -280,14 +280,15 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "kind": "rain",
     "name": "Chuva de Fogo",
     "key": "E",
-    "cd": 38,
-    "cost": 80,
+    "cd": 30,
+    "cost": 65,
     "radius": 3.1,
     "placeRange": 8,
     "delayS": 0.9,
     "fx": "firerain",
-    "dmg": 52,
-    "rootS": 1.5
+    "zoneS": 4,
+    "zoneDmg": 24,
+    "dmg": 28
    },
    "ultimate": {
     "kind": "rain",
@@ -299,6 +300,7 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "placeRange": 9,
     "delayS": 1.5,
     "fx": "meteor",
+    "rootPvpS": 1.5,
     "dmg": 56,
     "rootS": 2
    }

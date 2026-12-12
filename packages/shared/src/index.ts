@@ -243,7 +243,7 @@ export interface ActPayload {
 }
 
 export interface SwingEvent { id: string; a: SkillKey; s?: SlotId; x: number; y: number; dir: number }
-export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
+export interface TelegraphEvent { id: string; x: number; y: number; r: number; ms: number; friendly?: boolean; fx?: SkillFx; forma?: "cone" | "linha" | "uivo" | "sombra" | "dividido" | "brasas"; dir?: number; ang?: number; largura?: number; golpe?: string } // cone e linha saem de (x, y) na direção `dir`; r = alcance
 /** ataque básico de um inimigo: só para o cliente desenhar o golpe (o dano vem no Evt.Hit) */
 export interface BasicoEvent { id: string; x: number; y: number; tx: number; ty: number }
 export interface HitEvent { k: "e" | "p"; id: string; dmg: number; crit: boolean; x: number; y: number; by?: string; refl?: boolean } // refl: dano devolvido pelo Escudo Refletor
@@ -387,6 +387,10 @@ export interface ActionDef {
   absorb?: number; // selfBuff: pontos de dano absorvidos por buffS (lentifica quem bate, via slow)
   doubleS?: number; // selfBuff: a próxima skill sai duas vezes (vale por doubleS)
   moveHastePct?: number; // selfBuff: +% de velocidade de movimento por buffS
+  chainFalloff?: number; // chain: fração do dano que sobra a cada salto (0,71 => 38 / 27 / 19); sem o campo, todos os saltos levam o dano inteiro
+  zoneS?: number; // rain: depois do impacto o chão queima por zoneS s (Chuva de Fogo do Mago)
+  zoneDmg?: number; // rain: dano periódico TOTAL da zona (dano base) em quem ficar nela até o fim, em tiques de 1 s
+  rootPvpS?: number; // enraíza: duração máxima contra JOGADORES (teto próprio da skill, abaixo do teto do sistema); contra monstros vale rootS
   stackMax?: number; // acúmulos máximos no aliado (Cura Focada)
   stackPct?: number; // +% por acúmulo nas curas do Clérigo naquele aliado
   stackS?: number; // duração dos acúmulos, renovada a cada uso
@@ -573,10 +577,12 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
       skill1: { kind: "blast", name: "Bola de Fogo", key: "Q", cd: 5, cost: 30, speed: 11, range: 10, radius: 0.45, blast: 2.3, effects: [{ t: "damage", amount: 24 }, { t: "slow", pct: 30, s: 3 }] },
       // W (raio): dano em área menor e ATORDOA por pouco (garantido; chefes resistem)
       skill2: { kind: "rain", name: "Relâmpago", key: "W", cd: 7, cost: 28, radius: 1.7, placeRange: 9, delayS: 0.35, fx: "lightning", effects: [{ t: "damage", amount: 20 }, { t: "stun", s: 0.8 }] },
-      // E (fogo): chuva de chamas em área ampla que ENRAIZA quem for atingido (controle de grupo)
-      skill3: { kind: "rain", name: "Chuva de Fogo", key: "E", cd: 38, cost: 80, radius: 3.1, placeRange: 8, delayS: 0.9, fx: "firerain", effects: [{ t: "damage", amount: 52 }, { t: "root", s: 1.5 }] },
-      // R: meteoro com dano médio-alto em área e ENRAIZA por mais tempo
-      ultimate: { kind: "rain", name: "Meteoro", key: "R", cd: 45, cost: 100, radius: 4.2, placeRange: 9, delayS: 1.5, fx: "meteor", effects: [{ t: "damage", amount: 56 }, { t: "root", s: 2 }] },
+      // E do Cajado Arcano (V2): chuva de chamas em área ampla. Dano inicial de 28 e depois o chão queima por 4 s (dano periódico total de até 24), SEM raiz:
+      // controla a área por permanência (quem sai da zona para de queimar), em vez de prender como o Meteoro. 30 s de recarga, 65 de Mana.
+      skill3: { kind: "rain", name: "Chuva de Fogo", key: "E", cd: 30, cost: 65, radius: 3.1, placeRange: 8, delayS: 0.9, fx: "firerain", zoneS: 4, zoneDmg: 24, effects: [{ t: "damage", amount: 28 }] },
+      // E do Orbe Instável (V2): meteoro telegrafado (1,5 s), o maior pico do Mago. Enraíza monstros por 2 s; contra jogadores a raiz inicial é de até 1,5 s
+      // (e ainda passa pela resistência progressiva a controle)
+      ultimate: { kind: "rain", name: "Meteoro", key: "R", cd: 45, cost: 100, radius: 4.2, placeRange: 9, delayS: 1.5, fx: "meteor", rootPvpS: 1.5, effects: [{ t: "damage", amount: 56 }, { t: "root", s: 2 }] },
     },
   },
 };
