@@ -1317,6 +1317,10 @@ class WorldScene extends Phaser.Scene {
         if (mine) sfx.heal();
         break;
       }
+      case "resourceField":
+        this.ring(gx, gy, 1.2, 0x4aa8ff, 500, 0.35);
+        if (mine) sfx.heal();
+        break;
       case "dashAlly":
         for (let i = 0; i <= 6; i++) {
           const k = (i / 6) * (def.dash ?? 0);

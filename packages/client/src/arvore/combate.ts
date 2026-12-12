@@ -100,7 +100,7 @@ export function construirCombate(ctx: ContextoArvore): NoDef[] {
       if (WEAPON_TYPES[w]) linhas.push(WEAPON_TYPES[w].focus);
     } else if (e.chave.slot === "helmet" || e.chave.slot === "armor" || e.chave.slot === "boots") {
       const slot: SlotPeca = PECA_SLOT[e.chave.slot];
-      const lista = opcoesDaPeca(cls, slot);
+      const lista = opcoesDaPeca(cls, slot, e.item.id);
       for (const o of lista) desbloqueios.push(`Tecla ${SLOT_TECLA[slot]} (${SLOT_PECA_NOME[slot]}): ${classAction(cls, o.skill).name}${o.todo2b ? " (provisória)" : ""}`);
       if (equipado) {
         opcoesTitulo = `Skill desta peça · tecla ${SLOT_TECLA[slot]}` + (ctx.emCombate ? " (só fora de combate)" : "");

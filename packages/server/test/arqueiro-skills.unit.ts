@@ -12,7 +12,7 @@ const v = A[ARMA_E.besta.skill];
 check("Besta = Virote Explosivo (blast, dano alto, definitiva)", v.name === "Virote Explosivo" && v.kind === "blast" && (v.blast ?? 0) > 2 && (v.dmg ?? 0) >= 40 && !ARMA_E.besta.todo2b);
 
 console.log("\n== Peças: 3 opções definitivas por slot");
-const nomes: Record<SlotPeca, string[]> = { d: ["Olhar de Águia", "Flecha de Rede", "Disparo de Aviso"], r: ["Cura de Emergência", "Rajada Rápida", "Cobertura de Folhas"], f: ["Rolamento Longo", "Passo Fantasma", "Estrepes"] };
+const nomes: Record<SlotPeca, string[]> = { d: ["Olhar de Águia", "Flecha de Rede", "Disparo de Aviso"], r: ["Cura de Emergência", "Rajada Rápida", "Fôlego do Caçador"], f: ["Rolamento Longo", "Passo Fantasma", "Estrepes"] };
 for (const s of SLOTS_PECA) {
   const ops = opcoesDaPeca("archer", s);
   check(`slot ${s.toUpperCase()}: ${nomes[s].join(" / ")}`, ops.length === 3 && ops.every((o, i) => classAction("archer", o.skill).name === nomes[s][i] && !o.todo2b), ops.map((o) => classAction("archer", o.skill).name).join(", "));

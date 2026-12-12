@@ -1,6 +1,7 @@
 // Gera docs/SKILLS_CATALOGO.md a partir dos DADOS reais (ActionDef + skilltips + skill-art). Uso (raiz): npx tsx scripts/gen-skills-catalogo.ts
-import { classAction, GEAR_CLASSES, OPCOES_PECA, ARMA_E, WEAPON_TYPES, SLOT_FIXO, SKILL_TEXT, skillTooltip, CLASS_DEFS, SLOT_PECA_NOME, type CharClass } from "@frixep/shared";
+import { classAction, GEAR_CLASSES, SET_KEYS, SET_NOMES, opcoesDoSet, idPecaSet, ARMA_E, WEAPON_TYPES, SLOT_FIXO, SKILL_TEXT, skillTooltip, CLASS_DEFS, SLOT_PECA, SLOT_PECA_NOME, type CharClass } from "@frixep/shared";
 import { ARTE_PROPRIA, skillImage } from "../packages/client/src/skill-art";
+import { BUILDS_RECOMENDADAS } from "../packages/shared/src/simulador_builds_dados";
 import { writeFileSync } from "node:fs";
 
 const BASE = "pixel art 64x64, fundo transparente, estilo fantasia sombria, um único objeto/efeito central, sem texto, sem moldura, sem dithering, até 32 cores: ";
@@ -65,6 +66,30 @@ const P: Record<string, string> = {
   "Piscar": "figura se desfazendo em partículas azuis rumo a um portal pequeno",
   "Rastro Gélido": "pegadas congeladas com cristais de gelo e flocos",
   "Impulso Arcano": "relâmpago roxo em forma de bota veloz, linhas de velocidade",
+  "Escudo de Gelo": "escudo translúcido de cristais de gelo envolvendo um mago",
+  "Prece Rápida": "mão sagrada curando um único aliado com pulso dourado",
+  "Tiro Certeiro": "única flecha muito veloz atravessando uma mira fina",
+  "Armadilha Veloz": "armadilha pequena de ferro surgindo sob botas encapuzadas",
+  "Sede de Combate": "elmo escarlate com vapor de fúria circulando",
+  "Chamado do Vigia": "elmo sentinela com estandarte e ondas de marcha",
+  "Corte Voraz": "lâmina rubra em arco circular com gotas de vida",
+  "Ponto de Reunião": "círculo de estandartes no chão com fagulhas de energia",
+  "Caçada Sangrenta": "guerreiro avançando com lâmina rubra e rastro veloz",
+  "Retirada Tática": "botas de sentinela recuando entre raízes partidas",
+  "Fôlego do Caçador": "gibão de couro com folha de proteção e pulso verde",
+  "Respiração Precisa": "arqueiro respirando fundo diante de uma mira dourada",
+  "Olho da Sombra": "olho violeta sob capuz escuro e estrela crítica",
+  "Avanço do Atirador": "botas de arqueiro com flecha longa e linhas de velocidade",
+  "Elo de Fé": "círculo sagrado no chão conectando cristais de mana",
+  "Fervor Penitente": "mitra penitente com chama dourada intensa",
+  "Luz Serena": "manto de luz suave envolvendo aliados",
+  "Passo Peregrino": "sandálias sagradas em trilha de luz e mana",
+  "Ímpeto Penitente": "sandálias rubras com chama sagrada de movimento",
+  "Chama Interior": "chapéu de piromante com fogo no interior",
+  "Círculo de Mana": "círculo arcano azul no chão com runas de recuperação",
+  "Vento Glacial": "chapéu gélido liberando espiral de gelo",
+  "Passo de Brasas": "botas arcanas deixando pegadas em brasa",
+  "Passo de Fluxo": "botas arcanas com fluxo azul de mana",
 };
 
 const linhas: string[] = [];
@@ -103,12 +128,40 @@ O ícone é achado **pelo nome** da skill. "Cura de Emergência" é a mesma skil
 - Toda skill de slot (Q/W/E/D/R/F, 4 classes) tem descrição, dica, recarga e custo; os números do balão vêm da \`ActionDef\` (os textos de \`SKILL_TEXT\` não têm dígitos).
 - Todo ícone existe (arte final com arquivo, ou glifo provisório) e **duas skills diferentes nunca compartilham o mesmo ícone**.
 `);
+out.push(`## Terceira skill e imagem própria por equipamento
+
+Cada família de elmo, peitoral ou botas compartilha as duas primeiras opções da classe. A terceira é exclusiva do conjunto equipado. Trocar a peça muda a terceira opção no servidor e na interface; a escolha salva continua sendo o índice da opção. Os arquivos de item provisórios em assets/items/ são distintos e podem ser substituídos pela arte final com o mesmo nome. Tamanho de exibição: 48 × 48 px.
+
+| Classe | Conjunto | Peça | Primeira opção | Segunda opção | Terceira, exclusiva | Ícone do item |
+|---|---|---|---|---|---|---|
+${(GEAR_CLASSES as readonly CharClass[]).flatMap((cls) => SET_KEYS.flatMap((key, i) => (["d", "r", "f"] as const).map((slot) => {
+  const ops = opcoesDoSet(cls, slot, key);
+  const nomes = ops.map((o) => classAction(cls, o.skill).name);
+  const item = idPecaSet(cls, key, SLOT_PECA[slot], "rare").replace(/_rare$/, "_<raridade>");
+  return `| ${CLASS_DEFS[cls].name} | ${SET_NOMES[cls][i].nome} | ${SLOT_PECA_NOME[slot]} | ${nomes[0]} | ${nomes[1]} | **${nomes[2]}** | \`item_${item}.png\` |`;
+}))).join("\n")}
+`);
+out.push(`## Combinações situacionais para testar
+
+Estas são sugestões de partida. Cada linha usa as três peças do conjunto indicado; as opções comuns podem ser escolhidas no mesmo item quando a luta pedir outra resposta. O servidor resolve as skills reais de cada peça.
+
+| Conteúdo | Classe | Conjunto | Arma | D (elmo) | R (peitoral) | F (botas) |
+|---|---|---|---|---|---|---|
+${BUILDS_RECOMENDADAS.map((b) => {
+  const set = SET_NOMES[b.cls][SET_KEYS.indexOf(b.set ?? "s1")].nome;
+  return `| ${b.foco} | ${CLASS_DEFS[b.cls].name} | ${set} | ${WEAPON_TYPES[b.arma].name} | ${classAction(b.cls, b.d).name} | ${classAction(b.cls, b.r).name} | ${classAction(b.cls, b.f).name} |`;
+}).join("\n")}
+`);
 for (const cls of GEAR_CLASSES as readonly CharClass[]) {
   linhas.length = 0; vistos.clear();
   for (const [s, k] of Object.entries(SLOT_FIXO)) row(cls, s === "attack" ? "Básico (ESPAÇO)" : s.toUpperCase(), k as string);
   if (CLASS_DEFS[cls].skill1Alt) row(cls, "Q alternativo", "skill1", 1); // Q alternativo de classe (Cura Focada do Clérigo)
   for (const w of Object.values(WEAPON_TYPES)) if (w.cls === cls) row(cls, `E — arma: ${w.name ?? w.id}`, ARMA_E[w.id].skill);
-  for (const [s, lab] of [["d", "D"], ["r", "R"], ["f", "F"]] as const) OPCOES_PECA[cls][s].forEach((o) => row(cls, `${lab} — ${SLOT_PECA_NOME[s]}`, o.skill));
+  for (const [s, lab] of [["d", "D"], ["r", "R"], ["f", "F"]] as const) {
+    const comuns = opcoesDoSet(cls, s, "s0");
+    for (const o of comuns.slice(0, 2)) row(cls, `${lab} — ${SLOT_PECA_NOME[s]} (comum)`, o.skill);
+    for (const [i, key] of SET_KEYS.entries()) row(cls, `${lab} — ${SET_NOMES[cls][i].nome} (única)`, opcoesDoSet(cls, s, key)[2].skill);
+  }
   out.push(`## ${CLASS_DEFS[cls].name} (${CLASS_DEFS[cls].resource.name})\n\n| Slot | Nome | Ícone (assets/ui/skills/) | Recarga | Custo | Números principais | Descrição | Prompt de imagem |\n|---|---|---|---|---|---|---|---|\n${linhas.join("\n")}\n`);
 }
 writeFileSync(new URL("../docs/SKILLS_CATALOGO.md", import.meta.url), out.join("\n"), "utf8");

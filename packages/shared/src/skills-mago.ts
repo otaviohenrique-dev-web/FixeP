@@ -9,9 +9,10 @@ export type MagoSkillId =
   | "mg_chain" // E da Varinha
   | "mg_focus" | "mg_barrier" | "mg_clear" // D (Elmo)
   | "mg_nova" | "mg_ice" | "mg_double" // R (Peitoral)
-  | "mg_blink" | "mg_trail" | "mg_haste"; // F (Botas)
+  | "mg_blink" | "mg_trail" | "mg_haste"
+  | "mg_chama_interior" | "mg_circulo" | "mg_gelo_area" | "mg_brasas" | "mg_teleflux"; // variantes de conjunto
 
-export const MAGO_SKILL_IDS: readonly MagoSkillId[] = ["mg_chain", "mg_focus", "mg_barrier", "mg_clear", "mg_nova", "mg_ice", "mg_double", "mg_blink", "mg_trail", "mg_haste"];
+export const MAGO_SKILL_IDS: readonly MagoSkillId[] = ["mg_chain", "mg_focus", "mg_barrier", "mg_clear", "mg_nova", "mg_ice", "mg_double", "mg_blink", "mg_trail", "mg_haste", "mg_chama_interior", "mg_circulo", "mg_gelo_area", "mg_brasas", "mg_teleflux"];
 
 /**
  * Skills V2 (docs/REVISAO_SKILLS_5X5.md), regras do Mago que o servidor lê:
@@ -54,4 +55,9 @@ export const MAGO_SPECS: Record<MagoSkillId, ActionSpec> = {
   mg_trail: { kind: "trail", name: "Rastro Gélido", key: "F", cd: 20, cost: 30, buffS: 4, radius: 1.3, lifeS: 3, effects: [{ t: "slow", pct: 45, s: 1.5 }], icon: "ice" },
   // Impulso Arcano: +30% de velocidade de movimento por 4 s
   mg_haste: { kind: "selfBuff", name: "Impulso Arcano", key: "F", cd: 14, cost: 20, buffS: 4, moveHastePct: 30, icon: "haste" },
+  mg_chama_interior: { kind: "selfBuff", name: "Chama Interior", key: "D", cd: 22, cost: 25, buffS: 5, effects: [{ t: "selfDmg", pct: 18, s: 5 }] },
+  mg_circulo: { kind: "resourceField", name: "Círculo de Mana", key: "D", cd: 30, cost: 25, radius: 3, placeRange: 5, buffS: 5, effects: [{ t: "mana", amount: 10 }] },
+  mg_gelo_area: { kind: "ring", name: "Vento Glacial", key: "D", cd: 18, cost: 25, radius: 3.5, effects: [{ t: "damage", amount: 13 }, { t: "slow", pct: 35, s: 2 }] },
+  mg_brasas: { kind: "selfBuff", name: "Passo de Brasas", key: "F", cd: 17, cost: 20, buffS: 4, moveHastePct: 30, effects: [{ t: "selfDmg", pct: 10, s: 4 }] },
+  mg_teleflux: { kind: "selfBuff", name: "Passo de Fluxo", key: "F", cd: 20, cost: 20, buffS: 4, moveHastePct: 25, manaRegenPct: 75 },
 };

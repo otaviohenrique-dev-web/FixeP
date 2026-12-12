@@ -1,7 +1,7 @@
 import { CRIT, CLASS_DEFS, classAction, defenseMult, dmgMult, enemyHp, maxHpFor, PLAYABLE_CLASSES, type ActionDef, type CharClass, type SkillKey } from "./index";
-import { effectiveAction, emptyBonuses, WEAPON_TYPES, type GearBonuses } from "./items";
+import { effectiveAction, emptyBonuses, SET_KEYS, WEAPON_TYPES, type GearBonuses } from "./items";
 import { hitsFor } from "./balance";
-import { ARMA_E, OPCOES_PECA } from "./slots";
+import { ARMA_E, opcoesDoSet } from "./slots";
 import { setsDaClasse, type SetBonus, type SetStat } from "./sets";
 
 /**
@@ -55,7 +55,7 @@ export function simularLoadout(l: Loadout, prof = 0): MetricaLoadout {
   const gear = gearDe(l, prof);
   const chaves: Record<Slot, SkillKey> = {
     attack: "attack", q: "skill1", w: "skill2", e: ARMA_E[l.arma].skill,
-    d: OPCOES_PECA[l.cls].d[l.d].skill, r: OPCOES_PECA[l.cls].r[l.r].skill, f: OPCOES_PECA[l.cls].f[l.f].skill,
+    d: opcoesDoSet(l.cls, "d", SET_KEYS[l.conjunto])[l.d].skill, r: opcoesDoSet(l.cls, "r", SET_KEYS[l.conjunto])[l.r].skill, f: opcoesDoSet(l.cls, "f", SET_KEYS[l.conjunto])[l.f].skill,
   };
   const acoes = {} as Record<Slot, ActionDef>;
   for (const s of PRIORIDADE_SLOTS) acoes[s] = effectiveAction(classAction(l.cls, chaves[s], 0), chaves[s], gear.kit, gear.cdr);
@@ -68,11 +68,11 @@ export function simularLoadout(l: Loadout, prof = 0): MetricaLoadout {
     let res = c.resource.max + gear.mana;
     const resMax = res;
     const pronto: Partial<Record<Slot, number>> = {};
-    let fimDano = 0, pctDano = 0, fimRapido = 0, pctRapido = 0, fimCrit = 0, pctCrit = 0, fimCdr = 0, pctCdr = 0, fimRegen = 0, pctRegen = 0, fimDobro = 0;
+    let fimDano = 0, pctDano = 0, fimRapido = 0, pctRapido = 0, fimCrit = 0, pctCrit = 0, fimCdr = 0, pctCdr = 0, fimRegen = 0, pctRegen = 0, fimCampo = 0, campoPorSegundo = 0, fimDobro = 0;
     let dano = 0, cura = 0, absorv = 0;
     let redArea = 0, guardArea = 0, ctrl = 0;
     for (let t = 0; t < LS_JANELA_S - 1e-9; t += DT) {
-      res = Math.min(resMax, res + (c.resource.regen + gear.regen) * (t < fimRegen ? 1 + pctRegen / 100 : 1) * DT);
+      res = Math.min(resMax, res + ((c.resource.regen + gear.regen) * (t < fimRegen ? 1 + pctRegen / 100 : 1) + (t < fimCampo ? campoPorSegundo : 0)) * DT);
       for (const s of PRIORIDADE_SLOTS) {
         const d = acoes[s];
         if (t < (pronto[s] ?? 0)) continue;
@@ -96,7 +96,8 @@ export function simularLoadout(l: Loadout, prof = 0): MetricaLoadout {
         }
         const curaMult = poder * (1 + gear.af.healPct / 100);
         if (d.heal) cura += d.heal * curaMult * (d.kind === "healFocus" || d.kind === "channel" ? 1 : LS_ALIADOS) // canalizada (Cura de Emergência): só em si;
-        if (d.manaGain) res = Math.min(resMax, res + d.manaGain);
+        if (d.kind === "resourceField") { fimCampo = t + (d.buffS ?? 0); campoPorSegundo = d.manaGain ?? 0; }
+        else if (d.manaGain) res = Math.min(resMax, res + d.manaGain);
         if (d.selfDmgPct && d.selfDmgS) { fimDano = t + d.selfDmgS; pctDano = d.selfDmgPct; }
         if (d.dmgPct && d.buffS) { fimDano = t + d.buffS; pctDano = d.dmgPct; }
         if (d.hasteAtkPct && d.hasteS) { fimRapido = t + d.hasteS; pctRapido = d.hasteAtkPct; }

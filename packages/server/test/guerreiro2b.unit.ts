@@ -15,7 +15,7 @@ check("recargas das ultimates de arma (V2): Colosso 40, Redemoinho 24, Sentença
 
 console.log("== Elmo (D)");
 const D = OPCOES_PECA.warrior.d.map((o) => o.skill);
-check("D = Brado de Guerra · Olhar Aterrador · Foco de Batalha", D.join() === "w_brado,w_olhar,w_foco" && D.map((k) => W(k).name).join() === "Brado de Guerra,Olhar Aterrador,Foco de Batalha");
+check("D = Brado de Guerra · Foco de Batalha · Olhar Aterrador", D.join() === "w_brado,w_foco,w_olhar" && D.map((k) => W(k).name).join() === "Brado de Guerra,Foco de Batalha,Olhar Aterrador");
 check("Brado de Guerra: aliados em volta +dano (provocar fica com o Escudo de Aço)", W("w_brado").kind === "support" && W("w_brado").dmgPct! > 0 && W("w_brado").radius! > 0 && !W("w_brado").tauntS);
 check("Grito de Guerra: provoca em área por 4 s, sem reduzir dano", W("w_grito").kind === "tauntBuff" && W("w_grito").tauntS === 4 && W("w_grito").tauntRadius! > 0 && !W("w_grito").reduction);
 check("Olhar Aterrador: lentidão 40% por 3 s em área", W("w_olhar").slowPct === 40 && W("w_olhar").slowS === 3 && W("w_olhar").radius! >= 4);
@@ -23,7 +23,7 @@ check("Foco de Batalha: +60% velocidade de ataque por 5 s (em si)", W("w_foco").
 
 console.log("== Peitoral (R)");
 const R = OPCOES_PECA.warrior.r.map((o) => o.skill);
-check("R = Cura de Emergência (padrão) · Escudo de Aço · Fúria Sanguinária", R.join() === "pc_emergencia,skill3,w_furia" && W("skill3").name === "Escudo de Aço" && W("skill3").reduction === 0.5 && W("skill3").buffS === 5);
+check("R = Cura de Emergência (padrão) · Fúria Sanguinária · Escudo de Aço", R.join() === "pc_emergencia,w_furia,skill3" && W("skill3").name === "Escudo de Aço" && W("skill3").reduction === 0.5 && W("skill3").buffS === 5);
 check("Muralha Inabalável: aliados próximos -25% de dano por 4 s", W("w_muralha").kind === "support" && W("w_muralha").guardPct === 25 && W("w_muralha").guardS === 4 && W("w_muralha").radius! > 0);
 check("Fúria Sanguinária: +dano por 6 s e custa vida", W("w_furia").selfDmgPct! > 0 && W("w_furia").selfDmgS === 6 && W("w_furia").hpCostPct! > 0 && W("w_furia").hpCostPct! < 50);
 

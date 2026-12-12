@@ -27,13 +27,19 @@ export const SKILLS_GUERREIRO: Record<string, ActionSpec> = {
   // Brado de Guerra: aliados em volta (e você) causam mais dano por um tempo; não soma com a Aura de Coragem (vale o maior bônus). O Escudo de Aço do peitoral já provoca
   w_brado: { kind: "support", name: "Brado de Guerra", key: "D", cd: 22, cost: 25, radius: 6, buffS: 5, dmgPct: 12, icon: "hammer" },
   w_foco: { kind: "selfBuff", name: "Foco de Batalha", key: "D", cd: 22, cost: 25, icon: "charge", effects: [{ t: "hasteAttack", pct: 60, s: 5 }] },
+  w_sede: { kind: "selfBuff", name: "Sede de Combate", key: "D", cd: 24, cost: 15, buffS: 6, manaRegenPct: 100, icon: "charge" },
+  w_vigilia: { kind: "support", name: "Chamado do Vigia", key: "D", cd: 24, cost: 25, radius: 6, speedPct: 25, speedS: 4, icon: "charge" },
   // ---- R: peitoral (a primeira opção é a Cura de Emergência, a segunda o Escudo de Aço de sempre, "skill3")
   w_muralha: { kind: "support", name: "Muralha Inabalável", key: "R", cd: 24, cost: 35, radius: 6, icon: "shield", effects: [{ t: "guard", pct: 25, s: 4 }] },
   // Fúria Sanguinária: +35% de dano por 6 s e custa 15% da vida máxima, com risco claro: só inicia se depois do custo sobrar a margem de reação (hpKeepPct)
   w_furia: { kind: "selfBuff", name: "Fúria Sanguinária", key: "R", cd: 25, cost: 20, icon: "hammer", hpKeepPct: FURIA_MARGEM_VIDA_PCT, effects: [{ t: "selfDmg", pct: 35, s: 6 }, { t: "hpCost", pct: 15 }] },
+  w_corte_voraz: { kind: "ring", name: "Corte Voraz", key: "R", cd: 18, cost: 30, radius: 2.4, effects: [{ t: "damage", amount: 22 }, { t: "hitHeal", amount: 12 }] },
+  w_folego: { kind: "resourceField", name: "Ponto de Reunião", key: "R", cd: 30, cost: 20, radius: 3, placeRange: 4, buffS: 4, effects: [{ t: "mana", amount: 6 }] },
   // ---- F: botas
   w_salto: { kind: "dashHit", name: "Salto Sísmico", key: "F", cd: 18, cost: 30, dash: 4, dashTime: 0.3, radius: 2.4, icon: "charge", effects: [{ t: "damage", amount: 20 }, { t: "slow", pct: 40, s: 2 }, { t: "landing" }] }, // entrada em área sem novo atordoamento: a Investida (Q) já atordoa
   w_passada: { kind: "selfBuff", name: "Passada Veloz", key: "F", cd: 20, cost: 20, icon: "charge", buffS: 4, moveHastePct: 40 },
   // Pisão Repulsor: empurra 3 tiles para longe quem está colado (monstros e jogadores; em jogadores com resistência a deslocamento). O Olhar Aterrador já lentifica em volta
   w_pisao: { kind: "nova", name: "Pisão Repulsor", key: "F", cd: 12, cost: 20, radius: 2.4, knock: 3, icon: "hammer", effects: [{ t: "damage", amount: 14 }] },
+  w_perseguicao: { kind: "dashHit", name: "Caçada Sangrenta", key: "F", cd: 17, cost: 25, dash: 4, dashTime: 0.3, radius: 1.5, effects: [{ t: "damage", amount: 20 }] },
+  w_retirada: { kind: "selfBuff", name: "Retirada Tática", key: "F", cd: 20, cost: 20, buffS: 3, moveHastePct: 35, effects: [{ t: "cleanse" }] },
 };

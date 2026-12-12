@@ -1,18 +1,17 @@
 import { classAction, type ActionDef, type ActionId, type ActionModifier, type CharClass, type SkillKey } from "./index";
-import { ITEMS, WEAPON_TYPES } from "./items";
+import { ITEMS, SET_KEYS, SET_NOMES, WEAPON_TYPES, type SetKey } from "./items";
 import { setDaPeca } from "./sets";
 
 /**
- * SLOTS DE HABILIDADE (Fase 2A). Orientado a dados: a 2B só troca as listas abaixo por skills novas.
+ * SLOTS DE HABILIDADE. A peça equipada determina a terceira opção do seu slot.
  *
  *   Q, W   fixas por classe (as de sempre: skill1 e skill2 da classe)
  *   E      ultimate DA ARMA equipada (ARMA_E, uma por tipo de arma)
- *   D      skill do ELMO     ┐ cada peça de set oferece 3 opções (OPCOES_PECA);
+ *   D      skill do ELMO     ┐ cada peça de set oferece 3 opções (2 comuns + 1 exclusiva);
  *   R      skill do PEITORAL │ o jogador escolhe 1 clicando na peça no inventário
  *   F      skill das BOTAS   ┘ (a escolha é por slot de peça e fica no personagem)
  *
- * "Skill" aqui é a chave da ação no pool da classe (ActionId de CLASS_DEFS.actions). Na 2B, quando as skills novas
- * existirem, basta apontar as opções para elas (hoje várias opções são provisórias, marcadas `todo2b`).
+ * "Skill" aqui é a chave da ação no pool da classe.
  * O CLIENTE manda só o SLOT (intenção); o servidor resolve a skill pelo equipamento e pela escolha.
  */
 export type SlotId = "attack" | "q" | "w" | "e" | "d" | "r" | "f";
@@ -76,33 +75,63 @@ export const CURA_EMERGENCIA = "pc_emergencia";
 type TrioPeca = readonly [SkillOpt, SkillOpt, SkillOpt];
 const o = (skill: SkillKey, todo2b = true): SkillOpt => ({ skill, todo2b });
 /**
- * Opções por classe e por slot de peça: 3 skills cada (a peça equipada mostra estas 3 e o jogador escolhe 1).
- * TODO-2B: só a primeira opção do R (a skill E de antes, redistribuída) é "real"; o resto é provisório.
+ * Opções base do primeiro conjunto (s0). As duas primeiras são compartilhadas com s1 e s2;
+ * a terceira de cada conjunto está em TERCEIRA_POR_SET.
  */
 export const OPCOES_PECA: Record<CharClass, Record<SlotPeca, TrioPeca>> = {
   // Polimento: cada opção tem mecânica própria, diferente de Q/W/E da classe e das outras opções.
   // R: a 1ª opção (padrão) de TODO peitoral é a Cura de Emergência (pc_emergencia, canalizada; skills-peca.ts).
   warrior: {
-    d: [o("w_brado", false), o("w_olhar", false), o("w_foco", false)],
-    r: [o(CURA_EMERGENCIA, false), o("skill3", false), o("w_furia", false)],
+    d: [o("w_brado", false), o("w_foco", false), o("w_olhar", false)],
+    r: [o(CURA_EMERGENCIA, false), o("w_furia", false), o("skill3", false)],
     f: [o("w_salto", false), o("w_passada", false), o("w_pisao", false)],
   },
   archer: {
     d: [o("x_olhar_aguia", false), o("x_rede", false), o("x_aviso", false)],
-    r: [o(CURA_EMERGENCIA, false), o("x_rajada", false), o("x_cobertura_folhas", false)],
+    r: [o(CURA_EMERGENCIA, false), o("x_rajada", false), o("x_vigor", false)],
     f: [o("x_rolamento", false), o("x_passo", false), o("x_estrepes", false)],
   },
   cleric: {
-    d: [o("cl_bencao", false), o("cl_prece_mana", false), o("cl_coragem", false)],
+    d: [o("cl_bencao", false), o("cl_prece_mana", false), o("cl_elo", false)],
     r: [o(CURA_EMERGENCIA, false), o("cl_purificar", false), o("cl_escudo_fe", false)],
-    f: [o("cl_passo", false), o("cl_pes_alados", false), o("cl_ancora", false)],
+    f: [o("cl_passo", false), o("cl_pes_alados", false), o("cl_peregrino", false)],
   },
   mage: {
-    d: [o("mg_focus", false), o("mg_barrier", false), o("mg_clear", false)],
+    d: [o("mg_focus", false), o("mg_barrier", false), o("mg_chama_interior", false)],
     r: [o(CURA_EMERGENCIA, false), o("mg_nova", false), o("mg_double", false)],
-    f: [o("mg_blink", false), o("mg_trail", false), o("mg_haste", false)],
+    f: [o("mg_blink", false), o("mg_haste", false), o("mg_brasas", false)],
   },
 };
+
+/** A terceira opção pertence à peça, não ao slot da classe. As duas primeiras permanecem familiares. */
+export const TERCEIRA_POR_SET: Record<CharClass, Record<SlotPeca, Record<SetKey, SkillOpt>>> = {
+  warrior: {
+    d: { s0: o("w_olhar", false), s1: o("w_sede", false), s2: o("w_vigilia", false) },
+    r: { s0: o("skill3", false), s1: o("w_corte_voraz", false), s2: o("w_folego", false) },
+    f: { s0: o("w_pisao", false), s1: o("w_perseguicao", false), s2: o("w_retirada", false) },
+  },
+  archer: {
+    d: { s0: o("x_aviso", false), s1: o("x_respiro", false), s2: o("x_olho_sombra", false) },
+    r: { s0: o("x_vigor", false), s1: o("x_tiro_certeiro", false), s2: o("x_cobertura_folhas", false) },
+    f: { s0: o("x_estrepes", false), s1: o("x_avanco", false), s2: o("x_armadilha", false) },
+  },
+  cleric: {
+    d: { s0: o("cl_elo", false), s1: o("cl_fervor", false), s2: o("cl_coragem", false) },
+    r: { s0: o("cl_escudo_fe", false), s1: o("cl_prece", false), s2: o("cl_luz_serena", false) },
+    f: { s0: o("cl_peregrino", false), s1: o("cl_impeto", false), s2: o("cl_ancora", false) },
+  },
+  mage: {
+    d: { s0: o("mg_chama_interior", false), s1: o("mg_circulo", false), s2: o("mg_gelo_area", false) },
+    r: { s0: o("mg_double", false), s1: o("mg_clear", false), s2: o("mg_ice", false) },
+    f: { s0: o("mg_brasas", false), s1: o("mg_teleflux", false), s2: o("mg_trail", false) },
+  },
+};
+
+/** Também serve às telas de planejamento que ainda não possuem uma instância de item. */
+export function opcoesDoSet(cls: CharClass, slot: SlotPeca, key: SetKey): TrioPeca {
+  const [primeira, segunda] = OPCOES_PECA[cls][slot];
+  return [primeira, segunda, TERCEIRA_POR_SET[cls][slot][key]];
+}
 
 /** Escolha por slot de peça: índice da opção (0 a 2). Ausente = 0 (primeira opção). */
 export type EscolhasPeca = Partial<Record<SlotPeca, number>>;
@@ -138,8 +167,14 @@ export function pecaValidaParaSlot(itemId: string | null | undefined, cls: CharC
   return !!set && set.classe === cls;
 }
 
-/** As 3 opções da peça do slot para a classe (para a UI e para validar a escolha). */
-export const opcoesDaPeca = (cls: CharClass, slot: SlotPeca): readonly SkillOpt[] => OPCOES_PECA[cls]?.[slot] ?? [];
+/** As 3 opções da peça equipada. Sem item, devolve a referência s0 para ferramentas antigas. */
+export function opcoesDaPeca(cls: CharClass, slot: SlotPeca, itemId?: string | null): readonly SkillOpt[] {
+  if (!itemId) return OPCOES_PECA[cls]?.[slot] ?? [];
+  if (!pecaValidaParaSlot(itemId, cls, slot)) return [];
+  const setId = setDaPeca(itemId)!.id;
+  const index = SET_NOMES[cls].findIndex((s) => s.id === setId);
+  return index < 0 ? [] : opcoesDoSet(cls, slot, SET_KEYS[index]);
+}
 
 /**
  * A skill (chave no pool da classe) que o slot dispara AGORA, ou null se o slot está vazio
@@ -151,7 +186,7 @@ export function skillDoSlot(cls: CharClass, slot: SlotId, equip: EquipSlots, esc
   if (slot === "e") { const w = armaDaClasse(equip.weapon, cls); return w ? ARMA_E[w]?.skill ?? null : null; }
   if (slot === "d" || slot === "r" || slot === "f") {
     if (!pecaValidaParaSlot(equip[SLOT_PECA[slot]], cls, slot)) return null;
-    return opcoesDaPeca(cls, slot)[esc[slot] ?? 0]?.skill ?? null;
+    return opcoesDaPeca(cls, slot, equip[SLOT_PECA[slot]])[esc[slot] ?? 0]?.skill ?? null;
   }
   return null;
 }
@@ -159,7 +194,7 @@ export function skillDoSlot(cls: CharClass, slot: SlotId, equip: EquipSlots, esc
 /** Marca de "provisória" da skill do slot (para a UI avisar). */
 export function slotProvisorio(cls: CharClass, slot: SlotId, equip: EquipSlots, esc: EscolhasPeca): boolean {
   if (slot === "e") { const w = armaDaClasse(equip.weapon, cls); return !!(w && ARMA_E[w]?.todo2b); }
-  if (slot === "d" || slot === "r" || slot === "f") return !!opcoesDaPeca(cls, slot)[esc[slot] ?? 0]?.todo2b;
+  if (slot === "d" || slot === "r" || slot === "f") return !!opcoesDaPeca(cls, slot, equip[SLOT_PECA[slot]])[esc[slot] ?? 0]?.todo2b;
   return false;
 }
 

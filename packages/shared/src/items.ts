@@ -223,13 +223,13 @@ for (const p of PROFISSOES_LISTA) for (const mat of [p.aMao, ...p.materiais]) {
 }
 
 /**
- * Id do arquivo de arte (item_<id>.png) de um item. Sem arte própria ainda: os conjuntos 2 e 3 usam a arte do conjunto base da classe
- * e as capas universais usam a arte da capa do Guerreiro da mesma raridade (o cliente cai no ícone genérico do tipo se o arquivo não existir).
+ * Id do arquivo de arte (item_<id>.png). Cada peça de conjunto possui caminho próprio,
+ * para que sua imagem final represente a habilidade exclusiva da peça.
  */
 export function arteDoItem(id: string): string {
   const d = ITEMS[id];
   if (!d) return id;
-  if (d.set) return id.replace(/^(warrior|archer|cleric|mage)_s[12]_/, "$1_");
+  if (d.set) return id;
   if (d.kind === "cape" && !d.cls) return `warrior_cape_${d.rarity}`;
   return id;
 }

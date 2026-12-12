@@ -328,6 +328,7 @@ export type ActionKind =
   | "blink" // teleporte curto (Mago)
   | "trail" // deixa um rastro no chão que lentifica (Mago)
   | "support" // reforço em volta (aliados): escudo, purificação, dano, velocidade, imunidade a controle, mana (Clérigo, 2B)
+  | "resourceField" // área colocada no chão: devolve recurso aos aliados dentro a cada segundo
   | "dashAlly" // avanço até um aliado (Passo Sagrado)
   | "channel"; // canalização: cura o próprio jogador em pulsos enquanto dura; anda bem devagar (Cura de Emergência)
 
@@ -505,7 +506,12 @@ const applyEffect = (out: ActionDef, e: ActionEffect) => {
 
 /** Skills novas por classe (Fase 2B), achadas por SkillKey. Cada classe registra a sua aqui. */
 export const EXTRA_SPECS: Partial<Record<CharClass, Record<string, ActionSpec>>> = {
-  cleric: { ...CLERIC_EXTRA, ...SKILLS_PECA_COMUNS }, mage: { ...MAGO_SPECS, ...SKILLS_PECA_COMUNS }, warrior: { ...SKILLS_GUERREIRO, ...SKILLS_PECA_COMUNS }, archer: SKILLS_PECA_COMUNS,
+  cleric: { ...CLERIC_EXTRA, ...SKILLS_PECA_COMUNS }, mage: { ...MAGO_SPECS, ...SKILLS_PECA_COMUNS }, warrior: { ...SKILLS_GUERREIRO, ...SKILLS_PECA_COMUNS }, archer: { ...SKILLS_PECA_COMUNS,
+    x_vigor: { kind: "selfBuff", name: "Fôlego do Caçador", key: "R", cd: 22, cost: 20, buffS: 4, effects: [{ t: "guard", pct: 25, s: 4 }] },
+    x_respiro: { kind: "selfBuff", name: "Respiração Precisa", key: "D", cd: 24, cost: 15, buffS: 6, manaRegenPct: 90 },
+    x_olho_sombra: { kind: "selfBuff", name: "Olho da Sombra", key: "D", cd: 22, cost: 20, effects: [{ t: "crit", pct: 15, s: 5 }] },
+    x_avanco: { kind: "selfBuff", name: "Avanço do Atirador", key: "F", cd: 18, cost: 20, buffS: 4, moveHastePct: 25, effects: [{ t: "range", pct: 20 }] },
+  },
 };
 
 interface ClassSpec extends Omit<ClassDef, "actions" | "skill1Alt"> { actions: Record<ActionId, ActionSpec>; skill1Alt?: ActionSpec }
