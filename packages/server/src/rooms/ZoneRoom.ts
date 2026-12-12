@@ -516,12 +516,13 @@ export class ZoneRoom extends Room<ZoneState> {
       if (canal === "local") {
         for (const c of this.clients) {
           const o = this.state.players.get(c.sessionId);
-          if (o && (c.sessionId === client.sessionId || noAlcanceLocal(pl.x, pl.y, o.x, o.y))) c.send(Evt.Chat, { id: client.sessionId, name: pl.name, text, canal: "local" });
+          if (o && (c.sessionId === client.sessionId || noAlcanceLocal(pl.x, pl.y, o.x, o.y))) c.send(Evt.Chat, { id: client.sessionId, name: this.nomeVisto(c.sessionId, client.sessionId), text, canal: "local" });
         }
         return;
       }
-      for (const s of active.values()) s.room.clients.getById(s.sid)?.send(Evt.Chat, { id: client.sessionId, name: pl.name, text, canal: "global" });
+      for (const s of active.values()) s.room.clients.getById(s.sid)?.send(Evt.Chat, { id: client.sessionId, name: s.room.nomeVisto(s.sid, client.sessionId), text, canal: "global" });
     });
+    this.onMessage(Msg.NomesSync, (client) => { if (this.allow(client)) this.nomesEnviados.delete(client.sessionId); });
     // denúncia de jogador (menu do jogador): grava na tabela `denuncias`
     this.onMessage(Msg.Report, (client, p: { name?: unknown; id?: unknown; motivo?: unknown }) => void this.denunciar(client, p));
     // chat do grupo (/g): mesmas regras de limite, taxa e sanitização; vai só aos membros, em qualquer zona
