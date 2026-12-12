@@ -75,7 +75,7 @@ export const Msg = {
   VaultCoins: "vault_coins", // { coin: "iron" | "obols", amount, dir: "in" | "out" }: deposita ou retira moedas
   MarketBrowse: "market_browse", // { npc, filter }: pede uma página de listagens (Evt.MarketPage)
   MarketMy: "market_my", // { npc }: pede as minhas listagens e vendas a recolher (Evt.MarketMine)
-  MarketList: "market_list", // { npc, slot, qty, price, currency: "iron" | "obols" }: põe um item da mochila à venda (cobra a taxa de listagem)
+  MarketList: "market_list", // { npc, slot, qty, unitPrice, currency: "iron" | "obols" }: põe um item da mochila à venda; unitPrice = preço de UMA unidade (o servidor calcula o total do lote e cobra a taxa de listagem sobre ele)
   MarketBuy: "market_buy", // { npc, id }: compra uma listagem
   MarketCancel: "market_cancel", // { npc, id }: cancela uma listagem ativa (o item volta; a taxa não)
   MarketPrices: "market_prices", // { npc, itemId, currency }: pede as listagens ativas de um item (Evt.MarketPrices), para comparar preços ao listar

@@ -145,12 +145,12 @@ await until(() => Math.hypot(ADM.me().x - AUCTIONEER.x, ADM.me().y - AUCTIONEER.
 check("o admin chegou perto do leiloeiro", Math.hypot(ADM.me().x - AUCTIONEER.x, ADM.me().y - AUCTIONEER.y) < 1);
 // com o modo LIGADO a trava geral do personagem responde antes de tudo
 const slotG = slotDe(ADM, "pocao_de_vida", true);
-ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, price: 100 });
+ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, unitPrice: 100 });
 check("com o modo ligado, o mercado recusa o personagem", await until(() => ADM.ev.notices.some((t) => /Modo Deus ligado/.test(t))));
 // desliga o modo: a trava do ITEM continua valendo (o item é vinculado ao personagem)
 await acao(painel, ADM.token, { acao: "modo", ligado: false });
 await until(() => ADM.me().gm === false);
-ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, price: 100 });
+ADM.room.send("market_list", { npc: "auctioneer", slot: slotG, qty: 1, unitPrice: 100 });
 // o personagem usou o Modo Deus (criou item): fica isolado da economia, mesmo com o modo desligado
 check("personagem gm não lista item no mercado", await until(() => ADM.ev.notices.some((t) => /usou o Modo Deus/.test(t))), JSON.stringify(ADM.ev.notices.at(-1)));
 check("nenhuma listagem foi criada", !ADM.ev.done.some((d) => d.ok && d.kind === "list"));
