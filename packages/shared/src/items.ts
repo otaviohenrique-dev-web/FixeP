@@ -324,6 +324,7 @@ export function effectiveAction(def: ActionDef, a: SkillKey, kit: WeaponKit, cdr
   const out: ActionDef = { ...def, cd: def.cd * m("cd") * (1 - cdr / 100) };
   if (def.cost) out.cost = Math.round(def.cost * m("cost"));
   if (def.dmg) out.dmg = def.dmg * m("dmg");
+  if (def.zoneDmg) out.zoneDmg = def.zoneDmg * m("dmg"); // o dano da zona de fogo acompanha o do impacto (kit da arma)
   if (def.heal) out.heal = def.heal * m("heal");
   if (def.radius) out.radius = def.radius * m("radius");
   if (def.blast) out.blast = def.blast * m("radius");
