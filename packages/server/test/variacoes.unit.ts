@@ -2,7 +2,7 @@
 // além de 25%, a regra de nível e os dados (escolha inválida vira base). Uso: npx tsx test/variacoes.unit.ts
 import {
   resolveAction, classAction, VARIACOES, VARIACAO_SLOTS, VARIACAO_NIVEL, VARIACAO_TEXT, PLAYABLE_CLASSES, CLASS_DEFS,
-  limparEscolhas, modificadoresDaEscolha, variacaoDesbloqueada, variacoesDaClasse,
+  ARMA_E, WEAPON_TYPES, limparEscolhas, modificadoresDaEscolha, variacaoDesbloqueada, variacoesDaClasse,
   type CharClass, type ActionId,
 } from "@frixep/shared";
 
@@ -29,7 +29,7 @@ for (const c of PLAYABLE_CLASSES) {
 }
 check("toda variação tem texto em skilltips (VARIACAO_TEXT)", VARIACOES.every((v) => !!VARIACAO_TEXT[v.id]));
 check("todo modificador é da ação que a variação modifica (acao)", VARIACOES.every((v) => v.mods.every((m) => m.slot === v.acao)));
-check("variações de E só modificam o E da arma (skill3/ultimate/mg_chain/cl_martelo/x_*)", VARIACOES.filter((v) => v.slot === "e").every((v) => v.acao === "skill3" || v.acao === "ultimate" || v.acao === "mg_chain" || v.acao === "cl_martelo" || String(v.acao).startsWith("x_")));
+check("variações de E só modificam a skill de E de alguma arma da classe (ARMA_E)", VARIACOES.filter((v) => v.slot === "e").every((v) => Object.entries(ARMA_E).some(([w, e]) => WEAPON_TYPES[w].cls === v.classe && e.skill === v.acao)));
 check("nível de desbloqueio: Q 10, W 20, E 30", VARIACAO_NIVEL.skill1 === 10 && VARIACAO_NIVEL.skill2 === 20 && VARIACAO_NIVEL.e === 30);
 
 console.log("\n== Todas resolvem e o dano base muda pouco");

@@ -75,7 +75,7 @@ await colar(e);
 S.hits.length = 0;
 act("e", e.x, e.y); await sleep(900);
 const meus = S.hits.filter((h) => h.k === "e" && h.id === "e1" && h.by === room.sessionId);
-check("o swing leva a skill nova no slot E", usos("w_cruzado") === 1, JSON.stringify(S.swing.map((s) => [s.a, s.s])));
+check("o swing leva a skill nova no slot E", usos("w_cruzado") === 1, JSON.stringify(S.swing.map((s) => [s.a, s.s])) + " avisos=" + JSON.stringify(S.notice.slice(-3)) + " mana=" + me().mana);
 check("o Golpe Cruzado acerta; se o inimigo sobrevive ao 1º golpe, o 2º vem e é crítico (esqueleto de 96 de vida costuma morrer no 1º)", meus.length >= 1 && (meus.length === 1 ? e.st === "dead" : meus[1].crit === true), `e.st=${e.st} hp=${e.hp} dist=${Math.hypot(e.x - me().x, e.y - me().y).toFixed(1)} todos=${JSON.stringify(S.hits.map((h) => [h.k, h.id, h.dmg, h.crit]))} `+ JSON.stringify(meus.map((h) => [h.dmg, h.crit])));
 
 console.log("\n== E: Redemoinho de Lâminas (Espada Larga) e Sentença Rúnica (Lâmina Rúnica)");

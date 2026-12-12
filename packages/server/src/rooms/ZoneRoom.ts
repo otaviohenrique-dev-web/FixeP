@@ -916,20 +916,23 @@ export class ZoneRoom extends Room<ZoneState> {
     this.cancelarRetorno(oid, o, "stun");
   }
 
-  private rootPlayer(oid: string, o: Player, s: number) {
-    if (o.dead || this.t < o.ccImmuneUntil) return;
+  /** Enraíza o jogador (PvP). Devolve a duração aplicada em segundos (0 = não aplicou: morto, imune ou já resistente). */
+  private rootPlayer(oid: string, o: Player, s: number): number {
+    if (o.dead || this.t < o.ccImmuneUntil) return 0;
     const m = aplicarResistenciaCc(o.ccHist, "root", this.t);
-    if (m <= 0) return;
-    o.rootUntil = Math.max(o.rootUntil, this.t + duracaoControle(raizEmJogador(s), o.gear.af.ccResist) * m); // raiz máx. 2 s em jogador; Vontade de Ferro (afixo)
+    if (m <= 0) return 0;
+    const dur = duracaoControle(raizEmJogador(s), o.gear.af.ccResist) * m; // raiz máx. 2 s em jogador; Vontade de Ferro (afixo)
+    o.rootUntil = Math.max(o.rootUntil, this.t + dur);
     this.interruptPvp(oid, o, "damage");
+    return dur;
   }
 
-  /** Lentidão em jogador (PvP): maior efeito ativo, sem soma, teto LENTIDAO_TETO_PCT; a duração encurta com Vontade de Ferro. */
-  private slowPlayer(o: Player, pct: number, s: number) {
+  /** Lentidão em jogador (PvP): maior efeito ativo, sem soma, teto LENTIDAO_TETO_PCT; a duração encurta com Vontade de Ferro. `depoisDe` (s) empurra o fim: a lentidão só pesa depois da raiz (Correntes). */
+  private slowPlayer(o: Player, pct: number, s: number, depoisDe = 0) {
     if (o.dead || pct <= 0 || s <= 0) return;
     const ativo = this.t < o.slowUntil;
     o.slowPct = lentidaoEfetiva(ativo ? o.slowPct : 0, pct);
-    o.slowUntil = Math.max(ativo ? o.slowUntil : 0, this.t + duracaoControle(s, o.gear.af.ccResist));
+    o.slowUntil = Math.max(ativo ? o.slowUntil : 0, this.t + depoisDe + duracaoControle(s, o.gear.af.ccResist));
   }
 
   /** Quebra de armadura em jogador (PvP): maior efeito ativo, sem soma, teto QUEBRA_TETO_PCT; guarda como fração (0,2 = +20% de dano recebido). */
@@ -960,18 +963,19 @@ export class ZoneRoom extends Room<ZoneState> {
   private debuffsEmJogador(oid: string, o: Player, cc?: { stunS?: number; rootS?: number; rootPvpS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }) {
     if (!cc) return;
     if (cc.stunS) this.stunPlayer(oid, o, cc.stunS);
-    if (cc.rootS) this.rootPlayer(oid, o, cc.rootPvpS ? Math.min(cc.rootS, cc.rootPvpS) : cc.rootS); // rootPvpS: teto da própria skill contra jogadores (Meteoro: 1,5 s)
-    if (cc.slowPct) this.slowPlayer(o, cc.slowPct, cc.slowS ?? 3);
+    const raizS = cc.rootS ? (cc.rootPvpS ? Math.min(cc.rootS, cc.rootPvpS) : cc.rootS) : 0; // rootPvpS: teto da própria skill contra jogadores (Meteoro: 1,5 s)
+    const raiz = raizS ? this.rootPlayer(oid, o, raizS) : 0;
+    if (cc.slowPct) this.slowPlayer(o, cc.slowPct, cc.slowS ?? 3, raiz); // raiz + lentidão na mesma ação (Correntes): a lentidão começa quando a raiz acaba
     if (cc.shredPct) this.shredPlayer(o, cc.shredPct, cc.shredS ?? 5);
   }
 
-  /** Dano de área em jogadores (PvP) com os debuffs do golpe. Devolve quantos jogadores acertou (gatilhos "ao acertar" contam monstros E jogadores). */
-  private hitPlayers(by: string, baseDmg: number, inArea: (o: Player) => boolean, cc?: { stunS?: number; rootS?: number; rootPvpS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }, acc?: { dano: number }): number {
+  /** Dano de área em jogadores (PvP) com os debuffs do golpe. Devolve quantos jogadores acertou (gatilhos "ao acertar" contam monstros E jogadores). `forceCrit`: crítico garantido (2º golpe do Golpe Cruzado). */
+  private hitPlayers(by: string, baseDmg: number, inArea: (o: Player) => boolean, cc?: { stunS?: number; rootS?: number; rootPvpS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }, acc?: { dano: number }, forceCrit = false): number {
     let n = 0;
     this.state.players.forEach((o, oid) => {
       if (!this.canPvpHit(by, o, oid) || !inArea(o)) return;
       n++;
-      const feito = this.damagePvp(by, oid, o, baseDmg);
+      const feito = this.damagePvp(by, oid, o, baseDmg, forceCrit);
       if (acc) acc.dano += feito; // acumula o dano EFETIVO (o Martelo Sagrado cura por ele)
       if(this.zone.safe&&!this.dueling(by,oid))return;
       this.debuffsEmJogador(oid, o, cc);
@@ -986,9 +990,9 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Devolve o dano EFETIVO: a vida que o jogador realmente perdeu (barreira, absorção, bolha e cidade segura contam zero). O Martelo Sagrado cura por ele. */
-  private damagePvp(by: string, oid: string, o: Player, baseDmg: number): number {
+  private damagePvp(by: string, oid: string, o: Player, baseDmg: number, forceCrit = false): number {
     const fixo = danoFixo();
-    const crit = !fixo && Math.random() < this.critChance(by);
+    const crit = forceCrit || (!fixo && Math.random() < this.critChance(by));
     const variance = fixo ? 1 : 1 + (Math.random() * 2 - 1) * DAMAGE_VARIANCE;
     const antes = o.hp;
     this.damagePlayer(oid, o, Math.max(1, baseDmg * variance * (crit ? CRIT.mult : 1)), by, crit);
@@ -2850,9 +2854,10 @@ export class ZoneRoom extends Room<ZoneState> {
     const fallen = def.kind === "revive" ? this.nearestDead(id, p, def.radius ?? 0) : null;
     if (def.kind === "revive" && !fallen) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, "Ninguém caído por perto."); }
 
-    // custo de vida (Fúria Sanguinária): nunca mata; sem vida suficiente a ação NÃO acontece
+    // custo de vida (Fúria Sanguinária): nunca mata e precisa deixar margem de reação (hpKeepPct da vida máxima; sem o campo, 1 de vida); sem vida suficiente a ação NÃO acontece
     const hpCusto = def.hpCostPct ? Math.ceil((p.maxHp * def.hpCostPct) / 100) : 0;
-    if (hpCusto > 0 && p.hp <= hpCusto) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, "Vida insuficiente."); }
+    const hpMargem = def.hpKeepPct ? Math.ceil((p.maxHp * def.hpKeepPct) / 100) : 1;
+    if (hpCusto > 0 && p.hp - hpCusto < hpMargem) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, def.hpKeepPct ? `Vida insuficiente: depois do custo precisa sobrar ${def.hpKeepPct}% da vida máxima.` : "Vida insuficiente."); }
 
     // custo do recurso: sem o suficiente a ação NÃO acontece e a recarga NÃO é gasta
     if (def.kind === "blink" && this.t < p.rootUntil) { this.sendTo(id, Evt.ActDenied, { a: slot }); return this.notify(id, "Enraizado: não dá para piscar."); }
@@ -2951,8 +2956,13 @@ export class ZoneRoom extends Room<ZoneState> {
           if (hit) this.controleEmInimigo(e, def);
           return hit;
         });
-        this.hitPlayers(id, dmg, (o) => distToSegment(o.x, o.y, sx, sy, ex, ey) <= (def.radius ?? 1) + PLAYER_RADIUS, def);
-        if (def.twinCrit) this.pending.push({ at: this.t + 0.2, run: () => { this.hitEnemies(id, dmg, noCaminho, true); } }); // Golpe Cruzado: o 2º golpe é crítico garantido
+        const noCaminhoJ = (o: Player) => distToSegment(o.x, o.y, sx, sy, ex, ey) <= (def.radius ?? 1) + PLAYER_RADIUS;
+        this.hitPlayers(id, dmg, noCaminhoJ, def);
+        if (def.twinCrit) this.pending.push({ at: this.t + 0.2, run: () => { // Golpe Cruzado: o 2º golpe é crítico garantido, em monstros E em jogadores (PvP)
+          if (p.dead || this.state.players.get(id) !== p) return; // quem saiu ou caiu no meio do giro não golpeia
+          this.hitEnemies(id, dmg, noCaminho, true);
+          this.hitPlayers(id, dmg, noCaminhoJ, undefined, undefined, true);
+        } });
         this.startDash(p, dx, dy, def);
         break;
       }
@@ -3010,8 +3020,8 @@ export class ZoneRoom extends Room<ZoneState> {
           this.hitEnemies(id, dmg, (e) => {
             const hit = dist(e.x, e.y, pos.x, pos.y) <= r + enemyKind(e.kind).radius;
             if (hit && fx.stunS) this.stunEnemy(e, fx.stunS);
-            if (hit && fx.rootS) this.rootEnemy(e, fx.rootS);
-            if (hit && fx.slowPct) this.slowEnemy(e, fx.slowPct, fx.slowS ?? 3);
+            const raiz = hit && fx.rootS ? this.rootEnemy(e, fx.rootS) : 0;
+            if (hit && fx.slowPct) this.slowEnemy(e, fx.slowPct, fx.slowS ?? 3, raiz); // Correntes: a lentidão começa quando a raiz acaba
             if (hit && fx.shredPct) this.shredEnemy(e, fx.shredPct, fx.shredS ?? 5);
             if (hit && fx.burnPct) this.burnEnemy(e, id, Math.max(1, Math.round((dmg * fx.burnPct) / 100)), fx.burnS ?? 0);
             if (hit) hits++;
@@ -3263,8 +3273,8 @@ export class ZoneRoom extends Room<ZoneState> {
   /** Controles de um golpe sobre um inimigo (atordoar, enraizar, lentidão, quebra de armadura), os que a ação tiver. */
   private controleEmInimigo(e: Enemy, def: ActionDef) {
     if (def.stunS) this.stunEnemy(e, def.stunS);
-    if (def.rootS) this.rootEnemy(e, def.rootS);
-    if (def.slowPct) this.slowEnemy(e, def.slowPct, def.slowS ?? 3);
+    const raiz = def.rootS ? this.rootEnemy(e, def.rootS) : 0;
+    if (def.slowPct) this.slowEnemy(e, def.slowPct, def.slowS ?? 3, raiz); // raiz + lentidão na mesma ação (Correntes): a lentidão começa quando a raiz acaba
     if (def.shredPct) this.shredEnemy(e, def.shredPct, def.shredS ?? 5);
   }
 
@@ -3284,18 +3294,20 @@ export class ZoneRoom extends Room<ZoneState> {
     e.shredUntil = this.t + s;
   }
 
-  /** Lentidão: o inimigo anda -pct% por s segundos (chefes resistem: força e duração caem para BOSS_CC_RESIST). */
-  private slowEnemy(e: Enemy, pct: number, s: number) {
+  /** Lentidão: o inimigo anda -pct% por s segundos (chefes resistem: força e duração caem para BOSS_CC_RESIST). `depoisDe` (s) empurra o fim: a lentidão só pesa depois da raiz (Correntes). */
+  private slowEnemy(e: Enemy, pct: number, s: number, depoisDe = 0) {
     if (e.st === "dead") return;
     const boss = !!enemyKind(e.kind).boss;
     e.slowPct = Math.max(this.t < e.slowUntil ? e.slowPct : 0, (Math.min(pct, LENTIDAO_TETO_PCT) / 100) * (boss ? BOSS_CC_RESIST : 1)); // maior efeito ativo, teto de 50%
-    e.slowUntil = this.t + s * (boss ? BOSS_CC_RESIST : 1);
+    e.slowUntil = this.t + depoisDe + s * (boss ? BOSS_CC_RESIST : 1);
   }
 
-  /** Enraíza o inimigo (não anda; se o alvo estiver ao alcance, ainda ataca). Chefes resistem. */
-  private rootEnemy(e: Enemy, s: number) {
-    if (e.st === "dead") return;
-    e.rootUntil = Math.max(e.rootUntil, this.t + s * (enemyKind(e.kind).boss ? BOSS_CC_RESIST : 1));
+  /** Enraíza o inimigo (não anda; se o alvo estiver ao alcance, ainda ataca). Chefes resistem. Devolve a duração aplicada em segundos (0 = não aplicou). */
+  private rootEnemy(e: Enemy, s: number): number {
+    if (e.st === "dead") return 0;
+    const dur = s * (enemyKind(e.kind).boss ? BOSS_CC_RESIST : 1);
+    e.rootUntil = Math.max(e.rootUntil, this.t + dur);
+    return dur;
   }
 
   private startDash(p: Player, dx: number, dy: number, def: ActionDef) {

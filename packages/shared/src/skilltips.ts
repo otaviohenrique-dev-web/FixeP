@@ -1,25 +1,26 @@
 import type { ActionDef, ActionKind } from "./index";
+import { RAIZ_MAX_PVP_S } from "./efeitos";
 
 /** Texto do balão de cada habilidade: os números vêm da própria ActionDef; aqui ficam só o resumo e a dica de uso (chave = nome da ação). */
 export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
-  // Guerreiro
-  "Golpe": { desc: "Golpe do escudo e da espada à frente.", tip: "Ataque básico que se paga: use entre as habilidades para se manter de pé." },
-  "Investida": { desc: "Avança com o escudo, causa dano e atordoa por pouco quem está no caminho.", tip: "Entre no meio do grupo e siga com Correntes ou Escudo de Aço." },
-  "Correntes": { desc: "Correntes brotam do chão: enraízam e deixam lentos os inimigos da área.", tip: "Prenda os alvos e deixe o grupo atacar à vontade; chefes resistem." },
-  "Escudo de Aço": { desc: "Provoca os monstros próximos (eles passam a atacar você; não afeta jogadores) e reduz o dano que você recebe por alguns segundos.", tip: "Ative antes de puxar um grupo grande: você segura o aggro e o grupo não vai para cima dos aliados." },
-  "Queda do Colosso": { desc: "Um colosso de aço desaba no local marcado: dano médio em área e atordoamento curto.", tip: "Controle de grupo, não dano: use sobre inimigos já presos pelas Correntes." },
-  "Redemoinho de Lâminas": { desc: "Gira a lâmina ao redor: dano em área e lentidão nos inimigos atingidos.", tip: "Use no meio do grupo cercado; a lentidão dá tempo de reposicionar." },
-  "Sentença Rúnica": { desc: "Um selo rúnico marca o chão e explode depois de um breve atraso: dano e quebra de armadura (alvo recebe mais dano).", tip: "Abra a luta com ela: todo o grupo aproveita o dano extra." },
-  "Golpe Cruzado": { desc: "Avanço curto com dois golpes seguidos; o segundo é crítico garantido.", tip: "Bom para fechar um alvo isolado ou entrar na luta." },
+  // Guerreiro (V2): sem escudo obrigatório (3 das 4 armas são de duas mãos); em jogadores os controles seguidos resistem; os números ficam só no balão (ActionDef)
+  "Golpe": { desc: "Corte de espada à frente, com a arma que você empunha.", tip: "Ataque básico que se paga: use entre as habilidades para se manter de pé." },
+  "Investida": { desc: "Avança à frente com o corpo e a arma, causa dano e atordoa por pouco quem está no caminho. Em jogadores, atordoamentos seguidos duram cada vez menos.", tip: "Entre no meio do grupo e siga com Correntes ou Escudo de Aço." },
+  "Correntes": { desc: "Correntes brotam do chão e enraízam os inimigos da área; quando a raiz acaba, eles seguem lentos. Contra jogadores a raiz é mais curta e perde força se repetida.", tip: "Prenda os alvos e deixe o grupo atacar à vontade; chefes resistem." },
+  "Escudo de Aço": { desc: "Provoca os monstros próximos (eles passam a atacar você; não afeta jogadores) e reduz o dano que você recebe por alguns segundos. Não soma com outras proteções: vale a maior.", tip: "Ative antes de puxar um grupo grande: você segura o aggro e o grupo não vai para cima dos aliados." },
+  "Queda do Colosso": { desc: "Um colosso de aço desaba no local marcado, depois de um aviso: dano médio em área e atordoamento. Em jogadores, atordoamentos seguidos duram cada vez menos.", tip: "Grande iniciação: use sobre inimigos já presos pelas Correntes ou sobre um alvo sem como escapar." },
+  "Redemoinho de Lâminas": { desc: "Gira a lâmina ao redor: dano em área e lentidão nos inimigos atingidos, jogadores inclusive.", tip: "Pressão corpo a corpo que volta logo: use no meio do grupo cercado e repita assim que a recarga acabar." },
+  "Sentença Rúnica": { desc: "Um selo rúnico marca o chão e explode depois de um breve atraso: dano e marca de vulnerabilidade (o alvo recebe mais dano de todas as fontes), inclusive em jogadores. Marcas não somam: vale a maior.", tip: "Abra a luta com ela no alvo prioritário: todo o grupo aproveita o dano extra; chefes sofrem só metade do bônus." },
+  "Golpe Cruzado": { desc: "Avanço curto com dois golpes seguidos; o segundo é crítico garantido, também contra jogadores.", tip: "Para perseguir e fechar um alvo isolado, sem substituir a Investida." },
   "Grito de Guerra": { desc: "Provoca os monstros próximos: eles passam a atacar você (não afeta jogadores).", tip: "Segure o aggro do grupo sem gastar a defesa." },
-  "Olhar Aterrador": { desc: "Um olhar de pavor: os inimigos ao redor ficam lentos e baixam a guarda (recebem mais dano).", tip: "Para escapar ou para segurar um grupo perto dos aliados." },
-  "Foco de Batalha": { desc: "Seu ataque básico fica bem mais rápido por alguns segundos.", tip: "Use e siga com ataques básicos." },
+  "Olhar Aterrador": { desc: "Um olhar de pavor: os inimigos ao redor, jogadores inclusive, ficam lentos e baixam a guarda (recebem mais dano).", tip: "Para escapar ou segurar um grupo perto dos aliados. Lentidão e marca não somam com as de outras fontes: vale a maior." },
+  "Foco de Batalha": { desc: "Seu ataque básico fica bem mais rápido por alguns segundos.", tip: "A opção de dano contínuo só para você: use e siga com ataques básicos." },
   "Muralha Inabalável": { desc: "Você e os aliados próximos recebem menos dano por alguns segundos.", tip: "Use antes de um golpe forte do chefe." },
-  "Fúria Sanguinária": { desc: "Você causa mais dano por alguns segundos, mas gasta parte da própria vida (nunca mata).", tip: "Só com vida de sobra; boa com cura por perto." },
-  "Salto Sísmico": { desc: "Pula até o ponto mirado e o impacto causa dano em área e deixa os inimigos lentos.", tip: "Entre no meio dos inimigos ou fuja para longe." },
+  "Fúria Sanguinária": { desc: "Você causa mais dano por alguns segundos, mas paga com parte da própria vida. Não inicia se, depois do custo, faltar margem de vida para reagir (nunca mata).", tip: "Só com vida de sobra; boa com cura por perto." },
+  "Salto Sísmico": { desc: "Pula até o ponto mirado e o impacto causa dano em área e deixa os inimigos lentos, sem atordoar.", tip: "Entre no meio dos inimigos ou fuja para longe." },
   "Passada Veloz": { desc: "Você corre mais rápido por alguns segundos.", tip: "Para alcançar um alvo ou sair de uma área." },
-  "Pisão Repulsor": { desc: "Pisa no chão e empurra para longe quem está colado em você, com dano leve.", tip: "Abra espaço para respirar ou jogue os inimigos para dentro das Correntes." },
-  "Brado de Guerra": { desc: "Você e os aliados próximos causam mais dano por alguns segundos.", tip: "Grite quando o grupo for entrar junto na luta." },
+  "Pisão Repulsor": { desc: "Pisa no chão e empurra para longe quem está colado em você, com dano leve. Vale em jogadores, mas empurrões seguidos perdem alcance.", tip: "Abra espaço para respirar, proteja um aliado ou jogue os inimigos para dentro das Correntes." },
+  "Brado de Guerra": { desc: "Você e os aliados próximos causam mais dano por alguns segundos. Não soma com a Aura de Coragem: vale o maior bônus.", tip: "Grite quando o grupo for entrar junto na luta." },
   // Comum a todas as classes (padrão do peitoral)
   "Cura de Emergência": { desc: "Canaliza: cura você em pulsos por alguns segundos. Dá para andar, mas bem devagar. Acaba se você atacar, usar outra skill, for atordoado ou puxado.", tip: "Receber dano não interrompe: use para sair de perto andando enquanto se cura." },
   // Arqueiro
@@ -86,6 +87,15 @@ export const VARIACAO_TEXT: Record<string, string> = {
   w_col_sismo: "O impacto cobre uma área maior.",
   w_col_pesado: "Um colosso mais pesado (+8 de dano).",
   w_col_agil: "Recarga menor: o colosso cai de novo mais cedo.",
+  w_red_amplo: "O giro alcança uma área maior.",
+  w_red_cortante: "Lâmina mais afiada (+4 de dano).",
+  w_red_veloz: "Recarga menor: o Redemoinho volta mais cedo.",
+  w_sen_pesada: "Selo mais forte (+4 de dano).",
+  w_sen_duradoura: "A marca de vulnerabilidade dura mais tempo.",
+  w_sen_veloz: "Recarga menor: a Sentença volta mais cedo.",
+  w_cru_pesado: "Golpes mais fortes (+3 de dano em cada).",
+  w_cru_amplo: "Os golpes alcançam uma faixa mais larga.",
+  w_cru_veloz: "Recarga menor: o Golpe Cruzado volta mais cedo.",
   a_per_gelada: "A flecha deixa os inimigos atingidos bem mais lentos.",
   a_per_pesada: "Flecha mais forte (+3 de dano).",
   a_per_veloz: "Recarga menor: você atira Perfurar mais vezes.",
@@ -159,7 +169,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.dash && d.kind === "dashHit") s.push(`Avanço: ${f(d.dash)} tiles`);
   if (d.dash && d.kind === "dashAlly") s.push(`Avanço: até ${f(d.dash)} tiles rumo a um aliado` + (d.dashFree ? `; sem aliado, ${f(d.dashFree)} tiles até a mira` : ""));
   if (d.stunS) s.push(`Atordoa: ${f(d.stunS)} s`);
-  if (d.rootS) s.push(`Enraíza: ${f(d.rootS)} s`);
+  if (d.rootS) s.push(d.rootS > RAIZ_MAX_PVP_S ? `Enraíza: ${f(d.rootS)} s (até ${f(RAIZ_MAX_PVP_S)} s em jogadores)` : `Enraíza: ${f(d.rootS)} s`);
   if (d.rootS && d.rootPvpS) s.push(`Contra jogadores: enraíza no máximo ${f(Math.min(d.rootS, d.rootPvpS))} s`);
   if (d.buffS && d.kind !== "channel") s.push(`Duração: ${f(d.buffS)} s`);
   if (d.reduction) s.push(`Dano recebido: -${Math.round(d.reduction * 100)}%`);
@@ -172,7 +182,7 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.pierce) s.push("Atravessa inimigos");
   if (d.knock) s.push(`Empurra: ${f(d.knock)} tiles`);
   if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s${d.shredPvpPct !== undefined && d.shredPvpPct !== d.shredPct ? ` (em jogadores: +${d.shredPvpPct}%)` : ""}`);
-  if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 3)} s`);
+  if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 3)} s${d.rootS ? " (começa quando a raiz acaba)" : ""}`);
   if (d.stealSpeedPct) s.push(`Rouba velocidade: você corre +${d.stealSpeedPct}% por ${f(d.stealSpeedS ?? 0)} s`);
   if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
   if (d.selfHeal) s.push(`Cura ao usar: ${d.selfHeal}`);
@@ -189,8 +199,8 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.allyHealPct && d.allyHealTargets) s.push(`Teto por uso: conta o dano de até ${d.allyHealTargets} alvos`);
   if (d.moveHastePct) s.push(`Velocidade de movimento: +${d.moveHastePct}% por ${f(d.buffS ?? 0)} s`);
   if (d.selfDmgPct) s.push(`Seu dano: +${d.selfDmgPct}% por ${f(d.selfDmgS ?? 0)} s`);
-  if (d.hpCostPct) s.push(`Custa ${d.hpCostPct}% da vida máxima`);
-  if (d.twinCrit) s.push("Dois golpes: o 2º é crítico garantido");
+  if (d.hpCostPct) s.push(`Custa ${d.hpCostPct}% da vida máxima${d.hpKeepPct ? `; só inicia se sobrar ${d.hpKeepPct}% da vida` : ""}`);
+  if (d.twinCrit) s.push("Dois golpes iguais (o dano vale por golpe): o 2º é crítico garantido");
   if (d.dmgPct && d.kind === "support") s.push(`Aliados: +${d.dmgPct}% de dano por ${f(d.buffS ?? 0)} s (vale o maior bônus de grupo, sem soma)`);
   if (d.speedPct) s.push(`Aliados: +${d.speedPct}% de velocidade por ${f(d.speedS ?? 0)} s`);
   if (d.ccImmuneS) s.push(`Imune a atordoamento, raiz e puxada por ${f(d.ccImmuneS)} s${d.kind === "support" && (d.radius ?? 0) < 1 ? " (só você)" : ""}`);
