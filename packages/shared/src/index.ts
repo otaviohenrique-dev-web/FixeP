@@ -7,6 +7,7 @@ import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
 export * from "./quests";
 export * from "./diario";
+export * from "./missoes_npc";
 export * from "./dicas";
 export * from "./poder";
 export * from "./sets";
