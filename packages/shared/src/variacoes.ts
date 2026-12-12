@@ -1,4 +1,4 @@
-import type { ActionId, ActionModifier, ActionSlot, CharClass } from "./index";
+import type { ActionId, ActionModifier, ActionSlot, CharClass, SkillKey } from "./index";
 
 /**
  * Variações de habilidade (C2.2). Cada uma das 4 habilidades de cada classe (Q, W, E e R) tem 3 variações,
@@ -17,15 +17,15 @@ export const VARIACAO_SLOTS = ["skill1", "skill2", "e"] as const;
 export type VariacaoSlot = (typeof VARIACAO_SLOTS)[number];
 export const VARIACAO_NIVEL: Record<VariacaoSlot, number> = { skill1: 10, skill2: 20, e: 30 };
 
-export interface Variacao { id: string; classe: CharClass; slot: VariacaoSlot; /** ação do pool da classe que a variação modifica (Q/W: a própria; E: a skill da arma) */ acao: ActionId; nome: string; mods: ActionModifier[] }
+export interface Variacao { id: string; classe: CharClass; slot: VariacaoSlot; /** chave da skill do pool da classe que a variação modifica (Q/W: a própria; E: a skill da arma, ex.: "ultimate", "w_redemoinho") */ acao: SkillKey; nome: string; mods: ActionModifier[] }
 /** Escolha do personagem: habilidade -> id da variação. Sem a chave = base. */
 export type EscolhasVariacao = Partial<Record<VariacaoSlot, string>>;
 
 /** Uma variação = um modificador (só para o próprio slot) com o id da variação. */
-const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"], acao: ActionId = slot as ActionId): Variacao =>
+const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"], acao: SkillKey = slot as ActionId): Variacao =>
   ({ id, classe, slot, acao, nome, mods: [{ id, slot: acao as ActionSlot, add }] });
-/** Variação do E: modifica a ação `acao` quando ela é a E da arma equipada. */
-const ve = (id: string, classe: CharClass, acao: "skill3" | "ultimate", nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
+/** Variação do E: modifica a skill `acao` (chave real da E da arma: "ultimate", "skill3", "w_redemoinho", "x_virote"...) quando ela é a E da arma equipada. */
+const ve = (id: string, classe: CharClass, acao: SkillKey, nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
 
 export const VARIACOES: Variacao[] = [
   // Guerreiro
@@ -38,6 +38,17 @@ export const VARIACOES: Variacao[] = [
   ve("w_col_sismo", "warrior", "ultimate", "Colosso Sísmico", { radius: 1.2 }),
   ve("w_col_pesado", "warrior", "ultimate", "Colosso Pesado", { dmg: 8 }),
   ve("w_col_agil", "warrior", "ultimate", "Colosso Ágil", { cd: -10 }),
+  // Skills V2: variações MODESTAS (cada E recorrente de 24 a 30 s muda pouco: ~13% de dano, ~13% de recarga, +0,4 a +0,6 de raio, +2 s de marca).
+  // Só valem com a arma da skill equipada (Espada Larga, Lâmina Rúnica, Espada de Uma Mão); nenhuma mexe em recurso, controle ou crítico.
+  ve("w_red_amplo", "warrior", "w_redemoinho", "Redemoinho Amplo", { radius: 0.6 }),
+  ve("w_red_cortante", "warrior", "w_redemoinho", "Redemoinho Cortante", { dmg: 4 }),
+  ve("w_red_veloz", "warrior", "w_redemoinho", "Redemoinho Veloz", { cd: -3 }),
+  ve("w_sen_pesada", "warrior", "w_sentenca", "Sentença Pesada", { dmg: 4 }),
+  ve("w_sen_duradoura", "warrior", "w_sentenca", "Sentença Duradoura", { shredS: 2 }),
+  ve("w_sen_veloz", "warrior", "w_sentenca", "Sentença Veloz", { cd: -4 }),
+  ve("w_cru_pesado", "warrior", "w_cruzado", "Cruzado Pesado", { dmg: 3 }),
+  ve("w_cru_amplo", "warrior", "w_cruzado", "Cruzado Amplo", { radius: 0.4 }),
+  ve("w_cru_veloz", "warrior", "w_cruzado", "Cruzado Veloz", { cd: -3 }),
   // Arqueiro
   vr("a_per_gelada", "archer", "skill1", "Flecha Gelada", { slowPct: 25, slowS: 3 }),
   vr("a_per_pesada", "archer", "skill1", "Flecha Pesada", { dmg: 3 }),

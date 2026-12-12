@@ -2,7 +2,7 @@
 // além de 25%, a regra de nível e os dados (escolha inválida vira base). Uso: npx tsx test/variacoes.unit.ts
 import {
   resolveAction, classAction, VARIACOES, VARIACAO_SLOTS, VARIACAO_NIVEL, VARIACAO_TEXT, PLAYABLE_CLASSES, CLASS_DEFS,
-  limparEscolhas, modificadoresDaEscolha, variacaoDesbloqueada, variacoesDaClasse,
+  ARMA_E, WEAPON_TYPES, limparEscolhas, modificadoresDaEscolha, variacaoDesbloqueada, variacoesDaClasse,
   type CharClass, type ActionId,
 } from "@frixep/shared";
 
@@ -15,21 +15,21 @@ const check = (nome: string, ok: boolean, detalhe = "") => {
 };
 
 console.log("== Catálogo");
-check("45 variações no total (Q, W e E da arma; as 3 do Escudo de Aço do Guerreiro saíram: não é E)", VARIACOES.length === 45, `${VARIACOES.length}`);
+check("54 variações no total (Q, W e E da arma; V2: Guerreiro tem 3 por E de arma, 4 Es)", VARIACOES.length === 54, `${VARIACOES.length}`);
 check("ids únicos", new Set(VARIACOES.map((v) => v.id)).size === VARIACOES.length);
 for (const c of PLAYABLE_CLASSES) {
   const lista = variacoesDaClasse(c);
-  const esperado = c === "warrior" ? 9 : 12;
+  const esperado = c === "warrior" ? 18 : 12;
   check(`${c}: ${esperado} variações`, lista.length === esperado, `${lista.length}`);
   for (const s of VARIACAO_SLOTS) {
     const n = lista.filter((v) => v.slot === s).length;
-    const alvo = s === "e" ? (c === "warrior" ? 3 : 6) : 3;
+    const alvo = s === "e" ? (c === "warrior" ? 12 : 6) : 3;
     check(`${c}.${s}: ${alvo} variações`, n === alvo, `${n}`);
   }
 }
 check("toda variação tem texto em skilltips (VARIACAO_TEXT)", VARIACOES.every((v) => !!VARIACAO_TEXT[v.id]));
 check("todo modificador é da ação que a variação modifica (acao)", VARIACOES.every((v) => v.mods.every((m) => m.slot === v.acao)));
-check("variações de E só modificam skill3/ultimate (E da arma)", VARIACOES.filter((v) => v.slot === "e").every((v) => v.acao === "skill3" || v.acao === "ultimate"));
+check("variações de E só modificam a skill de E de alguma arma da classe (ARMA_E)", VARIACOES.filter((v) => v.slot === "e").every((v) => Object.entries(ARMA_E).some(([w, e]) => WEAPON_TYPES[w].cls === v.classe && e.skill === v.acao)));
 check("nível de desbloqueio: Q 10, W 20, E 30", VARIACAO_NIVEL.skill1 === 10 && VARIACAO_NIVEL.skill2 === 20 && VARIACAO_NIVEL.e === 30);
 
 console.log("\n== Todas resolvem e o dano base muda pouco");

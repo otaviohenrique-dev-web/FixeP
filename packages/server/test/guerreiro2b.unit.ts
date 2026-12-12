@@ -7,11 +7,11 @@ const W = (k: string): ActionDef => classAction("warrior", k);
 
 console.log("== Armas (E)");
 check("Montante = Queda do Colosso (a ultimate de sempre: dano em área + atordoa 1,8 s)", ARMA_E.montante.skill === "ultimate" && W("ultimate").stunS === 1.8 && W("ultimate").name === "Queda do Colosso");
-check("Espada Larga = Redemoinho de Lâminas: giro (ring) com dano e lentidão 30% por 3 s", ARMA_E.espada_larga.skill === "w_redemoinho" && W("w_redemoinho").kind === "ring" && W("w_redemoinho").offset === 0 && W("w_redemoinho").dmg! > 0 && W("w_redemoinho").slowPct === 30 && W("w_redemoinho").slowS === 3);
-check("Lâmina Rúnica = Sentença Rúnica: selo (rain) com dano e quebra de defesa 20% por 6 s", ARMA_E.lamina_runica.skill === "w_sentenca" && W("w_sentenca").kind === "rain" && W("w_sentenca").shredPct === 20 && W("w_sentenca").shredS === 6 && W("w_sentenca").dmg! > 0);
-check("Espada de Uma Mão = Golpe Cruzado: avanço curto, dois golpes (2º crítico garantido)", ARMA_E.espada_1m.skill === "w_cruzado" && W("w_cruzado").kind === "dashHit" && W("w_cruzado").dash! <= 3.5 && W("w_cruzado").twinCrit === true);
+check("Espada Larga = Redemoinho de Lâminas: giro (ring) com dano e lentidão 30% por 2 s (V2: cd 24, custo 50, dano 26)", ARMA_E.espada_larga.skill === "w_redemoinho" && W("w_redemoinho").kind === "ring" && W("w_redemoinho").offset === 0 && W("w_redemoinho").dmg! > 0 && W("w_redemoinho").slowPct === 30 && W("w_redemoinho").slowS === 2 && W("w_redemoinho").cd === 24 && W("w_redemoinho").cost === 50 && W("w_redemoinho").dmg === 26);
+check("Lâmina Rúnica = Sentença Rúnica: selo (rain) com dano e quebra de defesa 20% por 5 s (V2: cd 30, custo 60, dano 30)", ARMA_E.lamina_runica.skill === "w_sentenca" && W("w_sentenca").kind === "rain" && W("w_sentenca").shredPct === 20 && W("w_sentenca").shredS === 5 && W("w_sentenca").cd === 30 && W("w_sentenca").cost === 60 && W("w_sentenca").dmg === 30);
+check("Espada de Uma Mão = Golpe Cruzado: avanço curto, dois golpes (2º crítico garantido)", ARMA_E.espada_1m.skill === "w_cruzado" && W("w_cruzado").kind === "dashHit" && W("w_cruzado").dash! <= 3.5 && W("w_cruzado").twinCrit === true && W("w_cruzado").dmg === 22 && W("w_cruzado").cd === 28 && W("w_cruzado").cost === 55);
 check("nenhuma arma do Guerreiro ficou provisória", ["montante", "espada_larga", "lamina_runica", "espada_1m"].every((a) => !ARMA_E[a].todo2b));
-check("custos e recargas das ultimates de arma: 35–45 s", ["ultimate", "w_redemoinho", "w_sentenca", "w_cruzado"].every((k) => W(k).cd >= 35 && W(k).cd <= 45));
+check("recargas das ultimates de arma (V2): Colosso 40, Redemoinho 24, Sentença 30, Cruzado 28", W("ultimate").cd === 40 && W("w_redemoinho").cd === 24 && W("w_sentenca").cd === 30 && W("w_cruzado").cd === 28);
 
 console.log("== Elmo (D)");
 const D = OPCOES_PECA.warrior.d.map((o) => o.skill);

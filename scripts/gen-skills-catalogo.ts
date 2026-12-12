@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 const BASE = "pixel art 64x64, fundo transparente, estilo fantasia sombria, um único objeto/efeito central, sem texto, sem moldura, sem dithering, até 32 cores: ";
 /** Prompt de imagem por skill (chave = nome da skill). */
 const P: Record<string, string> = {
-  "Golpe": "espada e escudo cruzados, com um corte de luz prateado",
+  "Golpe": "espada de aço em corte diagonal, com um rastro de luz prateado",
   "Investida": "escudo de aço avançando com rastro de poeira e faíscas",
   "Correntes": "correntes de ferro brotando do chão e se enrolando",
   "Queda do Colosso": "punho gigante de pedra e aço desabando do alto com ondas de impacto",

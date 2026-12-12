@@ -396,6 +396,7 @@ export interface ActionDef {
   selfDmgPct?: number; // selfBuff: +% de dano causado pelo próprio jogador por selfDmgS (Fúria Sanguinária)
   selfDmgS?: number;
   hpCostPct?: number; // gasta esta % da vida máxima ao usar (nunca mata: recusa se a vida não cobrir)
+  hpKeepPct?: number; // com hpCostPct: depois de pagar, precisa SOBRAR esta % da vida máxima (margem de reação da Fúria Sanguinária); sem o campo vale 1 de vida
   twinCrit?: boolean; // dashHit: 2º golpe logo depois, com crítico garantido (Golpe Cruzado)
   landing?: boolean; // dashHit: o dano vem no ponto de chegada (pulo), em área (Salto Sísmico)
   rangePct?: number; // selfBuff: +% de alcance do ataque básico durante critS
