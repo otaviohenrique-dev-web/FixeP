@@ -15,7 +15,10 @@ export function hitsFor(d: ActionDef, targets: number): number {
   switch (d.kind) {
     case "ring": case "rain": case "blast": case "trap": return targets;
     case "dashHit": return Math.min(3, targets);
-    case "chain": return Math.min(d.chainJumps ?? 3, targets);
+    case "chain": { // V2: cada salto leva chainFalloff do anterior (38/27/19): devolve os "acertos equivalentes" (soma da série)
+      const n = Math.min(d.chainJumps ?? 3, targets), f = d.chainFalloff ?? 1;
+      return f >= 1 ? n : (1 - f ** n) / (1 - f);
+    }
     case "projectile": return d.pierce ? Math.min(3, targets) : 1;
     case "melee": return Math.min(2, targets);
     default: return 1;
@@ -38,7 +41,7 @@ export function estimateDps(cls: CharClass, seconds = 120, dt = 0.05): DpsEstima
         if (res < cost) continue;
         res -= cost;
         next[a] = t + d.cd;
-        total += d.dmg * hitsFor(d, targets);
+        total += (d.dmg + (d.zoneDmg ?? 0)) * hitsFor(d, targets); // a zona de fogo (Chuva de Fogo) conta inteira: o alvo fica dentro dela
       }
     }
     return total / seconds;

@@ -15,21 +15,21 @@ const check = (nome: string, ok: boolean, detalhe = "") => {
 };
 
 console.log("== Catálogo");
-check("48 variações no total (3 do Martelo Sagrado do Clérigo) (Q, W e E da arma; as 3 do Escudo de Aço do Guerreiro saíram: não é E)", VARIACOES.length === 48, `${VARIACOES.length}`);
+check("51 variações no total (Q, W e E da arma; as 3 do Escudo de Aço do Guerreiro saíram: não é E)", VARIACOES.length === 51, `${VARIACOES.length}`);
 check("ids únicos", new Set(VARIACOES.map((v) => v.id)).size === VARIACOES.length);
 for (const c of PLAYABLE_CLASSES) {
   const lista = variacoesDaClasse(c);
-  const esperado = c === "warrior" ? 9 : c === "cleric" ? 15 : 12;
+  const esperado = c === "warrior" ? 9 : (c === "mage" || c === "cleric") ? 15 : 12;
   check(`${c}: ${esperado} variações`, lista.length === esperado, `${lista.length}`);
   for (const s of VARIACAO_SLOTS) {
     const n = lista.filter((v) => v.slot === s).length;
-    const alvo = s === "e" ? (c === "warrior" ? 3 : c === "cleric" ? 9 : 6) : 3;
+    const alvo = s === "e" ? (c === "warrior" ? 3 : (c === "mage" || c === "cleric") ? 9 : 6) : 3;
     check(`${c}.${s}: ${alvo} variações`, n === alvo, `${n}`);
   }
 }
 check("toda variação tem texto em skilltips (VARIACAO_TEXT)", VARIACOES.every((v) => !!VARIACAO_TEXT[v.id]));
 check("todo modificador é da ação que a variação modifica (acao)", VARIACOES.every((v) => v.mods.every((m) => m.slot === v.acao)));
-check("variações de E só modificam o E da arma (skill3/ultimate/cl_martelo)", VARIACOES.filter((v) => v.slot === "e").every((v) => v.acao === "skill3" || v.acao === "ultimate" || v.acao === "cl_martelo"));
+check("variações de E só modificam o E da arma (skill3/ultimate/mg_chain/cl_martelo)", VARIACOES.filter((v) => v.slot === "e").every((v) => v.acao === "skill3" || v.acao === "ultimate" || v.acao === "mg_chain" || v.acao === "cl_martelo"));
 check("nível de desbloqueio: Q 10, W 20, E 30", VARIACAO_NIVEL.skill1 === 10 && VARIACAO_NIVEL.skill2 === 20 && VARIACAO_NIVEL.e === 30);
 
 console.log("\n== Todas resolvem e o dano base muda pouco");
