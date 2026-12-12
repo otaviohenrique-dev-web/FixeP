@@ -1,6 +1,6 @@
 """FrixeP: personagem natural (MakeHuman/MPFB, CC0) para o paper-doll pré-renderizado.
 Corpo contínuo que deforma com o esqueleto (game_engine), roupa de baixo, cabelo curto; Couraça e Espada como camadas.
-Uso: blender -b -P personagem_mh.py -- --saida <pasta> [--anims idle,walk] [--dirs se,ne] [--salvar-blend]
+Uso: blender -b -P personagem_mh.py -- --saida <pasta> [--anims idle,walk] [--dirs se,ne] [--pecas roupa,couraca,espada] [--salvar-blend]
 Saída: <pasta>/<camada>/<anim>_<dir>_<NN>.png  (camadas: corpo | couraca | couraca_acento | espada | espada_acento)
 """
 import bpy, sys, os, math, mathutils
@@ -81,7 +81,7 @@ for m in list(roupa.modifiers):
     if m.type == "MASK": roupa.modifiers.remove(m)
 roupa.data.materials.clear(); roupa.data.materials.append(ROUPA)
 sol_mod = roupa.modifiers.new("espessura", "SOLIDIFY"); sol_mod.thickness = 0.004
-for o in (corpo, roupa): mover_para(o, "corpo")
+mover_para(corpo, "corpo"); mover_para(roupa, "roupa")   # roupa básica = camada própria (some sob a armadura)
 mover_para(cab, "cabelo")   # camada própria: o jogo esconde o cabelo quando há elmo
 mover_para(rig, "corpo")
 rig.hide_render = True
@@ -731,8 +731,9 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["botas", "couraca", "capa", "elmo", "espada", "escudo"]
-CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in (p_, p_ + "_acento")]
+PECAS = ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
+CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)
     restaurar()
     ACENTO.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1.0, 0.33, 0.07, 1)
