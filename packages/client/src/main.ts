@@ -13,7 +13,7 @@ import Phaser from "phaser";
 import { AneisDeTier } from "./tier-fx";
 import { Client, Room, getStateCallbacks } from "colyseus.js";
 import {
-  RISCOS, type RiscoEvent,
+  RISCOS, type RiscoEvent, marcasDosNpcs,
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
@@ -987,13 +987,7 @@ class WorldScene extends Phaser.Scene {
     const est = new Map(this.qEstados.map((q) => [q.id, q.estado]));
     const nivel = Number(this.me()?.level) || 1;
     this.nivelMarcas = nivel;
-    const entregar: string[] = [], aceitar: string[] = [];
-    for (const d of this.qDefs.values()) {
-      if (!d.npc) continue;
-      const e = est.get(d.id);
-      if (e === "pronta") entregar.push(d.npcEntrega ?? d.npc);
-      else if ((!e || (e === "entregue" && d.repetivel)) && nivel >= d.nivelMin && d.preRequisitos.every((p) => est.get(p) === "entregue")) aceitar.push(d.npc);
-    }
+    const { entregar, aceitar } = marcasDosNpcs(this.qDefs.values(), (id) => est.get(id), nivel); // a mesma regra da lista de missões do NPC (shared/missoes_npc.ts)
     this.npcs?.setMarcas(entregar, aceitar);
   }
 
@@ -2174,7 +2168,7 @@ class WorldScene extends Phaser.Scene {
     if (!SEM_DESENHOS) timed("armas", () => this.weaponAuras?.update(time, st.players, this.sprites));
     const meNow = this.me();
     if (meNow && this.npcs) { // NPCs: anel e botão "Falar" ao alcance; a conversa fecha se o jogador se afastar
-      if ((Number(meNow.level) || 1) !== this.nivelMarcas) this.marcarEntregas();
+      if ((Number(meNow.level) || 1) !== this.nivelMarcas) { this.marcarEntregas(); this.econ.refreshQuests(); } // subir de nível pode liberar missões: refaz as marcas e a lista aberta
       timed("npcs", () => this.npcs.update(time, meNow.x, meNow.y));
       const near = this.npcs.inReach(meNow.x, meNow.y);
       this.econ.setNearNpc(near);
