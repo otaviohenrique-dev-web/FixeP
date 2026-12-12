@@ -12,6 +12,7 @@ interface Linha { cls: CharClass; slot: string; key: string; name: string }
 const linhas: Linha[] = [];
 for (const c of GEAR_CLASSES as readonly CharClass[]) {
   for (const [s, k] of Object.entries(SLOT_FIXO)) linhas.push({ cls: c, slot: s, key: k as string, name: classAction(c, k as never).name });
+  if (CLASS_DEFS[c].skill1Alt) linhas.push({ cls: c, slot: "q-alt", key: "skill1Alt", name: classAction(c, "skill1Alt").name });
   for (const w of Object.values(WEAPON_TYPES)) if (w.cls === c) linhas.push({ cls: c, slot: "e", key: ARMA_E[w.id].skill, name: classAction(c, ARMA_E[w.id].skill).name });
   for (const s of ["d", "r", "f"] as const) for (const o of OPCOES_PECA[c][s]) linhas.push({ cls: c, slot: s, key: o.skill, name: classAction(c, o.skill).name });
 }

@@ -8,7 +8,7 @@
 2. Em PvP, a mesma habilidade deve aplicar o efeito descrito, inclusive lentidão, quebra de armadura e bônus por acerto. Provocar só afeta monstros; a descrição deve dizê-lo. Chefes conservam resistência a controle.
 3. Controle forte em 5×5 precisa de resistência progressiva por alvo. Proposta: dentro de 12 s, atordoamento, puxão e raiz sucessivos duram 100%, 50%, 25% e então não aplicam; limpeza e imunidade continuam contrajogo. A duração máxima inicial de raiz em jogador deve ser 2 s. Lentidões e quebras usam o maior efeito ativo, sem soma, com teto de 50% e 20%, respectivamente.
 4. Bônus de dano de grupo não se somam entre si: Brado de Guerra e Aura de Coragem usam o maior valor. Reduções de dano também usam a maior proteção ativa. Isso evita que um grupo ótimo seja definido só por empilhar suportes.
-5. A **Cura Focada** é uma alternativa real de Q do Clérigo e precisa constar do catálogo para comparação com Cura em Área; ela já possui PNG final, mas a tabela gerada a omite. As variações antigas de `skill3`/`ultimate` precisam ser refeitas para o E da arma equipada; várias hoje modificam ações que não estão no slot. O simulador atual usa ações legadas em E/R e não mede os conjuntos de equipamentos desta proposta.
+5. A **Cura Focada** é uma alternativa real de Q do Clérigo. A tabela gerada originalmente a omitia, apesar de já ter PNG final; esta revisão acrescenta a linha ao gerador e ao teste. As variações antigas de `skill3`/`ultimate` precisam ser refeitas para o E da arma equipada; várias hoje modificam ações que não estão no slot. O simulador atual usa ações legadas em E/R e não mede os conjuntos de equipamentos desta proposta.
 
 ## Guerreiro — tanque, iniciador ou duelista
 
@@ -118,7 +118,7 @@ As escolhas abaixo pressupõem E da arma indicada e D/R/F na ordem. Q/W são fix
 4. Atualizar definições, descrições, prompts e o gerador. O catálogo é gerado automaticamente; a versão de arte deve vir dos dados atualizados, com Cura Focada incluída. Renomes exigem verificar caminhos de ícones existentes; Cobertura de Folhas e Prece de Mana ainda não têm arte final.
 5. Validar em bonecos, monstros comuns, chefe e duelos; medir dano por segundo, cura efetiva, tempo sob controle, taxa de acerto, custo de recurso e tempo até abate. Ajustar números somente depois desses quatro cenários.
 
-**Estado desta revisão:** proposta para orientar o rebalanceamento. `SKILLS_CATALOGO.md` continua descrevendo o jogo atualmente implementado até que código, testes e gerador sejam atualizados juntos. Não iniciar os ícones renomeados ou de mecânica alterada usando a tabela antiga.
+**Estado desta revisão:** proposta para orientar o rebalanceamento. `SKILLS_CATALOGO.md` descreve o jogo atualmente implementado, agora incluindo Cura Focada; os demais ajustes acima ainda precisam ser feitos em código, testes e gerador antes de congelar os ícones alterados.
 
 ## Direção dos ícones
 

@@ -38,6 +38,7 @@ const P: Record<string, string> = {
   "Estrepes": "punhado de estrepes de ferro espalhados no chão",
   "Raio": "raio de luz dourada em linha reta",
   "Cura em Área": "círculo de luz verde-dourada com cruz de cura no centro",
+  "Cura Focada": "raio de cura dourado concentrado em um único aliado, com pequeno halo de proteção",
   "Compressor de Ar": "redemoinho de vento azul puxando para dentro, com setas convergentes",
   "Luz Divina": "coluna de luz sagrada branco-dourada caindo do céu, com cruz",
   "Julgamento": "martelo/raio de luz sagrada caindo, círculo de runas no chão",
@@ -105,6 +106,7 @@ O ícone é achado **pelo nome** da skill. "Cura de Emergência" é a mesma skil
 for (const cls of GEAR_CLASSES as readonly CharClass[]) {
   linhas.length = 0; vistos.clear();
   for (const [s, k] of Object.entries(SLOT_FIXO)) row(cls, s === "attack" ? "Básico (ESPAÇO)" : s.toUpperCase(), k as string);
+  if (CLASS_DEFS[cls].skill1Alt) row(cls, "Q alternativo", "skill1Alt");
   for (const w of Object.values(WEAPON_TYPES)) if (w.cls === cls) row(cls, `E — arma: ${w.name ?? w.id}`, ARMA_E[w.id].skill);
   for (const [s, lab] of [["d", "D"], ["r", "R"], ["f", "F"]] as const) OPCOES_PECA[cls][s].forEach((o) => row(cls, `${lab} — ${SLOT_PECA_NOME[s]}`, o.skill));
   out.push(`## ${CLASS_DEFS[cls].name} (${CLASS_DEFS[cls].resource.name})\n\n| Slot | Nome | Ícone (assets/ui/skills/) | Recarga | Custo | Números principais | Descrição | Prompt de imagem |\n|---|---|---|---|---|---|---|---|\n${linhas.join("\n")}\n`);
