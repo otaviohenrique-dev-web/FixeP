@@ -194,19 +194,20 @@ const SNAPSHOT: Record<CharClass, { actions: Record<ActionId, ActionDef>; skill1
     "radius": 4.5,
     "placeRange": 6,
     "pullS": 0.45,
-    "stunS": 1.2
+    "stunS": 1.2,
+    "dmg": 12
    },
    "skill3": {
     "kind": "rain",
     "name": "Julgamento",
     "key": "E",
-    "cd": 36,
-    "cost": 55,
-    "radius": 3,
+    "cd": 18,
+    "cost": 35,
+    "radius": 2.6,
     "placeRange": 7,
     "delayS": 0.6,
     "fx": "holy",
-    "dmg": 44
+    "dmg": 28
    },
    "ultimate": {
     "kind": "healAoe",

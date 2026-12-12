@@ -29,7 +29,7 @@ for (const c of PLAYABLE_CLASSES) {
 }
 check("toda variação tem texto em skilltips (VARIACAO_TEXT)", VARIACOES.every((v) => !!VARIACAO_TEXT[v.id]));
 check("todo modificador é da ação que a variação modifica (acao)", VARIACOES.every((v) => v.mods.every((m) => m.slot === v.acao)));
-check("variações de E só modificam ações de E de arma (skill3/ultimate ou x_*)", VARIACOES.filter((v) => v.slot === "e").every((v) => v.acao === "skill3" || v.acao === "ultimate" || String(v.acao).startsWith("x_") || v.acao === "mg_chain"));
+check("variações de E só modificam o E da arma (skill3/ultimate/mg_chain/cl_martelo/x_*)", VARIACOES.filter((v) => v.slot === "e").every((v) => v.acao === "skill3" || v.acao === "ultimate" || v.acao === "mg_chain" || v.acao === "cl_martelo" || String(v.acao).startsWith("x_")));
 check("nível de desbloqueio: Q 10, W 20, E 30", VARIACAO_NIVEL.skill1 === 10 && VARIACAO_NIVEL.skill2 === 20 && VARIACAO_NIVEL.e === 30);
 
 console.log("\n== Todas resolvem e o dano base muda pouco");

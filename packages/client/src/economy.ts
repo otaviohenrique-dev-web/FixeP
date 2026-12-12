@@ -34,6 +34,8 @@ export interface EconomyUi {
   /** quests (C1.2): estado e definições vindos do servidor, e recusas/avisos para a caixa do NPC */
   setQuests(ev: QuestEvent): void;
   setQuestDefs(ev: QuestDefsEvent): void;
+  /** refaz a lista de missões aberta (o nível mudou e pode ter liberado missões) */
+  refreshQuests(): void;
   questNotice(text: string, ok: boolean): void;
 }
 
@@ -515,6 +517,7 @@ export function mountEconomy(opts: { send(type: string, payload: unknown): void;
     isNpcOpen: () => back.classList.contains("open") || market.isOpen() || quest.isOpen(),
     setQuests: (ev) => quest.setQuests(ev),
     setQuestDefs: (ev) => quest.setDefs(ev),
+    refreshQuests: () => quest.refresh(),
     questNotice: (text, ok) => quest.notice(text, ok),
     setNearNpc(n) {
       nearNpc = n;
