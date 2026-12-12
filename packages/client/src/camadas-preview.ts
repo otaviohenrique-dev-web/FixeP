@@ -6,7 +6,7 @@ import { maisProximos, DIRS, type Dir } from "./sprites-core";
  * Prévia do sistema de camadas (M1). Página de desenvolvimento: /camadas.html
  *   ?bench=1   roda a medição automática (1, 10 e 30 atores) e deixa o resultado em window.__bench
  *   ?n=30      começa com 30 atores
- * Usa as camadas do Guerreiro (assets/characters/layers); hoje são PLACEHOLDERS (ver tools/arte3d/gerar_camadas_placeholder.py).
+ * Usa as camadas do Guerreiro (assets/characters/layers); desde o M2 são a arte real renderizada (tools/arte3d/personagem_mh.py + pos_camadas.py).
  */
 const params = new URLSearchParams(location.search);
 const hud = document.getElementById("hud")!;
@@ -14,8 +14,14 @@ const FACES: Dir[] = ["se", "sw", "nw", "ne"];
 // ângulo de olhar no espaço da grade que resulta em cada diagonal (gridAngleToDir: 0 SE, 90 SW, 180 NW, 270 NE)
 const ANG: Record<string, number> = { se: 0, sw: Math.PI / 2, nw: Math.PI, ne: (3 * Math.PI) / 2 };
 
-const camadasDe = (raridade: string): CamadaSpec[] => [
+const camadasDe = (raridade: string): CamadaSpec[] => raridade === "nua" ? [
   { slot: "corpo", stem: "corpo_base_warrior_m1" },
+  { slot: "roupa", stem: "roupa_basica_warrior_m" },
+  { slot: "cabelo", stem: "cabelo_curto_warrior_m1" },
+] : [
+  { slot: "corpo", stem: "corpo_base_warrior_m1" },
+  { slot: "roupa", stem: "roupa_basica_warrior_m" }, // some sozinha sob a armadura (slotsVisiveis)
+  { slot: "cabelo", stem: "cabelo_curto_warrior_m1" },
   { slot: "armadura", stem: "couraca_ferro_warrior_m", acento: "couraca_acento_ferro_warrior_m", raridade },
   { slot: "arma", stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m", raridade },
 ];
@@ -45,7 +51,7 @@ class Cena extends Phaser.Scene {
   async create() {
     this.lib = new CamadasBiblioteca(this);
     this.cameras.main.setBackgroundColor("#1b2230");
-    await Promise.all(["corpo_base_warrior_m1", "couraca_ferro_warrior_m", "couraca_acento_ferro_warrior_m", "espada_ferro_warrior_m", "espada_acento_ferro_warrior_m"].map((s) => this.lib.ensure(s, "loco")));
+    await Promise.all(["corpo_base_warrior_m1", "roupa_basica_warrior_m", "cabelo_curto_warrior_m1", "couraca_ferro_warrior_m", "couraca_acento_ferro_warrior_m", "espada_ferro_warrior_m", "espada_acento_ferro_warrior_m"].map((s) => this.lib.ensure(s, "loco")));
     // conta draw calls do WebGL por quadro
     const gl = (this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl;
     if (gl) {
@@ -75,7 +81,7 @@ class Cena extends Phaser.Scene {
     const w = this.scale.width, h = this.scale.height;
     if (n === 0) {
       cam.setZoom(1).centerOn(0, 0);
-      [["common", -120], ["epic", 120]].forEach(([r, x], i) => this.novo(`v${i}`, x as number, 60, r as string, 3));
+      [["nua", -200], ["common", 0], ["epic", 200]].forEach(([r, x], i) => this.novo(`v${i}`, x as number, 60, r as string, 3));
       return;
     }
     const cols = Math.ceil(Math.sqrt(n * 1.6)), esp = 70;
@@ -153,9 +159,9 @@ class Cena extends Phaser.Scene {
   }
 
   painel() {
-    hud.innerHTML = `<b>Camadas (M1)</b> — Guerreiro, placeholders<br>
-      <button data-a="v">Normal x Épica</button><button data-a="1">1</button><button data-a="10">10</button><button data-a="30">30</button><br>
-      <button data-m="idle">idle</button><button data-m="walk">walk</button><button data-m="attack">attack (combat sob demanda)</button><br>
+    hud.innerHTML = `<b>Camadas (M2)</b> — Guerreiro, arte 3D (idle+walk)<br>
+      <button data-a="v">Nu x Normal x Épica</button><button data-a="1">1</button><button data-a="10">10</button><button data-a="30">30</button><br>
+      <button data-m="idle">idle</button><button data-m="walk">walk</button><br>
       <button data-d="se">SE</button><button data-d="sw">SW</button><button data-d="ne">NE</button><button data-d="nw">NW</button><button data-d="auto">girar</button><br>
       <button data-b="1">Medir base x camadas (1/10/30)</button>
       <div id="live"></div><div id="out"></div>`;

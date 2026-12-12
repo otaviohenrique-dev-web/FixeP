@@ -193,3 +193,25 @@ Consequências a validar no M2 (não são decisões):
 - **Corpo e mão da arma:** o punho fechado da mão da arma só espelha bem em pose parada/andando; no `combat` (ataque, skill) o braço da arma é assimétrico, então o corpo deve ser **desenhado nas 4 diagonais no grupo `combat`** (+36 quadros por corpo e pose-set; já contado no M5). Se o espelho do corpo em `loco` mostrar a mão errada, o `loco` também passa a 4 diagonais.
 - Com SW/NW desenhadas, a tabela `Z_POR_DIRECAO` ganha 4 colunas (uma por diagonal), sem mudar o mecanismo.
 - A "pergunta 3" e as demais da §7 ficam como histórico; todas respondidas.
+
+## 10. M2 entregue (12/12/2026): corte vertical em arte real
+
+Guerreiro, corpo masculino 1, **arte renderizada** por `tools/arte3d/personagem_mh.py` (`--pecas roupa,couraca,espada --dirs se,ne,sw,nw`) + `tools/arte3d/pos_camadas.py ... --camadas assets/characters/layers`. Substitui os placeholders do M1 (os `*_combat` placeholders foram removidos; `combat` volta no M5).
+
+| Camada | Arquivo (`assets/characters/layers/`, grupo `loco`) | Direções desenhadas | Quadros |
+|---|---|---|---|
+| corpo | `corpo_base_warrior_m1` | 4 | 56 |
+| cabelo | `cabelo_curto_warrior_m1` | SE, NE (SW/NW espelham) | 28 |
+| roupa básica | `roupa_basica_warrior_m` (some sob a couraça) | SE, NE | 28 |
+| couraça + acento | `couraca_ferro_warrior_m`, `couraca_acento_ferro_warrior_m` | SE, NE | 28 + 28 |
+| espada + acento | `espada_ferro_warrior_m`, `espada_acento_ferro_warrior_m` | 4 (assimétrica) | 56 + 56 |
+
+Idle 6 + walk 8 quadros por direção. Cores: pele (corpo, cabelo, roupa) 14 + equipamento 15 + contorno ≈ 30 por conjunto, dentro do limite de 32 por atlas. Prévia: `/camadas.html` (Nu × Normal × Épica; botões de direção e idle/walk). Prints em `docs/prints/modular/`.
+
+Medição na prévia (Chrome do app, aba em primeiro plano, RX 6600M, monitor ~165 Hz; **não vale para celular**): 30 atores = 204 sprites, **9 draw calls**, CPU lógica 0,24 ms/quadro, FPS no teto do monitor; 3,2 MB de textura (7 atlas `loco`). Falta repetir num celular médio.
+
+**Aprovado pelo usuário (12/12/2026):** corpo/aparência do personagem; ordem de camadas (§1.2); espada mais larga (feito); tint Normal × Épica **só para este primeiro momento** (o acento final do jogo será maior: ombreiras, friso etc.); cabelo discreto.
+
+**Regra de encaixe decidida:** a armadura (peitoral) cobre tronco, quadris, braços até as mãos e pernas até o tornozelo; as **botas** assumem a partir da canela; o **elmo** cobre a cabeça inteira; a **capa** cobre as costas. Roupa básica e cabelo somem sob armadura e elmo, respectivamente.
+
+**Correção pós-revisão:** em SW/NW o espelho de SE/NE deslocava a couraça do corpo (a pose não é simétrica). Agora corpo, cabelo, roupa, couraça e espada têm as **4 diagonais desenhadas** (56 quadros por camada em `loco`; atlases ainda abaixo de 1 MB cada).
