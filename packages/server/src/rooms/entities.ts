@@ -41,6 +41,7 @@ export class Player extends Schema {
   @type("boolean") rooted = false; // enraizado (PvP): não anda (o cliente mostra correntes)
   @type("string") party = ""; // id do grupo ("" = sem grupo); o cliente marca a placa de quem é do seu grupo
   @type("string") weaponRarity = ""; // raridade da arma equipada ("" = sem arma): o cliente desenha o brilho público no personagem
+  @type("string") look = ""; // aparência pública (shared/look.ts): corpo.cabelo + visual:raridade de cada peça; derivada no servidor, sem refino/afixos/nível
   @type("boolean") gm = false; // Modo Deus ligado (só conta admin): o cliente de admin mostra a marca [GM]
   @type("boolean") gmInvis = false; // Modo Deus: invisível (o cliente comum esconde; monstros e jogadores não o alcançam)
   @type("boolean") gmInvuln = false; // Modo Deus: invulnerável

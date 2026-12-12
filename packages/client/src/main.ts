@@ -75,11 +75,12 @@ import { revealItem, showRarityReveal } from "./loot-fx";
 import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
 import { mostrarSubidaProficiencia } from "./prof-levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
+import { camadasDoLook, camadasLigadas, chaveCamadas } from "./look-camadas";
 import { mountParty, type PartyUi } from "./party";
 import { checkGpu } from "./gpucheck";
 import { mountDurabilidadeHud } from "./durabilidadeHud";
 
-import { loadAtlases, ActorView, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
+import { loadAtlases, ActorView, CamadasBiblioteca, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
 import { TILE_W, TILE_H, chaoH, toScreen, toGrid, altura, setAlturas } from "./iso";
 
 const AIM_DEAD_PX = 24; // arrasto menor que isso mantém a mira automática no alvo travado
@@ -154,6 +155,7 @@ class WorldScene extends Phaser.Scene {
   private inspect!: InspectUi;
   private sprites = new Map<string, ActorView>();
   private atlases = new Map<string, ActorAtlas>();
+  private camadasLib?: CamadasBiblioteca; // atlas das camadas do personagem modular (assets/characters/layers)
   private prevSt = new Map<string, string>();
   private shadows!: Phaser.GameObjects.Graphics;
   private labels = new Map<string, Phaser.GameObjects.Text>();
@@ -612,7 +614,19 @@ class WorldScene extends Phaser.Scene {
 
     st.players.onAdd((p: any, id: string) => {
       const me = id === selfId;
-      const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me });
+      // personagem modular (M3): o `look` do servidor vira camadas; sem arte/atlas (ou desligado) cai no desenho atual
+      const lib = this.camadasLib;
+      const cam = lib ? camadasDoLook(p.look, p.cls) : null;
+      const camadas = lib && cam && lib.get(cam.camadas[0].stem, "loco") ? { lib, camadas: cam.camadas } : undefined;
+      const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me, camadas });
+      if (camadas) { // equipar/desequipar remonta as peças ao vivo
+        let ultima = chaveCamadas(cam);
+        $(p).listen("look", (v: string) => {
+          const novo = camadasDoLook(v, p.cls);
+          const k = chaveCamadas(novo);
+          if (novo && k !== ultima) { ultima = k; view.setCamadas(novo.camadas); }
+        }, false);
+      }
       const at = toScreen(p.x, p.y);
       view.obj.setPosition(at.sx, at.sy); // nasce na posição certa (sem deslizar desde a origem)
       this.sprites.set(`p:${id}`, view);
@@ -1162,6 +1176,11 @@ class WorldScene extends Phaser.Scene {
             : null;
     const specs = [spec("warrior", "characters"), spec("archer", "characters"), spec("cleric", "characters"), spec("mage", "characters"), spec("skeleton", "monsters"), spec("wolf", "monsters"), spec("wraith", "monsters"), spec("bone_king", "monsters"), spec("frost_alpha", "monsters"), spec("crypt_lord", "monsters"), spec("npc_smith", "npcs"), spec("npc_merchant", "npcs"), spec("npc_auctioneer", "npcs")].filter((s): s is AtlasSpec => !!s);
     this.atlases = await loadAtlases(this, specs);
+    if (camadasLigadas()) { // personagem modular (M3): pré-carrega as camadas do Guerreiro; ausentes = desenho atual
+      this.camadasLib = new CamadasBiblioteca(this);
+      const pre = camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "warrior");
+      await Promise.all((pre?.camadas ?? []).flatMap((c) => [c.stem, c.acento].filter((x): x is string => !!x).map((x) => this.camadasLib!.ensure(x, "loco"))));
+    }
   }
 
   // ---------------------------------------------------------------- efeitos

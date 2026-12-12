@@ -59,6 +59,7 @@
     "test:desmontar": "node test/desmontar.mjs",
     "test:engaste:unit": "tsx test/engaste.unit.ts",
     "test:engaste": "node test/engaste.mjs",
+    "test:look:unit": "tsx test/look.unit.ts",
     "test:sets:unit": "tsx test/sets.unit.ts",
     "test:arqueiro:unit": "tsx test/arqueiro-skills.unit.ts",
     "test:variacoes": "node test/variacoes.mjs",

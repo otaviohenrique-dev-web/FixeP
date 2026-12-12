@@ -74,6 +74,7 @@ import type { Repo, CharacterRow } from "../db/repo.js";
 import { registrarEvento } from "../telemetria.js";
 import { isAdmin, parseComandoAdmin, type ComandoAdmin, sancaoEmCache, guardarSancao, silenciadoAte, horaLegivel, MOTIVO_MAX } from "../moderacao.js";
 import { travasAtivas, velocidadeValida, validarItemGm, bloqueioGm } from "../gm/modoDeus.js";
+import { montarLook } from "@frixep/shared";
 import { GM_VEL_MIN, GM_VEL_MAX, MAX_COINS } from "@frixep/shared";
 import { aplicarProficiencia, chaveProficiencia, profXpDoAbate, profNivel, profLinha, PROF_MARCOS, type XpProficiencia, type ProficienciaEvent, type ProfSubida } from "@frixep/shared";
 import { Market } from "../game/market.js";
@@ -1318,6 +1319,8 @@ export class ZoneRoom extends Room<ZoneState> {
     p.gear = aplicarProficiencia(aplicarSets(aplicarTalentos(bonuses(p.inv, this.classOf(p).id), limparTalentos(p.talentos, this.classOf(p).id, p.level), this.classOf(p).id), equipAtivo(p.inv), this.classOf(p).id), equipAtivo(p.inv), p.prof, this.classOf(p).id); // proficiência (fase 1): soma no dano/cura, igual ao shared
     const wId = equipAtivo(p.inv).weapon;
     p.weaponRarity = (wId ? ITEMS[wId]?.rarity : undefined) ?? "";
+    const look = montarLook(equipAtivo(p.inv)); // aparência pública derivada do que está vestido (corpo/cabelo: padrão 0 até o M7)
+    if (p.look !== look) p.look = look; // só muda (e replica) quando muda
     p.maxHp = maxHpFor(this.classOf(p).id, p.level, p.gear.hp);
     p.hp = fill ? p.maxHp : Math.min(p.hp, p.maxHp);
     p.maxMana = maxManaFor(this.classOf(p).id, p.level) + p.gear.mana;
