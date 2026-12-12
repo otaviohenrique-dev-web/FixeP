@@ -958,12 +958,13 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Dano de área em jogadores (PvP) com os debuffs do golpe. Devolve quantos jogadores acertou (gatilhos "ao acertar" contam monstros E jogadores). */
-  private hitPlayers(by: string, baseDmg: number, inArea: (o: Player) => boolean, cc?: { stunS?: number; rootS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }): number {
+  private hitPlayers(by: string, baseDmg: number, inArea: (o: Player) => boolean, cc?: { stunS?: number; rootS?: number; slowPct?: number; slowS?: number; shredPct?: number; shredS?: number }, acc?: { dano: number }): number {
     let n = 0;
     this.state.players.forEach((o, oid) => {
       if (!this.canPvpHit(by, o, oid) || !inArea(o)) return;
       n++;
-      this.damagePvp(by, oid, o, baseDmg);
+      const feito = this.damagePvp(by, oid, o, baseDmg);
+      if (acc) acc.dano += feito; // acumula o dano EFETIVO (o Martelo Sagrado cura por ele)
       if(this.zone.safe&&!this.dueling(by,oid))return;
       this.debuffsEmJogador(oid, o, cc);
     });
@@ -976,11 +977,14 @@ export class ZoneRoom extends Room<ZoneState> {
     return CRIT.chance + (g ? g.crit + (g.kit.crit ?? 0) : 0) / 100 + (pl && this.t < pl.critUntil ? pl.critBonus / 100 : 0);
   }
 
-  private damagePvp(by: string, oid: string, o: Player, baseDmg: number) {
+  /** Devolve o dano EFETIVO: a vida que o jogador realmente perdeu (barreira, absorção, bolha e cidade segura contam zero). O Martelo Sagrado cura por ele. */
+  private damagePvp(by: string, oid: string, o: Player, baseDmg: number): number {
     const fixo = danoFixo();
     const crit = !fixo && Math.random() < this.critChance(by);
     const variance = fixo ? 1 : 1 + (Math.random() * 2 - 1) * DAMAGE_VARIANCE;
+    const antes = o.hp;
     this.damagePlayer(oid, o, Math.max(1, baseDmg * variance * (crit ? CRIT.mult : 1)), by, crit);
+    return Math.max(0, antes - o.hp);
   }
 
   /** valida, limpa e aplica a taxa do chat (zona e grupo dividem o mesmo limite); "" = descartar */
@@ -2990,6 +2994,7 @@ export class ZoneRoom extends Room<ZoneState> {
         this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: pos.x, y: pos.y, r, ms: delay * 1000, friendly: true, fx: def.fx });
         this.pending.push({ at: this.t + delay, run: () => {
           let hits = 0;
+          const causado = { dano: 0 }; // dano EFETIVO em monstros e jogadores (o excedente de quem morre não conta)
           this.hitEnemies(id, dmg, (e) => {
             const hit = dist(e.x, e.y, pos.x, pos.y) <= r + enemyKind(e.kind).radius;
             if (hit && def.stunS) this.stunEnemy(e, def.stunS);
@@ -2999,9 +3004,10 @@ export class ZoneRoom extends Room<ZoneState> {
             if (hit && def.burnPct) this.burnEnemy(e, id, Math.max(1, Math.round((dmg * def.burnPct) / 100)), def.burnS ?? 0);
             if (hit) hits++;
             return hit;
-          });
-          hits += this.hitPlayers(id, dmg, (o) => dist(o.x, o.y, pos.x, pos.y) <= r + PLAYER_RADIUS, def); // gatilhos de acerto valem em monstros E jogadores
-          if (hits > 0 && def.allyHealPct) this.healAlliesNear(id, p, pos.x, pos.y, r, Math.round((dmg * def.allyHealPct) / 100)); // Martelo Sagrado: aliados na área curam parte do dano causado
+          }, false, causado);
+          hits += this.hitPlayers(id, dmg, (o) => dist(o.x, o.y, pos.x, pos.y) <= r + PLAYER_RADIUS, def, causado); // gatilhos de acerto valem em monstros E jogadores
+          // Martelo Sagrado: cura os aliados na área por % do dano EFETIVAMENTE causado, com teto por uso (muitos alvos não viram cura infinita)
+          if (def.allyHealPct && causado.dano > 0) this.healAlliesNear(id, p, pos.x, pos.y, r, Math.round((Math.min(causado.dano, dmg * (def.allyHealTargets ?? 1e9)) * def.allyHealPct) / 100));
           if (hits > 0 && def.hasteAtkPct) { p.hasteUntil = this.t + (def.hasteS ?? 5); p.hastePct = def.hasteAtkPct / 100; } // acertou: o ataque básico acelera
         } });
         break;
@@ -3010,8 +3016,9 @@ export class ZoneRoom extends Room<ZoneState> {
         const pos = place();
         const r = def.radius ?? 4;
         const until = this.t + (def.pullS ?? 0.4);
-        this.state.enemies.forEach((e) => {
+        this.state.enemies.forEach((e, eid) => {
           if (e.st === "dead" || dist(e.x, e.y, pos.x, pos.y) > r + enemyKind(e.kind).radius) return;
+          if (dmg > 0) { this.damageEnemy(id, eid, e, dmg); if ((e.st as string) === "dead") return; } // o dano vem junto da puxada
           e.pullUntil = until;
           e.pullX = pos.x;
           e.pullY = pos.y;
@@ -3019,7 +3026,9 @@ export class ZoneRoom extends Room<ZoneState> {
           e.recoverEnd = until + (def.stunS ?? 1);
         });
         this.state.players.forEach((o, oid) => { // PvP: o mesmo efeito nos inimigos jogadores (puxa e atordoa depois)
-          if (!this.canPvpHit(id, o, oid) || this.t < o.ccImmuneUntil || dist(o.x, o.y, pos.x, pos.y) > r + PLAYER_RADIUS) return;
+          if (!this.canPvpHit(id, o, oid) || dist(o.x, o.y, pos.x, pos.y) > r + PLAYER_RADIUS) return;
+          if (dmg > 0) this.damagePvp(id, oid, o, dmg); // o dano vale mesmo contra quem resiste ao controle
+          if (o.dead || this.t < o.ccImmuneUntil) return;
           const m = aplicarResistenciaCc(o.ccHist, "pull", this.t); // puxão + atordoamento = UMA aplicação de controle (resistência progressiva)
           if (m <= 0) return;
           const ate = this.t + (def.pullS ?? 0.4) * m;
@@ -3092,6 +3101,8 @@ export class ZoneRoom extends Room<ZoneState> {
           const b = best as Player, d = dist(b.x, b.y, p.x, p.y) || 1;
           dir = { x: (b.x - p.x) / d, y: (b.y - p.y) / d };
           len = Math.max(0, Math.min(len, d - 1));
+        } else {
+          len = Math.min(def.dashFree ?? len, Math.max(0, dist(ax, ay, p.x, p.y))); // sem aliado: trecho curto rumo à mira, nunca além dela
         }
         p.face = Math.atan2(dir.y, dir.x);
         this.startDash(p, dir.x, dir.y, { ...def, dash: len });
@@ -3360,10 +3371,11 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   // ------------------------------------------------------------------ dano e recompensas
-  private damageEnemy(by: string, eid: string, e: Enemy, baseDmg: number, refl = false, forceCrit = false) {
-    if (e.st === "dead") return;
+  /** Devolve o dano EFETIVO causado: a vida que o alvo realmente perdeu (o excedente de um golpe que abate não conta; no boneco de treino, o dano inteiro). O Martelo Sagrado cura por ele. */
+  private damageEnemy(by: string, eid: string, e: Enemy, baseDmg: number, refl = false, forceCrit = false): number {
+    if (e.st === "dead") return 0;
     const training=BRASALUME_DUMMIES.find(d=>d.id===eid);
-    if(training?.heal)return;
+    if(training?.heal)return 0;
     if (this.t < e.shredUntil) baseDmg *= 1 + e.shredPct; // armadura quebrada: toda fonte de dano ganha o bônus
     // afixos de quem bate (o reflexo e o dano de inimigos não usam os afixos de quem está por perto)
     const attG = refl ? undefined : this.state.players.get(by)?.gear;
@@ -3379,7 +3391,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if(training) {
       e.hp=Math.max(Math.ceil(e.maxHp*TRAINING_HP_FLOOR),e.hp-dmg);
       e.trainingTotal+=dmg;e.lastHurt=this.t;
-      this.broadcast(Evt.Hit,{k:"e",id:eid,dmg,crit,x:e.x,y:e.y,by});return;
+      this.broadcast(Evt.Hit,{k:"e",id:eid,dmg,crit,x:e.x,y:e.y,by});return dmg;
     }
     const shown = Math.min(dmg, e.hp);
     e.hp = Math.max(0, e.hp - dmg);
@@ -3395,7 +3407,7 @@ export class ZoneRoom extends Room<ZoneState> {
       if (v !== e && v.st === "idle" && !v.targetId && !vid.startsWith("training_") && !enemyKind(v.kind).boss && dist(v.x, v.y, e.x, e.y) <= MOB_BASICO.ajudaRaio) { v.targetId = by; v.st = "chase"; }
     });
     this.broadcast(Evt.Hit, { k: "e", id: eid, dmg, crit, x: e.x, y: e.y, by, refl: refl || undefined });
-    if (e.hp > 0) return;
+    if (e.hp > 0) return shown;
     e.st = "dead";
     // RESPAWN_TEST_S (só testes): suíte de combate mata vários esqueletos seguidos e não pode esperar o tempo do jogo
     const respawnTeste = process.env.NODE_ENV !== "production" ? Number(process.env.RESPAWN_TEST_S) || 0 : 0;
@@ -3404,7 +3416,7 @@ export class ZoneRoom extends Room<ZoneState> {
     e.respawnAt = this.t + (respawnTeste && !enemyKind(e.kind).boss ? respawnTeste : enemyKind(e.kind).respawnS * variacao);
     e.targetId = "";
     this.broadcast(Evt.Died, { k: "e", id: eid });
-    if (e.dono) { e.contrib.clear(); return; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)
+    if (e.dono) { e.contrib.clear(); return shown; } // servo invocado: sem XP nem saque (não vira fazenda de chefe)
     const K = enemyKind(e.kind);
     if (K.boss) this.limparChefe(eid, e);
     if (e.tier && eid !== "boss") { // sub-chefe sorteado: o corpo some e a vaga é sorteada de novo mais tarde
@@ -3415,6 +3427,7 @@ export class ZoneRoom extends Room<ZoneState> {
     this.rewardKill(e, K.boss ? K.name : "", els);
     e.contrib.clear();
     e.fightStart = 0;
+    return shown;
   }
 
   /** há jogador vivo (visível) a até `raio` tiles do ponto? */
@@ -3501,12 +3514,13 @@ export class ZoneRoom extends Room<ZoneState> {
   }
 
   /** Acerta os inimigos da área. Devolve quantos foram atingidos (o golpe que acerta pode curar o dono: hitHeal). */
-  private hitEnemies(by: string, baseDmg: number, inArea: (e: Enemy, eid: string) => boolean, forceCrit = false): number {
+  private hitEnemies(by: string, baseDmg: number, inArea: (e: Enemy, eid: string) => boolean, forceCrit = false, acc?: { dano: number }): number {
     let n = 0;
     this.state.enemies.forEach((e, eid) => {
       if (e.st === "dead" || !inArea(e, eid)) return;
       n++;
-      this.damageEnemy(by, eid, e, baseDmg, false, forceCrit);
+      const feito = this.damageEnemy(by, eid, e, baseDmg, false, forceCrit);
+      if (acc) acc.dano += feito; // acumula o dano EFETIVO (o Martelo Sagrado cura por ele)
     });
     return n;
   }

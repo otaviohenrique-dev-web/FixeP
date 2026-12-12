@@ -41,21 +41,21 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Estrepes": { desc: "Espalha estrepes por onde você passa por alguns segundos: quem pisar fica lento.", tip: "Corra em volta ou fuja em linha: o perseguidor atravessa o rastro." },
   "Armadilha Veloz": { desc: "Planta uma armadilha instantânea sob os seus pés: dano baixo e lentidão forte em quem pisar.", tip: "Plante ao recuar: o perseguidor pisa nela na hora." },
   // Clérigo
-  "Raio": { desc: "Raio de luz em linha reta.", tip: "Ataque básico barato: ajuda a regenerar a mana entre curas." },
+  "Raio": { desc: "Raio de luz sagrada em linha reta.", tip: "Ataque básico barato: ajuda a regenerar a mana entre curas." },
   "Cura em Área": { desc: "Cura todos os aliados em volta, devolve mana a você e dá um escudo leve (menos dano por alguns segundos).", tip: "Ótima para grupos. Para um aliado ferido, Cura Focada cura mais." },
-  "Cura Focada": { desc: "Cura UM aliado. Cada uso nele soma um acúmulo (dura um tempo): cada acúmulo aumenta as suas curas nesse aliado.", tip: "Repita no mesmo aliado para acumular; cada cura seguinte fica mais forte enquanto dura." },
-  "Compressor de Ar": { desc: "Puxa os inimigos da área para o centro e os atordoa.", tip: "Puxe os inimigos e depois use Julgamento para acertar todos juntos." },
-  "Julgamento": { desc: "Luz sagrada cai na área marcada, depois de um breve atraso.", tip: "Combine com o Compressor de Ar para acertar o grupo inteiro." },
-  "Martelo Sagrado": { desc: "Um martelo de luz cai na área marcada: dano em área, e os aliados próximos recebem parte do dano causado como cura.", tip: "Use no meio do grupo: causa dano e cura ao mesmo tempo." },
-  "Bênção": { desc: "Aliados próximos recebem menos dano por um tempo.", tip: "Use antes de um pulso ou de uma pancada em área." },
+  "Cura Focada": { desc: "Cura UM aliado. Cada uso nele soma um acúmulo (dura um tempo): cada acúmulo aumenta as suas curas nesse aliado.", tip: "É a alternativa ao Q de área (botão ⇄ ou tecla Z, fora de combate). Repita no mesmo aliado para acumular: ótima no tanque ou no alvo focado." },
+  "Compressor de Ar": { desc: "Puxa os inimigos da área para o centro, causa dano e os atordoa. Em PvP, puxão e atordoamento contam como um só controle e enfraquecem se repetidos no mesmo alvo.", tip: "Puxe os inimigos e depois use Julgamento para acertar todos juntos." },
+  "Julgamento": { desc: "Luz sagrada cai na área marcada, depois de um breve atraso: dano em área com recarga curta.", tip: "Pressão periódica: solte-o sempre que estiver pronto, entre as curas, e combine com o Compressor de Ar para acertar o grupo inteiro." },
+  "Martelo Sagrado": { desc: "Um martelo de luz cai na área marcada: dano em área, e os aliados na área (você incluído) recebem como cura parte do dano que ele realmente causou a monstros ou jogadores.", tip: "Use no meio do grupo: causa dano e cura ao mesmo tempo. A cura tem teto por uso: encher a área de alvos não a multiplica sem fim." },
+  "Bênção": { desc: "Aliados próximos recebem menos dano por um tempo. Não soma com outras proteções: vale a maior.", tip: "Use antes de um pulso ou de uma pancada em área." },
   "Prece de Mana": { desc: "Reza em silêncio e recupera a própria Mana do Clérigo, mesmo sem ninguém ferido.", tip: "Barata e com ganho líquido: use quando a Mana estiver baixa." },
-  "Aura de Coragem": { desc: "Aliados próximos causam mais dano por um tempo.", tip: "Abra o combate com ela quando o grupo for atacar junto." },
-  "Purificar": { desc: "Remove atordoamento e raízes dos aliados próximos e cura um pouco.", tip: "Guarde para quando o grupo for controlado." },
-  "Escudo da Fé": { desc: "Uma barreira protege UM aliado (o selecionado ou o mais próximo da mira).", tip: "Ótimo no tanque antes de um golpe forte." },
+  "Aura de Coragem": { desc: "Aliados próximos causam mais dano por um tempo. Não soma com o Brado de Guerra: vale o maior bônus.", tip: "Abra o combate com ela quando o grupo for atacar junto." },
+  "Purificar": { desc: "Remove atordoamento e raízes de todos os aliados na área (você incluído) e cura um pouco.", tip: "Guarde para quando o grupo for controlado: responda logo ao atordoamento ou à raiz do inimigo." },
+  "Escudo da Fé": { desc: "Uma barreira forte protege UM aliado (o selecionado ou o mais próximo da mira) por poucos segundos.", tip: "Ótimo no tanque antes de um golpe forte, ou no aliado que os inimigos estão focando." },
   "Prece Rápida": { desc: "Cura focada instantânea em UM aliado, com recarga curta.", tip: "Para emergências em um só alvo." },
-  "Passo Sagrado": { desc: "Avança rapidamente até o aliado mais perto da mira.", tip: "Chegue a quem precisa de cura sem perder tempo." },
-  "Pés Alados": { desc: "Aliados próximos andam mais rápido por um tempo.", tip: "Para reposicionar o grupo ou fugir junto." },
-  "Âncora Santa": { desc: "O Clérigo fica imune a atordoamento, raiz e puxada por um instante.", tip: "Use quando o inimigo for prender você." },
+  "Passo Sagrado": { desc: "Avança rapidamente até o aliado mais perto da mira. Sem aliado por perto, avança só um trecho curto na direção da mira.", tip: "Chegue a quem precisa de cura sem perder tempo." },
+  "Pés Alados": { desc: "Você e os aliados próximos andam mais rápido por um tempo.", tip: "Para engajar ou retirar o grupo inteiro." },
+  "Âncora Santa": { desc: "Só você: fica imune a atordoamento, raiz e puxada por um instante (lentidão ainda vale). Não protege os aliados.", tip: "Use quando o inimigo for prender você, para continuar curando o grupo." },
   "Luz Divina": { desc: "Grande cura em todos os aliados num raio amplo, com escudo curto e purificação (sai de atordoamento e raízes).", tip: "Reserve para momentos críticos, como o pulso sombrio dos chefes." },
   // Mago
   "Dardo Arcano": { desc: "Dardo arcano em linha reta.", tip: "Ataque básico: regenere mana com ele entre as magias." },
@@ -98,18 +98,21 @@ export const VARIACAO_TEXT: Record<string, string> = {
   a_sal_pesada: "Saraivada mais forte (+5 de dano).",
   a_sal_ampla: "A saraivada cobre uma área maior.",
   a_sal_rapida: "Recarga menor: a Salva Final volta mais cedo.",
-  c_cur_abencoada: "Cura mais forte (+4).",
-  c_cur_serena: "Os curados recebem menos dano por mais tempo.",
-  c_cur_ampla: "A cura alcança uma área maior.",
+  c_cur_abencoada: "Cura em Área mais forte (+4). Não vale para a Cura Focada.",
+  c_cur_serena: "Os curados pela Cura em Área recebem menos dano por mais tempo.",
+  c_cur_ampla: "A Cura em Área alcança uma área maior.",
   c_com_firme: "Puxa os inimigos de uma área maior.",
   c_com_atord: "Atordoa por mais tempo.",
   c_com_rapido: "Recarga menor: o Compressor volta mais cedo.",
   c_jul_sagrado: "Julgamento mais forte (+5 de dano).",
-  c_jul_amplo: "O Julgamento cai numa área maior.",
+  c_jul_amplo: "O Julgamento cai numa área um pouco maior (+0,8 tile).",
   c_jul_veloz: "Recarga menor: o Julgamento volta mais cedo.",
   c_luz_abundante: "A Luz Divina cura mais (+16).",
-  c_luz_protetora: "O escudo da Luz Divina dura mais e protege mais.",
-  c_luz_breve: "Recarga menor: a Luz Divina volta mais cedo.",
+  c_luz_protetora: "O escudo da Luz Divina protege um pouco mais e dura mais (não soma com outras proteções).",
+  c_luz_breve: "Recarga menor (-10 s): a Luz Divina volta mais cedo.",
+  c_mar_pesado: "Martelo mais forte (+6 de dano); a cura dos aliados acompanha o dano causado.",
+  c_mar_piedoso: "Os aliados na área recebem mais cura do dano causado (+10 pontos percentuais).",
+  c_mar_veloz: "Recarga menor: o Martelo volta mais cedo.",
   m_bol_chama: "A Bola de Fogo gasta menos mana (-6).",
   m_bol_pesada: "Bola de fogo mais forte (+4 de dano).",
   m_bol_veloz: "Recarga menor: a Bola de Fogo volta mais cedo.",
@@ -141,11 +144,12 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.dmg) s.push(`Dano base: ${d.dmg}`);
   if (d.heal) s.push(d.kind === "channel" ? `Cura: ${d.heal} ao longo de ${f(d.buffS ?? 0)} s (em pulsos)` : `Cura: ${d.heal}`);
   if (d.channelSlowPct) s.push(`Canalizando: anda ${d.channelSlowPct}% mais devagar`);
-  if (d.radius && d.kind !== "projectile" && d.kind !== "blast") s.push(`Raio: ${f(d.radius)} tiles`);
+  if (d.radius && d.kind !== "projectile" && d.kind !== "blast") s.push(d.kind === "support" && d.radius < 1 ? "Alvo: só você" : `Raio: ${f(d.radius)} tiles`); // reforço de raio mínimo (Prece de Mana, Âncora Santa) não é aura de grupo
   if (d.blast) s.push(`Explosão: ${f(d.blast)} tiles`);
   if (d.range) s.push(`Alcance: ${f(d.range)} tiles`);
   if (d.placeRange) s.push(`Alcance de mira: ${f(d.placeRange)} tiles`);
   if (d.dash && d.kind === "dashHit") s.push(`Avanço: ${f(d.dash)} tiles`);
+  if (d.dash && d.kind === "dashAlly") s.push(`Avanço: até ${f(d.dash)} tiles rumo a um aliado` + (d.dashFree ? `; sem aliado, ${f(d.dashFree)} tiles até a mira` : ""));
   if (d.stunS) s.push(`Atordoa: ${f(d.stunS)} s`);
   if (d.rootS) s.push(`Enraíza: ${f(d.rootS)} s`);
   if (d.buffS && d.kind !== "channel") s.push(`Duração: ${f(d.buffS)} s`);
@@ -168,18 +172,19 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.cdrPct) s.push(`Recargas das suas skills: -${d.cdrPct}% por ${f(d.buffS ?? 0)} s`);
   if (d.absorb) s.push(`Absorve ${d.absorb} de dano por ${f(d.buffS ?? 0)} s`);
   if (d.doubleS) s.push(`A próxima skill de ataque sai 2 vezes (vale ${f(d.doubleS)} s)`);
-  if (d.manaGain) s.push(`Devolve ${d.manaGain} de ${resourceName} ao curar`);
-  if (d.guardPct) s.push(d.heal || d.kind === "healAoe" ? `Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s` : d.kind === "selfBuff" ? `Dano recebido: -${d.guardPct}% por ${f(d.guardS ?? 0)} s` : `Aliado protegido: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
+  if (d.manaGain) s.push(d.kind === "support" ? `Recupera ${d.manaGain} de ${resourceName} para você, mesmo sem ninguém ferido` : `Devolve ${d.manaGain} de ${resourceName} ao curar`);
+  if (d.guardPct) s.push(d.heal || d.kind === "healAoe" ? `Aliados curados: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s` : d.kind === "selfBuff" ? `Dano recebido: -${d.guardPct}% por ${f(d.guardS ?? 0)} s` : d.kind === "support" ? `Aliados na área: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s (vale a maior proteção, sem soma)` : `Aliado protegido: -${d.guardPct}% de dano recebido por ${f(d.guardS ?? 0)} s`);
   if (d.stackMax) s.push(`Acúmulos no aliado: até ${d.stackMax}, +${d.stackPct ?? 0}% nas curas do Clérigo cada, por ${f(d.stackS ?? 0)} s`);
-  if (d.allyHealPct) s.push(`Cura os aliados na área por ${d.allyHealPct}% do dano causado`);
+  if (d.allyHealPct) s.push(`Cura os aliados na área por ${d.allyHealPct}% do dano realmente causado a monstros ou jogadores`);
+  if (d.allyHealPct && d.allyHealTargets) s.push(`Teto por uso: conta o dano de até ${d.allyHealTargets} alvos`);
   if (d.moveHastePct) s.push(`Velocidade de movimento: +${d.moveHastePct}% por ${f(d.buffS ?? 0)} s`);
   if (d.selfDmgPct) s.push(`Seu dano: +${d.selfDmgPct}% por ${f(d.selfDmgS ?? 0)} s`);
   if (d.hpCostPct) s.push(`Custa ${d.hpCostPct}% da vida máxima`);
   if (d.twinCrit) s.push("Dois golpes: o 2º é crítico garantido");
-  if (d.dmgPct && d.kind === "support") s.push(`Aliados: +${d.dmgPct}% de dano por ${f(d.buffS ?? 0)} s`);
+  if (d.dmgPct && d.kind === "support") s.push(`Aliados: +${d.dmgPct}% de dano por ${f(d.buffS ?? 0)} s (vale o maior bônus de grupo, sem soma)`);
   if (d.speedPct) s.push(`Aliados: +${d.speedPct}% de velocidade por ${f(d.speedS ?? 0)} s`);
-  if (d.ccImmuneS) s.push(`Imune a controle por ${f(d.ccImmuneS)} s`);
-  if (d.cleanse) s.push(d.kind === "healAoe" ? "Purifica: tira atordoamento e raízes dos aliados curados" : "Purifica: livra você das raízes");
+  if (d.ccImmuneS) s.push(`Imune a atordoamento, raiz e puxada por ${f(d.ccImmuneS)} s${d.kind === "support" && (d.radius ?? 0) < 1 ? " (só você)" : ""}`);
+  if (d.cleanse) s.push(d.kind === "healAoe" ? "Purifica: tira atordoamento e raízes dos aliados curados" : d.kind === "support" ? "Purifica: tira atordoamento e raízes de todos os aliados na área" : "Purifica: livra você das raízes");
   if (d.critPct) s.push(`Crítico: +${d.critPct}% por ${f(d.critS ?? 0)} s`);
   if (d.rangePct) s.push(`Alcance do ataque básico: +${d.rangePct}%`);
   if (d.hasteAtkPct && d.kind === "selfBuff") s.push(`Ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
