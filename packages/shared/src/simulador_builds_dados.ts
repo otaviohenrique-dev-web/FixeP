@@ -5,31 +5,31 @@ import { WEAPON_TYPES } from "./items";
 import type { BuildSim, Cenario } from "./simulador_builds";
 
 /**
- * Builds recomendadas de docs/REVISAO_SKILLS_5X5.md ("Conjuntos recomendados para testar"): 4 por classe (PvE solo, PvE em grupo, PvP solo, PvP 5x5),
+ * Builds recomendadas após a revisão das habilidades exclusivas de conjunto: 4 por classe (PvE solo, PvE em grupo, PvP solo, PvP 5x5),
  * mais as alternativas de Q do Clérigo (Cura Focada). A coluna `foco` diz para que cenário a build foi desenhada. Só chaves reais de OPCOES_PECA e ARMA_E.
  */
 export interface BuildRec extends BuildSim { foco: string; cenarioBase?: Cenario }
 const b = (id: string, cls: CharClass, nome: string, arma: string, d: string, r: string, f: string, extra: Partial<BuildSim> = {}, foco = ""): BuildRec => ({ id, cls, nome, arma, d, r, f, foco, ...extra });
 
 export const BUILDS_RECOMENDADAS: BuildRec[] = [
-  b("war_solo", "warrior", "Guerreiro PvE solo", "espada_larga", "w_foco", "pc_emergencia", "w_passada", {}, "PvE solo"),
-  b("war_grupo", "warrior", "Guerreiro PvE grupo", "espada_1m", "w_brado", "skill3", "w_pisao", { offhand: "escudo_guerra" }, "PvE grupo / chefe"),
-  b("war_pvp1", "warrior", "Guerreiro PvP solo", "espada_1m", "w_olhar", "skill3", "w_passada", { offhand: "adaga_sombria" }, "PvP 1x1"),
-  b("war_pvp5", "warrior", "Guerreiro PvP 5x5", "montante", "w_olhar", "skill3", "w_salto", {}, "PvP 5x5"),
-  b("arc_solo", "archer", "Arqueiro PvE solo", "arco_curto", "x_olhar_aguia", "pc_emergencia", "x_rolamento", { offhand: "aljava" }, "PvE solo"),
-  b("arc_grupo", "archer", "Arqueiro PvE grupo", "arco_longo", "x_olhar_aguia", "x_rajada", "x_estrepes", {}, "PvE grupo / chefe"),
-  b("arc_pvp1", "archer", "Arqueiro PvP solo", "besta", "x_rede", "x_cobertura_folhas", "x_passo", { offhand: "aljava" }, "PvP 1x1"),
-  b("arc_pvp5", "archer", "Arqueiro PvP 5x5", "arco_longo", "x_aviso", "x_cobertura_folhas", "x_rolamento", {}, "PvP 5x5"),
-  b("cle_solo", "cleric", "Clérigo PvE solo", "cetro", "cl_prece_mana", "pc_emergencia", "cl_passo", { offhand: "relicario", qMode: 0 }, "PvE solo"),
-  b("cle_grupo", "cleric", "Clérigo PvE grupo (Q Focada)", "cajado_sagrado", "cl_bencao", "cl_escudo_fe", "cl_passo", { qMode: 1 }, "PvE grupo / chefe"),
-  b("cle_grupo_area", "cleric", "Clérigo PvE grupo (Q Área)", "cajado_sagrado", "cl_bencao", "cl_escudo_fe", "cl_passo", { qMode: 0 }, "alternativa de Q"),
-  b("cle_pvp1", "cleric", "Clérigo PvP solo", "cetro", "cl_prece_mana", "cl_purificar", "cl_ancora", { offhand: "escudo_sagrado", qMode: 0 }, "PvP 1x1"),
-  b("cle_pvp5", "cleric", "Clérigo PvP 5x5 (Q Área)", "cajado_sagrado", "cl_bencao", "cl_purificar", "cl_pes_alados", { qMode: 0 }, "PvP 5x5"),
-  b("cle_pvp5_foc", "cleric", "Clérigo PvP 5x5 (Q Focada)", "cajado_sagrado", "cl_bencao", "cl_purificar", "cl_pes_alados", { qMode: 1 }, "alternativa de Q"),
-  b("mag_solo", "mage", "Mago PvE solo", "varinha", "mg_focus", "pc_emergencia", "mg_blink", { offhand: "tomo_arcano" }, "PvE solo"),
-  b("mag_grupo", "mage", "Mago PvE grupo", "cajado_arcano", "mg_clear", "mg_double", "mg_trail", {}, "PvE grupo / chefe"),
-  b("mag_pvp1", "mage", "Mago PvP solo", "varinha", "mg_barrier", "mg_nova", "mg_blink", { offhand: "orbe_flutuante" }, "PvP 1x1"),
-  b("mag_pvp5", "mage", "Mago PvP 5x5", "orbe_instavel", "mg_barrier", "mg_nova", "mg_blink", {}, "PvP 5x5"),
+  b("war_solo", "warrior", "Guerreiro PvE solo", "espada_larga", "w_sede", "w_corte_voraz", "w_perseguicao", { set: "s1" }, "PvE solo"),
+  b("war_grupo", "warrior", "Guerreiro PvE grupo", "espada_1m", "w_vigilia", "w_folego", "w_salto", { set: "s2", offhand: "escudo_guerra" }, "PvE grupo / chefe"),
+  b("war_pvp1", "warrior", "Guerreiro PvP solo", "espada_1m", "w_foco", "w_furia", "w_perseguicao", { set: "s1", offhand: "adaga_sombria" }, "PvP 1x1"),
+  b("war_pvp5", "warrior", "Guerreiro PvP 5x5", "montante", "w_brado", "w_folego", "w_retirada", { set: "s2" }, "PvP 5x5"),
+  b("arc_solo", "archer", "Arqueiro PvE solo", "arco_curto", "x_respiro", "pc_emergencia", "x_avanco", { set: "s1", offhand: "aljava" }, "PvE solo"),
+  b("arc_grupo", "archer", "Arqueiro PvE grupo", "arco_longo", "x_respiro", "x_tiro_certeiro", "x_avanco", { set: "s1" }, "PvE grupo / chefe"),
+  b("arc_pvp1", "archer", "Arqueiro PvP solo", "besta", "x_olho_sombra", "x_cobertura_folhas", "x_armadilha", { set: "s2", offhand: "aljava" }, "PvP 1x1"),
+  b("arc_pvp5", "archer", "Arqueiro PvP 5x5", "arco_longo", "x_aviso", "x_rajada", "x_rolamento", { set: "s0" }, "PvP 5x5"),
+  b("cle_solo", "cleric", "Clérigo PvE solo", "cetro", "cl_prece_mana", "cl_prece", "cl_impeto", { set: "s1", offhand: "relicario", qMode: 0 }, "PvE solo"),
+  b("cle_grupo", "cleric", "Clérigo PvE grupo (Q Focada)", "cajado_sagrado", "cl_elo", "cl_escudo_fe", "cl_peregrino", { set: "s0", qMode: 1 }, "PvE grupo / chefe"),
+  b("cle_grupo_area", "cleric", "Clérigo PvE grupo (Q Área)", "cajado_sagrado", "cl_elo", "cl_escudo_fe", "cl_peregrino", { set: "s0", qMode: 0 }, "alternativa de Q"),
+  b("cle_pvp1", "cleric", "Clérigo PvP solo", "cetro", "cl_prece_mana", "cl_purificar", "cl_ancora", { set: "s2", offhand: "escudo_sagrado", qMode: 0 }, "PvP 1x1"),
+  b("cle_pvp5", "cleric", "Clérigo PvP 5x5 (Q Área)", "cajado_sagrado", "cl_coragem", "cl_luz_serena", "cl_pes_alados", { set: "s2", qMode: 0 }, "PvP 5x5"),
+  b("cle_pvp5_foc", "cleric", "Clérigo PvP 5x5 (Q Focada)", "cajado_sagrado", "cl_coragem", "cl_luz_serena", "cl_pes_alados", { set: "s2", qMode: 1 }, "alternativa de Q"),
+  b("mag_solo", "mage", "Mago PvE solo", "varinha", "mg_focus", "mg_double", "mg_brasas", { set: "s0", offhand: "tomo_arcano" }, "PvE solo"),
+  b("mag_grupo", "mage", "Mago PvE grupo", "cajado_arcano", "mg_circulo", "mg_clear", "mg_teleflux", { set: "s1" }, "PvE grupo / chefe"),
+  b("mag_pvp1", "mage", "Mago PvP solo", "varinha", "mg_gelo_area", "mg_ice", "mg_blink", { set: "s2", offhand: "orbe_flutuante" }, "PvP 1x1"),
+  b("mag_pvp5", "mage", "Mago PvP 5x5", "orbe_instavel", "mg_gelo_area", "mg_nova", "mg_trail", { set: "s2" }, "PvP 5x5"),
 ];
 
 /** Peças D/R/F neutras (iguais para todas as armas da classe), usadas para comparar as armas (E) entre si. */

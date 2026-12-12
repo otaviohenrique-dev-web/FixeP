@@ -63,12 +63,12 @@ check("a recarga do Piscar vale (segundo uso recusado)", usos("mg_blink") === 1 
 
 console.log("\n== Escolhas das peças (fora de combate)");
 await sleep(9000); // sai do combate
-check("escolhe Barreira Arcana (D 2ª), Nova Arcana (R 2ª) e Impulso Arcano (F 3ª)", (await escolher("d", 1)) && (await escolher("r", 1)) && (await escolher("f", 2)), me().slotEsc);
+check("escolhe Barreira Arcana (D 2ª), Nova Arcana (R 2ª) e Impulso Arcano (F 2ª)", (await escolher("d", 1)) && (await escolher("r", 1)) && (await escolher("f", 1)), me().slotEsc);
 await sleep(1500);
 act("d"); act("r"); act("f"); await sleep(400);
 check("D, R e F disparam as skills escolhidas", usos("mg_barrier") === 1 && usos("mg_nova") === 1 && usos("mg_haste") === 1, JSON.stringify(S.swing.map((s) => s.a)));
 await sleep(500);
-check("Duplo Arcano (R 3ª) e Rastro Gélido (F 2ª) existem e disparam", (await escolher("r", 2)) && (await escolher("f", 1)) && (act("r"), act("f"), await sleep(400), usos("mg_double") === 1 && usos("mg_trail") === 1));
+check("Duplo Arcano (R 3ª) e Passo de Brasas (F 3ª) existem e disparam", (await escolher("r", 2)) && (await escolher("f", 2)) && (act("r"), act("f"), await sleep(400), usos("mg_double") === 1 && usos("mg_brasas") === 1));
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} testes passaram`);
 room.leave();

@@ -214,7 +214,7 @@ export function mountPecaJanela(opts: PecaJanelaOpts): PecaJanela {
       if (pecaValidaParaSlot(def.id, cls, slot)) {
         const esc = limparEscolhasPeca(d.esc)[slot] ?? 0;
         const pode = !!d.s && !outraClasse; // só a peça vestida troca a skill do espaço
-        circs = opcoesDaPeca(cls, slot).map((o, i) => {
+        circs = opcoesDaPeca(cls, slot, def.id).map((o, i) => {
           const c = circulo(cls, o.skill, SLOT_TECLA[slot], !outraClasse && i === esc, !pode, !!o.todo2b, () => opts.escolher(slot, i));
           if (outraClasse) c.classList.add("consulta");
           return c;

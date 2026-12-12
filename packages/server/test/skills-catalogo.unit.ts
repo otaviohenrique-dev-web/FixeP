@@ -1,6 +1,6 @@
 // Auditoria de TODAS as skills (Q/W/E/D/R/F, todas as classes): dados completos, texto sem número à mão, ícone próprio e único.
 // Uso: npx tsx test/skills-catalogo.unit.ts  (a partir de packages/server)
-import { classAction, GEAR_CLASSES, OPCOES_PECA, ARMA_E, WEAPON_TYPES, SLOT_FIXO, SKILL_TEXT, skillTooltip, CLASS_DEFS, type CharClass } from "@frixep/shared";
+import { classAction, GEAR_CLASSES, SET_KEYS, opcoesDoSet, ARMA_E, WEAPON_TYPES, SLOT_FIXO, SKILL_TEXT, skillTooltip, CLASS_DEFS, type CharClass } from "@frixep/shared";
 import { SKILL_ICONE, ARTE_PROPRIA, skillImage, G } from "../../client/src/skill-art";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ for (const c of GEAR_CLASSES as readonly CharClass[]) {
   for (const [s, k] of Object.entries(SLOT_FIXO)) linhas.push({ cls: c, slot: s, key: k as string, name: classAction(c, k as never).name });
   if (CLASS_DEFS[c].skill1Alt) linhas.push({ cls: c, slot: "q-alt", key: "skill1", name: classAction(c, "skill1", 1).name, qMode: 1 }); // Q alternativo (Cura Focada)
   for (const w of Object.values(WEAPON_TYPES)) if (w.cls === c) linhas.push({ cls: c, slot: "e", key: ARMA_E[w.id].skill, name: classAction(c, ARMA_E[w.id].skill).name });
-  for (const s of ["d", "r", "f"] as const) for (const o of OPCOES_PECA[c][s]) linhas.push({ cls: c, slot: s, key: o.skill, name: classAction(c, o.skill).name });
+  for (const s of ["d", "r", "f"] as const) for (const set of SET_KEYS) for (const o of opcoesDoSet(c, s, set)) linhas.push({ cls: c, slot: s, key: o.skill, name: classAction(c, o.skill).name });
 }
 check("há skills para auditar", linhas.length >= 50, String(linhas.length));
 check("Q alternativo Cura Focada do Clérigo está na auditoria", linhas.some((l) => l.cls === "cleric" && l.slot === "q-alt" && l.name === "Cura Focada"));

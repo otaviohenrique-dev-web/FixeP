@@ -40,8 +40,8 @@ check("D padrão: Bênção; o aliado (o próprio Clérigo) ganha a Guarda", (aw
 check("escolhe Prece de Mana", await escolher("d", 1));
 const mana0 = me().mana;
 check("Prece de Mana: usou e devolveu mais mana do que custa", (await usar("d", "cl_prece_mana")) && me().mana >= mana0 + 15, `${mana0} -> ${me().mana}`);
-check("escolhe Aura de Coragem", await escolher("d", 2));
-check("Aura de Coragem: dispara e dá a Brasa (+dano)", (await usar("d", "cl_coragem")) && (await until(() => S.buffs.includes("ember"), 2500)), S.buffs.join());
+check("escolhe Elo de Fé", await escolher("d", 2));
+check("Elo de Fé: dispara (campo de mana)", await usar("d", "cl_elo"));
 
 console.log("\n== Peitoral (R)");
 check("R padrão: Cura de Emergência", await usar("r", "pc_emergencia"));
@@ -52,7 +52,7 @@ console.log("\n== Botas (F)");
 const x0 = me().x, y0 = me().y;
 check("F padrão: Passo Sagrado avança (sem aliado, na direção da mira)", (await usar("f", "cl_passo", x0 + 8, y0)) && (await sleep(500), Math.hypot(me().x - x0, me().y - y0) > 3), `${Math.hypot(me().x - x0, me().y - y0).toFixed(2)} tiles`);
 check("escolhe Pés Alados: buff de velocidade", (await escolher("f", 1)) && (await usar("f", "cl_pes_alados")) && (await until(() => S.buffs.includes("speed"), 2500)), S.buffs.join());
-check("escolhe Âncora Santa: buff de imunidade", (await escolher("f", 2)) && (await usar("f", "cl_ancora")) && (await until(() => S.buffs.includes("anchor"), 2500)), S.buffs.join());
+check("escolhe Passo Peregrino: buff de velocidade", (await escolher("f", 2)) && (await usar("f", "cl_peregrino")) && (await until(() => S.buffs.includes("speed"), 2500)), S.buffs.join());
 
 console.log("\n== Anti-trapaça");
 S.swing.length = 0; S.denied.length = 0;

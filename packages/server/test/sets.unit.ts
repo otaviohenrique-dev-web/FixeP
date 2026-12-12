@@ -75,7 +75,7 @@ for (const cls of GEAR_CLASSES) {
 check("sem capa as passivas são zero", gearBonuses(vazio(), "mage").moveFora === 0 && gearBonuses(vazio(), "mage").profXp === 0 && gearBonuses(vazio(), "mage").af.hpRegen === 0);
 check("capa quebrada não dá passiva", gearBonuses({ ...vazio(), cape: idCapa("andarilho", "rare") }, "mage", {}, {}, {}, { cape: 0 }).moveFora === 0);
 check("capa de classe antiga migra para a do Sobrevivente da mesma raridade", RARITIES.every((r) => GEAR_CLASSES.every((c) => migrateItemId(`${c}_cape_${r}`, c) === idCapa("sobrevivente", r) && !!ITEMS[migrateItemId(`${c}_cape_${r}`, c)])));
-check("arte: conjuntos 2 e 3 usam a arte do conjunto base; capa tem arte provisória", arteDoItem(peca("mage", 2, "boots")) === "mage_boots_rare" && arteDoItem(idCapa("estudioso", "epic")) === "warrior_cape_epic" && arteDoItem("pocao_de_vida") === "pocao_de_vida");
+check("arte: cada conjunto tem caminho próprio; capa tem arte provisória", arteDoItem(peca("mage", 2, "boots")) === "mage_s2_boots_rare" && arteDoItem(idCapa("estudioso", "epic")) === "warrior_cape_epic" && arteDoItem("pocao_de_vida") === "pocao_de_vida");
 
 console.log(`\n${total - falhas}/${total} verificações passaram`);
 if (falhas) { console.log(`${falhas} FALHA(S)`); process.exit(1); }

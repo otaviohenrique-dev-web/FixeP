@@ -2,7 +2,7 @@
 // Uso (a partir de packages/server): npx tsx test/simulacao-builds.unit.ts
 import { resolverBuild, simular, tempoParaMatar, lutar, mulberry32, CENARIOS, type Baselines } from "../../shared/src/simulador_builds";
 import { BUILDS_RECOMENDADAS, buildsNeutrasPorArma, testesDeVariacao } from "../../shared/src/simulador_builds_dados";
-import { slotAction, ARMA_E, OPCOES_PECA, SLOT_IDS } from "../../shared/src/slots";
+import { slotAction, ARMA_E, opcoesDoSet, SLOT_IDS } from "../../shared/src/slots";
 import { VARIACOES } from "../../shared/src/variacoes";
 import { PLAYABLE_CLASSES, CLASS_DEFS } from "../../shared/src/index";
 
@@ -23,7 +23,7 @@ for (const b of BUILDS_RECOMENDADAS) {
   const f = resolverBuild(b); // lança se algum slot ficar vazio ou a skill não for opção da peça
   const e = f.slots.e!.key;
   check(`${b.id}: 7 slots; E = a da arma (${e})`, SLOT_IDS.every((s) => f.slots[s]) && e === ARMA_E[b.arma].skill);
-  const op = (s: "d" | "r" | "f") => OPCOES_PECA[b.cls][s].some((o) => o.skill === f.slots[s]!.key);
+  const op = (s: "d" | "r" | "f") => opcoesDoSet(b.cls, s, b.set ?? "s1").some((o) => o.skill === f.slots[s]!.key);
   check(`${b.id}: D/R/F são opções reais de OPCOES_PECA`, op("d") && op("r") && op("f"));
 }
 {

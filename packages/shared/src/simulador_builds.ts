@@ -1,6 +1,6 @@
 import { CLASS_DEFS, CRIT, DAMAGE_VARIANCE, BOSS_CC_RESIST, bossDmgMult, bossEnrageMult, defenseMult, dmgMult, enemyDmg, enemyHp, enemyKind, maxHpFor, type ActionDef, type CharClass, type SkillKey } from "./index";
-import { effectiveAction, gearBonuses, idPecaSet, ITEMS, type EquipSlot, type GearBonuses } from "./items";
-import { slotAction, SLOT_IDS, OPCOES_PECA, type EscolhasPeca, type SlotId, type SlotPeca } from "./slots";
+import { effectiveAction, gearBonuses, idPecaSet, ITEMS, type EquipSlot, type GearBonuses, type SetKey } from "./items";
+import { slotAction, SLOT_IDS, opcoesDoSet, type EscolhasPeca, type SlotId, type SlotPeca } from "./slots";
 import { modificadoresDaEscolha, type EscolhasVariacao } from "./variacoes";
 import { aplicarResistenciaCc, combinarMaior, multCuraPropria, historicoCcVazio, lentidaoEfetiva, quebraEfetiva, raizEmJogador, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, type EfeitoTemp, type HistoricoCc, type TipoCc } from "./efeitos";
 import { hitsFor } from "./balance";
@@ -18,7 +18,7 @@ import { CANAL_TICK_S } from "./skills-peca";
  */
 export const SIM_NIVEL = 30;
 export const SIM_RARIDADE = "epic";
-export const SIM_SET = "s1"; // conjunto "dano" em todas as classes (igual para todas as builds: isola o efeito das skills)
+export const SIM_SET = "s1"; // padrão das builds neutras; as recomendadas declaram o conjunto situacional
 export const DT = 0.1;
 export const GCD_S = 0.6; // intervalo humano entre habilidades (o básico tem recarga própria)
 export const PVE_ARMADURA = 0.2; // mesma premissa de loadout_sim
@@ -41,6 +41,7 @@ export interface BuildSim {
   nome: string;
   arma: string; // tipo de arma (WEAPON_TYPES)
   offhand?: string; // família da mão secundária (OFFHANDS)
+  set?: SetKey; // conjunto das três peças; ausente mantém o conjunto de comparação padrão
   d: SkillKey; r: SkillKey; f: SkillKey; // a skill escolhida em cada peça (resolvida para o índice de OPCOES_PECA)
   qMode?: 0 | 1;
   variacoes?: EscolhasVariacao;
@@ -53,8 +54,8 @@ export interface Ficha {
   hpMax: number; resMax: number; regen: number; poder: number; cura: number; critBase: number;
 }
 
-const idx = (cls: CharClass, slot: SlotPeca, k: SkillKey): number => {
-  const i = OPCOES_PECA[cls][slot].findIndex((o) => o.skill === k);
+const idx = (cls: CharClass, slot: SlotPeca, k: SkillKey, set: SetKey): number => {
+  const i = opcoesDoSet(cls, slot, set).findIndex((o) => o.skill === k);
   if (i < 0) throw new Error(`skill ${k} não é opção de ${cls}/${slot}`);
   return i;
 };
@@ -62,11 +63,12 @@ const idx = (cls: CharClass, slot: SlotPeca, k: SkillKey): number => {
 
 /** Resolve a build com o modelo real de slots. Lança se algum slot ficar vazio (bug de dados). */
 export function resolverBuild(b: BuildSim, nivel = SIM_NIVEL): Ficha {
-  const e = (peca: "armor" | "helmet" | "boots") => idPecaSet(b.cls, SIM_SET as Parameters<typeof idPecaSet>[1], peca, SIM_RARIDADE);
+  const key = b.set ?? SIM_SET;
+  const e = (peca: "armor" | "helmet" | "boots") => idPecaSet(b.cls, key, peca, SIM_RARIDADE);
   const equip: Record<EquipSlot, string | null> = { weapon: `${b.arma}_${SIM_RARIDADE}`, offhand: b.offhand ? `${b.offhand}_${SIM_RARIDADE}` : null, helmet: e("helmet"), armor: e("armor"), boots: e("boots"), cape: null };
   for (const id of Object.values(equip)) if (id && !ITEMS[id]) throw new Error(`item inexistente: ${id}`);
   const g = gearBonuses(equip, b.cls);
-  const esc: EscolhasPeca = { d: idx(b.cls, "d", b.d), r: idx(b.cls, "r", b.r), f: idx(b.cls, "f", b.f) };
+  const esc: EscolhasPeca = { d: idx(b.cls, "d", b.d, key), r: idx(b.cls, "r", b.r, key), f: idx(b.cls, "f", b.f, key) };
   const mods = modificadoresDaEscolha(b.variacoes ?? {});
   const slots = {} as Ficha["slots"];
   for (const s of SLOT_IDS) {
@@ -252,6 +254,12 @@ function conjurar(m: Mundo, a: Ag, slot: SlotId | "attack", key: SkillKey, def: 
     if (def.stealSpeedPct) { /* mobilidade: não medida */ }
   }
   // --- suporte, cura e buffs
+  if (def.kind === "resourceField" && def.manaGain) { // aproximação sem posição: aliados permanecem dentro da área pelo período
+    for (const al of aliadosDe(m, a)) {
+      const extraPct = al.regen > 0 ? (def.manaGain / al.regen) * 100 : 0;
+      al.regenBuf = combinarMaior(al.regenBuf, { pct: extraPct, ate: m.t + (def.buffS ?? 0) }, m.t);
+    }
+  }
   if (def.kind === "healAoe" || def.kind === "healFocus" || def.kind === "support" || def.heal || def.guardPct || def.cleanse || def.ccImmuneS) {
     const alvosCura = def.kind === "healFocus" ? aliados.slice(0, 1) : def.kind === "support" && !def.heal && !def.guardPct && !def.cleanse && !def.ccImmuneS ? [] : area;
     for (const al of alvosCura) {
@@ -291,6 +299,7 @@ function querUsar(m: Mundo, a: Ag, def: ActionDef, inim: Ag[], al: Ag[]): boolea
   const pior = al.reduce((x, y) => (ratio(y) < ratio(x) ? y : x), al[0]);
   const area = al.slice().sort((x, y) => ratio(x) - ratio(y)).slice(0, AREA_ALIADOS);
   switch (def.kind) {
+    case "resourceField": return al.some((x) => x.res < x.resMax * 0.7);
     case "channel": return ratio(a) < 0.5;
     case "healAoe": {
       if (def.heal) return area.some((x) => ratio(x) < (def.cleanse ? 0.65 : 0.75)) || (!!def.cleanse && al.some((x) => m.t < x.stunAte || m.t < x.rootAte));

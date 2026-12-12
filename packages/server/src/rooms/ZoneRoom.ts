@@ -2335,6 +2335,7 @@ export class ZoneRoom extends Room<ZoneState> {
   private projs: Proj[] = [];
   private traps: Trap[] = [];
   private pending: { at: number; run: () => void }[] = [];
+  private resourcePulseAt = new Map<string, { at: number; amount: number }>(); // campos sobrepostos dão apenas o maior pulso por aliado
   private trilhas: Trilha[] = []; // Rastro Gélido (Mago)
   private sombras: { x: number; y: number; r: number; until: number; next: number; dono: string; dano: number }[] = [];
   private invocados = 0;
@@ -2832,7 +2833,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (p.charId) this.repo.setSlotsSkill(p.charId, json).catch((err) => console.error("[db] falha ao gravar a skill da peça:", (err as Error).message));
     this.travarSkillsPorTroca(p);
     this.sendTo(id, Evt.SkillTrocaCd, { s: SKILL_TROCA_CD_S });
-    this.notifyOk(id, `${slot.toUpperCase()}: ${classAction(cls, opcoesDaPeca(cls, slot)[i].skill).name}`);
+    this.notifyOk(id, `${slot.toUpperCase()}: ${classAction(cls, opcoesDaPeca(cls, slot, equipAtivo(p.inv)[SLOT_PECA[slot]])[i].skill).name}`);
   }
 
   /** Balanceamento: trocar a skill de uma peça põe TODAS as habilidades em recarga de SKILL_TROCA_CD_S (mantém a maior). */
@@ -3146,6 +3147,29 @@ export class ZoneRoom extends Room<ZoneState> {
           if (def.ccImmuneS) o.ccImmuneUntil = this.t + def.ccImmuneS;
         });
         if (n > 0 && def.manaGain) { p.manaF = Math.min(p.maxMana, p.manaF + def.manaGain); p.mana = Math.floor(p.manaF); }
+        break;
+      }
+      case "resourceField": {
+        const pos = place();
+        const radius = def.radius ?? 3;
+        const ticks = Math.max(1, Math.floor(def.buffS ?? 4));
+        for (const [aid, last] of this.resourcePulseAt) if (last.at < this.t - 60) this.resourcePulseAt.delete(aid);
+        this.broadcast(Evt.Telegraph, { id: `r${++this.seq}`, x: pos.x, y: pos.y, r: radius, ms: ticks * 1000, friendly: true });
+        for (let i = 1; i <= ticks; i++) this.pending.push({ at: this.t + i, run: () => {
+          const owner = this.state.players.get(id);
+          if (owner !== p || p.dead || p.traveling) return;
+          this.state.players.forEach((ally, aid) => {
+            if (ally.dead || ally.traveling || this.hostile(id, p, aid, ally) || dist(ally.x, ally.y, pos.x, pos.y) > radius) return;
+            const last = this.resourcePulseAt.get(aid);
+            const amount = def.manaGain ?? 0;
+            const samePulse = last !== undefined && last.at > this.t - 0.9;
+            const gain = samePulse ? Math.max(0, amount - last.amount) : amount;
+            if (!gain) return;
+            this.resourcePulseAt.set(aid, { at: samePulse ? last.at : this.t, amount: samePulse ? amount : gain });
+            ally.manaF = Math.min(ally.maxMana, ally.manaF + gain);
+            ally.mana = Math.floor(ally.manaF);
+          });
+        } });
         break;
       }
       case "dashAlly": { // avança até o aliado mais perto da mira (até o alcance); sem aliado, avança na direção da mira

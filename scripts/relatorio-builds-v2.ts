@@ -3,7 +3,6 @@ import { WEAPON_TYPES } from "../packages/shared/src/items";
 import { ARMA_E } from "../packages/shared/src/slots";
 import { CENARIOS, CLASSES, DT, GCD_S, SEMENTES, SIM_NIVEL, SIM_RARIDADE, SIM_SET, type Cenario, type Ficha, type Metricas, type TempoParaMatar } from "../packages/shared/src/simulador_builds";
 import type { BuildRec, VarTeste } from "../packages/shared/src/simulador_builds_dados";
-import { ACHADOS } from "./relatorio-achados-v2";
 
 type Ms = Partial<Record<Cenario, Metricas>>;
 export interface Dados {
@@ -31,16 +30,16 @@ export function gerarRelatorio(d: Dados): string {
   const o: string[] = [];
   const P = (...x: string[]) => o.push(...x);
   P("# Simulação de balanceamento das builds V2", "",
-    `> Gerado por \`npx tsx scripts/simular-builds-v2.ts --escrever\` (determinístico: ${SEMENTES} sementes fixas por cenário; mesmo código = mesmos números). Motor: [packages/shared/src/simulador_builds.ts](../packages/shared/src/simulador_builds.ts); builds: [simulador_builds_dados.ts](../packages/shared/src/simulador_builds_dados.ts); teste: \`packages/server/test/simulacao-builds.unit.ts\`. Os números refletem o balanceamento já ajustado conforme as recomendações da seção 14 (comparação antes/depois na seção 15).`, "");
+    `> Gerado por \`npx tsx scripts/simular-builds-v2.ts --escrever\` (determinístico: ${SEMENTES} sementes fixas por cenário; mesmo código = mesmos números). Motor: [packages/shared/src/simulador_builds.ts](../packages/shared/src/simulador_builds.ts); builds: [simulador_builds_dados.ts](../packages/shared/src/simulador_builds_dados.ts); teste: \`packages/server/test/simulacao-builds.unit.ts\`. Os números são exploratórios: usam as builds e conjuntos da revisão atual; confirme decisões de balanceamento no combate real.`, "");
   P("## 1. Método", "",
-    `- **Modelo real de slots.** Cada build é resolvida por \`slotAction\` (Q/W fixos, **E da arma equipada** via \`ARMA_E\`, **D/R/F** pelas escolhas de \`OPCOES_PECA\`, **Q alternativo** do Clérigo por \`qMode\`, **variações** por \`modificadoresDaEscolha\`), com equipamento real: arma ${SIM_RARIDADE} do tipo, peças do conjunto \`${SIM_SET}\` (capacidade de dano; igual em todas as builds), mão secundária da build e \`gearBonuses\` + \`effectiveAction\` (kit da arma, recarga, custo). Nível ${SIM_NIVEL}. Se algum slot ficasse vazio, o simulador lançaria erro (nenhum ficou).`,
+    `- **Modelo real de slots.** Cada build é resolvida por \`slotAction\` (Q/W fixos, **E da arma equipada** via \`ARMA_E\`, **D/R/F** pelas opções da peça e do conjunto, **Q alternativo** do Clérigo por \`qMode\`, **variações** por \`modificadoresDaEscolha\`), com equipamento real: arma ${SIM_RARIDADE} do tipo, peças do conjunto declarado na build (as neutras usam \`${SIM_SET}\`), mão secundária da build e \`gearBonuses\` + \`effectiveAction\` (kit da arma, recarga, custo). Nível ${SIM_NIVEL}. Se algum slot ficasse vazio, o simulador lançaria erro (nenhum ficou).`,
     `- **Regras de controle reais** de \`efeitos.ts\`: resistência progressiva por alvo em jogadores (100/50/25/0% em ${12} s, contador de controle separado do de deslocamento), raiz máxima de ${2} s em jogador (\`rootPvpS\` quando menor), tetos de lentidão (50%) e de quebra (20%), "maior valor sem soma" para guarda e bônus de grupo (\`combinarMaior\`), \`BOSS_CC_RESIST\` nos chefes e cópia do Duplo Arcano a \`DUPLO_COPIA_PVP\`. Cura Focada acumula como no servidor; Martelo Sagrado cura por % do dano efetivo com teto de alvos.`,
     `- **Abstração (limitações).** Sem posição: o acerto é uma probabilidade por tipo de habilidade (PvE: corpo a corpo 95%, projétil 85%, chuva 80%, armadilha 75%...; PvP: corpo a corpo 70%, projétil 60%, chuva 45%, armadilha 40%, cadeia 85%...), melhor contra alvo atordoado e levemente melhor contra raiz/lentidão. Mobilidade pura (Piscar, corridas, Rastro, Passo Sagrado, Pés Alados) e o Rolamento/Passo (fora a janela de invulnerabilidade) **não são medidos**. IA gananciosa por prioridade de slot (R, D, F, E, W, Q, básico), intervalo de ${n1(GCD_S)} s entre habilidades, passo de ${n1(DT)} s, foco de dano no inimigo de menor vida, auras e curas atingem os ${3} aliados mais feridos.`,
     `- **Cenários.** *PvE solo*: herói contra 2 esqueletos nível ${SIM_NIVEL} sempre repostos, 120 s; se morre, volta com tudo (conta como morte) para o DPS sustentado não ser truncado. *Chefe*: Soberano das Catacumbas (vida ${n0(CLASS_DEFS.warrior.maxHp)}-base do jogo, dano de grupo ×1, fúria por tempo e pancada de área) com um tanque de referência e, se o herói não é Clérigo, um curandeiro de referência de 45 vida/s; 300 s. *PvP 1x1*: o herói enfrenta a build de PvP solo das 4 classes (inclui o espelho), 120 s. *PvP 5x5*: Guerreiro + Clérigo + 2 Arqueiros + Mago contra a mesma composição; o herói substitui o membro da sua classe (os outros usam as builds de PvP 5x5 recomendadas), 150 s.`,
     `- **Métricas.** DPS sustentado = dano causado / tempo vivo. Cura efetiva = vida realmente recuperada (descontando excesso) / tempo vivo (inclui cura em aliados). Tempo sob controle = segundos de atordoamento/raiz/puxão **realmente aplicados** (já com a resistência progressiva e a redução de chefe) por segundo vivo; lentidão é medida à parte. Acerto = habilidades de dano que acertaram ao menos um alvo / usadas (exclui o básico). Custo = recurso gasto por segundo; "sem recurso" = % do tempo em que uma habilidade pronta não saiu por falta de recurso. **Índice de contribuição** = DPS + cura efetiva/s + (controle + 0,5·lentidão) × (vida de um alvo de referência / 10): usado só para comparar builds da MESMA classe.`, "");
 
   // ---- builds
-  P("## 2. Builds simuladas (de `docs/REVISAO_SKILLS_5X5.md`)", "");
+  P("## 2. Builds simuladas (revisão por equipamento)", "");
   P(tab(["Build", "Foco", "Arma (E)", "Mão sec.", "Q", "W", "E", "D", "R", "F"], d.recomendadas.map(({ b, f }) => [b.nome, b.foco, `${WEAPON_TYPES[b.arma].name}`, b.offhand ?? "—", skillNome(f, "q"), skillNome(f, "w"), skillNome(f, "e"), skillNome(f, "d"), skillNome(f, "r"), skillNome(f, "f")])), "");
 
   // ---- tabelas por cenário
@@ -114,6 +113,8 @@ export function gerarRelatorio(d: Dados): string {
     P(tab(["Build", "acerto ×0,8", "acerto ×1,0", "acerto ×1,2"], d.recomendadas.filter((x) => d.sens![x.b.id]).map((x) => [x.b.nome, pc(d.sens![x.b.id].baixo), pc(x.m.pvp_1x1!.vitoria), pc(d.sens![x.b.id].alto)])), "");
   }
   if (d.slotsVazios.length) P("## Slots vazios", "", d.slotsVazios.join("\n"), "");
-  P(ACHADOS);
+  P("## 12. Leitura da revisão atual", "",
+    "As primeiras duas escolhas de cada peça são familiares à classe; a terceira depende do conjunto equipado. As builds da seção 2 são pontos de partida para solo, chefes e grupos. A recuperação de recurso em área presume aliados dentro do círculo durante toda a duração, pois este simulador não possui posição; valide esse ganho em combate real antes de ajustar o efeito.", "",
+    "O Guerreiro mantém opções de dano, avanço e apoio de recurso, com a defesa concentrada no Bastião. O Clérigo ainda pode ficar limitado por Mana em lutas longas; compare o tempo sem recurso das tabelas com a telemetria de combate antes de mudar a regeneração base. As simulações de PvP servem para detectar tendências, não para afirmar equilíbrio final entre classes.", "");
   return o.join("\n");
 }
