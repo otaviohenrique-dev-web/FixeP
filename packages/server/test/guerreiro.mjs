@@ -46,7 +46,7 @@ console.log("\n== Q Investida: avanço que machuca e ATORDOA; W Correntes: ENRA�
   const hp0 = e.hp;
   W.act("skill1", e.x, e.y);
   check("a Investida atordoa o inimigo (stunned) e o fere", await until(() => e.stunned && e.hp < hp0, 1200), `stunned=${e.stunned} hp ${hp0}->${e.hp}`);
-  check("a Investida custa 25 de Fúria", W.me().mana >= 74 && W.me().mana <= 80, `mana ${W.me().mana}`);
+  check("a Investida custa 22 de Fúria", W.me().mana >= 75 && W.me().mana <= 83, `mana ${W.me().mana}`);
   const x0 = e.x, y0 = e.y;
   await sleep(600);
   check("atordoado, ele não sai do lugar", Math.hypot(e.x - x0, e.y - y0) < 0.05, `moveu ${Math.hypot(e.x - x0, e.y - y0).toFixed(2)}`);
@@ -62,7 +62,7 @@ console.log("\n== Q Investida: avanço que machuca e ATORDOA; W Correntes: ENRA�
   const rx = e.x, ry = e.y;
   await sleep(1800);
   check("enraizado, ele não anda atrás do jogador (que está fora do alcance dele)", Math.hypot(e.x - rx, e.y - ry) < 0.05 && dist(W.me(), e) > 2, `moveu ${Math.hypot(e.x - rx, e.y - ry).toFixed(2)}, dist ${dist(W.me(), e).toFixed(1)}`);
-  check("as Correntes custam 30 de Fúria", W.me().mana < 78, `mana ${W.me().mana}`);
+  check("as Correntes custam 27 de Fúria", W.me().mana < 88, `mana ${W.me().mana}`);
   check("a raiz acaba (cerca de 3,5 s)", await until(() => !e.rooted, 3000));
   W.room.leave();
 }
