@@ -20,7 +20,7 @@ const PECA_CUSTO: [number, number] = [20, 40];
 const TETO_DPS_AREA_PECA = 10; // dano por segundo em área (5 alvos) de uma skill de peça
 const TETO_DPS_AREA_E_RAZAO = 4; // V2: a cadeia do Mago perde dano a cada salto (38/27/19) e é pensada para escaramuça, não para área; // E mais forte / mais fraca da MESMA classe (dano em área por segundo)
 
-console.log("== Skills de E (ultimate da arma): recarga 24–45 s (V2)");
+console.log("== Skills de E (ultimate da arma): recarga 24–45 (V2: a Chuva do Arqueiro é 24) s");
 for (const [arma, s] of Object.entries(ARMA_E)) {
   const cls = WEAPON_TYPES[arma].cls;
   const d = classAction(cls, s.skill, 0);
