@@ -14,20 +14,29 @@ const FACES: Dir[] = ["se", "sw", "nw", "ne"];
 // ângulo de olhar no espaço da grade que resulta em cada diagonal (gridAngleToDir: 0 SE, 90 SW, 180 NW, 270 NE)
 const ANG: Record<string, number> = { se: 0, sw: Math.PI / 2, nw: Math.PI, ne: (3 * Math.PI) / 2 };
 
-const camadasDe = (raridade: string): CamadaSpec[] => raridade === "nua" ? [
-  { slot: "corpo", stem: "corpo_base_warrior_m1" },
-  { slot: "roupa", stem: "roupa_basica_warrior_m" },
-  { slot: "cabelo", stem: "cabelo_curto_warrior_m1" },
-] : [
+const BASE: CamadaSpec[] = [
   { slot: "corpo", stem: "corpo_base_warrior_m1" },
   { slot: "roupa", stem: "roupa_basica_warrior_m" }, // some sozinha sob a armadura (slotsVisiveis)
-  { slot: "cabelo", stem: "cabelo_curto_warrior_m1" },
-  { slot: "armadura", stem: "couraca_ferro_warrior_m", acento: "couraca_acento_ferro_warrior_m", raridade },
-  { slot: "arma", stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m", raridade },
+  { slot: "cabelo", stem: "cabelo_curto_warrior_m1" }, // some sob o elmo
 ];
+/** M4: cada peça do conjunto de ferro do Guerreiro (acento = camada tingida pela raridade) */
+const PECA: Record<string, (r: string) => CamadaSpec> = {
+  couraca: (raridade) => ({ slot: "armadura", stem: "couraca_ferro_warrior_m", acento: "couraca_acento_ferro_warrior_m", raridade }),
+  espada: (raridade) => ({ slot: "arma", stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m", raridade }),
+  elmo: (raridade) => ({ slot: "elmo", stem: "elmo_ferro_warrior_m", acento: "elmo_acento_ferro_warrior_m", raridade }),
+  botas: (raridade) => ({ slot: "botas", stem: "botas_ferro_warrior_m", acento: "botas_acento_ferro_warrior_m", raridade }),
+  capa: (raridade) => ({ slot: "capa", stem: "capa_ferro_warrior", acento: "capa_acento_ferro_warrior", raridade }),
+  escudo: (raridade) => ({ slot: "mao2", stem: "escudo_ferro_warrior", acento: "escudo_acento_ferro_warrior", raridade }),
+};
+/** conjunto mostrado: "nua", "completo" ou lista de peças ("elmo+botas") */
+const camadasDe = (raridade: string, conjunto = "completo"): CamadaSpec[] => {
+  if (conjunto === "nua") return [...BASE];
+  const pecas = conjunto === "completo" ? Object.keys(PECA) : conjunto.split("+");
+  return [...BASE, ...pecas.map((p) => PECA[p](raridade))];
+};
 const RAR = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "ancestral"];
 
-interface Ator { view: ActorView; id: string; x: number; y: number; raridade: string }
+interface Ator { view: ActorView; id: string; x: number; y: number; raridade: string; conjunto: string }
 
 class Cena extends Phaser.Scene {
   lib!: CamadasBiblioteca;
@@ -38,6 +47,7 @@ class Cena extends Phaser.Scene {
   drawCalls = 0;
   dcQuadro = 0;
   fpsAmostras: number[] = [];
+  conjunto = "completo";
   /** "camadas" = sistema novo; "base" = o atlas único atual (warrior_1h), para comparar */
   modo: "camadas" | "base" = "camadas";
   base?: ActorAtlas;
@@ -51,7 +61,7 @@ class Cena extends Phaser.Scene {
   async create() {
     this.lib = new CamadasBiblioteca(this);
     this.cameras.main.setBackgroundColor("#1b2230");
-    await Promise.all(["corpo_base_warrior_m1", "roupa_basica_warrior_m", "cabelo_curto_warrior_m1", "couraca_ferro_warrior_m", "couraca_acento_ferro_warrior_m", "espada_ferro_warrior_m", "espada_acento_ferro_warrior_m"].map((s) => this.lib.ensure(s, "loco")));
+    await Promise.all(["corpo_base_warrior_m1", "roupa_basica_warrior_m", "cabelo_curto_warrior_m1", ...Object.values(PECA).flatMap((f) => { const c = f("epic"); return [c.stem, c.acento!]; })].map((s) => this.lib.ensure(s, "loco")));
     // conta draw calls do WebGL por quadro
     const gl = (this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl;
     if (gl) {
@@ -81,22 +91,25 @@ class Cena extends Phaser.Scene {
     const w = this.scale.width, h = this.scale.height;
     if (n === 0) {
       cam.setZoom(1).centerOn(0, 0);
-      [["nua", -200], ["common", 0], ["epic", 200]].forEach(([r, x], i) => this.novo(`v${i}`, x as number, 60, r as string, 3));
+      const lista: [string, string, number][] = this.conjunto === "partes"
+        ? [["nua", "nua", -330], ["epic", "elmo", -165], ["epic", "botas", 0], ["epic", "capa", 165], ["epic", "escudo", 330]]
+        : [["common", "nua", -200], ["common", "completo", 0], ["epic", "completo", 200]];
+      lista.forEach(([r, c, x], i) => this.novo(`v${i}`, x, 60, r, 3, c));
       return;
     }
     const cols = Math.ceil(Math.sqrt(n * 1.6)), esp = 70;
     cam.setZoom(Math.min(2, Math.max(0.6, (w - 40) / (cols * esp))));
     cam.centerOn(((cols - 1) * esp) / 2, (Math.ceil(n / cols) * 56) / 2);
-    for (let i = 0; i < n; i++) this.novo(`a${i}`, (i % cols) * esp, Math.floor(i / cols) * 56 + 40, n === 1 ? "epic" : RAR[i % RAR.length], 1);
+    for (let i = 0; i < n; i++) this.novo(`a${i}`, (i % cols) * esp, Math.floor(i / cols) * 56 + 40, n === 1 ? "epic" : RAR[i % RAR.length], 1, this.conjunto === "partes" ? "completo" : this.conjunto);
     void h;
   }
 
-  novo(id: string, x: number, y: number, raridade: string, escala: number) {
+  novo(id: string, x: number, y: number, raridade: string, escala: number, conjunto = this.conjunto) {
     const view = this.modo === "base"
       ? new ActorView(this, this.base, { color: 0xffffff, radius: 10, scale: escala })
-      : new ActorView(this, undefined, { color: 0xffffff, radius: 10, scale: escala, camadas: { lib: this.lib, camadas: camadasDe(raridade) } });
+      : new ActorView(this, undefined, { color: 0xffffff, radius: 10, scale: escala, camadas: { lib: this.lib, camadas: camadasDe(raridade, conjunto), estado: { elmoCobreCabelo: true } } });
     view.obj.setPosition(x, y);
-    this.atores.push({ view, id, x, y, raridade });
+    this.atores.push({ view, id, x, y, raridade, conjunto });
   }
 
   update(time: number) {
@@ -159,15 +172,18 @@ class Cena extends Phaser.Scene {
   }
 
   painel() {
-    hud.innerHTML = `<b>Camadas (M2)</b> — Guerreiro, arte 3D (idle+walk)<br>
-      <button data-a="v">Nu x Normal x Épica</button><button data-a="1">1</button><button data-a="10">10</button><button data-a="30">30</button><br>
+    hud.innerHTML = `<b>Camadas (M4)</b> — Guerreiro, arte 3D (idle+walk)<br>
+      <button data-a="v">Nu x Normal x Épica</button><button data-a="p">Peças (elmo/botas/capa/escudo)</button><br>
+      <button data-c="nua">nu</button><button data-c="completo">completo</button><button data-c="elmo">elmo</button><button data-c="botas">botas</button><button data-c="capa">capa</button><button data-c="escudo">escudo</button><button data-c="couraca+botas">couraça+botas</button><button data-c="elmo+capa+escudo">elmo+capa+escudo</button><button data-a="1">1</button><button data-a="10">10</button><button data-a="30">30</button><br>
       <button data-m="idle">idle</button><button data-m="walk">walk</button><br>
       <button data-d="se">SE</button><button data-d="sw">SW</button><button data-d="ne">NE</button><button data-d="nw">NW</button><button data-d="auto">girar</button><br>
       <button data-b="1">Medir base x camadas (1/10/30)</button>
       <div id="live"></div><div id="out"></div>`;
     hud.onclick = (e) => {
       const b = (e.target as HTMLElement).dataset;
-      if (b.a) this.montar(b.a === "v" ? 0 : Number(b.a));
+      if (b.a === "p") { this.conjunto = "partes"; this.montar(0); }
+      else if (b.a) { if (this.conjunto === "partes") this.conjunto = "completo"; this.montar(b.a === "v" ? 0 : Number(b.a)); }
+      if (b.c) { this.conjunto = b.c; this.montar(1); }
       if (b.m) this.anim = b.m as "idle" | "walk" | "attack";
       if (b.d) { this.girar = b.d === "auto"; if (b.d !== "auto") this.faceIdx = FACES.indexOf(b.d as Dir); }
       if (b.b) void this.bench();
