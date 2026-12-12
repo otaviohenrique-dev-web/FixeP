@@ -215,3 +215,7 @@ Medição na prévia (Chrome do app, aba em primeiro plano, RX 6600M, monitor ~1
 **Regra de encaixe decidida:** a armadura (peitoral) cobre tronco, quadris, braços até as mãos e pernas até o tornozelo; as **botas** assumem a partir da canela; o **elmo** cobre a cabeça inteira; a **capa** cobre as costas. Roupa básica e cabelo somem sob armadura e elmo, respectivamente.
 
 **Correção pós-revisão:** em SW/NW o espelho de SE/NE deslocava a couraça do corpo (a pose não é simétrica). Agora corpo, cabelo, roupa, couraça e espada têm as **4 diagonais desenhadas** (56 quadros por camada em `loco`; atlases ainda abaixo de 1 MB cada).
+
+## 11. M4 entregue (12/12/2026): elmo, botas, capa e escudo do Guerreiro
+
+Atlas `loco` (idle 6 + walk 8, **4 diagonais desenhadas**, 56 quadros cada, ≤ 32 cores por atlas) em `assets/characters/layers/`: `elmo_ferro_warrior_m`, `botas_ferro_warrior_m`, `capa_ferro_warrior`, `escudo_ferro_warrior`, cada um com par `_acento`. Slots: elmo = `elmo` (cobre a cabeça inteira; o cabelo some), botas = `botas` (da canela para baixo, por baixo da couraça na ordem de camadas), capa = `capa`, escudo = `mao2`. `Z_POR_DIRECAO` não foi alterada (a capa fica sob o corpo de frente e sobre a couraça de costas). Como a paleta de equipamento é compartilhada, os atlas da couraça e da espada foram regerados. Prévia: `/camadas.html` (botões nu / completo / peças). Prints: `docs/prints/modular/m4_walk_*_estados.png` (nu, roupa, botas, couraça, capa, elmo, espada, escudo, completo). **A aprovar:** encaixe de cada peça, z-order da capa e do escudo.

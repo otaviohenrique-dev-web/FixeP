@@ -126,7 +126,9 @@ for ad in anims_dirs:
 cores = len({c[:3] for cam in BASE if cam in saida for fs in saida[cam].values() for f in fs for c in f.get_flattened_data() if c[3]})
 # atlas aparados do jogo (marco M2)
 STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_curto_warrior_m1", "se ne sw nw"), "roupa": ("roupa_basica_warrior_m", "se ne sw nw"),
-         "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw")}   # 4 diagonais para tudo que segue a pose (o espelho de SE/NE saía deslocado do corpo em SW/NW; feedback do M2)
+         "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),
+         "elmo": ("elmo_ferro_warrior_m", "se ne sw nw"), "botas": ("botas_ferro_warrior_m", "se ne sw nw"),
+         "capa": ("capa_ferro_warrior", "se ne sw nw"), "escudo": ("escudo_ferro_warrior", "se ne sw nw")}   # 4 diagonais para tudo que segue a pose (o espelho de SE/NE saía deslocado do corpo em SW/NW; feedback do M2)
 def exportar(cam, stem, dirs):
     quadros, tags = [], []
     for an in sorted({a.rsplit("_", 1)[0] for a in anims_dirs}):
