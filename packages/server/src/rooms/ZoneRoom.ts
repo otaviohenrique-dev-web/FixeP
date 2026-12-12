@@ -2689,7 +2689,7 @@ export class ZoneRoom extends Room<ZoneState> {
     if (bloqueio) return this.notify(sid, bloqueio);
     const cls = pl.cls as CharClass;
     const lo: Loadouts = limparLoadouts(pl.loadouts, cls);
-    lo.slots[i] = { nome: lo.slots[i].nome, salvo: true, variacoes: limparEscolhas(pl.variacoes, cls, pl.level), talentos: limparTalentos(pl.talentos, cls, pl.level) };
+    lo.slots[i] = { ...lo.slots[i], salvo: true, variacoes: limparEscolhas(pl.variacoes, cls, pl.level), talentos: limparTalentos(pl.talentos, cls, pl.level) }; // o equipamento salvo (C3.6) não é tocado
     lo.ativo = i;
     this.gravarLoadouts(pl, lo);
     this.notifyOk(sid, `${lo.slots[i].nome} salvo.`);
