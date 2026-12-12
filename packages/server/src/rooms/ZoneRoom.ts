@@ -2,7 +2,7 @@ import { CANAL_TICK_S, RETORNO_CANAL_S, RETORNO_RECARGA_S, custoRetorno, poderDo
 import { Room, Client, ServerError } from "colyseus";
 import {
   Msg, Evt, MoveToPayload, ActPayload, ALVO_ALCANCE, ATAQUE_ALVO_FOLGA, ActionId, SkillKey, ACTION_IDS, ActionDef, SLOT_IDS, SLOTS_PECA, SLOT_PECA, SLOT_TROCA_FORA_COMBATE_S, SKILL_TROCA_CD_S, mantemMovimento, SLOT_PECA_NOME, skillDoSlot, limparEscolhasPeca, opcoesDaPeca, pecaValidaParaSlot, type SlotId, type SlotPeca,
-  TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
+  TICK_RATE, MAX_CLIENTS_PER_ZONE, CHAT_MAX_LEN, TRADE_CHAT_MAX_LEN, canalValido, noAlcanceLocal, nomeChave, type CanalChat, ZONES, ZONE_IDS, zoneRoomName, enemyKind, type ZoneDef, type PortalDef,
   CLASS_DEFS, type ClassDef, type CharClass, MOVE_SPEED, RESPAWN_S, SHARE_RADIUS,
   PLAYER_RADIUS, aplicarResistenciaCc, multCuraPropria, raizEmJogador, lentidaoEfetiva, quebraEfetiva, combinarMaior, LENTIDAO_TETO_PCT, QUEBRA_TETO_PCT, PVP_CHANNEL_S, PVP_NO_DAMAGE_S, QMODE_SWAP_S, BOSS_CC_RESIST, classAction, CRIT, DAMAGE_VARIANCE, clamp, partyXpMult,
   LEVEL_CAP, poderTotal, statsDoPersonagem, xpToNext, enemyHp, enemyDmg, enemyXp, maxHpFor, maxManaFor, dmgMult, defenseMult, HEAL_BLOCK_AFTER_HIT_S, ITEMS, POTION_COOLDOWN_S, effectiveAction, rarityIndex, clampAutoPot, autoPotDispara,
@@ -116,6 +116,16 @@ interface JoinAuth { user: AuthUser; character: CharacterRow; inventory: Invento
 const active = new Map<string, { room: ZoneRoom; sid: string }>();
 /** Modo Deus: destino de uma teleporte entre zonas, consumido na próxima entrada do personagem */
 const gmDestino = new Map<string, { x: number; y: number }>();
+/** jogador online (em qualquer zona) pelo nome do personagem, sem distinguir maiúsculas; undefined = offline ou inexistente */
+export function achaJogadorOnline(nome: unknown): { room: ZoneRoom; sid: string; nome: string } | undefined {
+  const k = nomeChave(nome);
+  if (!k) return undefined;
+  for (const s of active.values()) {
+    const p = s.room.state.players.get(s.sid);
+    if (p && nomeChave(p.name) === k) return { room: s.room, sid: s.sid, nome: p.name };
+  }
+  return undefined;
+}
 /** sala e sessão onde a conta joga agora (painel do Modo Deus); undefined = fora do jogo */
 export const salaDaConta = (contaId: string) => active.get(contaId);
 /** resultado de uma ação do Modo Deus (a rota grava a auditoria com antes e depois) */
@@ -479,24 +489,46 @@ export class ZoneRoom extends Room<ZoneState> {
       client.send(Evt.Inspect, this.inspectSnapshot(target));
     });
 
-    this.onMessage(Msg.Chat, (client, p: { text?: unknown }) => {
+    // chat por canais: global (todas as zonas) | local (esta zona, por proximidade) | grupo | sussurro (um jogador, por nome).
+    // O cliente manda só texto, canal e destino; nome do remetente, alcance e membros são decididos aqui.
+    this.onMessage(Msg.Chat, (client, p: { text?: unknown; canal?: unknown; para?: unknown }) => {
       if (!this.allow(client)) return;
       // comandos de moderação (/silenciar, /banir, /desbanir, /denuncias) nunca vão ao chat
       if (typeof p?.text === "string" && parseComandoAdmin(p.text)) { void this.comandoAdmin(client, p.text); return; }
       const pl = this.state.players.get(client.sessionId);
-      const text = pl && this.chatText(client, p?.text);
-      if (pl && text) for (const c of this.clients) c.send(Evt.Chat, { id: client.sessionId, name: this.nomeVisto(c.sessionId, client.sessionId), text });
+      if (!pl) return;
+      const canal: CanalChat = p?.canal === undefined ? "global" : canalValido(p.canal) ? p.canal : "global";
+      if (p?.canal !== undefined && !canalValido(p.canal)) return this.notify(client.sessionId, "Canal de chat inválido.");
+      if (canal === "grupo") return this.chatGrupo(client, pl, p?.text);
+      if (canal === "sussurro") {
+        const alvo = achaJogadorOnline(p?.para);
+        if (!alvo) return this.notify(client.sessionId, "Jogador não encontrado ou offline.");
+        if (alvo.sid === client.sessionId) return this.notify(client.sessionId, "Você não pode sussurrar para si mesmo.");
+        const text = this.chatText(client, p?.text);
+        if (!text) return;
+        const ev = { name: pl.name, text, canal: "sussurro" as const };
+        alvo.room.clients.getById(alvo.sid)?.send(Evt.Chat, { ...ev, id: client.sessionId });
+        client.send(Evt.Chat, { ...ev, id: client.sessionId, para: alvo.nome }); // eco ao remetente
+        return;
+      }
+      const text = this.chatText(client, p?.text);
+      if (!text) return;
+      if (canal === "local") {
+        for (const c of this.clients) {
+          const o = this.state.players.get(c.sessionId);
+          if (o && (c.sessionId === client.sessionId || noAlcanceLocal(pl.x, pl.y, o.x, o.y))) c.send(Evt.Chat, { id: client.sessionId, name: pl.name, text, canal: "local" });
+        }
+        return;
+      }
+      for (const s of active.values()) s.room.clients.getById(s.sid)?.send(Evt.Chat, { id: client.sessionId, name: pl.name, text, canal: "global" });
     });
-    this.onMessage(Msg.NomesSync, (client) => { if (this.allow(client)) this.nomesEnviados.delete(client.sessionId); });
     // denúncia de jogador (menu do jogador): grava na tabela `denuncias`
     this.onMessage(Msg.Report, (client, p: { name?: unknown; id?: unknown; motivo?: unknown }) => void this.denunciar(client, p));
     // chat do grupo (/g): mesmas regras de limite, taxa e sanitização; vai só aos membros, em qualquer zona
     this.onMessage(Msg.PartyChat, (client, p: { text?: unknown }) => {
       if (!this.allow(client)) return;
       const pl = this.state.players.get(client.sessionId);
-      if (!pl || !pl.party) return this.notify(client.sessionId, "Você não está em um grupo.");
-      const text = this.chatText(client, p?.text);
-      if (text) parties.sendToParty(pl.charId, Evt.PartyChat, { name: pl.name, text });
+      if (pl) this.chatGrupo(client, pl, p?.text);
     });
     // grupo: o cliente só PEDE (por nome de personagem); o servidor valida tudo em game/party.ts
     const partyOp = (type: string, op: (charId: string, name: unknown) => Result) =>
@@ -1010,6 +1042,13 @@ export class ZoneRoom extends Room<ZoneState> {
     const antes = o.hp;
     this.damagePlayer(oid, o, Math.max(1, baseDmg * variance * (crit ? CRIT.mult : 1)), by, crit);
     return Math.max(0, antes - o.hp);
+  }
+
+  /** chat de grupo: só para os membros, em qualquer zona; mesmas regras de limite, taxa e silenciamento */
+  private chatGrupo(client: Client, pl: Player, raw: unknown) {
+    if (!pl.party) return this.notify(client.sessionId, "Você não está em um grupo.");
+    const text = this.chatText(client, raw);
+    if (text) parties.sendToParty(pl.charId, Evt.PartyChat, { name: pl.name, text });
   }
 
   /** valida, limpa e aplica a taxa do chat (zona e grupo dividem o mesmo limite); "" = descartar */

@@ -1,4 +1,4 @@
-import { CHAT_MAX_LEN } from "@frixep/shared";
+import { CHAT_MAX_LEN, lerComandoChat, type CanalChat } from "@frixep/shared";
 
 /**
  * Chat da zona em DOM, no mesmo estilo da HUD (molduras de cantos suaves, ouro velho sobre azul-noite, Cinzel).
@@ -7,12 +7,28 @@ import { CHAT_MAX_LEN } from "@frixep/shared";
  *  - o texto SEMPRE entra por textContent (nunca innerHTML) e o servidor é quem decide nome e conteúdo.
  */
 export interface ChatOptions {
-  send(text: string): void;
+  /** manda uma mensagem num canal (o servidor valida e roteia; `para` só no sussurro) */
+  send(text: string, canal: CanalChat, para?: string): void;
+  /** /pt nome: convite de grupo */
+  invite(name: string): void;
+  /** nome do meu personagem (para o eco do sussurro) */
+  myName(): string;
 }
+/** nome, cor e prefixo de cada canal (as cores também estão no CSS: .c-<canal>) */
+export const CANAL_INFO: Record<CanalChat, { nome: string; tag: string }> = {
+  global: { nome: "Global", tag: "G" },
+  local: { nome: "Local", tag: "L" },
+  grupo: { nome: "Grupo", tag: "P" },
+  sussurro: { nome: "Sussurro", tag: "S" },
+};
 export interface ChatUi {
   add(name: string, text: string, mine: boolean): void;
   /** mensagem do chat de grupo (/g), em outra cor */
   addGroup(name: string, text: string, mine: boolean): void;
+  /** mensagem de qualquer canal (sussurro: `para` = destinatário quando eu sou o remetente) */
+  addCanal(canal: CanalChat, name: string, text: string, mine: boolean, para?: string): void;
+  /** abre o chat já no canal (sussurro com destinatário preenchido) */
+  abrirCanal(canal: CanalChat, para?: string): void;
   /** aviso do sistema (ex.: "fale mais devagar") */
   system(text: string): void;
   isTyping(): boolean;
@@ -28,9 +44,17 @@ const CSS = `
 .ch:not(.open) .ch-line.old{opacity:0;height:0;overflow:hidden}
 .ch-line b{color:#f0dfb8;font-weight:800;margin-right:4px}
 .ch-line.me b{color:#9fd0ff}
-.ch-line.grp{color:#bfeccd}
-.ch-line.grp b{color:#8fe0b0}
-.ch-line.grp.me b{color:#9fd0ff}
+.ch{--c-global:#ffb347;--c-local:#f1e6cc;--c-grupo:#7db8ff;--c-sussurro:#e08bff}
+.ch-line.c-global{color:#ffd9a0}.ch-line.c-global i,.ch-chip.c-global.on{color:var(--c-global)}
+.ch-line.c-local{color:#f6efdc}.ch-line.c-local i,.ch-chip.c-local.on{color:var(--c-local)}
+.ch-line.c-grupo{color:#bcdcff}.ch-line.c-grupo i,.ch-chip.c-grupo.on{color:var(--c-grupo)}
+.ch-line.c-sussurro{color:#f0c8ff}.ch-line.c-sussurro i,.ch-chip.c-sussurro.on{color:var(--c-sussurro)}
+.ch-line i{font-style:normal;font-weight:800;margin-right:4px}
+.ch-line.c-global b{color:var(--c-global)}.ch-line.c-local b{color:var(--c-local)}.ch-line.c-grupo b{color:var(--c-grupo)}.ch-line.c-sussurro b{color:var(--c-sussurro)}
+.ch-chips{display:flex;gap:4px;margin-bottom:5px;flex-wrap:wrap}
+.ch-chip{font:700 11px/1 "Cinzel",Georgia,serif;padding:6px 9px;border-radius:8px;border:2px solid var(--gold-d);background:rgba(8,12,20,.85);color:#9aa6ba;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ch-chip.on{background:linear-gradient(180deg,#22304a,#0d1522);border-color:currentColor}
+.ch-in.c-global{border-color:var(--c-global)}.ch-in.c-local{border-color:var(--c-local)}.ch-in.c-grupo{border-color:var(--c-grupo)}.ch-in.c-sussurro{border-color:var(--c-sussurro)}
 .ch-line.sys{color:#ffb3a6;font-style:italic}
 .ch-row{display:none;margin-top:6px;pointer-events:auto}
 .ch.open .ch-row{display:block}
@@ -73,9 +97,34 @@ export function mountChat(opts: ChatOptions): ChatUi {
   input.maxLength = CHAT_MAX_LEN;
   input.autocomplete = "off";
   input.spellcheck = false;
-  input.placeholder = "Falar à zona… (/g grupo · /pt nome convida)";
   input.setAttribute("aria-label", "Mensagem de chat");
-  row.appendChild(input);
+  const chips = document.createElement("div");
+  chips.className = "ch-chips";
+  chips.setAttribute("role", "tablist");
+  chips.setAttribute("aria-label", "Canal do chat");
+  let canal: CanalChat = "global";
+  let alvo = ""; // destinatário do sussurro
+  const chipEls = new Map<CanalChat, HTMLButtonElement>();
+  for (const c of Object.keys(CANAL_INFO) as CanalChat[]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `ch-chip c-${c}`;
+    b.textContent = CANAL_INFO[c].nome;
+    b.setAttribute("role", "tab");
+    b.addEventListener("pointerdown", (e) => e.stopPropagation());
+    b.addEventListener("click", () => { setCanal(c, c === "sussurro" ? alvo : ""); input.focus(); });
+    chipEls.set(c, b);
+    chips.appendChild(b);
+  }
+  function setCanal(c: CanalChat, para = "") {
+    canal = c;
+    alvo = para || (c === "sussurro" ? alvo : "");
+    for (const [k, b] of chipEls) { b.classList.toggle("on", k === c); b.setAttribute("aria-selected", String(k === c)); }
+    input.className = `ch-in c-${c}`;
+    input.placeholder = c === "sussurro" ? (alvo ? `Sussurrar para ${alvo}…` : "/w nome mensagem") : c === "global" ? "Global (todos os mapas)… /l local · /p grupo · /w nome" : c === "local" ? "Local (quem está por perto)…" : "Grupo…";
+  }
+  row.append(chips, input);
+  setCanal("global");
   const btn = document.createElement("button");
   btn.className = "ch-btn";
   btn.type = "button";
@@ -115,6 +164,24 @@ export function mountChat(opts: ChatOptions): ChatUi {
     else setTimeout(() => line.classList.add("old"), FADE_AFTER_MS); // ao fechar, já está "velha" se passou o tempo
   }
 
+  function enviar(text: string) {
+    if (!text) return;
+    const cmd = lerComandoChat(text);
+    if (!cmd) {
+      if (canal === "sussurro" && !alvo) return aviso("Use /w nome mensagem, ou toque em Sussurrar no menu do jogador.");
+      return opts.send(text, canal, canal === "sussurro" ? alvo : undefined);
+    }
+    if (cmd.canal === "convite") return cmd.texto ? opts.invite(cmd.texto) : aviso("Use /pt nome_do_jogador para convidar para o grupo.");
+    if (cmd.canal === "sussurro") {
+      if (!cmd.para) return aviso("Use /w nome mensagem.");
+      setCanal("sussurro", cmd.para); // o destinatário fica guardado: as próximas já vão para ele
+      return cmd.texto ? opts.send(cmd.texto, "sussurro", cmd.para) : undefined;
+    }
+    if (!cmd.texto) return setCanal(cmd.canal); // "/l" sozinho troca o canal
+    opts.send(cmd.texto, cmd.canal);
+  }
+  function aviso(t: string) { const l = document.createElement("div"); l.className = "ch-line sys"; l.textContent = t; push(l); }
+
   // Capture: roda antes do menu (Esc) e do teclado de combate, e segura as teclas enquanto se digita.
   window.addEventListener("keydown", (e) => {
     if (typing()) {
@@ -122,8 +189,7 @@ export function mountChat(opts: ChatOptions): ChatUi {
       if (e.key === "Escape") { e.preventDefault(); close(); }
       else if (e.key === "Enter") {
         e.preventDefault();
-        const text = input.value.trim();
-        if (text) opts.send(text);
+        enviar(input.value.trim());
         close();
       }
       return;
@@ -150,16 +216,21 @@ export function mountChat(opts: ChatOptions): ChatUi {
       line.append(who, body);
       push(line);
     },
-    addGroup(name, text, mine) {
+    addGroup(name, text, mine) { this.addCanal("grupo", name, text, mine); },
+    addCanal(c, name, text, mine, para) {
       const line = document.createElement("div");
-      line.className = "ch-line grp" + (mine ? " me" : "");
+      line.className = `ch-line c-${c}` + (mine ? " me" : "");
+      const tag = document.createElement("i");
+      tag.textContent = `[${CANAL_INFO[c].tag}]`;
+      tag.title = CANAL_INFO[c].nome;
       const who = document.createElement("b");
-      who.textContent = `[Grupo] ${name}:`;
+      who.textContent = c === "sussurro" ? (mine ? `Para ${para ?? "?"}:` : `${name} sussurra:`) : `${name}:`;
       const body = document.createElement("span");
       body.textContent = text;
-      line.append(who, body);
+      line.append(tag, who, body);
       push(line);
     },
+    abrirCanal(c, para) { setCanal(c, para); open(); },
     system(text) {
       const line = document.createElement("div");
       line.className = "ch-line sys";
