@@ -1,6 +1,6 @@
 # Personagens modulares (projeto técnico)
 
-Estado em **12/12/2026**. Documento de **projeto**: não muda código, arte final nem regras de jogo. Complementa `docs/PIPELINE_PERSONAGENS_3D.md` (como gerar as imagens) respondendo **como o jogo as empilha, replica e carrega**. Estimativas de memória são contas com premissas declaradas; a medição real é critério de saída do marco M1.
+Estado em **12/12/2026** (decisões aprovadas na seção 9; **M0 concluído**). Documento de **projeto**: não muda código, arte final nem regras de jogo. Complementa `docs/PIPELINE_PERSONAGENS_3D.md` (como gerar as imagens) respondendo **como o jogo as empilha, replica e carrega**. Estimativas de memória são contas com premissas declaradas; a medição real é critério de saída do marco M1.
 
 ## 0. Ponto de partida (verificado no código)
 
@@ -50,7 +50,7 @@ Luvas **não** são slot (o jogo não tem). A mão é do `corpo`.
 Regra para não precisar de camadas "frente/trás" por peça: **a oclusão é assada no render**. Cada peça é renderizada com o corpo (e a armadura base) como *holdout*, então a parte da espada atrás do tronco já sai recortada e a peça pode ficar por cima. Só `capa` muda de lugar por direção (abaixo do corpo de frente; sobre a armadura de costas). Se um caso real falhar (ex.: escudo no braço do lado oposto em NE), basta mudar **uma linha** de uma tabela `Z_POR_DIRECAO[slot][dir]` ("frente" | "tras"); a tabela é dado, não código espalhado. A tabela é validada visualmente no M2 com a espada.
 
 - **Animações** (parado, andar, ataque, skill, morte, e também hit e esquiva, que já existem em `sprites-core.ts`): a ordem é a **mesma** em todas; todas as camadas renderizam todas as animações (a morte inclui as peças caindo junto, pois são o mesmo esqueleto).
-- **Espelhamento:** SW/NW usam `flipX` em **todas** as camadas (mesmo quadro, mesmo pivô, mesma origem), então a tabela de SE/NE vale para SW/NW. Efeito colateral aceito: a arma da mão direita vira mão esquerda ao espelhar (ver pergunta 3).
+- **Espelhamento:** SW/NW usam `flipX` em **todas** as camadas (mesmo quadro, mesmo pivô, mesma origem), então a tabela de SE/NE vale para SW/NW. **Decisão aprovada (§9): as camadas assimétricas (arma, mão secundária, capa) são desenhadas nas 4 diagonais e não espelham**; corpo e peças simétricas (armadura, elmo, botas, roupa, cabelo) ainda espelham em SW/NW.
 
 ## 2. Formato dos assets e as duas alternativas
 
@@ -62,7 +62,7 @@ Regra para não precisar de camadas "frente/trás" por peça: **a oclusão é as
   - `posset` = classe (`warrior|archer|cleric|mage`): ataque e skill mudam por classe; equipamento já é exclusivo de classe via `ItemDef.cls`. Itens sem `cls` (ex.: capa) são renderizados em cada pose-set que os usa.
   - Para peça que serve m/f com forma diferente, sufixo `_m`/`_f` (o encaixe muda; os 2 personagens de cada gênero compartilham o mesmo corpo, ver §5).
   - `grupo`: **`loco`** (idle, walk, hit, dodge: 16 quadros/direção) e **`combat`** (attack, skill, death: 18 quadros/direção). `combat` só carrega na primeira luta vista ou ao entrar em zona de combate.
-- Quadros de 2 direções (SE, NE): 34 quadros × 2 = **68 quadros por camada-variante** (`loco` 32 + `combat` 36). Premissas de duração: idle 4, walk 6, attack 6, skill 6, hit 2, dodge 4, death 6 (o atlas atual tem 60 quadros em 14 tags, mesma ordem de grandeza).
+- Peça **simétrica** (2 direções desenhadas, SE e NE): 34 × 2 = **68 quadros** (`loco` 32 + `combat` 36). Peça **assimétrica** (arma, mão secundária, capa; 4 diagonais desenhadas): 34 × 4 = **136 quadros** (`loco` 64 + `combat` 72), pois SW/NW têm quadros próprios (`walk_sw`, `walk_nw`…; o `pickDirection` já prefere a direção própria quando existe). Premissas de duração: idle 4, walk 6, attack 6, skill 6, hit 2, dodge 4, death 6 (o atlas atual tem 60 quadros em 14 tags, mesma ordem de grandeza).
 - **Trim permitido nos atlas de camada** (mudança no M1: `validateAtlasJson` hoje rejeita). O Phaser já posiciona quadros com trim por `spriteSourceSize`. Sem trim, um elmo ocuparia 4,4 MB de GPU para ~8% de pixels úteis.
 - Âncora: cada quadro vem com o canvas 128x128 completo no `sourceSize`, então a peça trimada cai no lugar certo sem pivô próprio. Peças de mão têm ponto de empunhadura só na arte (fica na imagem).
 
@@ -133,17 +133,17 @@ Corte vertical mínimo (**M1+M2**): **Guerreiro, corpo masculino 1, slots corpo 
 
 | Marco | Entrega | Arte (usuário gera/aprova) | Quadros |
 |---|---|---|---|
-| **M0** | Este documento aprovado + respostas da §7 | decidir as 7 perguntas | 0 |
+| **M0 (concluído 12/12/2026)** | Este documento aprovado + respostas da §7 (ver §9) | 7 perguntas respondidas | 0 |
 | **M1** | Cliente: `ActorView` em camadas (frame-sync, flip, `Z_POR_DIRECAO`, trim permitido, tint, fallback), `loco/combat`, métricas de FPS/draw calls/memória; testes unitários em `sprites-core`. Roda com as camadas atuais do `warrior` (corpo+couraça+espada já renderizados) sem arte nova | nenhuma (usa o que o `personagem_mh.py` já gera) | 0 novos |
-| **M2** | Corte vertical em arte: corpo m1, roupa, couraça, espada + `_acento`; idle+walk, SE+NE; provas na cena de teste | rodar `personagem_mh.py`+`pos_camadas.py`; **aprovar**: tabela de z-order, encaixe, tint Normal x Épica | 6 camadas x 20 = **120** (~9 MB GPU sem trim) |
+| **M2** | Corte vertical em arte: corpo m1, roupa, couraça, espada + `_acento`; idle+walk, SE+NE; provas na cena de teste | rodar `personagem_mh.py`+`pos_camadas.py` (`--dirs se,ne,sw,nw` para espada e acento); **aprovar**: tabela de z-order, encaixe, tint Normal x Épica | corpo, roupa, couraça e acento da couraça 4 x 20 + espada e acento da espada 2 x 40 = **160** (era 120) |
 | **M3** | Rede: `ItemDef.visual`, `Player.look`, derivação no servidor, cliente lê `look` dos outros jogadores; testes do servidor (look muda ao equipar, não vaza refino) | nenhuma | 0 |
-| **M4** | Demais slots do Guerreiro: elmo (cabelo oculto), botas, capa (z por direção), mão secundária; arma 2 mãos | 1 peça por slot (ferro) + acento; aprovar capa de frente e de costas | 5 slots x 20 x ~1,5 = ~**150** |
-| **M5** | `combat`: attack, skill, hit, dodge, death em todas as camadas, carregamento sob demanda | animações de combate do Guerreiro para todas as camadas | +36 x 2 por camada (~**500** para o conjunto do M4) |
+| **M4** | Demais slots do Guerreiro: elmo (cabelo oculto), botas, capa (z por direção), mão secundária; arma 2 mãos | 1 peça por slot (ferro) + acento; aprovar capa de frente e de costas | simétricas (elmo, botas) 2 x 20 x 1,5 = 60 + assimétricas (capa, mão secundária) 2 x 40 x 1,5 = 120 = ~**180** |
+| **M5** | `combat`: attack, skill, hit, dodge, death em todas as camadas, carregamento sob demanda | animações de combate do Guerreiro para todas as camadas | +36 x 2 por camada simétrica e +36 x 4 por assimétrica (~**650** para o conjunto do M4 e do M2; o corpo também desenha as 4 diagonais em `combat`, ver §9) |
 | **M6** | Arqueiro, Clérigo, Mago (pose-sets e primeiras peças) | 1 corpo + 1 arma + 1 armadura por classe + animações | ~3 x (**700**) |
 | **M7** | Corpos femininos, 4 personagens por classe, tela de criação, migração de banco | 4 corpos f + roupa f + 8 cabelos/rostos; refazer o encaixe das peças em f | ~**1.400** + peças em f |
 | **M8** | 8 direções e famílias restantes; opcional B2/paleta shader se a medição pedir | 5 direções desenhadas em vez de 2; novas famílias de itens | +150% por camada |
 
-Volume total de longo prazo (premissa **~23 famílias por classe**, 4 classes, 2 corpos, 2 direções, 68 quadros, +50% de acento): ~92 famílias x 2 corpos x 68 x 1,5 ≈ **19 mil quadros** (≈ 40 MB de PNG, baixado sob demanda, não de uma vez). Cada família nova custa ~140 quadros por corpo; é arte automatizável pelo script, o gargalo humano é **modelar e aprovar**, não renderizar.
+Volume total de longo prazo, **reestimado após as decisões da §9** (premissa **~23 famílias por classe**: 11 simétricas = elmo, armadura, botas; 12 assimétricas = arma, mão secundária, capa; 4 classes, 2 corpos, +50% de acento, 2 modelos Ferro/Abissal por família): por classe e corpo, 11 x 68 + 12 x 136 = 2.380 quadros; x 2 modelos x 2 corpos x 4 classes x 1,5 ≈ **57 mil quadros** (antes 19 mil; ≈ 115 MB de PNG indexado, baixado sob demanda; sem os 2 modelos seriam ~28 mil). Cada família nova custa ~140 a 270 quadros por corpo (simétrica x assimétrica); é arte automatizável pelo script, o gargalo humano é **modelar e aprovar**, não renderizar.
 
 ## 7. Riscos e perguntas em aberto
 
@@ -162,3 +162,20 @@ Perguntas (responda com a letra):
 ## 8. Recomendação (resumo)
 
 Camadas empilhadas no cliente (A), com 9 slots visuais, oclusão assada pelo holdout do Blender, atlas **trimados** `loco`/`combat` por camada e carga sob demanda, raridade por camada `_acento` tingida em runtime, e rede com um único campo compacto `look` derivado pelo servidor. Começar pelo corte vertical M1+M2 (Guerreiro, corpo + roupa + couraça + espada, Normal e Épica, idle+walk) e só então abrir rede (M3) e demais slots.
+
+## 9. Decisões aprovadas (12/12/2026)
+
+| # | Decisão | Efeito neste documento |
+|---|---|---|
+| 1 | a) **Um slot de armadura** (tronco + pernas) | sem slot de calça; 9 slots visuais mantidos |
+| 2 | a) 4 personagens por classe = **2 corpos (masc/fem)**, variação só de rosto, cabelo e cor | corpo/roupa/equipamento por gênero (m/f), não por personagem |
+| 3 | b) **Desenhar as 4 diagonais** das peças assimétricas: arma, mão secundária e capa não espelham em SW/NW; corpo e peças simétricas ainda espelham | peças assimétricas passam de 68 para **136 quadros**; M2 de 120 para **160** quadros; total de longo prazo de 19 mil para **57 mil** (com a decisão 7) |
+| 4 | a) **32 cores por arquivo de atlas/camada** | §3 confirmada; os tints de raridade não entram na conta |
+| 5 | a) **Nome oculto, aparência pública** | `look` replicado a todos; sem uniformização por PvP |
+| 6 | a) Pulso no acento + cópia aditiva só para os **8 mais próximos** | como na §3 |
+| 7 | a) **2 modelos por família** (Ferro: Lixo a Raro; Abissal: Épico a Ancestral) | dobra os atlas de cada família; contado no total acima |
+
+Consequências a validar no M2 (não são decisões):
+- **Corpo e mão da arma:** o punho fechado da mão da arma só espelha bem em pose parada/andando; no `combat` (ataque, skill) o braço da arma é assimétrico, então o corpo deve ser **desenhado nas 4 diagonais no grupo `combat`** (+36 quadros por corpo e pose-set; já contado no M5). Se o espelho do corpo em `loco` mostrar a mão errada, o `loco` também passa a 4 diagonais.
+- Com SW/NW desenhadas, a tabela `Z_POR_DIRECAO` ganha 4 colunas (uma por diagonal), sem mudar o mecanismo.
+- A "pergunta 3" e as demais da §7 ficam como histórico; todas respondidas.
