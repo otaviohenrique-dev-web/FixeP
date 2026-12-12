@@ -95,21 +95,21 @@ await esperaFuria(25);
 act("d", e.x, e.y); await sleep(400);
 check("D (1ª opção) = Brado de Guerra: buff de dano (ember) ativo", usos("w_brado") === 1 && temBuff("ember"), JSON.stringify(S.buffs));
 await sleep(8500); // sai de combate para poder trocar
-check("escolhe Olhar Aterrador", await escolhe("d", 1));
+check("escolhe Olhar Aterrador", await escolhe("d", 2));
 await esperaFuria(30);
 act("d", e.x, e.y); await sleep(400);
 check("D = Olhar Aterrador", usos("w_olhar") === 1);
-check("escolhe Foco de Batalha", await escolhe("d", 2));
+check("escolhe Foco de Batalha", await escolhe("d", 1));
 await esperaFuria(25);
 act("d", e.x, e.y); await sleep(400);
 check("D = Foco de Batalha: buff de velocidade de ataque (haste)", usos("w_foco") === 1 && temBuff("haste"), JSON.stringify(S.buffs));
 
 console.log("\n== R: Escudo de Aço e Fúria Sanguinária (custa vida)");
-await escolhe("r", 1);
+await escolhe("r", 2);
 await esperaFuria(35);
 act("r"); await sleep(400);
 check("R = Escudo de Aço (2ª opção): provoca", usos("skill3") === 1 && temBuff("provoke"), JSON.stringify(S.buffs));
-await escolhe("r", 2);
+await escolhe("r", 1);
 await esperaFuria(20);
 const hp0 = me().hp, max = me().maxHp;
 act("r"); await sleep(400);

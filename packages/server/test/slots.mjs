@@ -66,9 +66,9 @@ S.denied.length = 0; await furia(25); S.act("d"); await sleep(300);
 check("D com o elmo equipado: a 1ª opção é o Brado de Guerra", !S.denied.includes("d") && S.usos("w_brado") === 1);
 S.denied.length = 0; await furia(35); S.act("r"); await sleep(300);
 check("R com o peitoral: a 1ª opção é a Cura de Emergência (padrão de todo peitoral)", !S.denied.includes("r") && S.usos("pc_emergencia") === 1);
-S.room.send("slot_escolha", { slot: "d", i: 1 }); await until(() => S.esc().d === 1, 2000);
-check("escolher a 2ª opção do Elmo (fora de combate) grava no estado do personagem", S.esc().d === 1, JSON.stringify(S.esc()));
-check("opção inexistente e slot inválido são ignorados", (S.room.send("slot_escolha", { slot: "d", i: 7 }), S.room.send("slot_escolha", { slot: "e", i: 1 }), S.room.send("slot_escolha", { slot: "r", i: "1" }), await sleep(300), JSON.stringify(S.esc()) === '{"d":1}'));
+S.room.send("slot_escolha", { slot: "d", i: 2 }); await until(() => S.esc().d === 2, 2000);
+check("escolher a 3ª opção do Elmo (fora de combate) grava no estado do personagem", S.esc().d === 2, JSON.stringify(S.esc()));
+check("opção inexistente e slot inválido são ignorados", (S.room.send("slot_escolha", { slot: "d", i: 7 }), S.room.send("slot_escolha", { slot: "e", i: 1 }), S.room.send("slot_escolha", { slot: "r", i: "1" }), await sleep(300), JSON.stringify(S.esc()) === '{"d":2}'));
 check("escolher a skill das Botas sem botas equipadas é recusado", (S.room.send("slot_escolha", { slot: "f", i: 2 }), await sleep(300), S.esc().f === undefined));
 S.denied.length = 0; S.act("w", 125, 235); await sleep(250); S.act("d"); await sleep(300);
 check("trocar a skill da peça põe TODAS as habilidades em recarga de 6 s (W e D recusados)", S.denied.includes("w") && S.denied.includes("d"), JSON.stringify(S.denied));
@@ -76,7 +76,7 @@ await sleep(6000);
 await furia(30);
 S.act("d"); await sleep(300);
 check("depois da escolha, o D dispara a skill escolhida (Olhar Aterrador)", S.usos("w_olhar") === 1, String(S.usos("w_olhar")));
-S.room.send("slot_escolha", { slot: "r", i: 2 }); await until(() => S.esc().r === 2, 2000); // Fúria Sanguinária
+S.room.send("slot_escolha", { slot: "r", i: 1 }); await until(() => S.esc().r === 1, 2000); // Fúria Sanguinária
 await sleep(6100); // recarga global da troca (SKILL_TROCA_CD_S)
 await furia(20);
 S.act("r", 125, 235); await sleep(300);
@@ -86,7 +86,7 @@ console.log("\n== A escolha persiste no relogin");
 await sleep(600);
 S.room.leave(); await sleep(1200);
 S = await entrar();
-check("a escolha da peça volta com o personagem", JSON.stringify(S.esc()) === '{"d":1,"r":2}', JSON.stringify(S.esc()));
+check("a escolha da peça volta com o personagem", JSON.stringify(S.esc()) === '{"d":2,"r":1}', JSON.stringify(S.esc()));
 check("o equipamento também voltou (a escolha continua valendo: R = Fúria Sanguinária, em recarga ou não, não é recusado por falta de peça)", (S.act("r"), await sleep(400), S.usos("w_furia") === 1 && !S.denied.includes("r")) || S.usos("w_furia") === 0);
 
 console.log("\n== Em combate não troca a skill da peça");
@@ -96,8 +96,8 @@ const hp0 = e.hp;
 for (let i = 0; i < 4 && e.hp >= hp0; i++) { S.act("attack", e.x, e.y); await sleep(700); }
 check("o golpe acerta (entra em combate)", e.hp < hp0, `${hp0} -> ${e.hp}`);
 S.notice.length = 0;
-S.room.send("slot_escolha", { slot: "d", i: 2 }); await sleep(300);
-check("em combate o servidor recusa a troca (a escolha não muda) e avisa", S.esc().d === 1 && S.esc().r === 2 && S.notice.some((t) => /combate/i.test(t)), `${JSON.stringify(S.esc())} ${S.notice}`);
+S.room.send("slot_escolha", { slot: "d", i: 1 }); await sleep(300);
+check("em combate o servidor recusa a troca (a escolha não muda) e avisa", S.esc().d === 2 && S.esc().r === 1 && S.notice.some((t) => /combate/i.test(t)), `${JSON.stringify(S.esc())} ${S.notice}`);
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} testes passaram`);
 S.room.leave();
