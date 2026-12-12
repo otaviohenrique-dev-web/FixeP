@@ -1,4 +1,4 @@
-import type { ActionId, ActionModifier, ActionSlot, CharClass } from "./index";
+import type { ActionId, ActionModifier, ActionSlot, CharClass, SkillKey } from "./index";
 
 /**
  * Variações de habilidade (C2.2). Cada uma das 4 habilidades de cada classe (Q, W, E e R) tem 3 variações,
@@ -17,15 +17,15 @@ export const VARIACAO_SLOTS = ["skill1", "skill2", "e"] as const;
 export type VariacaoSlot = (typeof VARIACAO_SLOTS)[number];
 export const VARIACAO_NIVEL: Record<VariacaoSlot, number> = { skill1: 10, skill2: 20, e: 30 };
 
-export interface Variacao { id: string; classe: CharClass; slot: VariacaoSlot; /** ação do pool da classe que a variação modifica (Q/W: a própria; E: a skill da arma) */ acao: ActionId; nome: string; mods: ActionModifier[] }
+export interface Variacao { id: string; classe: CharClass; slot: VariacaoSlot; /** ação do pool da classe que a variação modifica (Q/W: a própria; E: a skill da arma, ex.: "skill3", "ultimate" ou "mg_chain") */ acao: SkillKey; nome: string; mods: ActionModifier[] }
 /** Escolha do personagem: habilidade -> id da variação. Sem a chave = base. */
 export type EscolhasVariacao = Partial<Record<VariacaoSlot, string>>;
 
 /** Uma variação = um modificador (só para o próprio slot) com o id da variação. */
-const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"], acao: ActionId = slot as ActionId): Variacao =>
+const vr = (id: string, classe: CharClass, slot: VariacaoSlot, nome: string, add: ActionModifier["add"], acao: SkillKey = slot as ActionId): Variacao =>
   ({ id, classe, slot, acao, nome, mods: [{ id, slot: acao as ActionSlot, add }] });
-/** Variação do E: modifica a ação `acao` quando ela é a E da arma equipada. */
-const ve = (id: string, classe: CharClass, acao: "skill3" | "ultimate", nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
+/** Variação do E: modifica a ação `acao` (a chave da skill da arma em ARMA_E) quando ela é a E da arma equipada. */
+const ve = (id: string, classe: CharClass, acao: SkillKey, nome: string, add: ActionModifier["add"]): Variacao => vr(id, classe, "e", nome, add, acao);
 
 export const VARIACOES: Variacao[] = [
   // Guerreiro
@@ -71,12 +71,18 @@ export const VARIACOES: Variacao[] = [
   vr("m_rel_longo", "mage", "skill2", "Relâmpago Longo", { stunS: 0.4 }),
   vr("m_rel_concentrado", "mage", "skill2", "Raio Concentrado", { dmg: 4 }),
   vr("m_rel_veloz", "mage", "skill2", "Raio Veloz", { cd: -2 }),
+  // E do Cajado Arcano: Chuva de Fogo (V2: impacto de 28 + zona de fogo de 4 s). Modestas: nenhuma mexe no controle (a Chuva não enraíza).
   ve("m_chu_persistente", "mage", "skill3", "Fogo Econômico", { cost: -8 }),
   ve("m_chu_ampla", "mage", "skill3", "Chuva Ampla", { radius: 0.8 }),
-  ve("m_chu_ardente", "mage", "skill3", "Chuva Ardente", { dmg: 5 }),
+  ve("m_chu_ardente", "mage", "skill3", "Chuva Ardente", { dmg: 5, zoneDmg: 4 }),
+  // E do Orbe Instável: Meteoro. O Gélido alonga a raiz nos monstros (+1,5 s) e, em jogadores, de 1,5 s para 2 s (o teto do sistema).
   ve("m_met_pesado", "mage", "ultimate", "Meteoro Pesado", { dmg: 10 }),
-  ve("m_met_gelido", "mage", "ultimate", "Meteoro Gélido", { rootS: 1.5 }),
+  ve("m_met_gelido", "mage", "ultimate", "Meteoro Gélido", { rootS: 1.5, rootPvpS: 0.5 }),
   ve("m_met_veloz", "mage", "ultimate", "Meteoro Veloz", { cd: -10 }),
+  // E da Varinha: Raio em Cadeia (V2). Modestas: o primeiro alvo leva até +10% e a proporção dos saltos (38/27/19) não muda.
+  ve("m_cad_longa", "mage", "mg_chain", "Cadeia Longa", { radius: 1 }),
+  ve("m_cad_forte", "mage", "mg_chain", "Cadeia Forte", { dmg: 4 }),
+  ve("m_cad_veloz", "mage", "mg_chain", "Cadeia Veloz", { cd: -6 }),
 ];
 
 /**
