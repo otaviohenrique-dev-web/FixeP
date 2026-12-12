@@ -5,6 +5,7 @@ import { SKILLS_PECA_COMUNS } from "./skills-peca";
 import { SKILLS_GUERREIRO } from "./skillsGuerreiro";
 import { ZONES, type EnemyKind } from "./zones";
 import type { Rarity, EquipSlot } from "./items";
+import { PERFURAR_SHRED_PVP_PCT } from "./skills-arqueiro";
 export * from "./quests";
 export * from "./diario";
 export * from "./missoes_npc";
@@ -351,6 +352,7 @@ export interface ActionDef {
   pullS?: number; // tempo da puxada (Compressor de Ar)
   shredPct?: number; // quebra de armadura (Perfurar): inimigos atingidos recebem +% de dano de TODAS as fontes por shredS
   shredS?: number;
+  shredPvpPct?: number; // quebra de armadura usada contra JOGADORES (se ausente vale shredPct): o PvP pode ser balanceado à parte (Perfurar)
   slowPct?: number; // lentidão (Cilada): inimigos atingidos andam -% mais devagar por slowS (chefes resistem)
   slowS?: number;
   stealSpeedPct?: number; // Cilada: ao pegar alguém, o dono ganha +% de velocidade de movimento por stealSpeedS (rouba metade da lentidão)
@@ -523,24 +525,32 @@ export const CLASS_SPECS: Record<CharClass, ClassSpec> = {
     resource: { name: "Foco", icon: "eye", color: 0x6fcf6f, max: 100, regen: 6, perLevel: 3 },
     actions: {
       attack: { kind: "projectile", name: "Flecha", key: "ESPAÇO", cd: 0.5, speed: 15, range: 9, radius: 0.35, effects: [{ t: "damage", amount: 9 }] },
-      skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 20, speed: 20, range: 12, radius: 0.5, pierce: true, effects: [{ t: "damage", amount: 15 }, { t: "shred", pct: 20, s: 6 }] },
+      // Q (V2): a vulnerabilidade (20% por 6 s) vale também contra jogadores (valor de PvP em skills-arqueiro.ts); vários Perfurar não acumulam (maior efeito, sem soma)
+      skill1: { kind: "projectile", name: "Perfurar", key: "Q", cd: 4, cost: 20, speed: 20, range: 12, radius: 0.5, pierce: true, shredPvpPct: PERFURAR_SHRED_PVP_PCT, effects: [{ t: "damage", amount: 15 }, { t: "shred", pct: 20, s: 6 }] },
+      // W (V2): armadilha de antecipação (0,6 s para armar, até 3, lentidão de 50% = teto); vale contra monstros E jogadores, e quem a arma corre mais ao pegar qualquer alvo
       skill2: { kind: "trap", name: "Cilada", key: "W", cd: 8, cost: 25, radius: 1.6, placeRange: 6, armS: 0.6, lifeS: 20, maxActive: 3, effects: [{ t: "damage", amount: 10 }, { t: "slow", pct: 50, s: 5 }, { t: "stealSpeed", pct: 25, s: 3 }] }, // rouba metade da lentidão (50% -> +25%) por 3 s
-      skill3: { kind: "rain", name: "Chuva", key: "E", cd: 36, cost: 45, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 36 }, { t: "hasteAttack", pct: 60, s: 5 }] },
+      // E do Arco Curto (V2): ciclo curto de escaramuça (24 s, 35 de Foco, 26 de dano); ao acertar monstro OU jogador o ataque básico acelera por 4 s
+      skill3: { kind: "rain", name: "Chuva", key: "E", cd: 24, cost: 35, radius: 2.4, placeRange: 8, delayS: 0.8, fx: "arrows", effects: [{ t: "damage", amount: 26 }, { t: "hasteAttack", pct: 60, s: 4 }] },
+      // E do Arco Longo (V2: mantida): área ampla, alcance longo, 40 s, sem controle adicional
       ultimate: { kind: "rain", name: "Salva Final", key: "R", cd: 40, cost: 80, radius: 3.6, placeRange: 9, delayS: 1.0, fx: "arrows", effects: [{ t: "damage", amount: 46 }] },
       // ---- Fase 2B: skills de arma (E) e de peça (D/R/F) do Arqueiro (chaves x_*; ver OPCOES_PECA e ARMA_E em slots.ts)
+      // E da Besta (V2: mantida): 48 de dano e explosão menor que a da Salva; é um tiro, então ACERTO e trajetória importam (o primeiro corpo na linha, monstro ou jogador, detona o virote)
       x_virote: { kind: "blast", name: "Virote Explosivo", key: "E", cd: 38, cost: 70, speed: 16, range: 11, radius: 0.5, blast: 2.6, icon: "bolt", effects: [{ t: "damage", amount: 48 }] },
       x_olhar_aguia: { kind: "selfBuff", name: "Olhar de Águia", key: "D", cd: 22, cost: 25, icon: "eye", effects: [{ t: "crit", pct: 20, s: 5 }, { t: "range", pct: 30 }] },
       x_marca: { kind: "projectile", name: "Marca do Caçador", key: "D", cd: 14, cost: 20, speed: 20, range: 12, radius: 0.5, icon: "eye", effects: [{ t: "damage", amount: 6 }, { t: "shred", pct: 15, s: 6 }] },
+      // Disparo de Aviso (D, V2): atordoamento curto em pequena área (o atordoamento em jogador passa pela resistência progressiva); outra função que a Rede
       x_aviso: { kind: "rain", name: "Disparo de Aviso", key: "D", cd: 12, cost: 20, radius: 1.3, placeRange: 9, delayS: 0.3, fx: "arrows", icon: "bolt", effects: [{ t: "damage", amount: 8 }, { t: "stun", s: 0.8 }] },
       x_tiro_certeiro: { kind: "projectile", name: "Tiro Certeiro", key: "R", cd: 18, cost: 40, speed: 26, range: 13, radius: 0.4, icon: "bolt", effects: [{ t: "damage", amount: 70 }] },
       x_rajada: { kind: "selfBuff", name: "Rajada Rápida", key: "R", cd: 20, cost: 30, icon: "bolt", effects: [{ t: "hasteAttack", pct: 80, s: 4 }] },
+      // Cobertura de Folhas (R, V2; antes Camuflagem): só mitigação (40% por 3 s); NÃO concede furtividade e não provoca (sem tauntRadius)
       x_cobertura_folhas: { kind: "tauntBuff", name: "Cobertura de Folhas", key: "R", cd: 25, cost: 30, buffS: 3, reduction: 0.4, icon: "shield" },
+      // Rolamento Longo (F, V2: mantido): deslocamento longo com uma janela curta de invulnerabilidade (enraizado, a invulnerabilidade vale mas o corpo não sai do lugar)
       x_rolamento: { kind: "dodge", name: "Rolamento Longo", key: "F", cd: 12, cost: 20, dash: 7.5, dashTime: 0.3, invulnS: 0.4 },
-      // Passo Fantasma: não é mais um 2º rolamento; vira fuga sustentada (corre mais rápido e solta raízes)
+      // Passo Fantasma: não é mais um 2º rolamento; vira fuga sustentada (corre mais rápido e solta raízes). V2: pode ser usado ENRAIZADO (solta a raiz antes de agir, sem recusar nem cancelar a ação)
       x_passo: { kind: "selfBuff", name: "Passo Fantasma", key: "F", cd: 16, cost: 20, buffS: 3, moveHastePct: 45, icon: "haste", effects: [{ t: "cleanse" }] },
-      // Flecha de Rede (D): projétil que ENRAÍZA o primeiro alvo (o Arqueiro não tinha raiz; Cilada só lentifica)
+      // Flecha de Rede (D): projétil que ENRAÍZA o primeiro alvo (o Arqueiro não tinha raiz; Cilada só lentifica). V2: enraizamento de precisão; em jogador dura no máximo RAIZ_MAX_PVP_S (2 s) e passa pela resistência progressiva
       x_rede: { kind: "projectile", name: "Flecha de Rede", key: "D", cd: 15, cost: 25, speed: 18, range: 10, radius: 0.5, icon: "chains", effects: [{ t: "damage", amount: 6 }, { t: "root", s: 2 }] },
-      // Estrepes (F): espalha estrepes pelo caminho por onde corre (rastro que lentifica), em vez de uma 2ª armadilha
+      // Estrepes (F): espalha estrepes pelo caminho por onde corre (rastro que lentifica monstros E jogadores), em vez de uma 2ª armadilha
       x_estrepes: { kind: "trail", name: "Estrepes", key: "F", cd: 16, cost: 25, buffS: 3, radius: 1.2, lifeS: 4, icon: "trap", effects: [{ t: "slow", pct: 40, s: 1.5 }] },
       x_armadilha: { kind: "trap", name: "Armadilha Veloz", key: "F", cd: 10, cost: 25, radius: 1.6, placeRange: 0, armS: 0, lifeS: 12, maxActive: 3, effects: [{ t: "damage", amount: 12 }, { t: "slow", pct: 50, s: 4 }] },
     },
@@ -742,6 +752,7 @@ export * from "./skills-mago";
 export * from "./slots";
 export * from "./skills-cleric";
 export * from "./skills-peca";
+export * from "./skills-arqueiro";
 export * from "./afixos";
 export * from "./balance";
 export * from "./economy";

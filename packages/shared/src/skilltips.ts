@@ -24,21 +24,21 @@ export const SKILL_TEXT: Record<string, { desc: string; tip: string }> = {
   "Cura de Emergência": { desc: "Canaliza: cura você em pulsos por alguns segundos. Dá para andar, mas bem devagar. Acaba se você atacar, usar outra skill, for atordoado ou puxado.", tip: "Receber dano não interrompe: use para sair de perto andando enquanto se cura." },
   // Arqueiro
   "Flecha": { desc: "Dispara uma flecha em linha reta.", tip: "Mantenha distância e atire entre as habilidades." },
-  "Perfurar": { desc: "Flecha veloz que atravessa os inimigos da linha e quebra a armadura deles: todo o grupo passa a causar mais dano neles.", tip: "Abra a luta com ela: aliados e você aproveitam o dano extra. Alinhe os inimigos para acertar vários." },
-  "Cilada": { desc: "Planta uma armadilha que dispara quando um inimigo pisa nela: dano baixo e lentidão forte nos atingidos. Rouba parte da velocidade: quando pega alguém, você corre mais rápido por alguns segundos.", tip: "Coloque atrás de você ao recuar: quem pisar fica lento e você ganha velocidade para abrir distância." },
-  "Chuva": { desc: "Chuva de flechas na área marcada, depois de um breve atraso. Ao acertar, seu ataque básico fica bem mais rápido.", tip: "Use em grupos e siga com ataques básicos enquanto a velocidade está alta." },
-  "Salva Final": { desc: "Saraivada gigante de flechas sobre a área marcada.", tip: "Guarde para chefes e grupos cercados; o atraso é curto." },
-  "Virote Explosivo": { desc: "Virote pesado da besta que explode ao acertar, ferindo todos em volta com dano alto.", tip: "Mire em grupos agrupados ou no chefe; é a sua ultimate de besta." },
+  "Perfurar": { desc: "Flecha veloz que atravessa os inimigos da linha e os deixa vulneráveis, monstros ou jogadores: todo o grupo passa a causar mais dano neles. Vários Perfurar não se somam.", tip: "Abra a luta com ela: aliados e você aproveitam o dano extra. Alinhe os inimigos para acertar vários." },
+  "Cilada": { desc: "Planta uma armadilha que arma depois de um instante e dispara quando um inimigo, monstro ou jogador, pisa nela: dano baixo e lentidão forte nos atingidos. Rouba parte da velocidade: quando pega alguém, você corre mais rápido por alguns segundos.", tip: "Antecipe o caminho do alvo e coloque a armadilha à frente dele, ou atrás de você ao recuar: quem pisar fica lento e você ganha velocidade para abrir distância." },
+  "Chuva": { desc: "Chuva de flechas na área marcada, depois de um breve atraso. Ao acertar um monstro ou um jogador, seu ataque básico fica bem mais rápido por alguns segundos.", tip: "Recarga curta: use sempre que houver alvos juntos e siga com ataques básicos enquanto a velocidade está alta." },
+  "Salva Final": { desc: "Saraivada gigante de flechas sobre a área marcada, de longo alcance e sem controle adicional.", tip: "Guarde para chefes e grupos cercados; o atraso é curto." },
+  "Virote Explosivo": { desc: "Virote pesado da besta que explode ao acertar, ferindo todos em volta com dano alto. O primeiro monstro ou jogador na linha de tiro detona o virote.", tip: "Mire com cuidado: um alvo na frente do seu alvo bloqueia a trajetória. Ótimo para eliminar o alvo prioritário." },
   "Olhar de Águia": { desc: "Por alguns segundos você enxerga mais longe e acerta mais críticos com o ataque básico.", tip: "Ative antes de uma sequência de flechas." },
   "Marca do Caçador": { desc: "Flecha que marca o alvo: ele sofre mais dano de todas as fontes por alguns segundos.", tip: "Marque o chefe antes de o grupo abrir o dano; chefes sofrem só metade do bônus." },
-  "Disparo de Aviso": { desc: "Flecha rápida na área marcada: atordoa por pouco quem for atingido.", tip: "Interrompe um inimigo que corre até você; chefes resistem." },
+  "Disparo de Aviso": { desc: "Flecha rápida numa área pequena marcada: atordoa por pouco quem for atingido. Em jogadores, atordoamentos seguidos perdem força.", tip: "Interrompe um inimigo que corre até você ou que conjura; chefes resistem." },
   "Tiro Certeiro": { desc: "Um único tiro muito veloz e de dano muito alto.", tip: "Guarde para o alvo mais valioso; não atravessa inimigos." },
   "Rajada Rápida": { desc: "Seu ataque básico fica muito mais rápido por alguns segundos.", tip: "Combine com Olhar de Águia para o máximo de dano contínuo." },
-  "Cobertura de Folhas": { desc: "Um manto de folhas amortece os golpes: você recebe bem menos dano por poucos segundos (não deixa você invisível).", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
-  "Rolamento Longo": { desc: "Rolamento longo com invulnerabilidade curta.", tip: "Saia de cercos e atravesse a área de um golpe grande." },
-  "Passo Fantasma": { desc: "Solta as raízes que prendiam você e corre bem mais rápido por alguns segundos.", tip: "Contra inimigos que enraízam: use para abrir distância e voltar a atirar." },
-  "Flecha de Rede": { desc: "Flecha com rede: dano leve e enraíza o alvo atingido por alguns segundos.", tip: "Prenda quem corre até você; chefes resistem." },
-  "Estrepes": { desc: "Espalha estrepes por onde você passa por alguns segundos: quem pisar fica lento.", tip: "Corra em volta ou fuja em linha: o perseguidor atravessa o rastro." },
+  "Cobertura de Folhas": { desc: "Um manto de folhas amortece os golpes: você recebe bem menos dano por poucos segundos. Só reduz dano; não esconde você nem concede furtividade.", tip: "Use ao ser focado, para ganhar tempo de se reposicionar." },
+  "Rolamento Longo": { desc: "Rolamento longo com uma janela curta de invulnerabilidade durante o deslocamento.", tip: "Saia de cercos e atravesse a área de um golpe grande; a invulnerabilidade é curta, então escolha o instante." },
+  "Passo Fantasma": { desc: "Solta as raízes que prendiam você e corre bem mais rápido por alguns segundos. Dá para usar mesmo enraizado.", tip: "Contra inimigos que enraízam: use para abrir distância e voltar a atirar. Não dá imunidade: um novo controle logo depois ainda pega você." },
+  "Flecha de Rede": { desc: "Flecha com rede: dano leve e enraíza o primeiro alvo atingido. Em jogadores a raiz é mais curta e perde força se repetida.", tip: "Prenda quem corre até você e mire com precisão: erra se o alvo desviar. Chefes resistem." },
+  "Estrepes": { desc: "Espalha estrepes por onde você passa por alguns segundos: monstros e jogadores que pisarem ficam lentos.", tip: "Corra em volta ou fuja em linha: o perseguidor atravessa o rastro." },
   "Armadilha Veloz": { desc: "Planta uma armadilha instantânea sob os seus pés: dano baixo e lentidão forte em quem pisar.", tip: "Plante ao recuar: o perseguidor pisa nela na hora." },
   // Clérigo
   "Raio": { desc: "Raio de luz sagrada em linha reta.", tip: "Ataque básico barato: ajuda a regenerar a mana entre curas." },
@@ -94,10 +94,13 @@ export const VARIACAO_TEXT: Record<string, string> = {
   a_cil_dupla: "Você pode manter uma armadilha a mais ativa ao mesmo tempo.",
   a_chu_densa: "A chuva cobre uma área maior.",
   a_chu_certeira: "Flechas mais fortes (+3 de dano).",
-  a_chu_frenetica: "O ataque básico fica ainda mais rápido depois de acertar.",
+  a_chu_frenetica: "O ataque básico fica um pouco mais rápido, e por mais tempo, depois de acertar.",
   a_sal_pesada: "Saraivada mais forte (+5 de dano).",
   a_sal_ampla: "A saraivada cobre uma área maior.",
   a_sal_rapida: "Recarga menor: a Salva Final volta mais cedo.",
+  a_vir_pesado: "Virote mais forte (+5 de dano).",
+  a_vir_estilhaco: "A explosão do virote cobre uma área um pouco maior.",
+  a_vir_agil: "Recarga menor: o Virote Explosivo volta mais cedo.",
   c_cur_abencoada: "Cura em Área mais forte (+4). Não vale para a Cura Focada.",
   c_cur_serena: "Os curados pela Cura em Área recebem menos dano por mais tempo.",
   c_cur_ampla: "A Cura em Área alcança uma área maior.",
@@ -165,9 +168,10 @@ export function skillTooltip(d: ActionDef, resourceName: string): SkillTooltipDa
   if (d.invulnS) s.push(`Invulnerável: ${f(d.invulnS)} s`);
   if (d.dash && d.kind === "dodge") s.push(`Distância: ${f(d.dash)} tiles`);
   if (d.lifeS) s.push(`Dura ${f(d.lifeS)} s (até ${d.maxActive ?? 1} ativas)`);
+  if (d.armS && d.kind === "trap") s.push(`Arma em ${f(d.armS)} s`);
   if (d.pierce) s.push("Atravessa inimigos");
   if (d.knock) s.push(`Empurra: ${f(d.knock)} tiles`);
-  if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s`);
+  if (d.shredPct) s.push(`Quebra armadura: +${d.shredPct}% de dano recebido por ${f(d.shredS ?? 0)} s${d.shredPvpPct !== undefined && d.shredPvpPct !== d.shredPct ? ` (em jogadores: +${d.shredPvpPct}%)` : ""}`);
   if (d.slowPct) s.push(`Lentidão: -${d.slowPct}% por ${f(d.slowS ?? 3)} s`);
   if (d.stealSpeedPct) s.push(`Rouba velocidade: você corre +${d.stealSpeedPct}% por ${f(d.stealSpeedS ?? 0)} s`);
   if (d.hasteAtkPct && d.kind !== "selfBuff") s.push(`Ao acertar: ataque básico +${d.hasteAtkPct}% mais rápido por ${f(d.hasteS ?? 0)} s`);
