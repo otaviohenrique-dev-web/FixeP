@@ -1,6 +1,6 @@
 // Teste unitário da máquina de estados do ataque básico com alvo (shared/src/alvo_basico.ts).
 // Uso: npx tsx test/alvo_basico.unit.ts  (a partir de packages/server)
-import { passoAtaqueBasico, podeAtacarBasico, ALVO_ALCANCE, ATAQUE_ALVO_FOLGA, type EntradaBasico } from "@frixep/shared";
+import { passoAtaqueBasico, podeAtacarBasico, escolherFocoAuto, FOCO_AUTO_RAIO, ALVO_ALCANCE, ATAQUE_ALVO_FOLGA, type EntradaBasico } from "@frixep/shared";
 
 let falhas = 0;
 const check = (nome: string, ok: boolean) => { if (!ok) falhas++; console.log(`${ok ? "PASS" : "FAIL"}  ${nome}`); };
@@ -20,5 +20,12 @@ check("só selecionado: não anda nem bate sozinho", passo({ estado: "selecionad
 check("alvo morto / outra zona: a seleção cai", passo({ alvoExiste: false }) === "soltar_alvo" && passo({ estado: "selecionado", alvoExiste: false }) === "soltar_alvo");
 check("passou do alcance de seleção: a seleção cai", passo({ distancia: ALVO_ALCANCE + 0.1 }) === "soltar_alvo" && passo({ estado: "selecionado", distancia: ALVO_ALCANCE + 1 }) === "soltar_alvo");
 check("alcance de seleção bem maior que o golpe corpo a corpo", ALVO_ALCANCE > 3.25 * 3 && ATAQUE_ALVO_FOLGA > 0);
+const eu = { x: 0, y: 0 };
+const foco = (c: { key: string; x: number; y: number }[], atual = "", golpe = 3) => escolherFocoAuto(eu, c, atual, golpe, ALVO_ALCANCE);
+check("foco auto: escolhe o inimigo mais próximo dentro do raio", foco([{ key: "e:a", x: 5, y: 0 }, { key: "e:b", x: 2, y: 0 }]) === "e:b");
+check("foco auto: ninguém perto não escolhe nada", foco([{ key: "e:a", x: FOCO_AUTO_RAIO + 3, y: 0 }]) === "");
+check("foco auto: não rouba um alvo válido já escolhido", foco([{ key: "e:a", x: 10, y: 0 }, { key: "e:b", x: 1, y: 0 }], "e:a") === "e:a");
+check("foco auto: alvo morto/fora do alcance passa para o próximo", foco([{ key: "e:b", x: 1, y: 0 }], "e:a") === "e:b" && foco([{ key: "e:a", x: ALVO_ALCANCE + 1, y: 0 }, { key: "e:b", x: 1, y: 0 }], "e:a") === "e:b");
+check("foco auto: alcance do golpe maior que o raio vale", foco([{ key: "e:a", x: 8, y: 0 }], "", 9) === "e:a");
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log("\nTodos passaram");

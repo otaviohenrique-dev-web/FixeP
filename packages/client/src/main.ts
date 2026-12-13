@@ -17,7 +17,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  ALVO_ALCANCE, passoAtaqueBasico, type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
+  ALVO_ALCANCE, passoAtaqueBasico, escolherFocoAuto, type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -1903,6 +1903,11 @@ class WorldScene extends Phaser.Scene {
     if (me && this.selId) {
       const s = this.state.players.get(this.selId);
       if (!s || (!this.selGrupo && Math.hypot(s.x - me.x, s.y - me.y) > TARGET_RANGE)) this.deselect(); // foco num membro do grupo vale na zona toda
+    }
+    if (this.touchMode && me && !me.dead && !this.selId) { // celular: foco automático no inimigo hostil mais próximo (nunca troca um alvo válido; PvP só por toque)
+      const hostis = this.targets().filter((t) => t.key.startsWith("e:"));
+      const k = escolherFocoAuto(me, hostis, this.lockKey, this.reach("attack"), TARGET_RANGE);
+      if (k && k !== this.lockKey) this.lockKey = k;
     }
     if (!this.lockKey) return; // a seleção só nasce do clique/toque (ou do botão ⟳): nada é escolhido sozinho
     const t = this.targets().find((x) => x.key === this.lockKey);

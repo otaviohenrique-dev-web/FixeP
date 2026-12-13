@@ -39,3 +39,28 @@ export function passoAtaqueBasico(e: EntradaBasico): PassoBasico {
 export function podeAtacarBasico(estado: EstadoBasico, alvoExiste: boolean): boolean {
   return estado !== "sem_alvo" && alvoExiste;
 }
+
+/** Raio (tiles) do foco automático no celular: curto, perto do alcance de combate (nunca menor que o golpe do personagem) */
+export const FOCO_AUTO_RAIO = 6;
+
+/**
+ * Foco automático (toque): sem alvo já escolhido, escolhe o inimigo mais próximo dentro do raio curto.
+ * `candidatos` = só inimigos hostis vivos. Retorna a chave do alvo ou "" se não houver ninguém perto.
+ * Não rouba o foco: se `focoAtual` ainda é válido (vivo e dentro de `alcanceSelecao`), devolve ele.
+ */
+export function escolherFocoAuto(
+  eu: { x: number; y: number },
+  candidatos: { key: string; x: number; y: number }[],
+  focoAtual: string,
+  alcanceGolpe: number,
+  alcanceSelecao: number,
+): string {
+  if (focoAtual && candidatos.some((c) => c.key === focoAtual && Math.hypot(c.x - eu.x, c.y - eu.y) <= alcanceSelecao)) return focoAtual;
+  const raio = Math.max(FOCO_AUTO_RAIO, alcanceGolpe);
+  let melhor = "", bd = Infinity;
+  for (const c of candidatos) {
+    const d = Math.hypot(c.x - eu.x, c.y - eu.y);
+    if (d <= raio && d < bd) { melhor = c.key; bd = d; }
+  }
+  return melhor;
+}
