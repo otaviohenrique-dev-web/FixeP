@@ -129,7 +129,7 @@ for ad in anims_dirs:
     quadros[0].save(os.path.join(OUT, f"previa_{ad}.gif"), save_all=True, append_images=quadros[1:], duration=120 if ad.startswith("walk") else 240, loop=0, disposal=2)
 cores = len({c[:3] for cam in BASE if cam in saida for fs in saida[cam].values() for f in fs for c in f.get_flattened_data() if c[3]})
 # atlas aparados do jogo (marco M2)
-STEMS_ARCHER = {"corpo": ("corpo_base_archer_m1", "se ne sw nw"), "cabelo": ("cabelo_curto_archer_m1", "se ne sw nw"), "roupa": ("roupa_basica_archer_m", "se ne sw nw"),
+STEMS_ARCHER = {"corpo": ("corpo_base_archer_m1", "se ne sw nw"), "cabelo": ("cabelo_longo_archer_m1", "se ne sw nw"), "roupa": ("roupa_basica_archer_m", "se ne sw nw"),
                 "gibao": ("gibao_couro_archer_m", "se ne sw nw"), "arco": ("arco_cacador_archer", "se ne sw nw")}
 STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_curto_warrior_m1", "se ne sw nw"), "roupa": ("roupa_basica_warrior_m", "se ne sw nw"),
          "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),

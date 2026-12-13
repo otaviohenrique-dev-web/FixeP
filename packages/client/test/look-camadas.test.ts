@@ -15,7 +15,7 @@ check("trocar a raridade muda a chave (remonta)", chaveCamadas(cheio) !== chaveC
 check("classe sem arte devolve null (desenho atual)", camadasDoLook(montarLook(vazio), "mage") === null && camadasDoLook(montarLook(vazio), "cleric") === null);
 const arq = camadasDoLook(montarLook({ ...vazio, armor: "archer_armor_epic", weapon: "arco_curto_rare" }), "archer");
 check("arqueiro: gibão e arco entram com a raridade do look", !!arq && arq.camadas.map((c) => c.slot).join() === "corpo,roupa,cabelo,armadura,arma" && arq.camadas.find((c) => c.slot === "armadura")?.raridade === "epic" && arq.camadas.find((c) => c.slot === "arma")?.stem === "arco_cacador_archer");
-check("arqueiro nu: corpo + roupa + cabelo do arqueiro", camadasDoLook(montarLook(vazio), "archer")?.camadas.map((c) => c.stem).join() === "corpo_base_archer_m1,roupa_basica_archer_m,cabelo_curto_archer_m1");
+check("arqueiro nu: corpo + roupa + cabelo do arqueiro", camadasDoLook(montarLook(vazio), "archer")?.camadas.map((c) => c.stem).join() === "corpo_base_archer_m1,roupa_basica_archer_m,cabelo_longo_archer_m1");
 check("arqueiro não usa arte do guerreiro (espada/couraça ignoradas)", camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "archer")?.camadas.length === 3);
 check("besta sem arte própria: sem camada de arma", !camadasDoLook(montarLook({ ...vazio, weapon: "besta_rare" }), "archer")?.camadas.some((c) => c.slot === "arma"));
 check("look vazio/lixo devolve null", camadasDoLook("", "warrior") === null && camadasDoLook("xyz", "warrior") === null && camadasDoLook(undefined, "warrior") === null);

@@ -39,7 +39,7 @@ corpo = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(corpo, "game_engine")
 # cabelo curto do pacote CC0
 dados = LocationService.get_user_data()
-cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", "short02", "short02.mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
+cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", "long01" if ARQUEIRO else "short02", "long01.mhclo" if ARQUEIRO else "short02.mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
 
 def mat(nome, cor, metal=0.0, rug=0.75):
     m = bpy.data.materials.new(nome); m.use_nodes = True
@@ -335,12 +335,12 @@ GOLPES = {
 ESTADO_ARCO = dict(puxa=0.0, seta=False)
 if ARQUEIRO:
     GOLPE_CHAVES.update({
-        "a_pega":  dict(ebraco=(0.28, -0.90, 0.30), eantebraco=(0.15, -0.98, 0.12), braco=(-0.55, -0.35, -0.10), antebraco=(0.45, -0.80, 0.10), torcao=-22, inclina=2, puxa=0.15, seta=1),
-        "a_puxa":  dict(ebraco=(0.20, -0.96, 0.10), eantebraco=(0.10, -0.99, 0.08), braco=(-0.96, 0.20, 0.12), antebraco=(0.80, -0.28, 0.52), torcao=-36, inclina=2, puxa=1.0, seta=1),
-        "a_solta": dict(ebraco=(0.24, -0.95, 0.14), eantebraco=(0.12, -0.99, 0.10), braco=(-0.95, 0.25, 0.00), antebraco=(0.45, 0.80, 0.10), torcao=-34, inclina=2, puxa=0.0, seta=0),
-        "s_prep":  dict(agacha=0.3, ebraco=(0.25, -0.80, 0.50), eantebraco=(0.15, -0.90, 0.40), braco=(-0.70, -0.20, 0.30), antebraco=(0.70, -0.60, 0.20), torcao=-28, inclina=-4, puxa=0.5, seta=1),
-        "s_puxa":  dict(agacha=0.45, ebraco=(0.20, -0.88, 0.40), eantebraco=(0.10, -0.95, 0.30), braco=(-0.96, 0.18, 0.15), antebraco=(0.80, -0.25, 0.52), torcao=-40, inclina=-2, puxa=1.0, seta=1),
-        "s_solta": dict(agacha=0.40, afunda=0.02, ebraco=(0.22, -0.80, 0.55), eantebraco=(0.12, -0.90, 0.42), braco=(-0.92, 0.30, 0.05), antebraco=(0.45, 0.80, 0.15), torcao=-35, inclina=0, puxa=0.0, seta=0),
+        "a_pega":  dict(ebraco=(0.28, -0.90, -0.40), eantebraco=(0.15, -0.98, -0.45), braco=(-0.55, -0.35, -0.10), antebraco=(0.45, -0.80, 0.10), torcao=-22, inclina=2, puxa=0.15, seta=1),
+        "a_puxa":  dict(ebraco=(0.20, -0.96, -0.32), eantebraco=(0.10, -0.99, -0.34), braco=(-0.96, 0.20, 0.12), antebraco=(0.80, -0.28, 0.52), torcao=-36, inclina=2, puxa=1.0, seta=1),
+        "a_solta": dict(ebraco=(0.24, -0.95, -0.55), eantebraco=(0.12, -0.99, -0.55), braco=(-0.95, 0.25, 0.00), antebraco=(0.45, 0.80, 0.10), torcao=-34, inclina=2, puxa=0.0, seta=0),
+        "s_prep":  dict(agacha=0.3, ebraco=(0.25, -0.80, -0.20), eantebraco=(0.15, -0.90, -0.30), braco=(-0.70, -0.20, 0.30), antebraco=(0.70, -0.60, 0.20), torcao=-28, inclina=-4, puxa=0.5, seta=1),
+        "s_puxa":  dict(agacha=0.45, ebraco=(0.20, -0.88, -0.30), eantebraco=(0.10, -0.95, -0.40), braco=(-0.96, 0.18, 0.15), antebraco=(0.80, -0.25, 0.52), torcao=-40, inclina=-2, puxa=1.0, seta=1),
+        "s_solta": dict(agacha=0.40, afunda=0.02, ebraco=(0.22, -0.80, -0.30), eantebraco=(0.12, -0.90, -0.40), braco=(-0.92, 0.30, 0.05), antebraco=(0.45, 0.80, 0.15), torcao=-35, inclina=0, puxa=0.0, seta=0),
     })
     GOLPES["attack1"] = [("base", "a_pega", 0.7), ("a_pega", "a_puxa", 0.9), ("a_puxa", "a_puxa", 0.0), ("a_solta", "a_solta", 0.0), ("a_solta", "base", 0.6)]
     GOLPES["skill1"] = [("base", "s_prep", 0.7), ("s_prep", "s_puxa", 0.5), ("s_puxa", "s_puxa", 0.0), ("s_puxa", "s_puxa", 0.0), ("s_solta", "s_solta", 0.0), ("s_solta", "base", 0.7)]
@@ -747,7 +747,7 @@ if ARQUEIRO:
     # ---- ARCO (coleção "arco"): nas coordenadas do arco Z = altura, +Y = lado do arqueiro (barriga), X = largura.
     # Os objetos não são presos a um osso: a cada pose o arco é posto na mão esquerda, vertical (como quem atira), e a
     # corda/flecha são refeitas ligando as pontas ao ponto de encaixe (que vem até a mão direita quando 'puxa' > 0).
-    ALT_ARCO, FLECHA_ARCO = 0.54, 0.14
+    ALT_ARCO, FLECHA_ARCO = 0.42, 0.12
     def tubo(bm, pts, raios, lados=6):
         ant = None; aneis = []
         for i, p in enumerate(pts):

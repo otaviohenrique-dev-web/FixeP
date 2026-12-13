@@ -32,7 +32,7 @@ const ARTE: Partial<Record<CharClass, ArteClasse>> = {
   },
   // M6: Arqueiro (gibão de couro + arco). Besta e demais armas seguem sem camada de arma até haver arte própria.
   archer: {
-    corpos: ["corpo_base_archer_m1"], cabelos: ["cabelo_curto_archer_m1"], roupa: "roupa_basica_archer_m",
+    corpos: ["corpo_base_archer_m1"], cabelos: ["cabelo_longo_archer_m1"], roupa: "roupa_basica_archer_m",
     armadura: { archer_armor: { stem: "gibao_couro_archer_m", acento: "gibao_acento_couro_archer_m" } },
     arma: {
       arco_curto: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" },
