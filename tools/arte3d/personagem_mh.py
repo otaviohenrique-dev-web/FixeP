@@ -13,6 +13,7 @@ ANIMS = arg("--anims", "idle,walk").split(",")
 DIRS = arg("--dirs", "se,ne").split(",")
 CLASSE = arg("--classe", "warrior")   # warrior (padrão) | archer (M6)
 ARQUEIRO = CLASSE == "archer"
+CLERIGO = CLASSE == "cleric"   # M6: clérigo (vestes + maça); reaproveita a mão de arma e os golpes do guerreiro
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import addon_utils
@@ -34,12 +35,14 @@ def mover_para(o, nome):
 # ------------------------------------------------------------------ corpo (robusto, como a referência do Albion)
 macro = TargetService.get_default_macro_info_dict()
 macro.update({"gender": 1.0, "age": 0.45, "muscle": 0.9, "weight": 0.62, "proportions": 0.85, "height": 0.72})
+if CLERIGO: macro.update({"muscle": 0.6, "weight": 0.55, "proportions": 0.82, "height": 0.73})
 if ARQUEIRO: macro.update({"muscle": 0.55, "weight": 0.45, "proportions": 0.8, "height": 0.74})   # arqueiro: mais esguio
 corpo = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(corpo, "game_engine")
 # cabelo curto do pacote CC0
 dados = LocationService.get_user_data()
-cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", "long01" if ARQUEIRO else "short02", "long01.mhclo" if ARQUEIRO else "short02.mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
+CABELO_MH = "long01" if ARQUEIRO else ("bob01" if CLERIGO else "short02")
+cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", CABELO_MH, CABELO_MH + ".mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
 
 def mat(nome, cor, metal=0.0, rug=0.75):
     m = bpy.data.materials.new(nome); m.use_nodes = True
@@ -344,6 +347,13 @@ if ARQUEIRO:
     })
     GOLPES["attack1"] = [("base", "a_pega", 0.7), ("a_pega", "a_puxa", 0.9), ("a_puxa", "a_puxa", 0.0), ("a_solta", "a_solta", 0.0), ("a_solta", "base", 0.6)]
     GOLPES["skill1"] = [("base", "s_prep", 0.7), ("s_prep", "s_puxa", 0.5), ("s_puxa", "s_puxa", 0.0), ("s_puxa", "s_puxa", 0.0), ("s_solta", "s_solta", 0.0), ("s_solta", "base", 0.7)]
+# ---- CLÉRIGO (M6): ataque = corte horizontal do guerreiro com a maça; skill = cura (os dois braços se erguem à frente, sem passar da altura da cabeça)
+if CLERIGO:
+    GOLPE_CHAVES.update({
+        "c1": dict(braco=(-0.92, -0.05, -0.15), antebraco=(-0.85, -0.10, 0.15), lamina=(-0.70, -0.20, 0.30), ebraco=(0.92, -0.05, -0.15), eantebraco=(0.85, -0.10, 0.15), torcao=0, inclina=-3, agacha=0.1),
+        "c2": dict(braco=(-0.90, -0.05, 0.00), antebraco=(-0.88, -0.08, 0.14), lamina=(-0.75, -0.25, 0.05), ebraco=(0.90, -0.05, 0.00), eantebraco=(0.88, -0.08, 0.14), torcao=0, inclina=-6, agacha=0.0),
+    })
+    GOLPES["skill1"] = [("base", "c1", 0.6), ("c1", "c1", 0.0), ("c2", "c2", 0.0), ("c2", "c2", 0.0), ("c1", "c1", 0.0), ("c1", "base", 0.6)]
 def direcao(osso): return (cauda_mundo(osso) - cabeca_mundo(osso)).normalized()
 def apontar(osso, alvo):
     atual, alvo = direcao(osso), Vector(alvo).normalized()
@@ -376,7 +386,7 @@ def chave_golpe(nome):
     return dict(braco=tuple(BASE_GOLPE["braco"]), antebraco=tuple(BASE_GOLPE["antebraco"]), lamina=tuple(BASE_GOLPE["lamina"]),
                 ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0, tomba=0.0, afunda=0.0, puxa=0.0, seta=0.0)
 BASE_GOLPE = {}
-GOLPES_ESCUDO = {"d1", "d2", "q1", "q2", "q3", "q4", "w1", "w2", "e1", "e2", "e3", "r1", "r2", "r3"}
+GOLPES_ESCUDO = {"c1", "c2", "d1", "d2", "q1", "q2", "q3", "q4", "w1", "w2", "e1", "e2", "e3", "r1", "r2", "r3"}
 def pose_golpe(i):
     base_parada()
     if not BASE_GOLPE:   # direções da guarda parada (ponto de partida e de volta do golpe)
@@ -806,6 +816,28 @@ if ARQUEIRO:
     ARCO_INCLINA = 22   # parado/andando: o arco vai levemente inclinado para a frente
     pose()
 
+
+# ------------------------------------------------------------------ CLÉRIGO (M6): vestes sagradas e maça
+if CLERIGO:
+    PANO = mat("pano_clero", (0.50, 0.46, 0.36), rug=0.92)          # vestes: linho claro
+    PANO_ESC = mat("pano_clero_esc", (0.20, 0.17, 0.13), rug=0.95)   # mangas e barra: um tom abaixo (legível em 128 px)
+    MADEIRA_C = mat("madeira_c", (0.20, 0.10, 0.04), rug=0.7)
+    # vestes (slot do peito): túnica até o tornozelo, mangas largas, estola de acento do pescoço à barra e cinto
+    casca("vt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.026, PANO, espessura=0.012, colecao_nome="veste", juntar=True)
+    for lado, s_ in (("D", "r"), ("E", "l")):
+        casca(f"vt_manga_{lado}", {f"upperarm_{s_}", f"lowerarm_{s_}", f"clavicle_{s_}"}, 0.0, 0.86, 0.030, PANO_ESC, espessura=0.010, colecao_nome="veste", juntar=True)
+    casca("vt_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01", "calf_l", "calf_r"}, 0.12, 0.56, 0.060, PANO, espessura=0.012, colecao_nome="veste")
+    casca("vt_barra", {"thigh_l", "thigh_r", "calf_l", "calf_r"}, 0.10, 0.20, 0.066, PANO_ESC, espessura=0.010, colecao_nome="veste")
+    casca("vt_cinto", TRONCO, 0.548, 0.588, 0.040, ACENTO, espessura=0.012, colecao_nome="veste")
+    # maça de uma mão: haste de madeira, cabeça de aço com aro de acento
+    peca_em("m_haste", "primitive_cylinder_add", (0, 0, -0.26), (1, 1, 1), MADEIRA_C, REF, "hand_r", "maca", vertices=10, radius=0.017, depth=0.56)
+    peca_em("m_pomo", "primitive_uv_sphere_add", (0, 0, 0.03), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "maca", bevel=0, segments=10, ring_count=6, radius=0.024)
+    peca_em("m_cabeca", "primitive_uv_sphere_add", (0, 0, -0.58), (1, 1, 1), ACO_CLARO, REF, "hand_r", "maca", bevel=0, segments=14, ring_count=10, radius=0.062)
+    peca_em("m_aro", "primitive_cylinder_add", (0, 0, -0.58), (1, 1, 1), ACENTO, REF, "hand_r", "maca", vertices=14, radius=0.068, depth=0.026)
+    for k in range(4):
+        peca_em(f"m_aleta_{k}", "primitive_cube_add", (0, 0, -0.58), (0.150, 0.016, 0.060), ACO, REF @ Matrix.Rotation(math.radians(45 * k), 4, "Z"), "hand_r", "maca", bevel=0.004, size=1)
+    pose()
+
 # ------------------------------------------------------------------ luz, câmera 45°, render
 bpy.ops.object.light_add(type="SUN"); sol = bpy.context.object; sol.data.energy = 3.4
 bpy.ops.object.light_add(type="SUN"); contra = bpy.context.object; contra.data.energy = 1.3
@@ -853,7 +885,7 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+PECAS = ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
 if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
 CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)
