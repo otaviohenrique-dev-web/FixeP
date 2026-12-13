@@ -11,6 +11,8 @@ def arg(n, p=None): return argv[argv.index(n) + 1] if n in argv else p
 SAIDA = arg("--saida", os.path.join(os.path.dirname(os.path.abspath(__file__)), "render"))
 ANIMS = arg("--anims", "idle,walk").split(",")
 DIRS = arg("--dirs", "se,ne").split(",")
+CLASSE = arg("--classe", "warrior")   # warrior (padrão) | archer (M6)
+ARQUEIRO = CLASSE == "archer"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import addon_utils
@@ -32,6 +34,7 @@ def mover_para(o, nome):
 # ------------------------------------------------------------------ corpo (robusto, como a referência do Albion)
 macro = TargetService.get_default_macro_info_dict()
 macro.update({"gender": 1.0, "age": 0.45, "muscle": 0.9, "weight": 0.62, "proportions": 0.85, "height": 0.72})
+if ARQUEIRO: macro.update({"muscle": 0.55, "weight": 0.45, "proportions": 0.8, "height": 0.74})   # arqueiro: mais esguio
 corpo = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(corpo, "game_engine")
 # cabelo curto do pacote CC0
@@ -105,10 +108,10 @@ X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 def base_parada():
     """braços para baixo (o modelo vem em pose A) e mãos relaxadas"""
     zerar()
-    girar("upperarm_l", Y, 40); girar("upperarm_r", Y, -40 if SEM_ARMA else -33)   # 40° (antes 48°): o braço passa por fora da couraça, que é ~3 cm maior que o corpo
+    girar("upperarm_l", Y, 40); girar("upperarm_r", Y, -40 if (SEM_ARMA or ARQUEIRO) else -33)   # 40° (antes 48°): o braço passa por fora da couraça, que é ~3 cm maior que o corpo
     girar("lowerarm_l", X, -3); girar("lowerarm_r", X, -3)
-    if SEM_ARMA:   # sem arma: as duas mãos relaxadas, iguais (corpo simétrico)
-        mao_empunhadura("r", 0.45, polegar=False); mao_empunhadura("l", 0.45, polegar=False); return
+    if SEM_ARMA or ARQUEIRO:   # sem arma (ou arqueiro: arco na esquerda, que gira o pulso para o cabo): mãos relaxadas
+        mao_empunhadura("r", 0.45, polegar=False); mao_empunhadura("l", 0.9 if ARQUEIRO else 0.45, polegar=False); return
     endireitar_antebraco("r", 12)   # o antebraço pende quase reto (no repouso do modelo ele aponta ~50° para a frente)
     ajustar_pegada("r")   # pulso reto: só gira o antebraço no próprio eixo e deixa a mão cair de leve para o lado do mindinho
     mao_empunhadura("r", 1.0); mao_empunhadura("l", 0.45, polegar=False)
@@ -222,7 +225,7 @@ def encaixe_mao(lado):
     m = Matrix((f, n, a)).transposed().to_4x4(); m.translation = c   # X = dedos, Y = palma, Z = cabo
     return m
 
-def pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
+def _pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
     """fase (0..1) = ciclo da caminhada (0 = contato do pé direito à frente); sem fase = parado (respiração e peso)"""
     base_parada()
     if golpe is not None: pose_golpe(golpe); return
@@ -254,7 +257,7 @@ def pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
     for lado, cb, fb in (("l", cD, fase), ("r", cE, fase + 0.5)):
         atraso = math.cos(2 * math.pi * (fb - 0.08))    # o antebraço segue o braço com um pequeno atraso
         sx = 1 if lado == "l" else -1
-        armado = lado == "r" and not SEM_ARMA            # o braço da espada (peso na mão) balança menos e o pulso fica firme
+        armado = lado == "r" and not SEM_ARMA and not ARQUEIRO            # o braço da espada (peso na mão) balança menos e o pulso fica firme
         k = 0.45 if armado else 1.0
         girar(f"clavicle_{lado}", Z, -4 * cb * sx * k)  # o ombro acompanha: vai à frente e volta para trás com o braço
         girar(f"upperarm_{lado}", X, -k * (18 * cb if cb > 0 else 34 * cb))   # para trás vai MAIS longe que para a frente
@@ -327,6 +330,20 @@ GOLPES = {
     "death":   [("base", "m1", 0.0), ("m1", "m2", 0.0), ("m2", "m3", 0.0), ("m3", "m4", 0.0), ("m4", "m4", 0.0)],
     "ultimate": [("base", "r1", 0.5), ("r1", "r1", 0.0), ("r2", "r2", 0.0), ("r2", "r3", 0.5), ("r3", "r3", 0.0), ("r3", "r3", 0.0), ("r3", "base", 0.5)],
 }
+# ---- ARQUEIRO (M6): braço esquerdo (+X) segura o arco e aponta para o alvo (-Y); o direito (-X) puxa a corda até o queixo.
+# 'puxa' (0..1) leva o ponto de encaixe da corda até a mão direita; 'seta' mostra a flecha encaixada.
+ESTADO_ARCO = dict(puxa=0.0, seta=False)
+if ARQUEIRO:
+    GOLPE_CHAVES.update({
+        "a_pega":  dict(ebraco=(0.28, -0.90, 0.30), eantebraco=(0.15, -0.98, 0.12), braco=(-0.55, -0.35, -0.10), antebraco=(0.45, -0.80, 0.10), torcao=-22, inclina=2, puxa=0.15, seta=1),
+        "a_puxa":  dict(ebraco=(0.20, -0.96, 0.10), eantebraco=(0.10, -0.99, 0.08), braco=(-0.96, 0.20, 0.12), antebraco=(0.80, -0.28, 0.52), torcao=-36, inclina=2, puxa=1.0, seta=1),
+        "a_solta": dict(ebraco=(0.24, -0.95, 0.14), eantebraco=(0.12, -0.99, 0.10), braco=(-0.95, 0.25, 0.00), antebraco=(0.45, 0.80, 0.10), torcao=-34, inclina=2, puxa=0.0, seta=0),
+        "s_prep":  dict(agacha=0.3, ebraco=(0.25, -0.80, 0.50), eantebraco=(0.15, -0.90, 0.40), braco=(-0.70, -0.20, 0.30), antebraco=(0.70, -0.60, 0.20), torcao=-28, inclina=-4, puxa=0.5, seta=1),
+        "s_puxa":  dict(agacha=0.45, ebraco=(0.20, -0.88, 0.40), eantebraco=(0.10, -0.95, 0.30), braco=(-0.96, 0.18, 0.15), antebraco=(0.80, -0.25, 0.52), torcao=-40, inclina=-2, puxa=1.0, seta=1),
+        "s_solta": dict(agacha=0.40, afunda=0.02, ebraco=(0.22, -0.80, 0.55), eantebraco=(0.12, -0.90, 0.42), braco=(-0.92, 0.30, 0.05), antebraco=(0.45, 0.80, 0.15), torcao=-35, inclina=0, puxa=0.0, seta=0),
+    })
+    GOLPES["attack1"] = [("base", "a_pega", 0.7), ("a_pega", "a_puxa", 0.9), ("a_puxa", "a_puxa", 0.0), ("a_solta", "a_solta", 0.0), ("a_solta", "base", 0.6)]
+    GOLPES["skill1"] = [("base", "s_prep", 0.7), ("s_prep", "s_puxa", 0.5), ("s_puxa", "s_puxa", 0.0), ("s_puxa", "s_puxa", 0.0), ("s_solta", "s_solta", 0.0), ("s_solta", "base", 0.7)]
 def direcao(osso): return (cauda_mundo(osso) - cabeca_mundo(osso)).normalized()
 def apontar(osso, alvo):
     atual, alvo = direcao(osso), Vector(alvo).normalized()
@@ -357,7 +374,7 @@ def mirar_lamina(lado, alvo, desvio_max=30):   # no golpe o pulso desvia mais pa
 def chave_golpe(nome):
     if nome != "base": return GOLPE_CHAVES[nome]
     return dict(braco=tuple(BASE_GOLPE["braco"]), antebraco=tuple(BASE_GOLPE["antebraco"]), lamina=tuple(BASE_GOLPE["lamina"]),
-                ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0, tomba=0.0, afunda=0.0)
+                ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0, tomba=0.0, afunda=0.0, puxa=0.0, seta=0.0)
 BASE_GOLPE = {}
 GOLPES_ESCUDO = {"d1", "d2", "q1", "q2", "q3", "q4", "w1", "w2", "e1", "e2", "e3", "r1", "r2", "r3"}
 def pose_golpe(i):
@@ -387,6 +404,9 @@ def pose_golpe(i):
     if num("tomba"): girar("pelvis", X, num("tomba"))
     # braço da espada
     apontar("upperarm_r", mix("braco")); apontar("lowerarm_r", mix("antebraco"))
+    if ARQUEIRO:   # arqueiro: os dois braços por direção (esquerdo segura o arco, direito puxa a corda); sem lâmina
+        apontar("upperarm_l", mix("ebraco")); apontar("lowerarm_l", mix("eantebraco")); ESTADO_ARCO.update(puxa=num("puxa"), seta=num("seta") > 0.5)
+        print("golpe", nome_golpe, "quadro", i); return
     erro = mirar_lamina("r", mix("lamina"))
     # braço do escudo: traz o escudo um pouco à frente durante o golpe (guarda)
     if ka in GOLPES_ESCUDO or kb in GOLPES_ESCUDO:   # braço do escudo por direção (habilidades)
@@ -402,6 +422,10 @@ N_WALK, N_IDLE = 8, 6
 WALK = [dict(fase=i / N_WALK) for i in range(N_WALK)]
 IDLE = [dict(respira=0.5 * (1 - math.cos(2 * math.pi * i / N_IDLE))) for i in range(N_IDLE)]   # 0 (expira) .. 1 (inspira) .. 0
 POSES = {"walk": WALK, "idle": IDLE, **{g: [dict(golpe=(g, i)) for i in range(len(q))] for g, q in GOLPES.items()}}
+def pose(**kw):
+    ESTADO_ARCO.update(puxa=0.0, seta=False)
+    _pose(**kw)
+    if ARQUEIRO and "atualizar_arco" in globals(): atualizar_arco()
 
 # ------------------------------------------------------------------ equipamento criado na pose parada e preso aos ossos
 pose()
@@ -696,6 +720,92 @@ for k in range(4):
 for k, a_ in enumerate((0, math.pi / 2)):
     peca_em(f"escudo_alca_{k}", "primitive_cube_add", (0, 0, -0.024), (RE * 1.5, 0.045, 0.012), COURO, REF_ESC @ Matrix.Rotation(a_, 4, "Z"), "lowerarm_l", "escudo", size=1)
 
+# ------------------------------------------------------------------ ARQUEIRO (M6): gibão de couro, aljava, arco e flecha
+if ARQUEIRO:
+    MADEIRA = mat("madeira", (0.26, 0.125, 0.05), rug=0.7)
+    CORDA = mat("corda", (0.60, 0.56, 0.48), rug=0.9)
+    COURO_GIB = mat("couro_gib", (0.21, 0.11, 0.05), rug=0.8)
+    COURO_GIB_ESC = mat("couro_gib_esc", (0.09, 0.045, 0.022), rug=0.85)
+    # gibão (slot do peito): tronco, ombreiras curtas, braceletes, saia curta e cinto (acento); sem elmo, botas ou capa nesta etapa
+    casca("gib_peito", TRONCO | {"neck_01"}, 0.50, 0.885, 0.020, COURO_GIB, espessura=0.010, colecao_nome="gibao", juntar=True)
+    for lado, s_ in (("D", "r"), ("E", "l")):
+        casca(f"gib_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.76, 0.86, 0.032, COURO_GIB_ESC, espessura=0.008, colecao_nome="gibao", juntar=True)
+        casca(f"gib_braceleteo_{lado}", {f"lowerarm_{s_}"}, 0.0, 0.80, 0.012, COURO_GIB_ESC, espessura=0.006, colecao_nome="gibao")
+    casca("gib_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01"}, 0.42, 0.56, 0.026, COURO_GIB, espessura=0.010, colecao_nome="gibao")
+    casca("gib_cinto", TRONCO, 0.548, 0.588, 0.034, ACENTO, espessura=0.012, colecao_nome="gibao")
+    # aljava nas costas (ombro direito), com flechas e penas (acento) saindo do topo; tira diagonal no peito
+    _tr = pts_repouso({"spine_02", "spine_03"}); y_peito = min(p.y for p in _tr)
+    REFQ = Matrix.Translation(Vector((-0.10, y_costas + 0.045, z_ombro - 0.20))) @ Matrix.Rotation(math.radians(-16), 4, "Y")
+    peca_em("aljava", "primitive_cylinder_add", (0, 0, 0), (1, 1, 1), COURO_GIB_ESC, REFQ, "spine_03", "gibao", vertices=12, radius=0.05, depth=0.40)
+    peca_em("aljava_aro", "primitive_cylinder_add", (0, 0, 0.19), (1, 1, 1), ACENTO, REFQ, "spine_03", "gibao", vertices=12, radius=0.054, depth=0.03)
+    for k, (dx, dy) in enumerate(((-0.018, 0.0), (0.016, 0.010), (0.0, -0.016))):
+        peca_em(f"aljava_haste_{k}", "primitive_cylinder_add", (dx, dy, 0.33), (1, 1, 1), MADEIRA, REFQ, "spine_03", "gibao", vertices=6, bevel=0, radius=0.006, depth=0.28)
+        peca_em(f"aljava_pena_{k}", "primitive_cylinder_add", (dx, dy, 0.43), (1, 1, 1), ACENTO, REFQ, "spine_03", "gibao", vertices=6, bevel=0, radius=0.014, depth=0.07)
+    REFT = Matrix.Translation(Vector((0.0, y_peito - 0.045, 0.5 * (z_ombro + 0.55 * ALTURA)))) @ Matrix.Rotation(math.radians(-38), 4, "Y")
+    peca_em("tira_peito", "primitive_cube_add", (0, 0, 0), (0.034, 0.012, 0.52), ACENTO, REFT, "spine_03", "gibao", bevel=0, size=1)
+
+    # ---- ARCO (coleção "arco"): nas coordenadas do arco Z = altura, +Y = lado do arqueiro (barriga), X = largura.
+    # Os objetos não são presos a um osso: a cada pose o arco é posto na mão esquerda, vertical (como quem atira), e a
+    # corda/flecha são refeitas ligando as pontas ao ponto de encaixe (que vem até a mão direita quando 'puxa' > 0).
+    ALT_ARCO, FLECHA_ARCO = 0.54, 0.14
+    def tubo(bm, pts, raios, lados=6):
+        ant = None; aneis = []
+        for i, p in enumerate(pts):
+            t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            n = t.cross(Vector((1, 0, 0)) if abs(t.x) < 0.9 else Vector((0, 1, 0))).normalized(); b = t.cross(n)
+            aneis.append([bm.verts.new(p + (n * math.cos(2 * math.pi * k / lados) + b * math.sin(2 * math.pi * k / lados)) * raios[i]) for k in range(lados)])
+        for a, c in zip(aneis, aneis[1:]):
+            for k in range(lados): bm.faces.new((a[k], a[(k + 1) % lados], c[(k + 1) % lados], c[k]))
+        for an in (aneis[0], list(reversed(aneis[-1]))): bm.faces.new(an)
+    def obj_malha(nome, material):
+        me = bpy.data.meshes.new(nome); o = bpy.data.objects.new(nome, me); cena.collection.objects.link(o); me.materials.append(material); mover_para(o, "arco"); return o
+    def arco_pt(s): return Vector((0, FLECHA_ARCO * s * s, ALT_ARCO * s))
+    def preencher(o, bm, liso=True):
+        bm.to_mesh(o.data); bm.free(); o.data.update()
+        for f in o.data.polygons: f.use_smooth = liso
+    def arco_trecho(nome, material, s0, s1, r0, r1, n=10):
+        bm = bmesh.new(); ss = [s0 + (s1 - s0) * i / n for i in range(n + 1)]
+        tubo(bm, [arco_pt(s) for s in ss], [r0 + (r1 - r0) * i / n for i in range(n + 1)]); o = obj_malha(nome, material); preencher(o, bm); return o
+    ARCO_PARTES = []
+    for sg, tag in ((-1, "b"), (1, "c")):
+        a_, b_ = sorted((sg * 0.14, sg * 0.88))
+        ARCO_PARTES.append(arco_trecho(f"arco_perna_{tag}", MADEIRA, a_, b_, 0.020 if sg > 0 else 0.0165, 0.0165 if sg > 0 else 0.020, n=14))
+        a_, b_ = sorted((sg * 0.88, sg * 1.0))
+        ARCO_PARTES.append(arco_trecho(f"arco_ponta_{tag}", ACENTO, a_, b_, 0.017 if sg > 0 else 0.012, 0.012 if sg > 0 else 0.017, n=3))
+    ARCO_PARTES.append(arco_trecho("arco_cabo", COURO_GIB_ESC, -0.14, 0.14, 0.024, 0.024, n=2))
+    CORDA_O = obj_malha("arco_corda", CORDA); HASTE_O = obj_malha("flecha_haste", MADEIRA)
+    PONTA_O = obj_malha("flecha_ponta", ACO_CLARO); PENA_O = obj_malha("flecha_pena", ACENTO)
+    def eixos_arco():
+        base = encaixe_mao("l").translation
+        ombro = cabeca_mundo("spine_03"); alvo = Vector((base.x - ombro.x, base.y - ombro.y, 0))
+        dt = alvo.normalized() if alvo.length > 0.05 else Vector((0, -1, 0))   # direção de tiro: do tronco para a mão do arco (horizontal)
+        inc = math.radians(ARCO_INCLINA if ESTADO_ARCO["puxa"] < 0.05 and not ESTADO_ARCO["seta"] else 0.0)
+        return base, dt, (Vector((0, 0, 1)) * math.cos(inc) + dt * math.sin(inc)).normalized()
+    def atualizar_arco():
+        base, dt, Zb = eixos_arco()
+        mirar_pulso("l", Zb, 80)   # o punho gira para o cabo ficar na vertical do arco
+        base, dt, Zb = eixos_arco()
+        Yb = (-dt - Zb * (-dt).dot(Zb)).normalized(); Xb = Yb.cross(Zb)
+        M = Matrix((Xb, Yb, Zb)).transposed().to_4x4(); M.translation = base
+        for o in ARCO_PARTES: o.matrix_world = M
+        W = lambda p: M @ p
+        topo, baixo = W(arco_pt(1.0)), W(arco_pt(-1.0)); repouso = W(Vector((0, FLECHA_ARCO, 0)))
+        puxa = ESTADO_ARCO["puxa"]
+        if puxa > 0.01:
+            mao = (cabeca_mundo("index_02_r") + cabeca_mundo("thumb_03_r")) / 2
+            nock = repouso.lerp(mao, puxa)
+        else: nock = repouso
+        bm = bmesh.new(); tubo(bm, [topo, nock], [0.0035, 0.0035], 4); tubo(bm, [nock, baixo], [0.0035, 0.0035], 4); bm_ = bm
+        CORDA_O.data.clear_geometry(); preencher(CORDA_O, bm_, False)
+        for o in (HASTE_O, PONTA_O, PENA_O): o.data.clear_geometry()
+        if ESTADO_ARCO["seta"]:
+            d = (base - nock); d.z = d.z * 0.3; d = d.normalized(); ponta = nock + d * 0.78
+            bm = bmesh.new(); tubo(bm, [nock + d * 0.02, ponta], [0.0055, 0.0055], 6); preencher(HASTE_O, bm)
+            bm = bmesh.new(); tubo(bm, [ponta, ponta + d * 0.05], [0.014, 0.0], 6); preencher(PONTA_O, bm)
+            bm = bmesh.new(); tubo(bm, [nock + d * 0.02, nock + d * 0.12], [0.012, 0.012], 6); preencher(PENA_O, bm)
+    ARCO_INCLINA = 22   # parado/andando: o arco vai levemente inclinado para a frente
+    pose()
+
 # ------------------------------------------------------------------ luz, câmera 45°, render
 bpy.ops.object.light_add(type="SUN"); sol = bpy.context.object; sol.data.energy = 3.4
 bpy.ops.object.light_add(type="SUN"); contra = bpy.context.object; contra.data.energy = 1.3
@@ -743,7 +853,7 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+PECAS = ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
 if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
 CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)

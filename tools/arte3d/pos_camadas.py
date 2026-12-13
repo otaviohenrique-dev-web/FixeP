@@ -7,13 +7,15 @@ Uso: python pos_camadas.py <render> <saida> [cor_acento_hex] [--camadas <pasta>]
 quadros 128x128 com `spriteSourceSize`, nomes `anim_dir_NN` (ver docs/PERSONAGENS_MODULARES.md §2.1)."""
 import sys, os, json
 from PIL import Image, ImageFilter, ImageChops
-ARGS = [a for i, a in enumerate(sys.argv) if i and a != "--camadas" and not (i > 1 and sys.argv[i - 1] == "--camadas")]
+OPCOES_COM_VALOR = ("--camadas", "--classe")
+ARGS = [a for i, a in enumerate(sys.argv) if i and a not in OPCOES_COM_VALOR and not (i > 1 and sys.argv[i - 1] in OPCOES_COM_VALOR)]
+CLASSE = sys.argv[sys.argv.index("--classe") + 1] if "--classe" in sys.argv else "warrior"   # warrior | archer (M6)
 CAMADAS_OUT = sys.argv[sys.argv.index("--camadas") + 1] if "--camadas" in sys.argv else None
 R, OUT = ARGS[0], ARGS[1]
 COR_ACENTO = tuple(int((ARGS[2] if len(ARGS) > 2 else "ff9a4d")[i:i + 2], 16) for i in (0, 2, 4))
 os.makedirs(OUT, exist_ok=True)
 SEM_ACENTO = ("roupa",)   # peças sem camada de acento
-PECAS = [p for p in ("roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo") if os.path.isdir(os.path.join(R, p))]
+PECAS = [p for p in ("roupa", "botas", "couraca", "gibao", "capa", "elmo", "espada", "arco", "escudo") if os.path.isdir(os.path.join(R, p))]
 BASE = ["corpo", "cabelo"] + PECAS
 PALETAS = {"pele": (["corpo", "cabelo", "roupa"], 14), "equip": ([p for p in PECAS if p != "roupa"], 15)}   # 14 + 15 + contorno + acento = 31
 CONTORNO = (16, 13, 18, 255)
@@ -22,6 +24,8 @@ ORDEM = {
     "se": ["capa", "escudo", "corpo", "roupa", "botas", "couraca", "cabelo", "elmo", "espada"],
     "ne": ["escudo", "corpo", "roupa", "botas", "couraca", "capa", "cabelo", "elmo", "espada"],
 }
+if CLASSE == "archer":   # o arco (mão esquerda) vai por cima de tudo; a oclusão já vem assada do render
+    ORDEM = {"se": ["corpo", "roupa", "gibao", "cabelo", "arco"], "ne": ["corpo", "roupa", "gibao", "cabelo", "arco"]}
 ORDEM["sw"], ORDEM["nw"] = ORDEM["se"], ORDEM["ne"]
 anims_dirs = sorted({f.rsplit("_", 1)[0] for f in os.listdir(os.path.join(R, "corpo")) if f.endswith(".png")})
 
@@ -125,6 +129,8 @@ for ad in anims_dirs:
     quadros[0].save(os.path.join(OUT, f"previa_{ad}.gif"), save_all=True, append_images=quadros[1:], duration=120 if ad.startswith("walk") else 240, loop=0, disposal=2)
 cores = len({c[:3] for cam in BASE if cam in saida for fs in saida[cam].values() for f in fs for c in f.get_flattened_data() if c[3]})
 # atlas aparados do jogo (marco M2)
+STEMS_ARCHER = {"corpo": ("corpo_base_archer_m1", "se ne sw nw"), "cabelo": ("cabelo_curto_archer_m1", "se ne sw nw"), "roupa": ("roupa_basica_archer_m", "se ne sw nw"),
+                "gibao": ("gibao_couro_archer_m", "se ne sw nw"), "arco": ("arco_cacador_archer", "se ne sw nw")}
 STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_curto_warrior_m1", "se ne sw nw"), "roupa": ("roupa_basica_warrior_m", "se ne sw nw"),
          "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),
          "elmo": ("elmo_ferro_warrior_m", "se ne sw nw"), "botas": ("botas_ferro_warrior_m", "se ne sw nw"),
@@ -163,7 +169,7 @@ def exportar(cam, stem, dirs):
         print(base, len(frames), "quadros", f"{W}x{H}")
 if CAMADAS_OUT:
     os.makedirs(CAMADAS_OUT, exist_ok=True)
-    for cam, (stem, dirs) in STEMS.items():
+    for cam, (stem, dirs) in (STEMS_ARCHER if CLASSE == "archer" else STEMS).items():
         if cam in saida: exportar(cam, stem, dirs.split())
         if cam + "_acento" in saida: exportar(cam + "_acento", stem.replace(cam + "_", cam + "_acento_", 1), dirs.split())
 print("ok; cores (com contorno):", cores, "+ acento; estados:", [e for e, _ in ESTADOS], "; animações:", anims_dirs)
