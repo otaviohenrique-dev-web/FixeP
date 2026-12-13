@@ -764,6 +764,7 @@ export function classAction(cls: CharClass, a: SkillKey, qMode = 0, mods: readon
 }
 
 export * from "./items";
+export * from "./look";
 export * from "./skills-mago";
 export * from "./slots";
 export * from "./skills-cleric";

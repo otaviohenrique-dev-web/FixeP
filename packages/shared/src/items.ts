@@ -74,6 +74,7 @@ export interface ItemDef {
   rarity: Rarity;
   minLevel: number; // nível mínimo para equipar
   cls?: CharClass; // equipamento exclusivo de uma classe (poções servem a todas)
+  visual?: string; // família visual (modelo do personagem modular): variantes de raridade/refino partilham o mesmo modelo; padrão = o próprio id
   wtype?: string; // arma: tipo (WEAPON_TYPES)
   hands?: 1 | 2; // arma: 2 = ocupa a mão secundária também
   dmgPct?: number; // bônus de dano e cura (%)
@@ -116,7 +117,7 @@ const add = (d: Omit<ItemDef, "stack"> & { stack?: number }) => { ITEMS[d.id] = 
 
 for (const t of Object.values(WEAPON_TYPES)) {
   RARITIES.forEach((rarity, r) => add({
-    id: `${t.id}_${rarity}`, name: `${t.name} ${SUFFIX[r]}`, kind: "weapon", rarity, minLevel: LEVEL_BY_RARITY[r] + t.minLevelAdd, cls: t.cls, wtype: t.id, hands: t.hands,
+    id: `${t.id}_${rarity}`, name: `${t.name} ${SUFFIX[r]}`, kind: "weapon", rarity, minLevel: LEVEL_BY_RARITY[r] + t.minLevelAdd, cls: t.cls, wtype: t.id, visual: t.id, hands: t.hands,
     dmgPct: Math.round(WEAPON_PCT[r] * WEAPON_PCT_SCALE[t.cls]), desc: t.focus,
   }));
 }
@@ -133,7 +134,7 @@ const OFFHANDS: OffFamily[] = [
   { id: "orbe_flutuante", cls: "mage", name: "Orbe Flutuante", desc: "Mão secundária: poder explosivo (crítico).", stats: (r) => ({ dmgPct: Math.round(WEAPON_PCT[r] * 0.2), crit: OFF_PCT[r] }) },
 ];
 for (const f of OFFHANDS) {
-  RARITIES.forEach((rarity, r) => add({ id: `${f.id}_${rarity}`, name: `${f.name} ${SUFFIX[r]}`, kind: "offhand", rarity, minLevel: LEVEL_BY_RARITY[r] + 1, cls: f.cls, desc: f.desc, ...f.stats(r) }));
+  RARITIES.forEach((rarity, r) => add({ id: `${f.id}_${rarity}`, name: `${f.name} ${SUFFIX[r]}`, kind: "offhand", rarity, minLevel: LEVEL_BY_RARITY[r] + 1, cls: f.cls, visual: f.id, desc: f.desc, ...f.stats(r) }));
 }
 
 /** Armadura, elmo e botas de cada classe, em 3 conjuntos (fase 2C). A capa agora é universal (abaixo). */
@@ -161,9 +162,9 @@ for (const cls of GEAR_CLASSES) {
     RARITIES.forEach((rarity, r) => {
       const base = { rarity, minLevel: LEVEL_BY_RARITY[r], cls, set: sn.id };
       const nm = (p: "armor" | "helmet" | "boots") => `${GEAR_NAMES[cls][p]} ${sn.art} ${sn.nome} ${SUFFIX[r]}`;
-      add({ ...base, id: idPecaSet(cls, key, "armor", rarity), name: nm("armor"), kind: "armor", hp: ARMOR_HP[r], dr: ARMOR_DR[r], desc: "Proteção para o corpo." });
-      add({ ...base, id: idPecaSet(cls, key, "helmet", rarity), name: nm("helmet"), kind: "helmet", hp: Math.round(ARMOR_HP[r] * 0.5), mana: HELM_MANA[r], desc: "Proteção para a cabeça." });
-      add({ ...base, id: idPecaSet(cls, key, "boots", rarity), name: nm("boots"), kind: "boots", hp: Math.round(ARMOR_HP[r] * 0.4), cdr: BOOT_CDR[r], desc: "Passos leves: habilidades voltam mais cedo." });
+      add({ ...base, id: idPecaSet(cls, key, "armor", rarity), visual: idPecaSet(cls, key, "armor", "common").replace(/_common$/, ""), name: nm("armor"), kind: "armor", hp: ARMOR_HP[r], dr: ARMOR_DR[r], desc: "Proteção para o corpo." });
+      add({ ...base, id: idPecaSet(cls, key, "helmet", rarity), visual: idPecaSet(cls, key, "helmet", "common").replace(/_common$/, ""), name: nm("helmet"), kind: "helmet", hp: Math.round(ARMOR_HP[r] * 0.5), mana: HELM_MANA[r], desc: "Proteção para a cabeça." });
+      add({ ...base, id: idPecaSet(cls, key, "boots", rarity), visual: idPecaSet(cls, key, "boots", "common").replace(/_common$/, ""), name: nm("boots"), kind: "boots", hp: Math.round(ARMOR_HP[r] * 0.4), cdr: BOOT_CDR[r], desc: "Passos leves: habilidades voltam mais cedo." });
     });
   });
 }
@@ -184,7 +185,7 @@ const CAPES: Record<CapeFamilia, { name: string; stats: (r: number) => Partial<I
   estudioso: { name: "Capa do Estudioso", stats: (r) => ({ profXp: CAPE_PROFXP[r] }), desc: (r) => `Passiva: +${CAPE_PROFXP[r]}% de XP de proficiência.` },
 };
 for (const fam of CAPE_FAMILIAS) {
-  RARITIES.forEach((rarity, r) => add({ id: idCapa(fam, rarity), name: `${CAPES[fam].name} ${SUFFIX[r]}`, kind: "cape", rarity, minLevel: LEVEL_BY_RARITY[r], ...CAPES[fam].stats(r), desc: CAPES[fam].desc(r) }));
+  RARITIES.forEach((rarity, r) => add({ id: idCapa(fam, rarity), name: `${CAPES[fam].name} ${SUFFIX[r]}`, kind: "cape", rarity, minLevel: LEVEL_BY_RARITY[r], visual: `cape_${fam}`, ...CAPES[fam].stats(r), desc: CAPES[fam].desc(r) }));
 }
 
 add({ id: "pocao_de_vida", name: "Poção de Vida", kind: "potion", rarity: "common", minLevel: 1, heal: 40, stack: 10, desc: "Recupera 40 de vida." });

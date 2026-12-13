@@ -17,7 +17,7 @@ import {
   Msg, Evt, CLASS_DEFS, classAction, RESPAWN_S, ZONES, START_ZONE, zoneRoomName, enemyKind, xpToNext, ITEMS, RARITY_COLOR, RARITY_HEX, rarityIndex, tierVisual, zoneNpcs, NPC_REACH, COIN_OBOL,
   type CharClass, type SkillFx, type ChestEvent, type ColetaEvent, type ProfissoesEvent, type TravelEvent, type ZoneTheme, type HealEvent, type ProjEvent, type ProjEndEvent, type TrapEvent,
   type PartyEvent, type PartyInviteEvent, type PartyChatEvent, type InventorySnapshot, type ChatEvent, type PvpEvent, type RetornoEvent, type LootEvent, type NoticeEvent, type CoinsEvent, type TradeEvent, type NpcDef, type MarketPage, type MarketPricesEvent, type MarketMineEvent, type MarketDoneEvent, type VaultSnapshot, type QuestEvent, type QuestDefsEvent, type InspectEvent,
-  ALVO_ALCANCE, passoAtaqueBasico, type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
+  ALVO_ALCANCE, passoAtaqueBasico, escolherFocoAuto, type ActionId, type SlotId, slotAction, skillDoSlot, slotProvisorio, limparEscolhasPeca, mantemMovimento, type SkillKey, type EquipSlots, type ActionDef, type ActPayload, type SwingEvent, type TelegraphEvent, type BasicoEvent, type HitEvent, type DiedEvent, type LevelUpEvent, type XpEvent, type NomesEvent } from "@frixep/shared";
 import { ensureLogin, logout, wsUrl } from "./auth";
 import { ensureCharacter } from "./character";
 import { mountGameMenu } from "./menu";
@@ -75,11 +75,12 @@ import { revealItem, showRarityReveal } from "./loot-fx";
 import { showLevelUpBanner, levelUpGlow } from "./levelup-fx";
 import { mostrarSubidaProficiencia } from "./prof-levelup-fx";
 import { WeaponAuras } from "./weapon-aura";
+import { camadasDoLook, camadasLigadas, chaveCamadas } from "./look-camadas";
 import { mountParty, type PartyUi } from "./party";
 import { checkGpu } from "./gpucheck";
 import { mountDurabilidadeHud } from "./durabilidadeHud";
 
-import { loadAtlases, ActorView, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
+import { loadAtlases, ActorView, CamadasBiblioteca, type ActorAtlas, type ActionAnim, type AtlasSpec } from "./sprites";
 import { TILE_W, TILE_H, chaoH, toScreen, toGrid, altura, setAlturas } from "./iso";
 
 const AIM_DEAD_PX = 24; // arrasto menor que isso mantém a mira automática no alvo travado
@@ -154,6 +155,7 @@ class WorldScene extends Phaser.Scene {
   private inspect!: InspectUi;
   private sprites = new Map<string, ActorView>();
   private atlases = new Map<string, ActorAtlas>();
+  private camadasLib?: CamadasBiblioteca; // atlas das camadas do personagem modular (assets/characters/layers)
   private prevSt = new Map<string, string>();
   private shadows!: Phaser.GameObjects.Graphics;
   private labels = new Map<string, Phaser.GameObjects.Text>();
@@ -612,7 +614,19 @@ class WorldScene extends Phaser.Scene {
 
     st.players.onAdd((p: any, id: string) => {
       const me = id === selfId;
-      const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me });
+      // personagem modular (M3): o `look` do servidor vira camadas; sem arte/atlas (ou desligado) cai no desenho atual
+      const lib = this.camadasLib;
+      const cam = lib ? camadasDoLook(p.look, p.cls) : null;
+      const camadas = lib && cam && lib.get(cam.camadas[0].stem, "loco") ? { lib, camadas: cam.camadas } : undefined;
+      const view = new ActorView(this, this.atlases.get(p.cls as string), { color: CLASS_DEFS[p.cls as CharClass]?.color ?? 0x6fa8dc, radius: 10, mine: me, camadas });
+      if (camadas) { // equipar/desequipar remonta as peças ao vivo
+        let ultima = chaveCamadas(cam);
+        $(p).listen("look", (v: string) => {
+          const novo = camadasDoLook(v, p.cls);
+          const k = chaveCamadas(novo);
+          if (novo && k !== ultima) { ultima = k; view.setCamadas(novo.camadas); }
+        }, false);
+      }
       const at = toScreen(p.x, p.y);
       view.obj.setPosition(at.sx, at.sy); // nasce na posição certa (sem deslizar desde a origem)
       this.sprites.set(`p:${id}`, view);
@@ -1162,6 +1176,11 @@ class WorldScene extends Phaser.Scene {
             : null;
     const specs = [spec("warrior", "characters"), spec("archer", "characters"), spec("cleric", "characters"), spec("mage", "characters"), spec("skeleton", "monsters"), spec("wolf", "monsters"), spec("wraith", "monsters"), spec("bone_king", "monsters"), spec("frost_alpha", "monsters"), spec("crypt_lord", "monsters"), spec("npc_smith", "npcs"), spec("npc_merchant", "npcs"), spec("npc_auctioneer", "npcs")].filter((s): s is AtlasSpec => !!s);
     this.atlases = await loadAtlases(this, specs);
+    if (camadasLigadas()) { // personagem modular (M3): pré-carrega as camadas do Guerreiro; ausentes = desenho atual
+      this.camadasLib = new CamadasBiblioteca(this);
+      const pre = camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "warrior");
+      await Promise.all((pre?.camadas ?? []).flatMap((c) => [c.stem, c.acento].filter((x): x is string => !!x).map((x) => this.camadasLib!.ensure(x, "loco"))));
+    }
   }
 
   // ---------------------------------------------------------------- efeitos
@@ -1888,6 +1907,11 @@ class WorldScene extends Phaser.Scene {
     if (me && this.selId) {
       const s = this.state.players.get(this.selId);
       if (!s || (!this.selGrupo && Math.hypot(s.x - me.x, s.y - me.y) > TARGET_RANGE)) this.deselect(); // foco num membro do grupo vale na zona toda
+    }
+    if (this.touchMode && me && !me.dead && !this.selId) { // celular: foco automático no inimigo hostil mais próximo (nunca troca um alvo válido; PvP só por toque)
+      const hostis = this.targets().filter((t) => t.key.startsWith("e:"));
+      const k = escolherFocoAuto(me, hostis, this.lockKey, this.reach("attack"), TARGET_RANGE);
+      if (k && k !== this.lockKey) this.lockKey = k;
     }
     if (!this.lockKey) return; // a seleção só nasce do clique/toque (ou do botão ⟳): nada é escolhido sozinho
     const t = this.targets().find((x) => x.key === this.lockKey);

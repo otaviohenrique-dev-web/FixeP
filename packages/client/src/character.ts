@@ -1,6 +1,7 @@
 import { CLASS_DEFS, MAX_CHARACTERS_PER_ACCOUNT, NAME_MAX, NAME_MIN, PLAYABLE_CLASSES, type CharClass, type CharacterInfo } from "@frixep/shared";
 import { apiUrl, logout } from "./auth";
 import { mountScreen } from "./login";
+import { mountSelecao } from "./selecao";
 
 const CLASSES: { id: CharClass; name: string; role: string }[] = ([...PLAYABLE_CLASSES] as CharClass[]).map((id) => ({
   id,
@@ -10,25 +11,24 @@ const CLASSES: { id: CharClass; name: string; role: string }[] = ([...PLAYABLE_C
 
 const CSS = `
 .fc-field{display:flex;flex-direction:column;gap:6px}
-.fc-label{font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.3em;text-transform:uppercase;color:#8fb0cf}
-.fc-input{width:100%;box-sizing:border-box;min-height:clamp(36px,5.6vh,50px);padding:0 14px;border-radius:5px;font:700 16px/1 "Cinzel",Georgia,serif;letter-spacing:.1em;color:#fff;text-align:center;
-  background:rgba(6,12,20,.85);border:1px solid rgba(255,150,70,.4);box-shadow:inset 0 2px 8px rgba(0,0,0,.5);outline:none;transition:border-color .18s,box-shadow .18s}
-.fc-input::placeholder{color:#5f7893;font-weight:400}
-.fc-input:focus{border-color:#ff9a4d;box-shadow:inset 0 2px 8px rgba(0,0,0,.5),0 0 18px rgba(255,120,40,.3)}
+.fc-label{font:700 11px/1 "Cinzel",Georgia,serif;letter-spacing:.25em;text-transform:uppercase;color:#5b3b1e}
+.fc-input{width:100%;box-sizing:border-box;min-height:clamp(38px,5.6vh,48px);padding:0 14px;border-radius:5px;font:700 16px/1 "Cinzel",Georgia,serif;letter-spacing:.08em;color:#3a2614;text-align:center;
+  background:#f1e6c4;border:1.5px solid #5b3b1e;box-shadow:inset 0 2px 6px rgba(91,59,30,.3);outline:none;transition:border-color .18s,box-shadow .18s}
+.fc-input::placeholder{color:#8a7650;font-weight:400}
+.fc-input:focus{border-color:#c9962b;box-shadow:inset 0 2px 6px rgba(91,59,30,.3),0 0 0 2px rgba(201,150,43,.5)}
 .fc-cls{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.fc-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:clamp(4px,1.1vh,10px) 4px;border-radius:5px;cursor:pointer;color:#dbeaff;text-align:center;
-  background:linear-gradient(180deg,rgba(24,40,60,.82),rgba(7,13,22,.9));border:1px solid rgba(160,200,240,.25);transition:border-color .18s,box-shadow .18s}
+.fc-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:clamp(5px,1.1vh,10px) 4px;border-radius:5px;cursor:pointer;color:#3a2614;text-align:center;
+  background:linear-gradient(180deg,#efe0b4,#d6c18b);border:1.5px solid #8a6b3a;transition:border-color .18s,box-shadow .18s}
 .fc-card b{font:700 12px/1.1 "Cinzel",Georgia,serif;letter-spacing:.08em;text-transform:uppercase}
-.fc-card span{font:400 10px/1.2 Georgia,serif;color:#8fb0cf}
-.fc-card[aria-checked=true]{border-color:#ff9a4d;box-shadow:0 0 18px rgba(255,120,40,.3);background:linear-gradient(180deg,rgba(120,50,12,.85),rgba(50,18,6,.95))}
-.fc-card:disabled{opacity:.45;cursor:not-allowed}
-.fc-card:focus-visible,.fc-link:focus-visible{outline:2px solid #ffd2a3;outline-offset:2px}
-.fc-back{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:10000;display:inline-flex;align-items:center;gap:6px;padding:11px 16px;border-radius:6px;cursor:pointer;color:#fff;background:linear-gradient(180deg,rgba(120,50,12,.9),rgba(50,18,6,.95));border:1px solid #ff9a4d;box-shadow:0 0 16px rgba(255,120,40,.35);font:700 13px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;max-width:calc(100vw - 24px - 60px);white-space:nowrap}
-.fc-back:hover{border-color:#ff9a4d}
-.fc-back:focus-visible{outline:2px solid #ffd2a3;outline-offset:2px}
-@media (max-height:340px){.fc-input{min-height:32px;font-size:13px}.fc-card{padding:2px 4px}.fc-card b{font-size:10px}.fc-card span{font-size:8px}.fc-field{gap:2px}}
-@media (max-height:620px){.fc-field{gap:3px}.fc-cls{gap:6px}.fc-input{font-size:14px}.fc-card b{font-size:11px}.fc-card span{font-size:9px}}
-.fc-link{align-self:center;margin-top:2px;background:none;border:0;color:#7fa6cc;font:400 12px/1 Georgia,serif;letter-spacing:.08em;cursor:pointer;text-decoration:underline;padding:8px}
+.fc-card span{font:400 10px/1.2 Georgia,serif;color:#6b5434}
+.fc-card[aria-checked=true]{border-color:#3a1209;box-shadow:0 0 0 2px #c9962b;background:linear-gradient(180deg,#a8382a,#8e2a1c);color:#fbeed0}
+.fc-card[aria-checked=true] span{color:#f0d9b0}
+.fc-card:disabled{opacity:.5;cursor:not-allowed}
+.fc-card:focus-visible,.fc-link:focus-visible{outline:2px solid #c9962b;outline-offset:2px}
+.fc-back{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:10000;display:inline-flex;align-items:center;gap:6px;padding:11px 16px;border-radius:6px;cursor:pointer;color:#fbeed0;background:#3a2614;border:1.5px solid #c9962b;box-shadow:0 4px 14px rgba(0,0,0,.5);font:700 13px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;max-width:calc(100vw - 24px);white-space:nowrap}
+.fc-back:focus-visible{outline:2px solid #e8c878;outline-offset:2px}
+.fc-link{align-self:center;margin-top:2px;background:none;border:0;color:#5b3b1e;font:400 12px/1 Georgia,serif;letter-spacing:.08em;cursor:pointer;text-decoration:underline;padding:8px}
+@media (max-height:620px){.fc-field{gap:3px}.fc-cls{gap:6px}.fc-input{font-size:14px;min-height:34px}.fc-card b{font-size:11px}.fc-card span{font-size:9px}}
 `;
 
 function authHeaders(token: string) {
@@ -55,34 +55,21 @@ export async function ensureCharacter(token: string): Promise<CharacterInfo> {
 
 const escHtml = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** Lista os personagens da conta (um botão por slot ocupado) e, se houver vaga, o botão de criar. */
+/** Seleção: faixa de personagens + destaque do selecionado (ver selecao.ts). Mantém os mesmos fluxos de criar, excluir e sair. */
 function selectScreen(token: string, lista: CharacterInfo[], max: number): Promise<CharacterInfo> {
   return new Promise((resolve) => {
     const style = document.createElement("style");
     style.textContent = CSS;
     document.head.append(style);
-
-    const s = mountScreen("Seus Portadores", "Escolha quem vai entrar no mundo.");
-    const sair = () => { s.destroy(); style.remove(); };
-    lista.forEach((c, i) => {
-      const classe = CLASS_DEFS[c.class]?.name ?? c.class;
-      s.button(`${escHtml(c.name)} · ${escHtml(classe)} · nível ${c.level}`, "&#10022;", i === 0, () => { sair(); resolve(c); });
+    const sair = () => { ui.destroy(); style.remove(); };
+    const ui = mountSelecao({
+      lista,
+      max,
+      onPlay: (c) => { sair(); resolve(c); },
+      onAdd: () => { sair(); void createScreen(token, () => ensureCharacter(token)).then(resolve); },
+      onDelete: () => { sair(); void deleteScreen(token, lista).then(() => ensureCharacter(token)).then(resolve); },
+      onLogout: () => logout(),
     });
-    if (lista.length < max) {
-      s.button(`Criar personagem (${lista.length} de ${max})`, "+", false, () => { sair(); void createScreen(token, () => ensureCharacter(token)).then(resolve); });
-    }
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "fc-link";
-    del.textContent = "Excluir um personagem";
-    del.onclick = () => { sair(); void deleteScreen(token, lista).then(() => ensureCharacter(token)).then(resolve); };
-    s.panel.insertBefore(del, s.msg);
-    const out = document.createElement("button");
-    out.type = "button";
-    out.className = "fc-link";
-    out.textContent = "Voltar ao login";
-    out.onclick = () => logout();
-    s.panel.insertBefore(out, s.msg);
   });
 }
 

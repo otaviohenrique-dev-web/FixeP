@@ -2,21 +2,27 @@
 (pés em (64,104)), paletas (corpo+cabelo / todo o equipamento) somando <= 32 cores, contorno de 1 px, camadas de acento
 em branco (o jogo pinta com a cor da raridade), folhas + JSON por camada, ordem de desenho por direção (ordem.json) e
 prévias de jogo: sem equipamento, cada peça vestida sozinha e o conjunto completo.
-Uso: python pos_camadas.py <render> <saida> [cor_acento_hex]   (padrão: laranja #ff9a4d das referências)"""
+Uso: python pos_camadas.py <render> <saida> [cor_acento_hex] [--camadas <pasta>]   (padrão: laranja #ff9a4d das referências)
+--camadas: além das folhas de prévia, grava os atlas APARADOS do jogo (marco M2) em <pasta>/<slot>_<variante>_<posset>_loco.png|json,
+quadros 128x128 com `spriteSourceSize`, nomes `anim_dir_NN` (ver docs/PERSONAGENS_MODULARES.md §2.1)."""
 import sys, os, json
 from PIL import Image, ImageFilter, ImageChops
-R, OUT = sys.argv[1], sys.argv[2]
-COR_ACENTO = tuple(int((sys.argv[3] if len(sys.argv) > 3 else "ff9a4d")[i:i + 2], 16) for i in (0, 2, 4))
+ARGS = [a for i, a in enumerate(sys.argv) if i and a != "--camadas" and not (i > 1 and sys.argv[i - 1] == "--camadas")]
+CAMADAS_OUT = sys.argv[sys.argv.index("--camadas") + 1] if "--camadas" in sys.argv else None
+R, OUT = ARGS[0], ARGS[1]
+COR_ACENTO = tuple(int((ARGS[2] if len(ARGS) > 2 else "ff9a4d")[i:i + 2], 16) for i in (0, 2, 4))
 os.makedirs(OUT, exist_ok=True)
-PECAS = [p for p in ("botas", "couraca", "capa", "elmo", "espada", "escudo") if os.path.isdir(os.path.join(R, p))]
+SEM_ACENTO = ("roupa",)   # peças sem camada de acento
+PECAS = [p for p in ("roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo") if os.path.isdir(os.path.join(R, p))]
 BASE = ["corpo", "cabelo"] + PECAS
-PALETAS = {"pele": (["corpo", "cabelo"], 14), "equip": (PECAS, 15)}   # 14 + 15 + contorno + acento = 31
+PALETAS = {"pele": (["corpo", "cabelo", "roupa"], 14), "equip": ([p for p in PECAS if p != "roupa"], 15)}   # 14 + 15 + contorno + acento = 31
 CONTORNO = (16, 13, 18, 255)
 # ordem de desenho (de trás para a frente) por direção; o acento de cada peça vai logo depois dela
 ORDEM = {
-    "se": ["capa", "escudo", "corpo", "cabelo", "couraca", "botas", "elmo", "espada"],
-    "ne": ["escudo", "corpo", "cabelo", "couraca", "botas", "elmo", "capa", "espada"],
+    "se": ["capa", "escudo", "corpo", "roupa", "botas", "couraca", "cabelo", "elmo", "espada"],
+    "ne": ["escudo", "corpo", "roupa", "botas", "couraca", "capa", "cabelo", "elmo", "espada"],
 }
+ORDEM["sw"], ORDEM["nw"] = ORDEM["se"], ORDEM["ne"]
 anims_dirs = sorted({f.rsplit("_", 1)[0] for f in os.listdir(os.path.join(R, "corpo")) if f.endswith(".png")})
 
 ref = Image.open(os.path.join(R, "corpo", "idle_se_01.png")).getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox()
@@ -58,7 +64,7 @@ for nome, (cams, n) in PALETAS.items():
                 q = rgb.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGBA") if pal else f; q.putalpha(a)
                 res.append(contorno(q))
             saida[c][ad] = res
-for p in PECAS:  # acento: branco onde há acento
+for p in [p for p in PECAS if p not in SEM_ACENTO]:  # acento: branco onde há acento
     cam = p + "_acento"; saida[cam] = {}
     for ad in anims_dirs:
         res = []
@@ -78,7 +84,7 @@ for cam, porad in saida.items():
         x, y = (k % cols) * 128, (k // cols) * 128; sheet.paste(f, (x, y))
         frames.append({"filename": f"{cam} {ad} {i}", "frame": {"x": x, "y": y, "w": 128, "h": 128}, "rotated": False, "trimmed": False,
                        "spriteSourceSize": {"x": 0, "y": 0, "w": 128, "h": 128}, "sourceSize": {"w": 128, "h": 128},
-                       "duration": 120 if ad.startswith("walk") else 240})
+                       "duration": 240 if ad.startswith("idle") else 120})
         if i == 0: tags.append({"name": ad, "from": k, "to": k + len(porad[ad]) - 1, "direction": "forward"})
     sheet.save(os.path.join(OUT, f"{cam}.png"))
     json.dump({"frames": frames, "meta": {"app": "FrixeP pos_camadas.py (json-array do Aseprite)", "image": f"{cam}.png", "size": {"w": sheet.width, "h": sheet.height}, "scale": "1", "frameTags": tags}},
@@ -95,10 +101,12 @@ def compor(ad, i, vestido):
     d = ad.rsplit("_", 1)[1]; ordem = ORDEM.get(d, ORDEM["se"])
     b = Image.new("RGBA", (128, 128), FUNDO)
     for cam in ordem:
+        if cam not in saida: continue
         if cam == "cabelo" and "elmo" in vestido: continue
+        if cam == "roupa" and "couraca" in vestido: continue
         if cam in PECAS and cam not in vestido: continue
         b.alpha_composite(saida[cam][ad][i])
-        if cam in PECAS: b.alpha_composite(tingir(saida[cam + "_acento"][ad][i], COR_ACENTO))
+        if cam in PECAS and cam not in SEM_ACENTO: b.alpha_composite(tingir(saida[cam + "_acento"][ad][i], COR_ACENTO))
     return b
 ESTADOS = [("sem", [])] + [(p, [p]) for p in PECAS] + [("completo", PECAS)]
 k = 3
@@ -116,4 +124,46 @@ for ad in anims_dirs:
     fila.save(os.path.join(OUT, f"previa_{ad}.png"))
     quadros[0].save(os.path.join(OUT, f"previa_{ad}.gif"), save_all=True, append_images=quadros[1:], duration=120 if ad.startswith("walk") else 240, loop=0, disposal=2)
 cores = len({c[:3] for cam in BASE if cam in saida for fs in saida[cam].values() for f in fs for c in f.get_flattened_data() if c[3]})
+# atlas aparados do jogo (marco M2)
+STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_curto_warrior_m1", "se ne sw nw"), "roupa": ("roupa_basica_warrior_m", "se ne sw nw"),
+         "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),
+         "elmo": ("elmo_ferro_warrior_m", "se ne sw nw"), "botas": ("botas_ferro_warrior_m", "se ne sw nw"),
+         "capa": ("capa_ferro_warrior", "se ne sw nw"), "escudo": ("escudo_ferro_warrior", "se ne sw nw")}   # 4 diagonais para tudo que segue a pose (o espelho de SE/NE saía deslocado do corpo em SW/NW; feedback do M2)
+# nomes dos quadros renderizados -> animação do jogo; grupo de carregamento (igual a grupoDaAnim em sprites-core.ts)
+ANIM_JOGO = {"idle": "idle", "walk": "walk", "hit": "hit", "dodge": "dodge", "attack1": "attack", "skill1": "skill", "death": "death"}
+GRUPOS = {"loco": ("idle", "walk", "hit", "dodge"), "combat": ("attack", "skill", "death")}
+DURACAO = {"idle": 240, "death": 160}
+def exportar(cam, stem, dirs):
+    for grupo, anims in GRUPOS.items():
+        quadros, tags = [], []
+        for src in sorted({a.rsplit("_", 1)[0] for a in anims_dirs}):
+            an = ANIM_JOGO.get(src)
+            if an not in anims: continue
+            for d in dirs:
+                ini = len(quadros)
+                for i, f in enumerate(saida[cam][f"{src}_{d}"]):
+                    bb = f.getchannel("A").getbbox() or (0, 0, 1, 1)
+                    quadros.append((f"{an}_{d}_{i:02d}", f.crop(bb), bb, DURACAO.get(an, 120)))
+                tags.append({"name": f"{an}_{d}", "from": ini, "to": len(quadros) - 1, "direction": "forward"})
+        if not quadros: continue
+        W = 512; x = y = h = 0; pos = []
+        for _, im, _, _ in quadros:
+            if x + im.width + 1 > W: x, y, h = 0, y + h + 1, 0
+            pos.append((x, y)); x += im.width + 1; h = max(h, im.height)
+        H = 1
+        while H < y + h: H *= 2
+        atlas = Image.new("RGBA", (W, H), (0, 0, 0, 0)); frames = []
+        for (nome, im, bb, dur), (px_, py_) in zip(quadros, pos):
+            atlas.paste(im, (px_, py_))
+            frames.append({"filename": nome, "frame": {"x": px_, "y": py_, "w": im.width, "h": im.height}, "rotated": False, "trimmed": True,
+                           "spriteSourceSize": {"x": bb[0], "y": bb[1], "w": im.width, "h": im.height}, "sourceSize": {"w": 128, "h": 128}, "duration": dur})
+        base = f"{stem}_{grupo}"
+        atlas.save(os.path.join(CAMADAS_OUT, base + ".png"), optimize=True)
+        json.dump({"frames": frames, "meta": {"image": base + ".png", "size": {"w": W, "h": H}, "frameTags": tags}}, open(os.path.join(CAMADAS_OUT, base + ".json"), "w"), separators=(",", ":"))
+        print(base, len(frames), "quadros", f"{W}x{H}")
+if CAMADAS_OUT:
+    os.makedirs(CAMADAS_OUT, exist_ok=True)
+    for cam, (stem, dirs) in STEMS.items():
+        if cam in saida: exportar(cam, stem, dirs.split())
+        if cam + "_acento" in saida: exportar(cam + "_acento", stem.replace(cam + "_", cam + "_acento_", 1), dirs.split())
 print("ok; cores (com contorno):", cores, "+ acento; estados:", [e for e, _ in ESTADOS], "; animações:", anims_dirs)
