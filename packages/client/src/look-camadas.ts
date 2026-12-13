@@ -48,6 +48,14 @@ const ARTE: Partial<Record<CharClass, ArteClasse>> = {
       cetro: { stem: "maca_aco_cleric", acento: "maca_acento_aco_cleric" }, // mesmo modelo até haver arte própria
     },
   },
+  // M6: Mago (manto arcano + varinha). Cajado arcano e orbe (duas mãos) seguem sem camada de arma.
+  mage: {
+    corpos: ["corpo_base_mage_m1"], cabelos: ["cabelo_rabo_mage_m1"], roupa: "roupa_basica_mage_m",
+    armadura: { mage_armor: { stem: "manto_arcano_mage_m", acento: "manto_acento_arcano_mage_m" } },
+    arma: {
+      varinha: { stem: "varinha_carvalho_mage", acento: "varinha_acento_carvalho_mage" },
+    },
+  },
 };
 
 export interface CamadasDoLook { camadas: CamadaSpec[]; duasMaos: boolean }

@@ -15,7 +15,7 @@ R, OUT = ARGS[0], ARGS[1]
 COR_ACENTO = tuple(int((ARGS[2] if len(ARGS) > 2 else "ff9a4d")[i:i + 2], 16) for i in (0, 2, 4))
 os.makedirs(OUT, exist_ok=True)
 SEM_ACENTO = ("roupa",)   # peças sem camada de acento
-PECAS = [p for p in ("roupa", "botas", "couraca", "gibao", "veste", "capa", "elmo", "espada", "arco", "maca", "escudo") if os.path.isdir(os.path.join(R, p))]
+PECAS = [p for p in ("roupa", "botas", "couraca", "gibao", "veste", "manto", "capa", "elmo", "espada", "arco", "maca", "varinha", "escudo") if os.path.isdir(os.path.join(R, p))]
 BASE = ["corpo", "cabelo"] + PECAS
 PALETAS = {"pele": (["corpo", "cabelo", "roupa"], 14), "equip": ([p for p in PECAS if p != "roupa"], 15)}   # 14 + 15 + contorno + acento = 31
 CONTORNO = (16, 13, 18, 255)
@@ -28,6 +28,8 @@ if CLASSE == "archer":   # o arco (mão esquerda) vai por cima de tudo; a oclus�
     ORDEM = {"se": ["corpo", "roupa", "gibao", "cabelo", "arco"], "ne": ["corpo", "roupa", "gibao", "cabelo", "arco"]}
 if CLASSE == "cleric":   # vestes por cima do corpo, cabelo, maça (mão direita) por cima de tudo
     ORDEM = {"se": ["corpo", "roupa", "veste", "cabelo", "maca"], "ne": ["corpo", "roupa", "veste", "cabelo", "maca"]}
+if CLASSE == "mage":   # manto por cima do corpo, cabelo, varinha (mão direita) por cima de tudo
+    ORDEM = {"se": ["corpo", "roupa", "manto", "cabelo", "varinha"], "ne": ["corpo", "roupa", "manto", "cabelo", "varinha"]}
 ORDEM["sw"], ORDEM["nw"] = ORDEM["se"], ORDEM["ne"]
 anims_dirs = sorted({f.rsplit("_", 1)[0] for f in os.listdir(os.path.join(R, "corpo")) if f.endswith(".png")})
 
@@ -135,6 +137,8 @@ STEMS_ARCHER = {"corpo": ("corpo_base_archer_m1", "se ne sw nw"), "cabelo": ("ca
                 "gibao": ("gibao_couro_archer_m", "se ne sw nw"), "arco": ("arco_cacador_archer", "se ne sw nw")}
 STEMS_CLERIC = {"corpo": ("corpo_base_cleric_m1", "se ne sw nw"), "cabelo": ("cabelo_bob_cleric_m1", "se ne sw nw"), "roupa": ("roupa_basica_cleric_m", "se ne sw nw"),
                 "veste": ("veste_linho_cleric_m", "se ne sw nw"), "maca": ("maca_aco_cleric", "se ne sw nw")}
+STEMS_MAGE = {"corpo": ("corpo_base_mage_m1", "se ne sw nw"), "cabelo": ("cabelo_rabo_mage_m1", "se ne sw nw"), "roupa": ("roupa_basica_mage_m", "se ne sw nw"),
+              "manto": ("manto_arcano_mage_m", "se ne sw nw"), "varinha": ("varinha_carvalho_mage", "se ne sw nw")}
 STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_curto_warrior_m1", "se ne sw nw"), "roupa": ("roupa_basica_warrior_m", "se ne sw nw"),
          "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),
          "elmo": ("elmo_ferro_warrior_m", "se ne sw nw"), "botas": ("botas_ferro_warrior_m", "se ne sw nw"),
@@ -173,7 +177,7 @@ def exportar(cam, stem, dirs):
         print(base, len(frames), "quadros", f"{W}x{H}")
 if CAMADAS_OUT:
     os.makedirs(CAMADAS_OUT, exist_ok=True)
-    for cam, (stem, dirs) in ({"archer": STEMS_ARCHER, "cleric": STEMS_CLERIC}.get(CLASSE, STEMS)).items():
+    for cam, (stem, dirs) in ({"archer": STEMS_ARCHER, "cleric": STEMS_CLERIC, "mage": STEMS_MAGE}.get(CLASSE, STEMS)).items():
         if cam in saida: exportar(cam, stem, dirs.split())
         if cam + "_acento" in saida: exportar(cam + "_acento", stem.replace(cam + "_", cam + "_acento_", 1), dirs.split())
 print("ok; cores (com contorno):", cores, "+ acento; estados:", [e for e, _ in ESTADOS], "; animações:", anims_dirs)
