@@ -8,6 +8,7 @@
 export const ARTE_PROPRIA = new Set([
   "Golpe", "Investida", "Correntes", "Queda do Colosso", "Flecha", "Perfurar", "Cilada", "Chuva", "Salva Final", "Raio", "Cura em Área",
   "Compressor de Ar", "Julgamento", "Luz Divina", "Cura Focada", "Dardo Arcano", "Bola de Fogo", "Relâmpago", "Chuva de Fogo", "Meteoro",
+  "Âncora Santa", "Armadilha Veloz", "Aura de Coragem", "Barreira Arcana", "Bênção", "Cobertura de Folhas", "Concentração", "Duplo Arcano", "Escudo da Fé", "Escudo de Gelo", "Estrepes", "Flecha de Rede", "Impulso Arcano", "Martelo Sagrado", "Mente Clara", "Nova Arcana", "Passo Fantasma", "Passo Sagrado", "Pés Alados", "Piscar", "Prece de Mana", "Prece Rápida", "Purificar", "Raio em Cadeia", "Rajada Rápida", "Rastro Gélido", "Rolamento Longo", "Tiro Certeiro", "Brado de Guerra", "Cura de Emergência", "Disparo de Aviso", "Foco de Batalha", "Fúria Sanguinária", "Golpe Cruzado", "Grito de Guerra", "Muralha Inabalável", "Olhar Aterrador", "Olhar de Águia", "Passada Veloz", "Pisão Repulsor", "Redemoinho de Lâminas", "Salto Sísmico", "Sentença Rúnica", "Virote Explosivo",
 ]);
 
 /**
