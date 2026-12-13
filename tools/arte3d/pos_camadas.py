@@ -84,7 +84,7 @@ for cam, porad in saida.items():
         x, y = (k % cols) * 128, (k // cols) * 128; sheet.paste(f, (x, y))
         frames.append({"filename": f"{cam} {ad} {i}", "frame": {"x": x, "y": y, "w": 128, "h": 128}, "rotated": False, "trimmed": False,
                        "spriteSourceSize": {"x": 0, "y": 0, "w": 128, "h": 128}, "sourceSize": {"w": 128, "h": 128},
-                       "duration": 120 if ad.startswith("walk") else 240})
+                       "duration": 240 if ad.startswith("idle") else 120})
         if i == 0: tags.append({"name": ad, "from": k, "to": k + len(porad[ad]) - 1, "direction": "forward"})
     sheet.save(os.path.join(OUT, f"{cam}.png"))
     json.dump({"frames": frames, "meta": {"app": "FrixeP pos_camadas.py (json-array do Aseprite)", "image": f"{cam}.png", "size": {"w": sheet.width, "h": sheet.height}, "scale": "1", "frameTags": tags}},
@@ -129,30 +129,38 @@ STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_c
          "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),
          "elmo": ("elmo_ferro_warrior_m", "se ne sw nw"), "botas": ("botas_ferro_warrior_m", "se ne sw nw"),
          "capa": ("capa_ferro_warrior", "se ne sw nw"), "escudo": ("escudo_ferro_warrior", "se ne sw nw")}   # 4 diagonais para tudo que segue a pose (o espelho de SE/NE saía deslocado do corpo em SW/NW; feedback do M2)
+# nomes dos quadros renderizados -> animação do jogo; grupo de carregamento (igual a grupoDaAnim em sprites-core.ts)
+ANIM_JOGO = {"idle": "idle", "walk": "walk", "hit": "hit", "dodge": "dodge", "attack1": "attack", "skill1": "skill", "death": "death"}
+GRUPOS = {"loco": ("idle", "walk", "hit", "dodge"), "combat": ("attack", "skill", "death")}
+DURACAO = {"idle": 240, "death": 160}
 def exportar(cam, stem, dirs):
-    quadros, tags = [], []
-    for an in sorted({a.rsplit("_", 1)[0] for a in anims_dirs}):
-        for d in dirs:
-            ini = len(quadros)
-            for i, f in enumerate(saida[cam][f"{an}_{d}"]):
-                bb = f.getchannel("A").getbbox() or (0, 0, 1, 1)
-                quadros.append((f"{an}_{d}_{i:02d}", f.crop(bb), bb, 240 if an == "idle" else 120))
-            tags.append({"name": f"{an}_{d}", "from": ini, "to": len(quadros) - 1, "direction": "forward"})
-    W = 512; x = y = h = 0; pos = []
-    for _, im, _, _ in quadros:
-        if x + im.width + 1 > W: x, y, h = 0, y + h + 1, 0
-        pos.append((x, y)); x += im.width + 1; h = max(h, im.height)
-    H = 1
-    while H < y + h: H *= 2
-    atlas = Image.new("RGBA", (W, H), (0, 0, 0, 0)); frames = []
-    for (nome, im, bb, dur), (px_, py_) in zip(quadros, pos):
-        atlas.paste(im, (px_, py_))
-        frames.append({"filename": nome, "frame": {"x": px_, "y": py_, "w": im.width, "h": im.height}, "rotated": False, "trimmed": True,
-                       "spriteSourceSize": {"x": bb[0], "y": bb[1], "w": im.width, "h": im.height}, "sourceSize": {"w": 128, "h": 128}, "duration": dur})
-    base = stem + "_loco"
-    atlas.save(os.path.join(CAMADAS_OUT, base + ".png"), optimize=True)
-    json.dump({"frames": frames, "meta": {"image": base + ".png", "size": {"w": W, "h": H}, "frameTags": tags}}, open(os.path.join(CAMADAS_OUT, base + ".json"), "w"), separators=(",", ":"))
-    print(base, len(frames), "quadros", f"{W}x{H}")
+    for grupo, anims in GRUPOS.items():
+        quadros, tags = [], []
+        for src in sorted({a.rsplit("_", 1)[0] for a in anims_dirs}):
+            an = ANIM_JOGO.get(src)
+            if an not in anims: continue
+            for d in dirs:
+                ini = len(quadros)
+                for i, f in enumerate(saida[cam][f"{src}_{d}"]):
+                    bb = f.getchannel("A").getbbox() or (0, 0, 1, 1)
+                    quadros.append((f"{an}_{d}_{i:02d}", f.crop(bb), bb, DURACAO.get(an, 120)))
+                tags.append({"name": f"{an}_{d}", "from": ini, "to": len(quadros) - 1, "direction": "forward"})
+        if not quadros: continue
+        W = 512; x = y = h = 0; pos = []
+        for _, im, _, _ in quadros:
+            if x + im.width + 1 > W: x, y, h = 0, y + h + 1, 0
+            pos.append((x, y)); x += im.width + 1; h = max(h, im.height)
+        H = 1
+        while H < y + h: H *= 2
+        atlas = Image.new("RGBA", (W, H), (0, 0, 0, 0)); frames = []
+        for (nome, im, bb, dur), (px_, py_) in zip(quadros, pos):
+            atlas.paste(im, (px_, py_))
+            frames.append({"filename": nome, "frame": {"x": px_, "y": py_, "w": im.width, "h": im.height}, "rotated": False, "trimmed": True,
+                           "spriteSourceSize": {"x": bb[0], "y": bb[1], "w": im.width, "h": im.height}, "sourceSize": {"w": 128, "h": 128}, "duration": dur})
+        base = f"{stem}_{grupo}"
+        atlas.save(os.path.join(CAMADAS_OUT, base + ".png"), optimize=True)
+        json.dump({"frames": frames, "meta": {"image": base + ".png", "size": {"w": W, "h": H}, "frameTags": tags}}, open(os.path.join(CAMADAS_OUT, base + ".json"), "w"), separators=(",", ":"))
+        print(base, len(frames), "quadros", f"{W}x{H}")
 if CAMADAS_OUT:
     os.makedirs(CAMADAS_OUT, exist_ok=True)
     for cam, (stem, dirs) in STEMS.items():

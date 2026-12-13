@@ -305,6 +305,15 @@ GOLPE_CHAVES.update({
     "r2": dict(braco=(-0.20, 0.10, 0.97), antebraco=(-0.05, 0.15, 0.99), lamina=(0.55, 0.40, 0.73), ebraco=(0.55, 0.10, 0.83), eantebraco=(0.30, 0.05, 0.95), torcao=0, inclina=-14),
     "r3": dict(braco=(-0.25, -0.75, -0.60), antebraco=(0.05, -0.60, -0.80), lamina=(0.65, -0.35, -0.68), ebraco=(0.55, -0.30, -0.78), eantebraco=(0.35, -0.75, -0.55), torcao=8, inclina=25, agacha=0.7),
 })
+# DANO e MORTE (M5): recuo ao levar o golpe; queda para trás (tomba = giro do corpo todo em torno do quadril, graus; afunda = desce o quadril, m)
+GOLPE_CHAVES.update({
+    "t1": dict(inclina=-24, torcao=-18, agacha=0.28, escudo=0.5, afunda=0.02),
+    "t2": dict(inclina=-12, torcao=-8, agacha=0.14, escudo=0.2),
+    "m1": dict(braco=(-0.35, 0.30, -0.88), antebraco=(-0.20, 0.10, -0.97), lamina=(-0.05, 0.60, -0.78), inclina=-14, torcao=-12, agacha=0.30, escudo=0.4),
+    "m2": dict(braco=(-0.45, 0.20, -0.87), antebraco=(-0.30, 0.15, -0.94), lamina=(-0.20, 0.50, -0.84), inclina=-6, torcao=-16, agacha=0.65, escudo=0.6, tomba=-20, afunda=0.10),
+    "m3": dict(braco=(-0.60, 0.00, -0.80), antebraco=(-0.50, 0.10, -0.86), lamina=(-0.40, 0.30, -0.86), inclina=0, torcao=-14, agacha=0.80, escudo=0.8, tomba=-55, afunda=0.30),
+    "m4": dict(braco=(-0.80, 0.00, -0.60), antebraco=(-0.70, 0.10, -0.70), lamina=(-0.60, 0.20, -0.77), inclina=0, torcao=-8, agacha=0.30, escudo=1.0, tomba=-85, afunda=0.55),
+})
 # quadros de cada golpe: (chave A, chave B, mistura); "base" = guarda parada
 GOLPES = {
     "attack1": [("base", "h_prep", 0.6), ("h_prep", "h_prep", 0.0), ("h_imp", "h_imp", 0.0), ("h_seg", "h_seg", 0.0), ("h_seg", "base", 0.6)],
@@ -314,6 +323,8 @@ GOLPES = {
     "skill1":  [("base", "q1", 0.6), ("q1", "q1", 0.0), ("q2", "q2", 0.0), ("q3", "q3", 0.0), ("q4", "q4", 0.0), ("q4", "base", 0.6)],
     "skill2":  [("base", "w1", 0.6), ("w1", "w1", 0.0), ("w2", "w2", 0.0), ("w2", "w2", 0.0), ("w2", "base", 0.5), ("w2", "base", 0.85)],
     "skill3":  [("base", "e1", 0.6), ("e1", "e1", 0.0), ("e2", "e2", 0.0), ("e1", "e1", 0.0), ("e2", "e2", 0.0), ("e3", "e3", 0.0)],
+    "hit":     [("base", "t1", 0.0), ("t1", "t2", 0.6)],
+    "death":   [("base", "m1", 0.0), ("m1", "m2", 0.0), ("m2", "m3", 0.0), ("m3", "m4", 0.0), ("m4", "m4", 0.0)],
     "ultimate": [("base", "r1", 0.5), ("r1", "r1", 0.0), ("r2", "r2", 0.0), ("r2", "r3", 0.5), ("r3", "r3", 0.0), ("r3", "r3", 0.0), ("r3", "base", 0.5)],
 }
 def direcao(osso): return (cauda_mundo(osso) - cabeca_mundo(osso)).normalized()
@@ -346,7 +357,7 @@ def mirar_lamina(lado, alvo, desvio_max=30):   # no golpe o pulso desvia mais pa
 def chave_golpe(nome):
     if nome != "base": return GOLPE_CHAVES[nome]
     return dict(braco=tuple(BASE_GOLPE["braco"]), antebraco=tuple(BASE_GOLPE["antebraco"]), lamina=tuple(BASE_GOLPE["lamina"]),
-                ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0)
+                ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0, tomba=0.0, afunda=0.0)
 BASE_GOLPE = {}
 GOLPES_ESCUDO = {"d1", "d2", "q1", "q2", "q3", "q4", "w1", "w2", "e1", "e2", "e3", "r1", "r2", "r3"}
 def pose_golpe(i):
@@ -372,7 +383,8 @@ def pose_golpe(i):
         coxa = -6 - 32 * ag - 26 * pa * sp
         joelho = 10 + 64 * ag + 30 * abs(pa) * (1 if pa * sp < 0 else 0.3)
         girar(f"thigh_{l}", X, coxa); girar(f"calf_{l}", X, joelho); girar(f"foot_{l}", X, -(coxa + joelho) * 0.9 - 4)
-    mover_pelvis(0, 0, -0.012 - 0.13 * ag - 0.03 * abs(pa))
+    mover_pelvis(0, 0, -0.012 - 0.13 * ag - 0.03 * abs(pa) - num("afunda"))
+    if num("tomba"): girar("pelvis", X, num("tomba"))
     # braço da espada
     apontar("upperarm_r", mix("braco")); apontar("lowerarm_r", mix("antebraco"))
     erro = mirar_lamina("r", mix("lamina"))

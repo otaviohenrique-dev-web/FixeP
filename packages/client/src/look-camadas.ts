@@ -7,7 +7,7 @@ import type { CamadaSpec } from "./sprites";
  * personagem continua no desenho atual (atlas único por classe). Ids visuais sem arte simplesmente não desenham a peça.
  */
 
-/** Liga o desenho em camadas (desligado por padrão: o grupo `combat` só chega no M5, então ataque/skill/morte ainda não existem em camadas). Ligar: ?camadas=1 ou localStorage frixep.camadas=1 */
+/** Liga o desenho em camadas (desligado por padrão até o usuário aprovar; o grupo `combat` do Guerreiro já existe desde o M5). Ligar: ?camadas=1 ou localStorage frixep.camadas=1 */
 export function camadasLigadas(): boolean {
   try { return new URLSearchParams(location.search).get("camadas") === "1" || localStorage.getItem("frixep.camadas") === "1"; } catch { return false; }
 }

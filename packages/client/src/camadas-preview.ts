@@ -41,7 +41,7 @@ interface Ator { view: ActorView; id: string; x: number; y: number; raridade: st
 class Cena extends Phaser.Scene {
   lib!: CamadasBiblioteca;
   atores: Ator[] = [];
-  anim: "idle" | "walk" | "attack" = "walk";
+  anim: "idle" | "walk" | "attack" | "skill" | "hit" | "dodge" | "death" = "walk";
   faceIdx = 0;
   girar = true;
   drawCalls = 0;
@@ -120,8 +120,10 @@ class Cena extends Phaser.Scene {
     for (const a of this.atores) {
       a.view.setFace(ANG[face]);
       if (this.anim === "walk") a.view.markMoving(time);
-      if (this.anim === "attack" && Math.floor(time / 900) !== (a as any)._atk) { (a as any)._atk = Math.floor(time / 900); a.view.trigger("attack", time); }
-      a.view.update(time, { dead: false });
+      const acao = this.anim === "attack" || this.anim === "skill" || this.anim === "hit" || this.anim === "dodge" || this.anim === "death" ? this.anim : null;
+      const passo = Math.floor(time / (acao === "death" ? 2200 : 900));
+      if (acao && acao !== "death" && passo !== (a as any)._atk) { (a as any)._atk = passo; a.view.trigger(acao, time); }
+      a.view.update(time, { dead: acao === "death" && passo % 2 === 1 }); // morte: alterna morto (2,2 s) e vivo
       a.view.setBrilhoAditivo(prox.has(a.id));
       a.view.obj.setDepth(a.y);
     }
@@ -172,10 +174,10 @@ class Cena extends Phaser.Scene {
   }
 
   painel() {
-    hud.innerHTML = `<b>Camadas (M4)</b> — Guerreiro, arte 3D (idle+walk)<br>
+    hud.innerHTML = `<b>Camadas (M4)</b> — Guerreiro, arte 3D (idle, walk, ataque, skill, dano, esquiva, morte)<br>
       <button data-a="v">Nu x Normal x Épica</button><button data-a="p">Peças (elmo/botas/capa/escudo)</button><br>
       <button data-c="nua">nu</button><button data-c="completo">completo</button><button data-c="elmo">elmo</button><button data-c="botas">botas</button><button data-c="capa">capa</button><button data-c="escudo">escudo</button><button data-c="couraca+botas">couraça+botas</button><button data-c="elmo+capa+escudo">elmo+capa+escudo</button><button data-a="1">1</button><button data-a="10">10</button><button data-a="30">30</button><br>
-      <button data-m="idle">idle</button><button data-m="walk">walk</button><br>
+      <button data-m="idle">idle</button><button data-m="walk">walk</button><button data-m="attack">ataque</button><button data-m="skill">skill</button><button data-m="hit">dano</button><button data-m="dodge">esquiva</button><button data-m="death">morte</button><br>
       <button data-d="se">SE</button><button data-d="sw">SW</button><button data-d="ne">NE</button><button data-d="nw">NW</button><button data-d="auto">girar</button><br>
       <button data-b="1">Medir base x camadas (1/10/30)</button>
       <div id="live"></div><div id="out"></div>`;
@@ -184,7 +186,7 @@ class Cena extends Phaser.Scene {
       if (b.a === "p") { this.conjunto = "partes"; this.montar(0); }
       else if (b.a) { if (this.conjunto === "partes") this.conjunto = "completo"; this.montar(b.a === "v" ? 0 : Number(b.a)); }
       if (b.c) { this.conjunto = b.c; this.montar(1); }
-      if (b.m) this.anim = b.m as "idle" | "walk" | "attack";
+      if (b.m) { this.anim = b.m as Cena["anim"]; for (const a of this.atores) (a as any)._atk = -1; }
       if (b.d) { this.girar = b.d === "auto"; if (b.d !== "auto") this.faceIdx = FACES.indexOf(b.d as Dir); }
       if (b.b) void this.bench();
     };

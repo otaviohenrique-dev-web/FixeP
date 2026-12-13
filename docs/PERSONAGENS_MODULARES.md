@@ -219,3 +219,21 @@ Medição na prévia (Chrome do app, aba em primeiro plano, RX 6600M, monitor ~1
 ## 11. M4 entregue (12/12/2026): elmo, botas, capa e escudo do Guerreiro
 
 Atlas `loco` (idle 6 + walk 8, **4 diagonais desenhadas**, 56 quadros cada, ≤ 32 cores por atlas) em `assets/characters/layers/`: `elmo_ferro_warrior_m`, `botas_ferro_warrior_m`, `capa_ferro_warrior`, `escudo_ferro_warrior`, cada um com par `_acento`. Slots: elmo = `elmo` (cobre a cabeça inteira; o cabelo some), botas = `botas` (da canela para baixo, por baixo da couraça na ordem de camadas), capa = `capa`, escudo = `mao2`. `Z_POR_DIRECAO` não foi alterada (a capa fica sob o corpo de frente e sobre a couraça de costas). Como a paleta de equipamento é compartilhada, os atlas da couraça e da espada foram regerados. Prévia: `/camadas.html` (botões nu / completo / peças). Prints: `docs/prints/modular/m4_walk_*_estados.png` (nu, roupa, botas, couraça, capa, elmo, espada, escudo, completo). **A aprovar:** encaixe de cada peça, z-order da capa e do escudo.
+
+## 12. M5 entregue (13/12/2026): combate em camadas (Guerreiro)
+
+Todas as 15 camadas do Guerreiro (corpo, cabelo, roupa, couraça, botas, capa, elmo, espada, escudo + acentos) agora têm as animações de combate, **4 diagonais desenhadas**, renderizadas por `tools/arte3d/personagem_mh.py` (Blender, sem créditos Tripo) e empacotadas por `pos_camadas.py` (≤ 32 cores por atlas).
+
+| Grupo | Animações (quadros por direção) | Quadros por camada | Quando carrega |
+|---|---|---|---|
+| `loco` | idle 6, walk 8, **hit 2**, **dodge 5** | 84 | ao criar o personagem |
+| `combat` | **attack 5, skill 6, death 5** | 64 | na primeira ação de combate vista (`pedirCombate`) |
+
+- `attack` = golpe horizontal (`attack1`), `skill` = Investida (`skill1`); as demais poses de golpe (`attack2/3`, `skill2/3`, `ultimate`) já existem no script e entram quando as skills ganharem animação própria no cliente.
+- **Novas poses** (`hit`, `death`): chaves `t1/t2` (recuo) e `m1..m4` (queda para trás) em `GOLPE_CHAVES`, com os parâmetros novos `tomba` (giro do corpo em torno do quadril) e `afunda`.
+- `hit` e `dodge` ficam no `loco` (regra de `grupoDaAnim`), então os atlas `loco` foram regerados (a paleta de equipamento é compartilhada).
+- Sincronia: o cliente já resolvia `[combat, loco]` por camada (M1); nada de código novo no `ActorView`. A prévia `/camadas.html` ganhou os botões ataque, skill, dano, esquiva e morte (morte alterna morto/vivo a cada 2,2 s).
+- Memória estimada na GPU (RGBA, atlas 512 × altura): `loco` 8,7 MB + `combat` 7,8 MB por conjunto completo de 15 camadas; só o `loco` fica residente até a primeira luta.
+- Prints: `docs/prints/modular/m5_combate_{se,ne,sw,nw}.png` (linhas: dano, esquiva, ataque, skill, morte; personagem completo, acento laranja = Normal/Épica de prévia).
+- **A aprovar:** poses de dano e morte (novas), encaixe das camadas durante o golpe (capa, escudo e espada), e o recorte do quadro de 128 px: na direção SE o 1º quadro do ataque encosta na borda esquerda (a lâmina estendida) e pode ser cortada.
+- `?camadas=1` continua desligado por padrão; com o `combat` pronto, ligar por padrão é o passo seguinte (decisão do usuário).
