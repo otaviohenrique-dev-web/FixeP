@@ -439,7 +439,7 @@ N_WALK, N_IDLE = 8, 6
 WALK = [dict(fase=i / N_WALK) for i in range(N_WALK)]
 IDLE = [dict(respira=0.5 * (1 - math.cos(2 * math.pi * i / N_IDLE))) for i in range(N_IDLE)]   # 0 (expira) .. 1 (inspira) .. 0
 POSES = {"walk": WALK, "idle": IDLE, **{g: [dict(golpe=(g, i)) for i in range(len(q))] for g, q in GOLPES.items()}}
-# M6 (clérigo): nada sai do quadro de 128 px. A pose vale para as 4 direções; se a mão ou a cabeça da maça passar da margem em alguma, gira o braço/pulso para dentro.
+# M6 (clérigo e mago): nada sai do quadro de 128 px. A pose vale para as 4 direções; se a mão ou a ponta da arma passar da margem em alguma, gira o braço/pulso para dentro.
 def no_quadro(p, margem):
     d = p - Vector((0, 0, 0.5 * ALTURA + 0.05)); e = math.radians(45); k = 512 / 2.4
     for az in (-45, -135, 45, 135):
@@ -448,24 +448,25 @@ def no_quadro(p, margem):
         y = 256 - d.dot(Vector((-math.sin(a) * math.sin(e), math.cos(a) * math.sin(e), math.cos(e)))) * k
         if not (27 + margem <= x <= 512 - margem and 25 + margem <= y <= 512 - margem): return False
     return True
-def recolher(osso, ponta, margem):
+def recolher(osso, ponta, margem, baixo=False):
     bpy.context.view_layer.update()
     if no_quadro(ponta(), margem): return
     eixo = cabeca_mundo(osso); M = rig.matrix_world @ P[osso].matrix
-    q = (ponta() - eixo).rotation_difference(Vector((0, 0, 0.55 * ALTURA)) - eixo)
+    alvo = Vector((0, 0, -1)) if baixo else Vector((0, 0, 0.55 * ALTURA)) - eixo   # baixo: a varinha é fina e sumiria atrás do corpo
+    q = (ponta() - eixo).rotation_difference(alvo)
     for i in range(1, 21):
         R = Matrix.Translation(eixo) @ Quaternion().slerp(q, i / 20).to_matrix().to_4x4() @ Matrix.Translation(-eixo)
         P[osso].matrix = rig.matrix_world.inverted() @ R @ M; bpy.context.view_layer.update()
         if no_quadro(ponta(), margem): return
 def caber():
     for s_ in ("r", "l"): recolher(f"upperarm_{s_}", lambda s_=s_: cauda_mundo(f"hand_{s_}"), 20)
-    o = bpy.data.objects.get("m_cabeca")
-    if o: recolher("hand_r", lambda: sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8, 26)
+    o = bpy.data.objects.get("m_cabeca") or bpy.data.objects.get("v_orbe")   # maça (clérigo) ou varinha (mago)
+    if o: recolher("hand_r", lambda: sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8, 26, baixo=MAGO)
 def pose(**kw):
     ESTADO_ARCO.update(puxa=0.0, seta=False)
     _pose(**kw)
     if ARQUEIRO and "atualizar_arco" in globals(): atualizar_arco()
-    if CLERIGO: caber()
+    if CLERIGO or MAGO: caber()
     if CLERIGO and "atualizar_roupao" in globals(): atualizar_roupao()
 
 # ------------------------------------------------------------------ equipamento criado na pose parada e preso aos ossos
