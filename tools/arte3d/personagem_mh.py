@@ -4,13 +4,17 @@ Uso: blender -b -P personagem_mh.py -- --saida <pasta> [--anims idle,walk] [--di
 Saída: <pasta>/<camada>/<anim>_<dir>_<NN>.png  (camadas: corpo | couraca | couraca_acento | espada | espada_acento)
 """
 import bpy, sys, os, math, mathutils
-from mathutils import Vector, Euler, Matrix
+from mathutils import Vector, Euler, Matrix, Quaternion
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(n, p=None): return argv[argv.index(n) + 1] if n in argv else p
 SAIDA = arg("--saida", os.path.join(os.path.dirname(os.path.abspath(__file__)), "render"))
 ANIMS = arg("--anims", "idle,walk").split(",")
 DIRS = arg("--dirs", "se,ne").split(",")
+CLASSE = arg("--classe", "warrior")   # warrior (padrão) | archer (M6)
+ARQUEIRO = CLASSE == "archer"
+MAGO = CLASSE == "mage"   # M6: mago (manto arcano + varinha); reaproveita a mão de arma, os golpes e as poses de conjuração do clérigo
+CLERIGO = CLASSE == "cleric"   # M6: clérigo (vestes + maça); reaproveita a mão de arma e os golpes do guerreiro
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import addon_utils
@@ -32,11 +36,15 @@ def mover_para(o, nome):
 # ------------------------------------------------------------------ corpo (robusto, como a referência do Albion)
 macro = TargetService.get_default_macro_info_dict()
 macro.update({"gender": 1.0, "age": 0.45, "muscle": 0.9, "weight": 0.62, "proportions": 0.85, "height": 0.72})
+if CLERIGO: macro.update({"muscle": 0.6, "weight": 0.55, "proportions": 0.82, "height": 0.73})
+if MAGO: macro.update({"muscle": 0.5, "weight": 0.42, "proportions": 0.8, "height": 0.75})   # mago: esguio e alto
+if ARQUEIRO: macro.update({"muscle": 0.55, "weight": 0.45, "proportions": 0.8, "height": 0.74})   # arqueiro: mais esguio
 corpo = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(corpo, "game_engine")
 # cabelo curto do pacote CC0
 dados = LocationService.get_user_data()
-cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", "short02", "short02.mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
+CABELO_MH = "long01" if ARQUEIRO else ("bob01" if CLERIGO else ("ponytail01" if MAGO else "short02"))
+cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", CABELO_MH, CABELO_MH + ".mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
 
 def mat(nome, cor, metal=0.0, rug=0.75):
     m = bpy.data.materials.new(nome); m.use_nodes = True
@@ -105,10 +113,10 @@ X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 def base_parada():
     """braços para baixo (o modelo vem em pose A) e mãos relaxadas"""
     zerar()
-    girar("upperarm_l", Y, 40); girar("upperarm_r", Y, -40 if SEM_ARMA else -33)   # 40° (antes 48°): o braço passa por fora da couraça, que é ~3 cm maior que o corpo
+    girar("upperarm_l", Y, 40); girar("upperarm_r", Y, -40 if (SEM_ARMA or ARQUEIRO) else -33)   # 40° (antes 48°): o braço passa por fora da couraça, que é ~3 cm maior que o corpo
     girar("lowerarm_l", X, -3); girar("lowerarm_r", X, -3)
-    if SEM_ARMA:   # sem arma: as duas mãos relaxadas, iguais (corpo simétrico)
-        mao_empunhadura("r", 0.45, polegar=False); mao_empunhadura("l", 0.45, polegar=False); return
+    if SEM_ARMA or ARQUEIRO:   # sem arma (ou arqueiro: arco na esquerda, que gira o pulso para o cabo): mãos relaxadas
+        mao_empunhadura("r", 0.45, polegar=False); mao_empunhadura("l", 0.9 if ARQUEIRO else 0.45, polegar=False); return
     endireitar_antebraco("r", 12)   # o antebraço pende quase reto (no repouso do modelo ele aponta ~50° para a frente)
     ajustar_pegada("r")   # pulso reto: só gira o antebraço no próprio eixo e deixa a mão cair de leve para o lado do mindinho
     mao_empunhadura("r", 1.0); mao_empunhadura("l", 0.45, polegar=False)
@@ -222,7 +230,7 @@ def encaixe_mao(lado):
     m = Matrix((f, n, a)).transposed().to_4x4(); m.translation = c   # X = dedos, Y = palma, Z = cabo
     return m
 
-def pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
+def _pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
     """fase (0..1) = ciclo da caminhada (0 = contato do pé direito à frente); sem fase = parado (respiração e peso)"""
     base_parada()
     if golpe is not None: pose_golpe(golpe); return
@@ -254,7 +262,7 @@ def pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
     for lado, cb, fb in (("l", cD, fase), ("r", cE, fase + 0.5)):
         atraso = math.cos(2 * math.pi * (fb - 0.08))    # o antebraço segue o braço com um pequeno atraso
         sx = 1 if lado == "l" else -1
-        armado = lado == "r" and not SEM_ARMA            # o braço da espada (peso na mão) balança menos e o pulso fica firme
+        armado = lado == "r" and not SEM_ARMA and not ARQUEIRO            # o braço da espada (peso na mão) balança menos e o pulso fica firme
         k = 0.45 if armado else 1.0
         girar(f"clavicle_{lado}", Z, -4 * cb * sx * k)  # o ombro acompanha: vai à frente e volta para trás com o braço
         girar(f"upperarm_{lado}", X, -k * (18 * cb if cb > 0 else 34 * cb))   # para trás vai MAIS longe que para a frente
@@ -327,6 +335,32 @@ GOLPES = {
     "death":   [("base", "m1", 0.0), ("m1", "m2", 0.0), ("m2", "m3", 0.0), ("m3", "m4", 0.0), ("m4", "m4", 0.0)],
     "ultimate": [("base", "r1", 0.5), ("r1", "r1", 0.0), ("r2", "r2", 0.0), ("r2", "r3", 0.5), ("r3", "r3", 0.0), ("r3", "r3", 0.0), ("r3", "base", 0.5)],
 }
+# ---- ARQUEIRO (M6): braço esquerdo (+X) segura o arco e aponta para o alvo (-Y); o direito (-X) puxa a corda até o queixo.
+# 'puxa' (0..1) leva o ponto de encaixe da corda até a mão direita; 'seta' mostra a flecha encaixada.
+ESTADO_ARCO = dict(puxa=0.0, seta=False)
+if ARQUEIRO:
+    GOLPE_CHAVES.update({
+        "a_pega":  dict(ebraco=(0.28, -0.90, -0.40), eantebraco=(0.15, -0.98, -0.45), braco=(-0.55, -0.35, -0.10), antebraco=(0.45, -0.80, 0.10), torcao=-22, inclina=2, puxa=0.15, seta=1),
+        "a_puxa":  dict(ebraco=(0.20, -0.96, -0.32), eantebraco=(0.10, -0.99, -0.34), braco=(-0.96, 0.20, 0.12), antebraco=(0.80, -0.28, 0.52), torcao=-36, inclina=2, puxa=1.0, seta=1),
+        "a_solta": dict(ebraco=(0.24, -0.95, -0.55), eantebraco=(0.12, -0.99, -0.55), braco=(-0.95, 0.25, 0.00), antebraco=(0.45, 0.80, 0.10), torcao=-34, inclina=2, puxa=0.0, seta=0),
+        "s_prep":  dict(agacha=0.3, ebraco=(0.25, -0.80, -0.20), eantebraco=(0.15, -0.90, -0.30), braco=(-0.70, -0.20, 0.30), antebraco=(0.70, -0.60, 0.20), torcao=-28, inclina=-4, puxa=0.5, seta=1),
+        "s_puxa":  dict(agacha=0.45, ebraco=(0.20, -0.88, -0.30), eantebraco=(0.10, -0.95, -0.40), braco=(-0.96, 0.18, 0.15), antebraco=(0.80, -0.25, 0.52), torcao=-40, inclina=-2, puxa=1.0, seta=1),
+        "s_solta": dict(agacha=0.40, afunda=0.02, ebraco=(0.22, -0.80, -0.30), eantebraco=(0.12, -0.90, -0.40), braco=(-0.92, 0.30, 0.05), antebraco=(0.45, 0.80, 0.15), torcao=-35, inclina=0, puxa=0.0, seta=0),
+    })
+    GOLPES["attack1"] = [("base", "a_pega", 0.7), ("a_pega", "a_puxa", 0.9), ("a_puxa", "a_puxa", 0.0), ("a_solta", "a_solta", 0.0), ("a_solta", "base", 0.6)]
+    GOLPES["skill1"] = [("base", "s_prep", 0.7), ("s_prep", "s_puxa", 0.5), ("s_puxa", "s_puxa", 0.0), ("s_puxa", "s_puxa", 0.0), ("s_solta", "s_solta", 0.0), ("s_solta", "base", 0.7)]
+# ---- CLÉRIGO/MAGO (M6): ataque = corte horizontal do guerreiro; skill = conjuração/cura (braços abertos, antebraços erguidos, sem sair do quadro)
+if CLERIGO or MAGO:
+    GOLPE_CHAVES.update({
+        "c1": dict(braco=(-0.92, -0.05, -0.15), antebraco=(-0.85, -0.10, 0.15), lamina=(-0.70, -0.20, 0.30), ebraco=(0.92, -0.05, -0.15), eantebraco=(0.85, -0.10, 0.15), torcao=0, inclina=-3, agacha=0.1),
+        "c2": dict(braco=(-0.90, -0.05, 0.00), antebraco=(-0.88, -0.08, 0.14), lamina=(-0.75, -0.25, 0.05), ebraco=(0.90, -0.05, 0.00), eantebraco=(0.88, -0.08, 0.14), torcao=0, inclina=-6, agacha=0.0),
+    })
+    GOLPES["skill1"] = [("base", "c1", 0.6), ("c1", "c1", 0.0), ("c2", "c2", 0.0), ("c2", "c2", 0.0), ("c1", "c1", 0.0), ("c1", "base", 0.6)]
+if MAGO:   # conjuração: braços abertos e baixos (antebraços quase na horizontal), para não passar do topo do quadro nas vistas de costas
+    GOLPE_CHAVES.update({
+        "c1": dict(braco=(-0.92, -0.05, -0.55), antebraco=(-0.85, -0.10, -0.30), lamina=(-0.70, -0.20, 0.20), ebraco=(0.92, -0.05, -0.55), eantebraco=(0.85, -0.10, -0.30), torcao=0, inclina=-3, agacha=0.1),
+        "c2": dict(braco=(-0.90, -0.05, -0.50), antebraco=(-0.88, -0.08, -0.25), lamina=(-0.75, -0.25, 0.00), ebraco=(0.90, -0.05, -0.50), eantebraco=(0.88, -0.08, -0.25), torcao=0, inclina=-6, agacha=0.0),
+    })
 def direcao(osso): return (cauda_mundo(osso) - cabeca_mundo(osso)).normalized()
 def apontar(osso, alvo):
     atual, alvo = direcao(osso), Vector(alvo).normalized()
@@ -357,9 +391,9 @@ def mirar_lamina(lado, alvo, desvio_max=30):   # no golpe o pulso desvia mais pa
 def chave_golpe(nome):
     if nome != "base": return GOLPE_CHAVES[nome]
     return dict(braco=tuple(BASE_GOLPE["braco"]), antebraco=tuple(BASE_GOLPE["antebraco"]), lamina=tuple(BASE_GOLPE["lamina"]),
-                ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0, tomba=0.0, afunda=0.0)
+                ebraco=tuple(BASE_GOLPE["ebraco"]), eantebraco=tuple(BASE_GOLPE["eantebraco"]), torcao=0, inclina=0, escudo=0.0, agacha=0.0, passo=0.0, tomba=0.0, afunda=0.0, puxa=0.0, seta=0.0)
 BASE_GOLPE = {}
-GOLPES_ESCUDO = {"d1", "d2", "q1", "q2", "q3", "q4", "w1", "w2", "e1", "e2", "e3", "r1", "r2", "r3"}
+GOLPES_ESCUDO = {"c1", "c2", "d1", "d2", "q1", "q2", "q3", "q4", "w1", "w2", "e1", "e2", "e3", "r1", "r2", "r3"}
 def pose_golpe(i):
     base_parada()
     if not BASE_GOLPE:   # direções da guarda parada (ponto de partida e de volta do golpe)
@@ -387,6 +421,9 @@ def pose_golpe(i):
     if num("tomba"): girar("pelvis", X, num("tomba"))
     # braço da espada
     apontar("upperarm_r", mix("braco")); apontar("lowerarm_r", mix("antebraco"))
+    if ARQUEIRO:   # arqueiro: os dois braços por direção (esquerdo segura o arco, direito puxa a corda); sem lâmina
+        apontar("upperarm_l", mix("ebraco")); apontar("lowerarm_l", mix("eantebraco")); ESTADO_ARCO.update(puxa=num("puxa"), seta=num("seta") > 0.5)
+        print("golpe", nome_golpe, "quadro", i); return
     erro = mirar_lamina("r", mix("lamina"))
     # braço do escudo: traz o escudo um pouco à frente durante o golpe (guarda)
     if ka in GOLPES_ESCUDO or kb in GOLPES_ESCUDO:   # braço do escudo por direção (habilidades)
@@ -402,6 +439,34 @@ N_WALK, N_IDLE = 8, 6
 WALK = [dict(fase=i / N_WALK) for i in range(N_WALK)]
 IDLE = [dict(respira=0.5 * (1 - math.cos(2 * math.pi * i / N_IDLE))) for i in range(N_IDLE)]   # 0 (expira) .. 1 (inspira) .. 0
 POSES = {"walk": WALK, "idle": IDLE, **{g: [dict(golpe=(g, i)) for i in range(len(q))] for g, q in GOLPES.items()}}
+# M6 (clérigo): nada sai do quadro de 128 px. A pose vale para as 4 direções; se a mão ou a cabeça da maça passar da margem em alguma, gira o braço/pulso para dentro.
+def no_quadro(p, margem):
+    d = p - Vector((0, 0, 0.5 * ALTURA + 0.05)); e = math.radians(45); k = 512 / 2.4
+    for az in (-45, -135, 45, 135):
+        a = math.radians(az)
+        x = 256 + d.dot(Vector((math.cos(a), math.sin(a), 0))) * k
+        y = 256 - d.dot(Vector((-math.sin(a) * math.sin(e), math.cos(a) * math.sin(e), math.cos(e)))) * k
+        if not (27 + margem <= x <= 512 - margem and 25 + margem <= y <= 512 - margem): return False
+    return True
+def recolher(osso, ponta, margem):
+    bpy.context.view_layer.update()
+    if no_quadro(ponta(), margem): return
+    eixo = cabeca_mundo(osso); M = rig.matrix_world @ P[osso].matrix
+    q = (ponta() - eixo).rotation_difference(Vector((0, 0, 0.55 * ALTURA)) - eixo)
+    for i in range(1, 21):
+        R = Matrix.Translation(eixo) @ Quaternion().slerp(q, i / 20).to_matrix().to_4x4() @ Matrix.Translation(-eixo)
+        P[osso].matrix = rig.matrix_world.inverted() @ R @ M; bpy.context.view_layer.update()
+        if no_quadro(ponta(), margem): return
+def caber():
+    for s_ in ("r", "l"): recolher(f"upperarm_{s_}", lambda s_=s_: cauda_mundo(f"hand_{s_}"), 20)
+    o = bpy.data.objects.get("m_cabeca")
+    if o: recolher("hand_r", lambda: sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8, 26)
+def pose(**kw):
+    ESTADO_ARCO.update(puxa=0.0, seta=False)
+    _pose(**kw)
+    if ARQUEIRO and "atualizar_arco" in globals(): atualizar_arco()
+    if CLERIGO: caber()
+    if CLERIGO and "atualizar_roupao" in globals(): atualizar_roupao()
 
 # ------------------------------------------------------------------ equipamento criado na pose parada e preso aos ossos
 pose()
@@ -420,7 +485,7 @@ def peca(nome, prim, loc, esc, material, osso, rot=(0, 0, 0), bevel=0.01, coleca
 # Cada peça numa coleção (= camada). O laranja das referências é o ACENTO (a parte que recebe a cor da raridade).
 GRUPOS = {g.index: g.name for g in corpo.vertex_groups}
 OSSOS_VALIDOS = {b.name for b in rig.data.bones}
-def casca(nome, ossos, z_min, z_max, infla, material, espessura=0.012, facetado=0.0, colecao_nome="couraca", juntar=False):
+def casca(nome, ossos, z_min, z_max, infla, material, espessura=0.012, facetado=0.0, colecao_nome="couraca", juntar=False, filtro=None):
     """copia do próprio corpo as faces movidas por 'ossos' entre z_min e z_max (fração da altura), infla e dá espessura"""
     o = corpo.copy(); o.data = corpo.data.copy(); o.name = nome; cena.collection.objects.link(o)
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -438,7 +503,7 @@ def casca(nome, ossos, z_min, z_max, infla, material, espessura=0.012, facetado=
     # juntar: a face entra se QUALQUER vértice for da peça (as peças vizinhas se sobrepõem em vez de deixar
     # um buraco nas faces da divisa, como atrás dos ombros entre o peitoral e os braços)
     teste = any if juntar else all
-    fora = [f for f in bm.faces if not teste(ok_v(v) for v in f.verts)]
+    fora = [f for f in bm.faces if not teste(ok_v(v) for v in f.verts) or (filtro and not filtro(f))]
     bmesh.ops.delete(bm, geom=fora, context="FACES")
     for v in bm.verts: v.co += v.normal * infla
     bm.to_mesh(o.data); bm.free()
@@ -696,6 +761,212 @@ for k in range(4):
 for k, a_ in enumerate((0, math.pi / 2)):
     peca_em(f"escudo_alca_{k}", "primitive_cube_add", (0, 0, -0.024), (RE * 1.5, 0.045, 0.012), COURO, REF_ESC @ Matrix.Rotation(a_, 4, "Z"), "lowerarm_l", "escudo", size=1)
 
+# ------------------------------------------------------------------ ARQUEIRO (M6): gibão de couro, aljava, arco e flecha
+if ARQUEIRO:
+    MADEIRA = mat("madeira", (0.26, 0.125, 0.05), rug=0.7)
+    CORDA = mat("corda", (0.60, 0.56, 0.48), rug=0.9)
+    COURO_GIB = mat("couro_gib", (0.21, 0.11, 0.05), rug=0.8)
+    COURO_GIB_ESC = mat("couro_gib_esc", (0.09, 0.045, 0.022), rug=0.85)
+    # gibão (slot do peito): tronco, ombreiras curtas, braceletes, saia curta e cinto (acento); sem elmo, botas ou capa nesta etapa
+    casca("gib_peito", TRONCO | {"neck_01"}, 0.50, 0.885, 0.020, COURO_GIB, espessura=0.010, colecao_nome="gibao", juntar=True)
+    for lado, s_ in (("D", "r"), ("E", "l")):
+        casca(f"gib_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.76, 0.86, 0.032, COURO_GIB_ESC, espessura=0.008, colecao_nome="gibao", juntar=True)
+        casca(f"gib_braceleteo_{lado}", {f"lowerarm_{s_}"}, 0.0, 0.80, 0.012, COURO_GIB_ESC, espessura=0.006, colecao_nome="gibao")
+    casca("gib_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01"}, 0.42, 0.56, 0.026, COURO_GIB, espessura=0.010, colecao_nome="gibao")
+    casca("gib_cinto", TRONCO, 0.548, 0.588, 0.034, ACENTO, espessura=0.012, colecao_nome="gibao")
+    # aljava nas costas (ombro direito), com flechas e penas (acento) saindo do topo; tira diagonal no peito
+    _tr = pts_repouso({"spine_02", "spine_03"}); y_peito = min(p.y for p in _tr)
+    REFQ = Matrix.Translation(Vector((-0.10, y_costas + 0.045, z_ombro - 0.20))) @ Matrix.Rotation(math.radians(-16), 4, "Y")
+    peca_em("aljava", "primitive_cylinder_add", (0, 0, 0), (1, 1, 1), COURO_GIB_ESC, REFQ, "spine_03", "gibao", vertices=12, radius=0.05, depth=0.40)
+    peca_em("aljava_aro", "primitive_cylinder_add", (0, 0, 0.19), (1, 1, 1), ACENTO, REFQ, "spine_03", "gibao", vertices=12, radius=0.054, depth=0.03)
+    for k, (dx, dy) in enumerate(((-0.018, 0.0), (0.016, 0.010), (0.0, -0.016))):
+        peca_em(f"aljava_haste_{k}", "primitive_cylinder_add", (dx, dy, 0.33), (1, 1, 1), MADEIRA, REFQ, "spine_03", "gibao", vertices=6, bevel=0, radius=0.006, depth=0.28)
+        peca_em(f"aljava_pena_{k}", "primitive_cylinder_add", (dx, dy, 0.43), (1, 1, 1), ACENTO, REFQ, "spine_03", "gibao", vertices=6, bevel=0, radius=0.014, depth=0.07)
+    REFT = Matrix.Translation(Vector((0.0, y_peito - 0.045, 0.5 * (z_ombro + 0.55 * ALTURA)))) @ Matrix.Rotation(math.radians(-38), 4, "Y")
+    peca_em("tira_peito", "primitive_cube_add", (0, 0, 0), (0.034, 0.012, 0.52), ACENTO, REFT, "spine_03", "gibao", bevel=0, size=1)
+
+    # ---- ARCO (coleção "arco"): nas coordenadas do arco Z = altura, +Y = lado do arqueiro (barriga), X = largura.
+    # Os objetos não são presos a um osso: a cada pose o arco é posto na mão esquerda, vertical (como quem atira), e a
+    # corda/flecha são refeitas ligando as pontas ao ponto de encaixe (que vem até a mão direita quando 'puxa' > 0).
+    ALT_ARCO, FLECHA_ARCO = 0.42, 0.12
+    def tubo(bm, pts, raios, lados=6):
+        ant = None; aneis = []
+        for i, p in enumerate(pts):
+            t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            n = t.cross(Vector((1, 0, 0)) if abs(t.x) < 0.9 else Vector((0, 1, 0))).normalized(); b = t.cross(n)
+            aneis.append([bm.verts.new(p + (n * math.cos(2 * math.pi * k / lados) + b * math.sin(2 * math.pi * k / lados)) * raios[i]) for k in range(lados)])
+        for a, c in zip(aneis, aneis[1:]):
+            for k in range(lados): bm.faces.new((a[k], a[(k + 1) % lados], c[(k + 1) % lados], c[k]))
+        for an in (aneis[0], list(reversed(aneis[-1]))): bm.faces.new(an)
+    def obj_malha(nome, material):
+        me = bpy.data.meshes.new(nome); o = bpy.data.objects.new(nome, me); cena.collection.objects.link(o); me.materials.append(material); mover_para(o, "arco"); return o
+    def arco_pt(s): return Vector((0, FLECHA_ARCO * s * s, ALT_ARCO * s))
+    def preencher(o, bm, liso=True):
+        bm.to_mesh(o.data); bm.free(); o.data.update()
+        for f in o.data.polygons: f.use_smooth = liso
+    def arco_trecho(nome, material, s0, s1, r0, r1, n=10):
+        bm = bmesh.new(); ss = [s0 + (s1 - s0) * i / n for i in range(n + 1)]
+        tubo(bm, [arco_pt(s) for s in ss], [r0 + (r1 - r0) * i / n for i in range(n + 1)]); o = obj_malha(nome, material); preencher(o, bm); return o
+    ARCO_PARTES = []
+    for sg, tag in ((-1, "b"), (1, "c")):
+        a_, b_ = sorted((sg * 0.14, sg * 0.88))
+        ARCO_PARTES.append(arco_trecho(f"arco_perna_{tag}", MADEIRA, a_, b_, 0.020 if sg > 0 else 0.0165, 0.0165 if sg > 0 else 0.020, n=14))
+        a_, b_ = sorted((sg * 0.88, sg * 1.0))
+        ARCO_PARTES.append(arco_trecho(f"arco_ponta_{tag}", ACENTO, a_, b_, 0.017 if sg > 0 else 0.012, 0.012 if sg > 0 else 0.017, n=3))
+    ARCO_PARTES.append(arco_trecho("arco_cabo", COURO_GIB_ESC, -0.14, 0.14, 0.024, 0.024, n=2))
+    CORDA_O = obj_malha("arco_corda", CORDA); HASTE_O = obj_malha("flecha_haste", MADEIRA)
+    PONTA_O = obj_malha("flecha_ponta", ACO_CLARO); PENA_O = obj_malha("flecha_pena", ACENTO)
+    def eixos_arco():
+        base = encaixe_mao("l").translation
+        ombro = cabeca_mundo("spine_03"); alvo = Vector((base.x - ombro.x, base.y - ombro.y, 0))
+        dt = alvo.normalized() if alvo.length > 0.05 else Vector((0, -1, 0))   # direção de tiro: do tronco para a mão do arco (horizontal)
+        inc = math.radians(ARCO_INCLINA if ESTADO_ARCO["puxa"] < 0.05 and not ESTADO_ARCO["seta"] else 0.0)
+        return base, dt, (Vector((0, 0, 1)) * math.cos(inc) + dt * math.sin(inc)).normalized()
+    def atualizar_arco():
+        base, dt, Zb = eixos_arco()
+        mirar_pulso("l", Zb, 80)   # o punho gira para o cabo ficar na vertical do arco
+        base, dt, Zb = eixos_arco()
+        Yb = (-dt - Zb * (-dt).dot(Zb)).normalized(); Xb = Yb.cross(Zb)
+        M = Matrix((Xb, Yb, Zb)).transposed().to_4x4(); M.translation = base
+        for o in ARCO_PARTES: o.matrix_world = M
+        W = lambda p: M @ p
+        topo, baixo = W(arco_pt(1.0)), W(arco_pt(-1.0)); repouso = W(Vector((0, FLECHA_ARCO, 0)))
+        puxa = ESTADO_ARCO["puxa"]
+        if puxa > 0.01:
+            mao = (cabeca_mundo("index_02_r") + cabeca_mundo("thumb_03_r")) / 2
+            nock = repouso.lerp(mao, puxa)
+        else: nock = repouso
+        bm = bmesh.new(); tubo(bm, [topo, nock], [0.0035, 0.0035], 4); tubo(bm, [nock, baixo], [0.0035, 0.0035], 4); bm_ = bm
+        CORDA_O.data.clear_geometry(); preencher(CORDA_O, bm_, False)
+        for o in (HASTE_O, PONTA_O, PENA_O): o.data.clear_geometry()
+        if ESTADO_ARCO["seta"]:
+            d = (base - nock); d.z = d.z * 0.3; d = d.normalized(); ponta = nock + d * 0.78
+            bm = bmesh.new(); tubo(bm, [nock + d * 0.02, ponta], [0.0055, 0.0055], 6); preencher(HASTE_O, bm)
+            bm = bmesh.new(); tubo(bm, [ponta, ponta + d * 0.05], [0.014, 0.0], 6); preencher(PONTA_O, bm)
+            bm = bmesh.new(); tubo(bm, [nock + d * 0.02, nock + d * 0.12], [0.012, 0.012], 6); preencher(PENA_O, bm)
+    ARCO_INCLINA = 22   # parado/andando: o arco vai levemente inclinado para a frente
+    pose()
+
+
+# ------------------------------------------------------------------ CLÉRIGO (M6): vestes sagradas e maça
+if CLERIGO:
+    PANO = mat("pano_clero", (0.78, 0.76, 0.70), rug=0.9)            # roupão: branco litúrgico
+    PANO_ESC = mat("pano_clero_esc", (0.52, 0.52, 0.55), rug=0.92)   # estola: branco um tom abaixo (legível em 128 px)
+    CRUZ = mat("cruz_clero", (0.012, 0.010, 0.010), rug=0.6)
+    DOURADO = mat("ouro_clero", (0.62, 0.40, 0.07), rug=0.5)        # bordados, faixas e franjas: dourado fixo, sem cor de raridade
+    MADEIRA_C = mat("madeira_c", (0.20, 0.10, 0.04), rug=0.7)
+    # tronco e ombros (colados ao corpo); as mangas amplas e a saia até os pés são panos soltos, refeitos a cada pose
+    casca("vt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.030, PANO, espessura=0.012, colecao_nome="veste", juntar=True)
+    for lado, s_ in (("D", "r"), ("E", "l")):
+        casca(f"vt_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.70, 0.88, 0.036, PANO, colecao_nome="veste", juntar=True)
+        casca(f"vt_faixa_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.765, 0.805, 0.052, DOURADO, colecao_nome="veste", juntar=True)
+    frente = lambda f, a, b: a <= abs(f.calc_center_median().x) <= b and f.normal.y < -0.15
+    casca("vt_faixa_peito", TRONCO, 0.50, 0.86, 0.048, DOURADO, colecao_nome="veste", filtro=lambda f: frente(f, 0.0, 0.035))
+    casca("vt_estola_peito", TRONCO | {"neck_01"}, 0.50, 0.885, 0.044, PANO_ESC, colecao_nome="veste", filtro=lambda f: frente(f, 0.05, 0.10))
+
+    def obj_pano(nome, material):
+        o = bpy.data.objects.new(nome, bpy.data.meshes.new(nome)); cena.collection.objects.link(o)
+        o.data.materials.append(material); mover_para(o, "veste"); return o
+    def malha(o, aneis, fechado):
+        bm = bmesh.new(); vs = [[bm.verts.new(p) for p in a] for a in aneis]
+        for a, c in zip(vs, vs[1:]):
+            n = len(a)
+            for k in range(n if fechado else n - 1): bm.faces.new((a[k], a[(k + 1) % n], c[(k + 1) % n], c[k]))
+        bm.to_mesh(o.data); bm.free(); o.data.update()
+        for f in o.data.polygons: f.use_smooth = True
+    def na_cadeia(ossos, t):
+        """ponto e direção na fração t do comprimento de uma cadeia de dois ossos (t < 0 ou > 1 extrapola)"""
+        a, b, c = cabeca_mundo(ossos[0]), cauda_mundo(ossos[0]), cauda_mundo(ossos[1])
+        l1, l2 = (b - a).length, (c - b).length; d = t * (l1 + l2)
+        if d <= l1: u = (b - a).normalized(); return a + u * d, u
+        u = (c - b).normalized(); return b + u * (d - l1), u
+
+    SAIA_T = [-0.14, 0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.82, 0.93, 1.0]
+    def aneis_saia(ts, angulos, folga=0.0):
+        """a saia envolve as duas pernas em qualquer pose (parada, passo, ajoelhada, caída), então nada atravessa; 0° = frente"""
+        out = []
+        for t in ts:
+            (pe, ue), (pd, ud) = na_cadeia(("thigh_l", "calf_l"), t), na_cadeia(("thigh_r", "calf_r"), t)
+            eixo = (ue + ud).normalized(); centro = (pe + pd) / 2
+            lado = cabeca_mundo("thigh_l") - cabeca_mundo("thigh_r"); lado = (lado - eixo * lado.dot(eixo)).normalized()
+            fr = eixo.cross(lado).normalized()
+            if fr.dot(cauda_mundo("foot_l") - cabeca_mundo("foot_l") + cauda_mundo("foot_r") - cabeca_mundo("foot_r")) < 0: fr = -fr
+            u = max(t, 0.0); a, b = 0.185 + 0.11 * u, 0.150 + 0.085 * u   # evasê: meia largura e meia profundidade mínimas
+            anel = []
+            for g in angulos:
+                r_ = math.radians(g); d = fr * math.cos(r_) + lado * math.sin(r_)
+                raio = 1.0 / math.sqrt((math.cos(r_) / b) ** 2 + (math.sin(r_) / a) ** 2)
+                raio = max(raio, (pe - centro).dot(d) + 0.105, (pd - centro).dot(d) + 0.105)
+                anel.append(centro + d * (raio * (0.84 if t < 0 else 1.0) + folga))
+            out.append(anel)
+        return out
+    def aneis_manga(s_):
+        out = []
+        for t, raio in ((0.0, 0.075), (0.2, 0.078), (0.4, 0.090), (0.6, 0.115), (0.8, 0.145), (0.93, 0.165)):
+            p, u = na_cadeia((f"upperarm_{s_}", f"lowerarm_{s_}"), t)
+            a = u.orthogonal().normalized(); b = u.cross(a); caido = Vector((0, 0, -0.10 * t * t))   # boca larga, pendendo do punho
+            out.append([p + caido + (a * math.cos(2 * math.pi * k / 14) + b * math.sin(2 * math.pi * k / 14)) * raio for k in range(14)])
+        return out
+
+    saia = obj_pano("vt_saia", PANO)
+    mangas = [(s_, obj_pano(f"vt_manga_{s_}", PANO)) for s_ in ("l", "r")]
+    punhos = [obj_pano(f"vt_punho_{s_}", DOURADO) for s_ in ("l", "r")]
+    f_centro = obj_pano("vt_faixa_saia", DOURADO); f_barra = obj_pano("vt_barra", DOURADO)
+    estolas = [(sinal, obj_pano(f"vt_estola_{k}", PANO_ESC), obj_pano(f"vt_franja_{k}", DOURADO)) for k, sinal in (("E", 1), ("D", -1))]
+    def atualizar_roupao():
+        bpy.context.view_layer.update()
+        malha(saia, aneis_saia(SAIA_T, range(0, 360, 15)), True)
+        malha(f_centro, aneis_saia(SAIA_T, (-11, 0, 11), 0.012), False)
+        malha(f_barra, aneis_saia((0.94, 1.01), range(0, 360, 15), 0.008), True)
+        for sinal, o, franja in estolas:
+            ang = [sinal * g for g in (19, 28, 37)]
+            malha(o, aneis_saia((-0.14, 0.0, 0.14, 0.28, 0.42, 0.54), ang, 0.014), False)
+            malha(franja, aneis_saia((0.54, 0.66), ang, 0.018), False)
+        for (s_, o), punho in zip(mangas, punhos):
+            aneis = aneis_manga(s_); malha(o, aneis, True)
+            boca = sum(aneis[-1], Vector()) / 14
+            fim = [boca + (p - boca) * 1.05 for p in aneis[-1]]
+            malha(punho, [fim, [p.lerp(q, 0.7) + (p - boca) * 0.04 for p, q in zip(aneis[-2], fim)]], True)
+    atualizar_roupao()
+    # pingente: cruz preta com corrente no peito
+    base = cabeca_mundo("spine_03"); zc = base.z + 0.02
+    yc = min(p.y for p in pontos({"spine_02", "spine_03"}, 0.64, 0.76)) - 0.075
+    I4 = Matrix.Identity(4)
+    peca_em("cz_haste", "primitive_cube_add", (base.x, yc, zc - 0.02), (0.028, 0.016, 0.135), CRUZ, I4, "spine_03", "veste", bevel=0.002, size=1)
+    peca_em("cz_braco", "primitive_cube_add", (base.x, yc, zc + 0.008), (0.085, 0.016, 0.028), CRUZ, I4, "spine_03", "veste", bevel=0.002, size=1)
+    for k, sinal in (("E", 1), ("D", -1)):
+        for i in range(1, 6):
+            f = i / 6
+            peca_em(f"cz_elo_{k}{i}", "primitive_uv_sphere_add", (base.x + sinal * 0.065 * f, yc + 0.035 * f, zc + 0.05 + 0.13 * f), (1, 1, 1), CRUZ, I4, "spine_03", "veste", bevel=0, segments=6, ring_count=4, radius=0.010)
+    # único acento das vestes (cor da raridade): uma pequena gema no fecho do peito
+    peca_em("cz_gema", "primitive_uv_sphere_add", (base.x, yc - 0.006, zc + 0.008), (1, 1, 1), ACENTO, I4, "spine_03", "veste", bevel=0, segments=8, ring_count=5, radius=0.024)
+    # maça de uma mão: haste de madeira, cabeça de aço com aro de acento
+    peca_em("m_haste", "primitive_cylinder_add", (0, 0, -0.26), (1, 1, 1), MADEIRA_C, REF, "hand_r", "maca", vertices=10, radius=0.017, depth=0.56)
+    peca_em("m_pomo", "primitive_uv_sphere_add", (0, 0, 0.03), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "maca", bevel=0, segments=10, ring_count=6, radius=0.024)
+    peca_em("m_cabeca", "primitive_uv_sphere_add", (0, 0, -0.58), (1, 1, 1), ACO_CLARO, REF, "hand_r", "maca", bevel=0, segments=14, ring_count=10, radius=0.062)
+    peca_em("m_aro", "primitive_cylinder_add", (0, 0, -0.58), (1, 1, 1), ACENTO, REF, "hand_r", "maca", vertices=14, radius=0.068, depth=0.026)
+    for k in range(4):
+        peca_em(f"m_aleta_{k}", "primitive_cube_add", (0, 0, -0.58), (0.150, 0.016, 0.060), ACO, REF @ Matrix.Rotation(math.radians(45 * k), 4, "Z"), "hand_r", "maca", bevel=0.004, size=1)
+    pose()
+
+# ------------------------------------------------------------------ MAGO (M6): manto arcano e varinha
+if MAGO:
+    MANTO = mat("pano_mago", (0.07, 0.09, 0.26), rug=0.9)          # manto índigo
+    MANTO_CL = mat("pano_mago_cl", (0.16, 0.19, 0.40), rug=0.9)     # mangas e barra: um tom acima (legível em 128 px)
+    MADEIRA_M = mat("madeira_m", (0.22, 0.12, 0.05), rug=0.7)
+    casca("mt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.026, MANTO, espessura=0.012, colecao_nome="manto", juntar=True)
+    for lado, s_ in (("D", "r"), ("E", "l")):
+        casca(f"mt_manga_{lado}", {f"upperarm_{s_}", f"lowerarm_{s_}", f"clavicle_{s_}"}, 0.0, 0.90, 0.034, MANTO_CL, espessura=0.010, colecao_nome="manto", juntar=True)
+    casca("mt_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01", "calf_l", "calf_r"}, 0.10, 0.56, 0.085, MANTO, espessura=0.012, colecao_nome="manto")
+    casca("mt_barra", {"thigh_l", "thigh_r", "calf_l", "calf_r"}, 0.08, 0.20, 0.092, MANTO_CL, espessura=0.010, colecao_nome="manto")
+    casca("mt_cinto", TRONCO, 0.548, 0.588, 0.040, ACENTO, espessura=0.012, colecao_nome="manto")
+    # varinha de uma mão: haste fina de madeira, anel de aço e orbe de acento na ponta
+    peca_em("v_haste", "primitive_cylinder_add", (0, 0, -0.22), (1, 1, 1), MADEIRA_M, REF, "hand_r", "varinha", vertices=8, radius=0.013, depth=0.46)
+    peca_em("v_pomo", "primitive_uv_sphere_add", (0, 0, 0.02), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "varinha", bevel=0, segments=8, ring_count=5, radius=0.018)
+    peca_em("v_anel", "primitive_cylinder_add", (0, 0, -0.47), (1, 1, 1), ACO_CLARO, REF, "hand_r", "varinha", vertices=12, radius=0.030, depth=0.024)
+    peca_em("v_orbe", "primitive_uv_sphere_add", (0, 0, -0.53), (1, 1, 1), ACENTO, REF, "hand_r", "varinha", bevel=0, segments=14, ring_count=10, radius=0.044)
+    pose()
+
 # ------------------------------------------------------------------ luz, câmera 45°, render
 bpy.ops.object.light_add(type="SUN"); sol = bpy.context.object; sol.data.energy = 3.4
 bpy.ops.object.light_add(type="SUN"); contra = bpy.context.object; contra.data.energy = 1.3
@@ -743,7 +1014,7 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+PECAS = ["roupa", "manto", "varinha"] if MAGO else ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
 if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
 CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)
