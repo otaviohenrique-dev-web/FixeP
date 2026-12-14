@@ -436,6 +436,7 @@ def pose(**kw):
     ESTADO_ARCO.update(puxa=0.0, seta=False)
     _pose(**kw)
     if ARQUEIRO and "atualizar_arco" in globals(): atualizar_arco()
+    if CLERIGO and "atualizar_roupao" in globals(): atualizar_roupao()
 
 # ------------------------------------------------------------------ equipamento criado na pose parada e preso aos ossos
 pose()
@@ -454,7 +455,7 @@ def peca(nome, prim, loc, esc, material, osso, rot=(0, 0, 0), bevel=0.01, coleca
 # Cada peça numa coleção (= camada). O laranja das referências é o ACENTO (a parte que recebe a cor da raridade).
 GRUPOS = {g.index: g.name for g in corpo.vertex_groups}
 OSSOS_VALIDOS = {b.name for b in rig.data.bones}
-def casca(nome, ossos, z_min, z_max, infla, material, espessura=0.012, facetado=0.0, colecao_nome="couraca", juntar=False):
+def casca(nome, ossos, z_min, z_max, infla, material, espessura=0.012, facetado=0.0, colecao_nome="couraca", juntar=False, filtro=None):
     """copia do próprio corpo as faces movidas por 'ossos' entre z_min e z_max (fração da altura), infla e dá espessura"""
     o = corpo.copy(); o.data = corpo.data.copy(); o.name = nome; cena.collection.objects.link(o)
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -472,7 +473,7 @@ def casca(nome, ossos, z_min, z_max, infla, material, espessura=0.012, facetado=
     # juntar: a face entra se QUALQUER vértice for da peça (as peças vizinhas se sobrepõem em vez de deixar
     # um buraco nas faces da divisa, como atrás dos ombros entre o peitoral e os braços)
     teste = any if juntar else all
-    fora = [f for f in bm.faces if not teste(ok_v(v) for v in f.verts)]
+    fora = [f for f in bm.faces if not teste(ok_v(v) for v in f.verts) or (filtro and not filtro(f))]
     bmesh.ops.delete(bm, geom=fora, context="FACES")
     for v in bm.verts: v.co += v.normal * infla
     bm.to_mesh(o.data); bm.free()
@@ -819,16 +820,93 @@ if ARQUEIRO:
 
 # ------------------------------------------------------------------ CLÉRIGO (M6): vestes sagradas e maça
 if CLERIGO:
-    PANO = mat("pano_clero", (0.50, 0.46, 0.36), rug=0.92)          # vestes: linho claro
-    PANO_ESC = mat("pano_clero_esc", (0.20, 0.17, 0.13), rug=0.95)   # mangas e barra: um tom abaixo (legível em 128 px)
+    PANO = mat("pano_clero", (0.78, 0.76, 0.70), rug=0.9)            # roupão: branco litúrgico
+    PANO_ESC = mat("pano_clero_esc", (0.52, 0.52, 0.55), rug=0.92)   # estola: branco um tom abaixo (legível em 128 px)
+    CRUZ = mat("cruz_clero", (0.012, 0.010, 0.010), rug=0.6)
     MADEIRA_C = mat("madeira_c", (0.20, 0.10, 0.04), rug=0.7)
-    # vestes (slot do peito): túnica até o tornozelo, mangas largas, estola de acento do pescoço à barra e cinto
-    casca("vt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.026, PANO, espessura=0.012, colecao_nome="veste", juntar=True)
+    # tronco e ombros (colados ao corpo); as mangas amplas e a saia até os pés são panos soltos, refeitos a cada pose
+    casca("vt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.030, PANO, espessura=0.012, colecao_nome="veste", juntar=True)
     for lado, s_ in (("D", "r"), ("E", "l")):
-        casca(f"vt_manga_{lado}", {f"upperarm_{s_}", f"lowerarm_{s_}", f"clavicle_{s_}"}, 0.0, 0.86, 0.030, PANO_ESC, espessura=0.010, colecao_nome="veste", juntar=True)
-    casca("vt_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01", "calf_l", "calf_r"}, 0.12, 0.56, 0.060, PANO, espessura=0.012, colecao_nome="veste")
-    casca("vt_barra", {"thigh_l", "thigh_r", "calf_l", "calf_r"}, 0.10, 0.20, 0.066, PANO_ESC, espessura=0.010, colecao_nome="veste")
-    casca("vt_cinto", TRONCO, 0.548, 0.588, 0.040, ACENTO, espessura=0.012, colecao_nome="veste")
+        casca(f"vt_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.70, 0.88, 0.036, PANO, colecao_nome="veste", juntar=True)
+        casca(f"vt_faixa_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.765, 0.805, 0.052, ACENTO, colecao_nome="veste", juntar=True)
+    frente = lambda f, a, b: a <= abs(f.calc_center_median().x) <= b and f.normal.y < -0.15
+    casca("vt_faixa_peito", TRONCO, 0.50, 0.86, 0.048, ACENTO, colecao_nome="veste", filtro=lambda f: frente(f, 0.0, 0.035))
+    casca("vt_estola_peito", TRONCO | {"neck_01"}, 0.50, 0.885, 0.044, PANO_ESC, colecao_nome="veste", filtro=lambda f: frente(f, 0.05, 0.10))
+
+    def obj_pano(nome, material):
+        o = bpy.data.objects.new(nome, bpy.data.meshes.new(nome)); cena.collection.objects.link(o)
+        o.data.materials.append(material); mover_para(o, "veste"); return o
+    def malha(o, aneis, fechado):
+        bm = bmesh.new(); vs = [[bm.verts.new(p) for p in a] for a in aneis]
+        for a, c in zip(vs, vs[1:]):
+            n = len(a)
+            for k in range(n if fechado else n - 1): bm.faces.new((a[k], a[(k + 1) % n], c[(k + 1) % n], c[k]))
+        bm.to_mesh(o.data); bm.free(); o.data.update()
+        for f in o.data.polygons: f.use_smooth = True
+    def na_cadeia(ossos, t):
+        """ponto e direção na fração t do comprimento de uma cadeia de dois ossos (t < 0 ou > 1 extrapola)"""
+        a, b, c = cabeca_mundo(ossos[0]), cauda_mundo(ossos[0]), cauda_mundo(ossos[1])
+        l1, l2 = (b - a).length, (c - b).length; d = t * (l1 + l2)
+        if d <= l1: u = (b - a).normalized(); return a + u * d, u
+        u = (c - b).normalized(); return b + u * (d - l1), u
+
+    SAIA_T = [-0.14, 0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.82, 0.93, 1.0]
+    def aneis_saia(ts, angulos, folga=0.0):
+        """a saia envolve as duas pernas em qualquer pose (parada, passo, ajoelhada, caída), então nada atravessa; 0° = frente"""
+        out = []
+        for t in ts:
+            (pe, ue), (pd, ud) = na_cadeia(("thigh_l", "calf_l"), t), na_cadeia(("thigh_r", "calf_r"), t)
+            eixo = (ue + ud).normalized(); centro = (pe + pd) / 2
+            lado = cabeca_mundo("thigh_l") - cabeca_mundo("thigh_r"); lado = (lado - eixo * lado.dot(eixo)).normalized()
+            fr = eixo.cross(lado).normalized()
+            if fr.dot(cauda_mundo("foot_l") - cabeca_mundo("foot_l") + cauda_mundo("foot_r") - cabeca_mundo("foot_r")) < 0: fr = -fr
+            u = max(t, 0.0); a, b = 0.185 + 0.11 * u, 0.150 + 0.085 * u   # evasê: meia largura e meia profundidade mínimas
+            anel = []
+            for g in angulos:
+                r_ = math.radians(g); d = fr * math.cos(r_) + lado * math.sin(r_)
+                raio = 1.0 / math.sqrt((math.cos(r_) / b) ** 2 + (math.sin(r_) / a) ** 2)
+                raio = max(raio, (pe - centro).dot(d) + 0.105, (pd - centro).dot(d) + 0.105)
+                anel.append(centro + d * (raio * (0.84 if t < 0 else 1.0) + folga))
+            out.append(anel)
+        return out
+    def aneis_manga(s_):
+        out = []
+        for t, raio in ((0.0, 0.075), (0.2, 0.078), (0.4, 0.090), (0.6, 0.115), (0.8, 0.145), (0.93, 0.165)):
+            p, u = na_cadeia((f"upperarm_{s_}", f"lowerarm_{s_}"), t)
+            a = u.orthogonal().normalized(); b = u.cross(a); caido = Vector((0, 0, -0.10 * t * t))   # boca larga, pendendo do punho
+            out.append([p + caido + (a * math.cos(2 * math.pi * k / 14) + b * math.sin(2 * math.pi * k / 14)) * raio for k in range(14)])
+        return out
+
+    saia = obj_pano("vt_saia", PANO)
+    mangas = [(s_, obj_pano(f"vt_manga_{s_}", PANO)) for s_ in ("l", "r")]
+    punhos = [obj_pano(f"vt_punho_{s_}", ACENTO) for s_ in ("l", "r")]
+    f_centro = obj_pano("vt_faixa_saia", ACENTO); f_barra = obj_pano("vt_barra", ACENTO)
+    estolas = [(sinal, obj_pano(f"vt_estola_{k}", PANO_ESC), obj_pano(f"vt_franja_{k}", ACENTO)) for k, sinal in (("E", 1), ("D", -1))]
+    def atualizar_roupao():
+        bpy.context.view_layer.update()
+        malha(saia, aneis_saia(SAIA_T, range(0, 360, 15)), True)
+        malha(f_centro, aneis_saia(SAIA_T, (-11, 0, 11), 0.012), False)
+        malha(f_barra, aneis_saia((0.94, 1.01), range(0, 360, 15), 0.008), True)
+        for sinal, o, franja in estolas:
+            ang = [sinal * g for g in (19, 28, 37)]
+            malha(o, aneis_saia((-0.14, 0.0, 0.14, 0.28, 0.42, 0.54), ang, 0.014), False)
+            malha(franja, aneis_saia((0.54, 0.66), ang, 0.018), False)
+        for (s_, o), punho in zip(mangas, punhos):
+            aneis = aneis_manga(s_); malha(o, aneis, True)
+            boca = sum(aneis[-1], Vector()) / 14
+            fim = [boca + (p - boca) * 1.05 for p in aneis[-1]]
+            malha(punho, [fim, [p.lerp(q, 0.7) + (p - boca) * 0.04 for p, q in zip(aneis[-2], fim)]], True)
+    atualizar_roupao()
+    # pingente: cruz preta com corrente no peito
+    base = cabeca_mundo("spine_03"); zc = base.z + 0.02
+    yc = min(p.y for p in pontos({"spine_02", "spine_03"}, 0.64, 0.76)) - 0.075
+    I4 = Matrix.Identity(4)
+    peca_em("cz_haste", "primitive_cube_add", (base.x, yc, zc - 0.02), (0.028, 0.016, 0.135), CRUZ, I4, "spine_03", "veste", bevel=0.002, size=1)
+    peca_em("cz_braco", "primitive_cube_add", (base.x, yc, zc + 0.008), (0.085, 0.016, 0.028), CRUZ, I4, "spine_03", "veste", bevel=0.002, size=1)
+    for k, sinal in (("E", 1), ("D", -1)):
+        for i in range(1, 6):
+            f = i / 6
+            peca_em(f"cz_elo_{k}{i}", "primitive_uv_sphere_add", (base.x + sinal * 0.065 * f, yc + 0.035 * f, zc + 0.05 + 0.13 * f), (1, 1, 1), CRUZ, I4, "spine_03", "veste", bevel=0, segments=6, ring_count=4, radius=0.010)
     # maça de uma mão: haste de madeira, cabeça de aço com aro de acento
     peca_em("m_haste", "primitive_cylinder_add", (0, 0, -0.26), (1, 1, 1), MADEIRA_C, REF, "hand_r", "maca", vertices=10, radius=0.017, depth=0.56)
     peca_em("m_pomo", "primitive_uv_sphere_add", (0, 0, 0.03), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "maca", bevel=0, segments=10, ring_count=6, radius=0.024)
