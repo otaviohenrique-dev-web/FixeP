@@ -3,7 +3,7 @@ import type { CamadaSpec } from "./sprites";
 
 /**
  * Do `look` replicado pelo servidor (shared/look.ts) para as camadas do ActorView (M1/M2).
- * Só o Guerreiro tem arte de camadas por enquanto (assets/characters/layers); qualquer outro caso devolve null e o
+ * Guerreiro (M2–M5) e Arqueiro (M6) têm arte de camadas (assets/characters/layers); qualquer outro caso devolve null e o
  * personagem continua no desenho atual (atlas único por classe). Ids visuais sem arte simplesmente não desenham a peça.
  */
 
@@ -14,30 +14,49 @@ export function camadasLigadas(): boolean {
 
 /** arte disponível: id visual -> arquivos (stem sem _loco/_combat) */
 interface Arte { stem: string; acento?: string }
-const ARMADURA: Record<string, Arte> = { warrior_armor: { stem: "couraca_ferro_warrior_m", acento: "couraca_acento_ferro_warrior_m" } };
-const ARMA: Record<string, Arte> = {
-  espada_1m: { stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m" },
-  espada_larga: { stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m" }, // mesmo modelo até haver arte própria
+interface ArteClasse {
+  corpos: string[]; cabelos: string[]; roupa: string; // índice do `look` -> arquivo
+  armadura: Record<string, Arte>; arma: Record<string, Arte>;
+  /** ids de arma que ocupam as duas mãos (ocultam a mão secundária) */
+  duasMaos?: (visual: string) => boolean;
+}
+const ARTE: Partial<Record<CharClass, ArteClasse>> = {
+  warrior: {
+    corpos: ["corpo_base_warrior_m1"], cabelos: ["cabelo_curto_warrior_m1"], roupa: "roupa_basica_warrior_m",
+    armadura: { warrior_armor: { stem: "couraca_ferro_warrior_m", acento: "couraca_acento_ferro_warrior_m" } },
+    arma: {
+      espada_1m: { stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m" },
+      espada_larga: { stem: "espada_ferro_warrior_m", acento: "espada_acento_ferro_warrior_m" }, // mesmo modelo até haver arte própria
+    },
+    duasMaos: (v) => v !== "espada_1m",
+  },
+  // M6: Arqueiro (gibão de couro + arco). Besta e demais armas seguem sem camada de arma até haver arte própria.
+  archer: {
+    corpos: ["corpo_base_archer_m1"], cabelos: ["cabelo_longo_archer_m1"], roupa: "roupa_basica_archer_m",
+    armadura: { archer_armor: { stem: "gibao_couro_archer_m", acento: "gibao_acento_couro_archer_m" } },
+    arma: {
+      arco_curto: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" },
+      arco_longo: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" }, // mesmo modelo até haver arte própria
+    },
+  },
 };
-const CORPOS_WARRIOR = ["corpo_base_warrior_m1"]; // índice do `look` -> arquivo
-const CABELOS_WARRIOR = ["cabelo_curto_warrior_m1"];
-const ROUPA_WARRIOR = "roupa_basica_warrior_m";
 
 export interface CamadasDoLook { camadas: CamadaSpec[]; duasMaos: boolean }
 
 export function camadasDoLook(look: unknown, cls: CharClass | string): CamadasDoLook | null {
-  if (cls !== "warrior") return null;
+  const arte = ARTE[cls as CharClass];
+  if (!arte) return null;
   const l = lerLook(look);
   if (!l) return null;
-  const corpo = CORPOS_WARRIOR[l.corpo] ?? CORPOS_WARRIOR[0];
-  const camadas: CamadaSpec[] = [{ slot: "corpo", stem: corpo }, { slot: "roupa", stem: ROUPA_WARRIOR }]; // a roupa some sozinha sob a armadura
-  const cabelo = CABELOS_WARRIOR[l.cabelo];
+  const corpo = arte.corpos[l.corpo] ?? arte.corpos[0];
+  const camadas: CamadaSpec[] = [{ slot: "corpo", stem: corpo }, { slot: "roupa", stem: arte.roupa }]; // a roupa some sozinha sob a armadura
+  const cabelo = arte.cabelos[l.cabelo];
   if (cabelo) camadas.push({ slot: "cabelo", stem: cabelo });
-  const arm = l.pecas.armor, arte = arm ? ARMADURA[arm.visual] : undefined;
-  if (arm && arte) camadas.push({ slot: "armadura", stem: arte.stem, acento: arte.acento, raridade: RARITIES[arm.rar] });
-  const w = l.pecas.weapon, aw = w ? ARMA[w.visual] : undefined;
+  const arm = l.pecas.armor, aa = arm ? arte.armadura[arm.visual] : undefined;
+  if (arm && aa) camadas.push({ slot: "armadura", stem: aa.stem, acento: aa.acento, raridade: RARITIES[arm.rar] });
+  const w = l.pecas.weapon, aw = w ? arte.arma[w.visual] : undefined;
   if (w && aw) camadas.push({ slot: "arma", stem: aw.stem, acento: aw.acento, raridade: RARITIES[w.rar] });
-  return { camadas, duasMaos: w?.visual !== "espada_1m" && !!aw };
+  return { camadas, duasMaos: !!w && !!aw && !!arte.duasMaos?.(w.visual) };
 }
 
 /** chave estável para saber se o desenho mudou (evita remontar camadas a cada tick) */

@@ -1176,10 +1176,10 @@ class WorldScene extends Phaser.Scene {
             : null;
     const specs = [spec("warrior", "characters"), spec("archer", "characters"), spec("cleric", "characters"), spec("mage", "characters"), spec("skeleton", "monsters"), spec("wolf", "monsters"), spec("wraith", "monsters"), spec("bone_king", "monsters"), spec("frost_alpha", "monsters"), spec("crypt_lord", "monsters"), spec("npc_smith", "npcs"), spec("npc_merchant", "npcs"), spec("npc_auctioneer", "npcs")].filter((s): s is AtlasSpec => !!s);
     this.atlases = await loadAtlases(this, specs);
-    if (camadasLigadas()) { // personagem modular (M3): pré-carrega as camadas do Guerreiro; ausentes = desenho atual
+    if (camadasLigadas()) { // personagem modular (M3): pré-carrega as camadas do Guerreiro e do Arqueiro; ausentes = desenho atual
       this.camadasLib = new CamadasBiblioteca(this);
-      const pre = camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "warrior");
-      await Promise.all((pre?.camadas ?? []).flatMap((c) => [c.stem, c.acento].filter((x): x is string => !!x).map((x) => this.camadasLib!.ensure(x, "loco"))));
+      const pre = [camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "warrior"), camadasDoLook("m0.h0|arco_curto:3|-|-|archer_armor:3|-|-", "archer")];
+      await Promise.all(pre.flatMap((x) => x?.camadas ?? []).flatMap((c) => [c.stem, c.acento].filter((x): x is string => !!x).map((x) => this.camadasLib!.ensure(x, "loco"))));
     }
   }
 
