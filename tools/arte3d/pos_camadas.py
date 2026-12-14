@@ -15,7 +15,7 @@ R, OUT = ARGS[0], ARGS[1]
 COR_ACENTO = tuple(int((ARGS[2] if len(ARGS) > 2 else "ff9a4d")[i:i + 2], 16) for i in (0, 2, 4))
 os.makedirs(OUT, exist_ok=True)
 SEM_ACENTO = ("roupa",)   # peças sem camada de acento
-PECAS = [p for p in ("roupa", "botas", "couraca", "gibao", "capa", "elmo", "espada", "arco", "escudo") if os.path.isdir(os.path.join(R, p))]
+PECAS = [p for p in ("roupa", "botas", "couraca", "gibao", "veste", "capa", "elmo", "espada", "arco", "maca", "escudo") if os.path.isdir(os.path.join(R, p))]
 BASE = ["corpo", "cabelo"] + PECAS
 PALETAS = {"pele": (["corpo", "cabelo", "roupa"], 14), "equip": ([p for p in PECAS if p != "roupa"], 15)}   # 14 + 15 + contorno + acento = 31
 CONTORNO = (16, 13, 18, 255)
@@ -26,6 +26,8 @@ ORDEM = {
 }
 if CLASSE == "archer":   # o arco (mão esquerda) vai por cima de tudo; a oclusão já vem assada do render
     ORDEM = {"se": ["corpo", "roupa", "gibao", "cabelo", "arco"], "ne": ["corpo", "roupa", "gibao", "cabelo", "arco"]}
+if CLASSE == "cleric":   # vestes por cima do corpo, cabelo, maça (mão direita) por cima de tudo
+    ORDEM = {"se": ["corpo", "roupa", "veste", "cabelo", "maca"], "ne": ["corpo", "roupa", "veste", "cabelo", "maca"]}
 ORDEM["sw"], ORDEM["nw"] = ORDEM["se"], ORDEM["ne"]
 anims_dirs = sorted({f.rsplit("_", 1)[0] for f in os.listdir(os.path.join(R, "corpo")) if f.endswith(".png")})
 
@@ -131,6 +133,8 @@ cores = len({c[:3] for cam in BASE if cam in saida for fs in saida[cam].values()
 # atlas aparados do jogo (marco M2)
 STEMS_ARCHER = {"corpo": ("corpo_base_archer_m1", "se ne sw nw"), "cabelo": ("cabelo_longo_archer_m1", "se ne sw nw"), "roupa": ("roupa_basica_archer_m", "se ne sw nw"),
                 "gibao": ("gibao_couro_archer_m", "se ne sw nw"), "arco": ("arco_cacador_archer", "se ne sw nw")}
+STEMS_CLERIC = {"corpo": ("corpo_base_cleric_m1", "se ne sw nw"), "cabelo": ("cabelo_bob_cleric_m1", "se ne sw nw"), "roupa": ("roupa_basica_cleric_m", "se ne sw nw"),
+                "veste": ("veste_linho_cleric_m", "se ne sw nw"), "maca": ("maca_aco_cleric", "se ne sw nw")}
 STEMS = {"corpo": ("corpo_base_warrior_m1", "sw nw se ne"), "cabelo": ("cabelo_curto_warrior_m1", "se ne sw nw"), "roupa": ("roupa_basica_warrior_m", "se ne sw nw"),
          "couraca": ("couraca_ferro_warrior_m", "se ne sw nw"), "espada": ("espada_ferro_warrior_m", "se ne sw nw"),
          "elmo": ("elmo_ferro_warrior_m", "se ne sw nw"), "botas": ("botas_ferro_warrior_m", "se ne sw nw"),
@@ -169,7 +173,7 @@ def exportar(cam, stem, dirs):
         print(base, len(frames), "quadros", f"{W}x{H}")
 if CAMADAS_OUT:
     os.makedirs(CAMADAS_OUT, exist_ok=True)
-    for cam, (stem, dirs) in (STEMS_ARCHER if CLASSE == "archer" else STEMS).items():
+    for cam, (stem, dirs) in ({"archer": STEMS_ARCHER, "cleric": STEMS_CLERIC}.get(CLASSE, STEMS)).items():
         if cam in saida: exportar(cam, stem, dirs.split())
         if cam + "_acento" in saida: exportar(cam + "_acento", stem.replace(cam + "_", cam + "_acento_", 1), dirs.split())
 print("ok; cores (com contorno):", cores, "+ acento; estados:", [e for e, _ in ESTADOS], "; animações:", anims_dirs)

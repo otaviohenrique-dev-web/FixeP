@@ -39,6 +39,15 @@ const ARTE: Partial<Record<CharClass, ArteClasse>> = {
       arco_longo: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" }, // mesmo modelo até haver arte própria
     },
   },
+  // M6: Clérigo (vestes sagradas + maça). Cetro usa o mesmo modelo; cajado sagrado (duas mãos) segue sem camada de arma.
+  cleric: {
+    corpos: ["corpo_base_cleric_m1"], cabelos: ["cabelo_bob_cleric_m1"], roupa: "roupa_basica_cleric_m",
+    armadura: { cleric_armor: { stem: "veste_linho_cleric_m", acento: "veste_acento_linho_cleric_m" } },
+    arma: {
+      maca: { stem: "maca_aco_cleric", acento: "maca_acento_aco_cleric" },
+      cetro: { stem: "maca_aco_cleric", acento: "maca_acento_aco_cleric" }, // mesmo modelo até haver arte própria
+    },
+  },
 };
 
 export interface CamadasDoLook { camadas: CamadaSpec[]; duasMaos: boolean }
