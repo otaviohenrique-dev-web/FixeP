@@ -4,7 +4,7 @@ Uso: blender -b -P personagem_mh.py -- --saida <pasta> [--anims idle,walk] [--di
 Saída: <pasta>/<camada>/<anim>_<dir>_<NN>.png  (camadas: corpo | couraca | couraca_acento | espada | espada_acento)
 """
 import bpy, sys, os, math, mathutils
-from mathutils import Vector, Euler, Matrix
+from mathutils import Vector, Euler, Matrix, Quaternion
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(n, p=None): return argv[argv.index(n) + 1] if n in argv else p
@@ -439,10 +439,33 @@ N_WALK, N_IDLE = 8, 6
 WALK = [dict(fase=i / N_WALK) for i in range(N_WALK)]
 IDLE = [dict(respira=0.5 * (1 - math.cos(2 * math.pi * i / N_IDLE))) for i in range(N_IDLE)]   # 0 (expira) .. 1 (inspira) .. 0
 POSES = {"walk": WALK, "idle": IDLE, **{g: [dict(golpe=(g, i)) for i in range(len(q))] for g, q in GOLPES.items()}}
+# M6 (clérigo): nada sai do quadro de 128 px. A pose vale para as 4 direções; se a mão ou a cabeça da maça passar da margem em alguma, gira o braço/pulso para dentro.
+def no_quadro(p, margem):
+    d = p - Vector((0, 0, 0.5 * ALTURA + 0.05)); e = math.radians(45); k = 512 / 2.4
+    for az in (-45, -135, 45, 135):
+        a = math.radians(az)
+        x = 256 + d.dot(Vector((math.cos(a), math.sin(a), 0))) * k
+        y = 256 - d.dot(Vector((-math.sin(a) * math.sin(e), math.cos(a) * math.sin(e), math.cos(e)))) * k
+        if not (27 + margem <= x <= 512 - margem and 25 + margem <= y <= 512 - margem): return False
+    return True
+def recolher(osso, ponta, margem):
+    bpy.context.view_layer.update()
+    if no_quadro(ponta(), margem): return
+    eixo = cabeca_mundo(osso); M = rig.matrix_world @ P[osso].matrix
+    q = (ponta() - eixo).rotation_difference(Vector((0, 0, 0.55 * ALTURA)) - eixo)
+    for i in range(1, 21):
+        R = Matrix.Translation(eixo) @ Quaternion().slerp(q, i / 20).to_matrix().to_4x4() @ Matrix.Translation(-eixo)
+        P[osso].matrix = rig.matrix_world.inverted() @ R @ M; bpy.context.view_layer.update()
+        if no_quadro(ponta(), margem): return
+def caber():
+    for s_ in ("r", "l"): recolher(f"upperarm_{s_}", lambda s_=s_: cauda_mundo(f"hand_{s_}"), 20)
+    o = bpy.data.objects.get("m_cabeca")
+    if o: recolher("hand_r", lambda: sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8, 26)
 def pose(**kw):
     ESTADO_ARCO.update(puxa=0.0, seta=False)
     _pose(**kw)
     if ARQUEIRO and "atualizar_arco" in globals(): atualizar_arco()
+    if CLERIGO: caber()
     if CLERIGO and "atualizar_roupao" in globals(): atualizar_roupao()
 
 # ------------------------------------------------------------------ equipamento criado na pose parada e preso aos ossos
@@ -830,14 +853,15 @@ if CLERIGO:
     PANO = mat("pano_clero", (0.78, 0.76, 0.70), rug=0.9)            # roupão: branco litúrgico
     PANO_ESC = mat("pano_clero_esc", (0.52, 0.52, 0.55), rug=0.92)   # estola: branco um tom abaixo (legível em 128 px)
     CRUZ = mat("cruz_clero", (0.012, 0.010, 0.010), rug=0.6)
+    DOURADO = mat("ouro_clero", (0.62, 0.40, 0.07), rug=0.5)        # bordados, faixas e franjas: dourado fixo, sem cor de raridade
     MADEIRA_C = mat("madeira_c", (0.20, 0.10, 0.04), rug=0.7)
     # tronco e ombros (colados ao corpo); as mangas amplas e a saia até os pés são panos soltos, refeitos a cada pose
     casca("vt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.030, PANO, espessura=0.012, colecao_nome="veste", juntar=True)
     for lado, s_ in (("D", "r"), ("E", "l")):
         casca(f"vt_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.70, 0.88, 0.036, PANO, colecao_nome="veste", juntar=True)
-        casca(f"vt_faixa_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.765, 0.805, 0.052, ACENTO, colecao_nome="veste", juntar=True)
+        casca(f"vt_faixa_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.765, 0.805, 0.052, DOURADO, colecao_nome="veste", juntar=True)
     frente = lambda f, a, b: a <= abs(f.calc_center_median().x) <= b and f.normal.y < -0.15
-    casca("vt_faixa_peito", TRONCO, 0.50, 0.86, 0.048, ACENTO, colecao_nome="veste", filtro=lambda f: frente(f, 0.0, 0.035))
+    casca("vt_faixa_peito", TRONCO, 0.50, 0.86, 0.048, DOURADO, colecao_nome="veste", filtro=lambda f: frente(f, 0.0, 0.035))
     casca("vt_estola_peito", TRONCO | {"neck_01"}, 0.50, 0.885, 0.044, PANO_ESC, colecao_nome="veste", filtro=lambda f: frente(f, 0.05, 0.10))
 
     def obj_pano(nome, material):
@@ -886,9 +910,9 @@ if CLERIGO:
 
     saia = obj_pano("vt_saia", PANO)
     mangas = [(s_, obj_pano(f"vt_manga_{s_}", PANO)) for s_ in ("l", "r")]
-    punhos = [obj_pano(f"vt_punho_{s_}", ACENTO) for s_ in ("l", "r")]
-    f_centro = obj_pano("vt_faixa_saia", ACENTO); f_barra = obj_pano("vt_barra", ACENTO)
-    estolas = [(sinal, obj_pano(f"vt_estola_{k}", PANO_ESC), obj_pano(f"vt_franja_{k}", ACENTO)) for k, sinal in (("E", 1), ("D", -1))]
+    punhos = [obj_pano(f"vt_punho_{s_}", DOURADO) for s_ in ("l", "r")]
+    f_centro = obj_pano("vt_faixa_saia", DOURADO); f_barra = obj_pano("vt_barra", DOURADO)
+    estolas = [(sinal, obj_pano(f"vt_estola_{k}", PANO_ESC), obj_pano(f"vt_franja_{k}", DOURADO)) for k, sinal in (("E", 1), ("D", -1))]
     def atualizar_roupao():
         bpy.context.view_layer.update()
         malha(saia, aneis_saia(SAIA_T, range(0, 360, 15)), True)
@@ -914,6 +938,8 @@ if CLERIGO:
         for i in range(1, 6):
             f = i / 6
             peca_em(f"cz_elo_{k}{i}", "primitive_uv_sphere_add", (base.x + sinal * 0.065 * f, yc + 0.035 * f, zc + 0.05 + 0.13 * f), (1, 1, 1), CRUZ, I4, "spine_03", "veste", bevel=0, segments=6, ring_count=4, radius=0.010)
+    # único acento das vestes (cor da raridade): uma pequena gema no fecho do peito
+    peca_em("cz_gema", "primitive_uv_sphere_add", (base.x, yc - 0.006, zc + 0.008), (1, 1, 1), ACENTO, I4, "spine_03", "veste", bevel=0, segments=8, ring_count=5, radius=0.024)
     # maça de uma mão: haste de madeira, cabeça de aço com aro de acento
     peca_em("m_haste", "primitive_cylinder_add", (0, 0, -0.26), (1, 1, 1), MADEIRA_C, REF, "hand_r", "maca", vertices=10, radius=0.017, depth=0.56)
     peca_em("m_pomo", "primitive_uv_sphere_add", (0, 0, 0.03), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "maca", bevel=0, segments=10, ring_count=6, radius=0.024)
