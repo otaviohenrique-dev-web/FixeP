@@ -13,6 +13,7 @@ ANIMS = arg("--anims", "idle,walk").split(",")
 DIRS = arg("--dirs", "se,ne").split(",")
 CLASSE = arg("--classe", "warrior")   # warrior (padrão) | archer (M6)
 ARQUEIRO = CLASSE == "archer"
+MAGO = CLASSE == "mage"   # M6: mago (manto arcano + varinha); reaproveita a mão de arma, os golpes e as poses de conjuração do clérigo
 CLERIGO = CLASSE == "cleric"   # M6: clérigo (vestes + maça); reaproveita a mão de arma e os golpes do guerreiro
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -36,12 +37,13 @@ def mover_para(o, nome):
 macro = TargetService.get_default_macro_info_dict()
 macro.update({"gender": 1.0, "age": 0.45, "muscle": 0.9, "weight": 0.62, "proportions": 0.85, "height": 0.72})
 if CLERIGO: macro.update({"muscle": 0.6, "weight": 0.55, "proportions": 0.82, "height": 0.73})
+if MAGO: macro.update({"muscle": 0.5, "weight": 0.42, "proportions": 0.8, "height": 0.75})   # mago: esguio e alto
 if ARQUEIRO: macro.update({"muscle": 0.55, "weight": 0.45, "proportions": 0.8, "height": 0.74})   # arqueiro: mais esguio
 corpo = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(corpo, "game_engine")
 # cabelo curto do pacote CC0
 dados = LocationService.get_user_data()
-CABELO_MH = "long01" if ARQUEIRO else ("bob01" if CLERIGO else "short02")
+CABELO_MH = "long01" if ARQUEIRO else ("bob01" if CLERIGO else ("ponytail01" if MAGO else "short02"))
 cab = HumanService.add_mhclo_asset(os.path.join(dados, "hair", CABELO_MH, CABELO_MH + ".mhclo"), corpo, asset_type="Hair", subdiv_levels=0, material_type="MAKESKIN")
 
 def mat(nome, cor, metal=0.0, rug=0.75):
@@ -347,13 +349,18 @@ if ARQUEIRO:
     })
     GOLPES["attack1"] = [("base", "a_pega", 0.7), ("a_pega", "a_puxa", 0.9), ("a_puxa", "a_puxa", 0.0), ("a_solta", "a_solta", 0.0), ("a_solta", "base", 0.6)]
     GOLPES["skill1"] = [("base", "s_prep", 0.7), ("s_prep", "s_puxa", 0.5), ("s_puxa", "s_puxa", 0.0), ("s_puxa", "s_puxa", 0.0), ("s_solta", "s_solta", 0.0), ("s_solta", "base", 0.7)]
-# ---- CLÉRIGO (M6): ataque = corte horizontal do guerreiro com a maça; skill = cura (os dois braços se erguem à frente, sem passar da altura da cabeça)
-if CLERIGO:
+# ---- CLÉRIGO/MAGO (M6): ataque = corte horizontal do guerreiro; skill = conjuração/cura (braços abertos, antebraços erguidos, sem sair do quadro)
+if CLERIGO or MAGO:
     GOLPE_CHAVES.update({
         "c1": dict(braco=(-0.92, -0.05, -0.15), antebraco=(-0.85, -0.10, 0.15), lamina=(-0.70, -0.20, 0.30), ebraco=(0.92, -0.05, -0.15), eantebraco=(0.85, -0.10, 0.15), torcao=0, inclina=-3, agacha=0.1),
         "c2": dict(braco=(-0.90, -0.05, 0.00), antebraco=(-0.88, -0.08, 0.14), lamina=(-0.75, -0.25, 0.05), ebraco=(0.90, -0.05, 0.00), eantebraco=(0.88, -0.08, 0.14), torcao=0, inclina=-6, agacha=0.0),
     })
     GOLPES["skill1"] = [("base", "c1", 0.6), ("c1", "c1", 0.0), ("c2", "c2", 0.0), ("c2", "c2", 0.0), ("c1", "c1", 0.0), ("c1", "base", 0.6)]
+if MAGO:   # conjuração: braços abertos e baixos (antebraços quase na horizontal), para não passar do topo do quadro nas vistas de costas
+    GOLPE_CHAVES.update({
+        "c1": dict(braco=(-0.92, -0.05, -0.55), antebraco=(-0.85, -0.10, -0.30), lamina=(-0.70, -0.20, 0.20), ebraco=(0.92, -0.05, -0.55), eantebraco=(0.85, -0.10, -0.30), torcao=0, inclina=-3, agacha=0.1),
+        "c2": dict(braco=(-0.90, -0.05, -0.50), antebraco=(-0.88, -0.08, -0.25), lamina=(-0.75, -0.25, 0.00), ebraco=(0.90, -0.05, -0.50), eantebraco=(0.88, -0.08, -0.25), torcao=0, inclina=-6, agacha=0.0),
+    })
 def direcao(osso): return (cauda_mundo(osso) - cabeca_mundo(osso)).normalized()
 def apontar(osso, alvo):
     atual, alvo = direcao(osso), Vector(alvo).normalized()
@@ -942,6 +949,24 @@ if CLERIGO:
         peca_em(f"m_aleta_{k}", "primitive_cube_add", (0, 0, -0.58), (0.150, 0.016, 0.060), ACO, REF @ Matrix.Rotation(math.radians(45 * k), 4, "Z"), "hand_r", "maca", bevel=0.004, size=1)
     pose()
 
+# ------------------------------------------------------------------ MAGO (M6): manto arcano e varinha
+if MAGO:
+    MANTO = mat("pano_mago", (0.07, 0.09, 0.26), rug=0.9)          # manto índigo
+    MANTO_CL = mat("pano_mago_cl", (0.16, 0.19, 0.40), rug=0.9)     # mangas e barra: um tom acima (legível em 128 px)
+    MADEIRA_M = mat("madeira_m", (0.22, 0.12, 0.05), rug=0.7)
+    casca("mt_torso", TRONCO | {"neck_01"}, 0.50, 0.885, 0.026, MANTO, espessura=0.012, colecao_nome="manto", juntar=True)
+    for lado, s_ in (("D", "r"), ("E", "l")):
+        casca(f"mt_manga_{lado}", {f"upperarm_{s_}", f"lowerarm_{s_}", f"clavicle_{s_}"}, 0.0, 0.90, 0.034, MANTO_CL, espessura=0.010, colecao_nome="manto", juntar=True)
+    casca("mt_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01", "calf_l", "calf_r"}, 0.10, 0.56, 0.085, MANTO, espessura=0.012, colecao_nome="manto")
+    casca("mt_barra", {"thigh_l", "thigh_r", "calf_l", "calf_r"}, 0.08, 0.20, 0.092, MANTO_CL, espessura=0.010, colecao_nome="manto")
+    casca("mt_cinto", TRONCO, 0.548, 0.588, 0.040, ACENTO, espessura=0.012, colecao_nome="manto")
+    # varinha de uma mão: haste fina de madeira, anel de aço e orbe de acento na ponta
+    peca_em("v_haste", "primitive_cylinder_add", (0, 0, -0.22), (1, 1, 1), MADEIRA_M, REF, "hand_r", "varinha", vertices=8, radius=0.013, depth=0.46)
+    peca_em("v_pomo", "primitive_uv_sphere_add", (0, 0, 0.02), (1, 1, 1), ACO_ESCURO, REF, "hand_r", "varinha", bevel=0, segments=8, ring_count=5, radius=0.018)
+    peca_em("v_anel", "primitive_cylinder_add", (0, 0, -0.47), (1, 1, 1), ACO_CLARO, REF, "hand_r", "varinha", vertices=12, radius=0.030, depth=0.024)
+    peca_em("v_orbe", "primitive_uv_sphere_add", (0, 0, -0.53), (1, 1, 1), ACENTO, REF, "hand_r", "varinha", bevel=0, segments=14, ring_count=10, radius=0.044)
+    pose()
+
 # ------------------------------------------------------------------ luz, câmera 45°, render
 bpy.ops.object.light_add(type="SUN"); sol = bpy.context.object; sol.data.energy = 3.4
 bpy.ops.object.light_add(type="SUN"); contra = bpy.context.object; contra.data.energy = 1.3
@@ -989,7 +1014,7 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+PECAS = ["roupa", "manto", "varinha"] if MAGO else ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
 if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
 CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)
