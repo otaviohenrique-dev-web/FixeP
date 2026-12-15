@@ -237,3 +237,5 @@ Todas as 15 camadas do Guerreiro (corpo, cabelo, roupa, couraça, botas, capa, e
 - Prints: `docs/prints/modular/m5_combate_{se,ne,sw,nw}.png` (linhas: dano, esquiva, ataque, skill, morte; personagem completo, acento laranja = Normal/Épica de prévia).
 - **A aprovar:** poses de dano e morte (novas), encaixe das camadas durante o golpe (capa, escudo e espada), e o recorte do quadro de 128 px: na direção SE o 1º quadro do ataque encosta na borda esquerda (a lâmina estendida) e pode ser cortada.
 - `?camadas=1` continua desligado por padrão; com o `combat` pronto, ligar por padrão é o passo seguinte (decisão do usuário).
+
+**Roupão do Mago (M6):** faz parte da camada `armadura` e traz o capuz levantado, por isso o cabelo não é desenhado enquanto ele estiver vestido (`cobreCabelo` em `look-camadas.ts`). Quando houver arte de elmo do Mago, o capuz precisa virar uma camada própria para o elmo poder substituí-lo. Azul e dourado são fixos; a cor da raridade fica na gema do peito e no orbe da varinha. Print: `docs/prints/modular/m6_mago_roupao.png`.
