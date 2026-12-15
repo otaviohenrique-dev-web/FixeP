@@ -246,7 +246,7 @@ def _pose(fase=None, respira=0.0, sobe=0.0, peso=0.0, golpe=None):
     def joelho(f):   # flexão: um pouco no apoio (amortece) e bastante quando a perna passa à frente
         a = math.sin(2 * math.pi * f)
         return 6 + 12 * max(0.0, a) + 50 * max(0.0, -a) ** 1.3
-    PASSO = 0.4 if MAGO else 1.0                       # roupão até o chão: passos curtos (as pernas não saem do pano)
+    PASSO = 0.75 if MAGO else 1.0                      # roupão comprido: passos um pouco mais curtos
     jD, jE = joelho(fase) * PASSO, joelho(fase + 0.5) * PASSO
     mover_pelvis(0, 0, 0.014 * (1 - math.cos(4 * math.pi * fase)))   # sobe no meio do apoio, desce no contato
     girar("pelvis", Z, 5 * c)                           # quadril gira: o lado da perna da frente avança
@@ -414,7 +414,7 @@ def pose_golpe(i):
     girar("head", Z, -tor * 0.8); girar("head", X, -inc * 0.7)   # a cabeça continua olhando o alvo, à frente
     # pernas: base de combate (joelhos levemente dobrados) + agachar (pés ficam no chão) + passada
     ag, pa = num("agacha"), num("passo")
-    if MAGO and nome_golpe == "death": ag, pa = 0.15 * ag, 0.0   # roupão até o chão: cai de pernas quase retas, sem furar o pano
+    if MAGO and nome_golpe == "death": ag, pa = 0.15 * ag, 0.0   # roupão comprido: cai de pernas quase retas, sem furar o pano
     for l, sp in (("l", -1), ("r", 1)):
         coxa = -6 - 32 * ag - 26 * pa * sp
         joelho = 10 + 64 * ag + 30 * abs(pa) * (1 if pa * sp < 0 else 0.3)
@@ -869,7 +869,19 @@ def na_cadeia(ossos, t):
     if d <= l1: u = (b - a).normalized(); return a + u * d, u
     u = (c - b).normalized(); return b + u * (d - l1), u
 
-SAIA_T = [-0.14, 0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.82, 0.93, 1.0]
+def t_para_z(z):
+    """fração da cadeia coxa+canela em que a perna (parada) chega à altura z (m)"""
+    lo, hi = 0.3, 1.3
+    for _ in range(30):
+        m = (lo + hi) / 2
+        zz = min(na_cadeia(("thigh_l", "calf_l"), m)[0].z, na_cadeia(("thigh_r", "calf_r"), m)[0].z)
+        lo, hi = (m, hi) if zz > z else (lo, m)
+    return (lo + hi) / 2
+def tlista(t_barra):
+    return [t for t in (-0.14, 0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.80) if t < t_barra - 0.08] + [t_barra - 0.06, t_barra]
+T_BARRA = t_para_z(0.17 * ALTURA)   # a barra dos roupões termina acima das botas: pés e botas ficam à vista
+SAIA_T = tlista(T_BARRA)
+print("barra dos roupões: t =", round(T_BARRA, 3))
 def aneis_saia(ts, angulos, folga=0.0):
     """a saia envolve as duas pernas em qualquer pose (parada, passo, ajoelhada, caída), então nada atravessa; 0° = frente"""
     out = []
@@ -921,7 +933,7 @@ if CLERIGO:
         bpy.context.view_layer.update()
         malha(saia, aneis_saia(SAIA_T, range(0, 360, 15)), True)
         malha(f_centro, aneis_saia(SAIA_T, (-11, 0, 11), 0.012), False)
-        malha(f_barra, aneis_saia((0.94, 1.01), range(0, 360, 15), 0.008), True)
+        malha(f_barra, aneis_saia((T_BARRA - 0.035, T_BARRA + 0.015), range(0, 360, 15), 0.008), True)
         for sinal, o, franja in estolas:
             ang = [sinal * g for g in (19, 28, 37)]
             malha(o, aneis_saia((-0.14, 0.0, 0.14, 0.28, 0.42, 0.54), ang, 0.014), False)
@@ -968,13 +980,17 @@ if MAGO:
     for lado, s_ in (("D", "r"), ("E", "l")):
         casca(f"mt_ombro_{lado}", {f"upperarm_{s_}", f"clavicle_{s_}"}, 0.70, 0.89, 0.036, MANTO, colecao_nome="manto", juntar=True)
 
+    # o capuz é a camada do ELMO do Mago (mage_helmet); o roupão (armadura) deixa cabeça e cabelo à mostra, e as botas
+    # ficam por baixo da barra. As peças de guerreiro que a cena cria para todas as classes saem das coleções elmo/botas.
+    for nome_c in ("elmo", "botas"):
+        for o_ in list(COLECOES[nome_c].objects): bpy.data.objects.remove(o_, do_unlink=True)
     # capuz pontudo levantado: envoltória da cabeça aberta no rosto, puxada para trás/cima numa ponta; galão na borda
     PONTA = Vector((0, 0.62, 0.78)).normalized()
     def no_rosto(c, folga=0.0):
         return c.y < cy + 0.030 + folga and abs(c.x - cx) < 0.104 + folga and c.z < z_olho + 0.100 + folga
     for nome, infla, material, faixa in (("mt_capuz", 0.040, MANTO_CL, lambda c: not no_rosto(c)),
                                          ("mt_capuz_galao", 0.052, DOURADO, lambda c: not no_rosto(c) and no_rosto(c, 0.028))):
-        o = casca_cabeca(nome, infla, material, faixa=faixa, suaviza=4, espessura=0.010); mover_para(o, "manto")
+        o = casca_cabeca(nome, infla, material, faixa=faixa, suaviza=4, espessura=0.010); mover_para(o, "elmo")
         for v in o.data.vertices:
             k = max(0.0, (v.co - CENTRO_CAB).normalized().dot(PONTA)) ** 6
             v.co += Vector((0, 0.135, 0.085)) * k
@@ -987,14 +1003,19 @@ if MAGO:
         peca_em(f"mt_cordao_{k}", "primitive_cube_add", (base.x + sinal * 0.022, yc, zc - 0.075), (0.014, 0.012, 0.115), DOURADO, I4, "spine_03", "manto", bevel=0.002, size=1)
     peca_em("mt_gema", "primitive_uv_sphere_add", (base.x, yc - 0.006, zc), (1, 1, 1), ACENTO, I4, "spine_03", "manto", bevel=0, segments=8, ring_count=5, radius=0.028)
 
+    # sandálias arcanas (slot dos pés; id visual mage_boots): sapato de pano baixo no pé, com tira de acento no tornozelo
+    PANO_SAND = mat("pano_sandalia", (0.20, 0.15, 0.10), rug=0.9)
+    casca("mb_pe", {"foot_l", "foot_r", "ball_l", "ball_r"}, 0.0, 0.065, 0.022, PANO_SAND, espessura=0.008, colecao_nome="botas")
+    casca("mb_tira", {"foot_l", "foot_r", "calf_l", "calf_r"}, 0.055, 0.085, 0.028, ACENTO, espessura=0.006, colecao_nome="botas")
+
     saia = obj_pano("mt_saia", MANTO, "manto"); forro = obj_pano("mt_saia_forro", FORRO, "manto")
     g_barra = obj_pano("mt_barra", DOURADO, "manto")
     g_abas = [(sinal, obj_pano(f"mt_aba_{k}", DOURADO, "manto")) for k, sinal in (("E", 1), ("D", -1))]
     mangas = [(s_, obj_pano(f"mt_manga_{s_}", MANTO_CL, "manto")) for s_ in ("l", "r")]
     punhos = [obj_pano(f"mt_punho_{s_}", DOURADO, "manto") for s_ in ("l", "r")]
-    T_MANTO = [-0.14, 0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.82, 0.93, 1.0, 1.07]
+    T_MANTO = SAIA_T
     abre = lambda t: 11 + 17 * max(t, 0.0)                          # meia abertura da frente (graus): abre para baixo
-    sino = lambda t: 0.085 * max(t, 0.0) ** 3                       # barra em sino
+    sino = lambda t: 0.16 * max(t, 0.0) ** 3                       # barra em sino
     # veludo pesado até o chão: a barra quase não acompanha as canelas (senão voa para trás na passada). Cada anel é
     # misturado com o anel da pose parada levado junto com o quadril; quanto mais baixo, mais pesa o parado.
     QUADRIL = lambda: rig.matrix_world @ P["pelvis"].matrix
@@ -1025,11 +1046,12 @@ if MAGO:
         return out
     def atualizar_roupao():
         bpy.context.view_layer.update()
-        malha(forro, [anel(t, range(0, 360, 15), -0.014) for t in T_MANTO], True)
+        T_FORRO = T_MANTO[:-1] + [T_BARRA - 0.035]   # o forro só existe na frente (onde a abertura o mostra) e termina acima da barra: nunca vaza pelas costas
+        malha(forro, [anel(t, [-abre(t) - 28 + (2 * abre(t) + 56) * i / 8 for i in range(9)], -0.014) for t in T_FORRO], False)
         malha(saia, [anel(t, [abre(t) + (360 - 2 * abre(t)) * i / 24 for i in range(25)]) for t in T_MANTO], False)
         for sinal, o in g_abas:
             malha(o, [anel(t, [sinal * (abre(t) + g) for g in (0, 6, 12)], 0.012) for t in T_MANTO], False)
-        malha(g_barra, [anel(t, [abre(t) + (360 - 2 * abre(t)) * i / 24 for i in range(25)], 0.010) for t in (0.97, 1.075)], False)
+        malha(g_barra, [anel(t, [abre(t) + (360 - 2 * abre(t)) * i / 24 for i in range(25)], 0.010) for t in (T_BARRA - 0.03, T_BARRA + 0.02)], False)
         for (s_, o), punho in zip(mangas, punhos):
             aneis = []
             for t, raio in ((0.0, 0.075), (0.2, 0.080), (0.4, 0.098), (0.6, 0.128), (0.8, 0.164), (0.92, 0.188)):
@@ -1102,9 +1124,9 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["roupa", "manto", "varinha"] if MAGO else ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+PECAS = ["roupa", "botas", "manto", "elmo", "varinha"] if MAGO else ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
 if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
-CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
+CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" or (MAGO and p_ == "elmo") else (p_, p_ + "_acento"))]   # o capuz não tem acento
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)
     restaurar()
     ACENTO.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1.0, 0.33, 0.07, 1)
