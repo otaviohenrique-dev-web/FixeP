@@ -13,7 +13,7 @@ export function camadasLigadas(): boolean {
 }
 
 /** arte disponível: id visual -> arquivos (stem sem _loco/_combat) */
-interface Arte { stem: string; acento?: string }
+interface Arte { stem: string; acento?: string; cobreCabelo?: boolean /* capuz levantado: o cabelo não é desenhado */ }
 interface ArteClasse {
   corpos: string[]; cabelos: string[]; roupa: string; // índice do `look` -> arquivo
   armadura: Record<string, Arte>; arma: Record<string, Arte>;
@@ -51,7 +51,7 @@ const ARTE: Partial<Record<CharClass, ArteClasse>> = {
   // M6: Mago (manto arcano + varinha). Cajado arcano e orbe (duas mãos) seguem sem camada de arma.
   mage: {
     corpos: ["corpo_base_mage_m1"], cabelos: ["cabelo_rabo_mage_m1"], roupa: "roupa_basica_mage_m",
-    armadura: { mage_armor: { stem: "manto_arcano_mage_m", acento: "manto_acento_arcano_mage_m" } },
+    armadura: { mage_armor: { stem: "manto_arcano_mage_m", acento: "manto_acento_arcano_mage_m", cobreCabelo: true } },
     arma: {
       varinha: { stem: "varinha_carvalho_mage", acento: "varinha_acento_carvalho_mage" },
     },
@@ -67,9 +67,9 @@ export function camadasDoLook(look: unknown, cls: CharClass | string): CamadasDo
   if (!l) return null;
   const corpo = arte.corpos[l.corpo] ?? arte.corpos[0];
   const camadas: CamadaSpec[] = [{ slot: "corpo", stem: corpo }, { slot: "roupa", stem: arte.roupa }]; // a roupa some sozinha sob a armadura
-  const cabelo = arte.cabelos[l.cabelo];
-  if (cabelo) camadas.push({ slot: "cabelo", stem: cabelo });
   const arm = l.pecas.armor, aa = arm ? arte.armadura[arm.visual] : undefined;
+  const cabelo = arte.cabelos[l.cabelo];
+  if (cabelo && !aa?.cobreCabelo) camadas.push({ slot: "cabelo", stem: cabelo });
   if (arm && aa) camadas.push({ slot: "armadura", stem: aa.stem, acento: aa.acento, raridade: RARITIES[arm.rar] });
   const w = l.pecas.weapon, aw = w ? arte.arma[w.visual] : undefined;
   if (w && aw) camadas.push({ slot: "arma", stem: aw.stem, acento: aw.acento, raridade: RARITIES[w.rar] });

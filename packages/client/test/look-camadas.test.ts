@@ -28,7 +28,7 @@ check("ids visuais sem arte não desenham a peça (o resto fica)", !!desc && des
 const idx = camadasDoLook("m0.h0|espada_1m:99|-|-|warrior_armor:x|-|-", "warrior");
 check("raridade inválida vira peça vazia", !!idx && !idx.camadas.some((c) => c.slot === "arma" || c.slot === "armadura"));
 const mag = camadasDoLook(montarLook({ ...vazio, armor: "mage_armor_epic", weapon: "varinha_rare" }), "mage");
-check("mago: manto e varinha entram com a raridade do look", !!mag && mag.camadas.map((c) => c.slot).join() === "corpo,roupa,cabelo,armadura,arma" && mag.camadas.find((c) => c.slot === "armadura")?.raridade === "epic" && mag.camadas.find((c) => c.slot === "arma")?.stem === "varinha_carvalho_mage");
+check("mago: roupão (o capuz cobre o cabelo) e varinha entram com a raridade do look", !!mag && mag.camadas.map((c) => c.slot).join() === "corpo,roupa,armadura,arma" && mag.camadas.find((c) => c.slot === "armadura")?.raridade === "epic" && mag.camadas.find((c) => c.slot === "arma")?.stem === "varinha_carvalho_mage");
 check("mago nu: corpo + roupa + cabelo do mago", camadasDoLook(montarLook(vazio), "mage")?.camadas.map((c) => c.stem).join() === "corpo_base_mage_m1,roupa_basica_mage_m,cabelo_rabo_mage_m1");
 check("cajado arcano (2 mãos) sem camada de arma", !camadasDoLook(montarLook({ ...vazio, weapon: "cajado_arcano_rare" }), "mage")?.camadas.some((c) => c.slot === "arma"));
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
