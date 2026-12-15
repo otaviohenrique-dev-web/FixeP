@@ -72,8 +72,9 @@ export function camadasDoLook(look: unknown, cls: CharClass | string): CamadasDo
   const corpo = arte.corpos[l.corpo] ?? arte.corpos[0];
   const camadas: CamadaSpec[] = [{ slot: "corpo", stem: corpo }, { slot: "roupa", stem: arte.roupa }]; // a roupa some sozinha sob a armadura
   const el = l.pecas.helmet, ae = el ? arte.elmo?.[el.visual] : undefined;
+  const arm0 = l.pecas.armor, aa0 = arm0 ? arte.armadura[arm0.visual] : undefined;
   const cabelo = arte.cabelos[l.cabelo];
-  if (cabelo && !ae?.cobreCabelo) camadas.push({ slot: "cabelo", stem: cabelo });
+  if (cabelo && !ae?.cobreCabelo && !aa0?.cobreCabelo) camadas.push({ slot: "cabelo", stem: cabelo });
   const arm = l.pecas.armor, aa = arm ? arte.armadura[arm.visual] : undefined;
   if (arm && aa) camadas.push({ slot: "armadura", stem: aa.stem, acento: aa.acento, raridade: RARITIES[arm.rar] });
   if (el && ae) camadas.push({ slot: "elmo", stem: ae.stem, acento: ae.acento, raridade: RARITIES[el.rar] });
