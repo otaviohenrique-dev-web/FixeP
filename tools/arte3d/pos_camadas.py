@@ -110,7 +110,7 @@ def compor(ad, i, vestido):
     b = Image.new("RGBA", (128, 128), FUNDO)
     for cam in ordem:
         if cam not in saida: continue
-        if cam == "cabelo" and "elmo" in vestido: continue
+        if cam == "cabelo" and ("elmo" in vestido or "manto" in vestido): continue   # o capuz do roupão do Mago cobre o cabelo
         if cam == "roupa" and "couraca" in vestido: continue
         if cam in PECAS and cam not in vestido: continue
         b.alpha_composite(saida[cam][ad][i])
