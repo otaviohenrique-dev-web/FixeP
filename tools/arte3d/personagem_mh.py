@@ -777,6 +777,22 @@ if ARQUEIRO:
         casca(f"gib_braceleteo_{lado}", {f"lowerarm_{s_}"}, 0.0, 0.80, 0.012, COURO_GIB_ESC, espessura=0.006, colecao_nome="gibao")
     casca("gib_saia", {"pelvis", "thigh_l", "thigh_r", "spine_01"}, 0.42, 0.56, 0.026, COURO_GIB, espessura=0.010, colecao_nome="gibao")
     casca("gib_cinto", TRONCO, 0.548, 0.588, 0.034, ACENTO, espessura=0.012, colecao_nome="gibao")
+    # calça (parte da armadura): cobre as pernas até a canela; pés e cabeça ficam para as camadas de sapatos e capuz
+    PANO_CALCA = mat("pano_calca", (0.13, 0.095, 0.045), rug=0.9)
+    casca("gib_calca", {"thigh_l", "thigh_r", "calf_l", "calf_r"}, 0.20, 0.55, 0.020, PANO_CALCA, espessura=0.010, colecao_nome="gibao", juntar=True)
+    casca("gib_calca_barra", {"calf_l", "calf_r"}, 0.20, 0.235, 0.026, COURO_GIB_ESC, espessura=0.008, colecao_nome="gibao", juntar=True)
+    # capuz do Caçador (camada do ELMO, id archer_helmet): envoltória da cabeça aberta no rosto, ponta curta para trás; esconde o cabelo
+    for nome_c in ("elmo", "botas"):
+        for o_ in list(COLECOES[nome_c].objects): bpy.data.objects.remove(o_, do_unlink=True)
+    CAPUZ_ARQ = mat("capuz_arq", (0.075, 0.105, 0.045), rug=0.9)
+    PONTA_A = Vector((0, 0.60, 0.80)).normalized()
+    def rosto_arq(c): return c.y < cy + 0.030 and abs(c.x - cx) < 0.100 and c.z < z_olho + 0.095
+    o_ = casca_cabeca("arq_capuz", 0.038, CAPUZ_ARQ, faixa=lambda c: not rosto_arq(c), suaviza=4, espessura=0.010); mover_para(o_, "elmo")
+    for v in o_.data.vertices:
+        v.co += Vector((0, 0.07, 0.045)) * max(0.0, (v.co - CENTRO_CAB).normalized().dot(PONTA_A)) ** 6
+    # sapatos de couro simples (camada dos PÉS, id archer_boots): baixos, tira de acento no tornozelo
+    casca("sp_pe", {"foot_l", "foot_r", "ball_l", "ball_r"}, 0.0, 0.075, 0.022, COURO_BOTA, espessura=0.009, colecao_nome="botas")
+    casca("sp_tira", {"foot_l", "foot_r", "calf_l", "calf_r"}, 0.060, 0.085, 0.027, ACENTO, espessura=0.006, colecao_nome="botas")
     # aljava nas costas (ombro direito), com flechas e penas (acento) saindo do topo; tira diagonal no peito
     _tr = pts_repouso({"spine_02", "spine_03"}); y_peito = min(p.y for p in _tr)
     REFQ = Matrix.Translation(Vector((-0.10, y_costas + 0.045, z_ombro - 0.20))) @ Matrix.Rotation(math.radians(-16), 4, "Y")
@@ -1102,9 +1118,9 @@ def preparar(camada):
             if o.type == "MESH":
                 for s in o.material_slots: s.material = BRANCO if ORIG[o.name][0] is ACENTO else HOLD
 
-PECAS = ["roupa", "manto", "varinha"] if MAGO else ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "gibao", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
+PECAS = ["roupa", "manto", "varinha"] if MAGO else ["roupa", "veste", "maca"] if CLERIGO else ["roupa", "botas", "gibao", "elmo", "arco"] if ARQUEIRO else ["roupa", "botas", "couraca", "capa", "elmo", "espada", "escudo"]
 if arg("--pecas"): PECAS = [p_ for p_ in PECAS if p_ in arg("--pecas").split(",")]   # ex.: --pecas roupa,couraca,espada (marco M2)
-CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" else (p_, p_ + "_acento"))]
+CAMADAS = ["corpo", "cabelo"] + [c for p_ in PECAS for c in ((p_,) if p_ == "roupa" or (ARQUEIRO and p_ == "elmo") else (p_, p_ + "_acento"))]   # o capuz do Arqueiro não tem acento
 if "--exemplo" in argv:   # exemplo isolado para aprovação: volta de 360° na cabeça + corpo inteiro SE/NE (cor de acento laranja)
     restaurar()
     ACENTO.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1.0, 0.33, 0.07, 1)
