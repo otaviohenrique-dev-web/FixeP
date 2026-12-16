@@ -31,5 +31,8 @@ const mag = camadasDoLook(montarLook({ ...vazio, armor: "mage_armor_epic", weapo
 check("mago: roupão (o capuz cobre o cabelo) e varinha entram com a raridade do look", !!mag && mag.camadas.map((c) => c.slot).join() === "corpo,roupa,armadura,arma" && mag.camadas.find((c) => c.slot === "armadura")?.raridade === "epic" && mag.camadas.find((c) => c.slot === "arma")?.stem === "varinha_carvalho_mage");
 check("mago nu: corpo + roupa + cabelo do mago", camadasDoLook(montarLook(vazio), "mage")?.camadas.map((c) => c.stem).join() === "corpo_base_mage_m1,roupa_basica_mage_m,cabelo_rabo_mage_m1");
 check("cajado arcano (2 mãos) sem camada de arma", !camadasDoLook(montarLook({ ...vazio, weapon: "cajado_arcano_rare" }), "mage")?.camadas.some((c) => c.slot === "arma"));
+const arqE = camadasDoLook(montarLook({ ...vazio, armor: "archer_armor_epic", helmet: "archer_helmet_rare", boots: "archer_boots_rare", weapon: "arco_curto_rare" }), "archer");
+check("arqueiro com capuz e sapatos: camadas próprias; o capuz esconde o cabelo", !!arqE && arqE.camadas.map((c) => c.slot).join() === "corpo,roupa,armadura,elmo,botas,arma" && arqE.camadas.find((c) => c.slot === "botas")?.stem === "botas_sapato_couro_archer" && arqE.camadas.find((c) => c.slot === "botas")?.raridade === "rare");
+check("arqueiro só com sapatos: cabelo à mostra", camadasDoLook(montarLook({ ...vazio, boots: "archer_boots_common" }), "archer")?.camadas.map((c) => c.slot).join() === "corpo,roupa,cabelo,botas");
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
 process.exit(falhas ? 1 : 0);

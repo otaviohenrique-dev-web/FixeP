@@ -17,6 +17,8 @@ interface Arte { stem: string; acento?: string; cobreCabelo?: boolean /* capuz l
 interface ArteClasse {
   corpos: string[]; cabelos: string[]; roupa: string; // índice do `look` -> arquivo
   armadura: Record<string, Arte>; arma: Record<string, Arte>;
+  /** elmo/capuz (slot helmet) e calçado (slot boots): camadas próprias, então a armadura nunca cobre cabeça nem pés */
+  elmo?: Record<string, Arte>; botas?: Record<string, Arte>;
   /** ids de arma que ocupam as duas mãos (ocultam a mão secundária) */
   duasMaos?: (visual: string) => boolean;
 }
@@ -34,6 +36,8 @@ const ARTE: Partial<Record<CharClass, ArteClasse>> = {
   archer: {
     corpos: ["corpo_base_archer_m1"], cabelos: ["cabelo_longo_archer_m1"], roupa: "roupa_basica_archer_m",
     armadura: { archer_armor: { stem: "gibao_couro_archer_m", acento: "gibao_acento_couro_archer_m" } },
+    elmo: { archer_helmet: { stem: "capuz_cacador_archer", cobreCabelo: true } }, // capuz sem acento
+    botas: { archer_boots: { stem: "botas_sapato_couro_archer", acento: "botas_acento_sapato_couro_archer" } },
     arma: {
       arco_curto: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" },
       arco_longo: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" }, // mesmo modelo até haver arte própria
@@ -67,10 +71,15 @@ export function camadasDoLook(look: unknown, cls: CharClass | string): CamadasDo
   if (!l) return null;
   const corpo = arte.corpos[l.corpo] ?? arte.corpos[0];
   const camadas: CamadaSpec[] = [{ slot: "corpo", stem: corpo }, { slot: "roupa", stem: arte.roupa }]; // a roupa some sozinha sob a armadura
-  const arm = l.pecas.armor, aa = arm ? arte.armadura[arm.visual] : undefined;
+  const el = l.pecas.helmet, ae = el ? arte.elmo?.[el.visual] : undefined;
+  const arm0 = l.pecas.armor, aa0 = arm0 ? arte.armadura[arm0.visual] : undefined;
   const cabelo = arte.cabelos[l.cabelo];
-  if (cabelo && !aa?.cobreCabelo) camadas.push({ slot: "cabelo", stem: cabelo });
+  if (cabelo && !ae?.cobreCabelo && !aa0?.cobreCabelo) camadas.push({ slot: "cabelo", stem: cabelo });
+  const arm = l.pecas.armor, aa = arm ? arte.armadura[arm.visual] : undefined;
   if (arm && aa) camadas.push({ slot: "armadura", stem: aa.stem, acento: aa.acento, raridade: RARITIES[arm.rar] });
+  if (el && ae) camadas.push({ slot: "elmo", stem: ae.stem, acento: ae.acento, raridade: RARITIES[el.rar] });
+  const bt = l.pecas.boots, ab = bt ? arte.botas?.[bt.visual] : undefined;
+  if (bt && ab) camadas.push({ slot: "botas", stem: ab.stem, acento: ab.acento, raridade: RARITIES[bt.rar] });
   const w = l.pecas.weapon, aw = w ? arte.arma[w.visual] : undefined;
   if (w && aw) camadas.push({ slot: "arma", stem: aw.stem, acento: aw.acento, raridade: RARITIES[w.rar] });
   return { camadas, duasMaos: !!w && !!aw && !!arte.duasMaos?.(w.visual) };

@@ -239,3 +239,5 @@ Todas as 15 camadas do Guerreiro (corpo, cabelo, roupa, couraça, botas, capa, e
 - `?camadas=1` continua desligado por padrão; com o `combat` pronto, ligar por padrão é o passo seguinte (decisão do usuário).
 
 **Roupão do Mago (M6):** faz parte da camada `armadura` e traz o capuz levantado, por isso o cabelo não é desenhado enquanto ele estiver vestido (`cobreCabelo` em `look-camadas.ts`). Quando houver arte de elmo do Mago, o capuz precisa virar uma camada própria para o elmo poder substituí-lo. Azul e dourado são fixos; a cor da raridade fica na gema do peito e no orbe da varinha. Print: `docs/prints/modular/m6_mago_roupao.png`.
+
+**Arqueiro (M6, ajuste):** a camada `armadura` (gibão) agora inclui a calça e cobre as pernas até a canela; cabeça e pés ficam para as camadas de elmo e calçado. O capuz do Caçador é a camada `elmo` (`archer_helmet`, esconde o cabelo, sem acento) e os sapatos de couro simples são a camada `botas` (`archer_boots`, tira de acento). Nome exibido: "Sapatos de Mata" (só `GEAR_NAMES`; ids e visual iguais). Print: `docs/prints/modular/m6_arqueiro_calca_capuz_sapatos.png`.
