@@ -17,7 +17,7 @@ interface Arte { stem: string; acento?: string; cobreCabelo?: boolean /* capuz l
 interface ArteClasse {
   corpos: string[]; cabelos: string[]; roupa: string; // índice do `look` -> arquivo
   armadura: Record<string, Arte>; arma: Record<string, Arte>;
-  /** elmo/capuz (slot helmet) e botas (slot boots): camadas próprias, então a armadura nunca cobre cabeça nem pés */
+  /** elmo/capuz (slot helmet) e calçado (slot boots): camadas próprias, então a armadura nunca cobre cabeça nem pés */
   elmo?: Record<string, Arte>; botas?: Record<string, Arte>;
   /** ids de arma que ocupam as duas mãos (ocultam a mão secundária) */
   duasMaos?: (visual: string) => boolean;
@@ -36,6 +36,8 @@ const ARTE: Partial<Record<CharClass, ArteClasse>> = {
   archer: {
     corpos: ["corpo_base_archer_m1"], cabelos: ["cabelo_longo_archer_m1"], roupa: "roupa_basica_archer_m",
     armadura: { archer_armor: { stem: "gibao_couro_archer_m", acento: "gibao_acento_couro_archer_m" } },
+    elmo: { archer_helmet: { stem: "capuz_cacador_archer", cobreCabelo: true } }, // capuz sem acento
+    botas: { archer_boots: { stem: "botas_sapato_couro_archer", acento: "botas_acento_sapato_couro_archer" } },
     arma: {
       arco_curto: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" },
       arco_longo: { stem: "arco_cacador_archer", acento: "arco_acento_cacador_archer" }, // mesmo modelo até haver arte própria

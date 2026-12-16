@@ -1178,7 +1178,7 @@ class WorldScene extends Phaser.Scene {
     this.atlases = await loadAtlases(this, specs);
     if (camadasLigadas()) { // personagem modular (M3): pré-carrega as camadas do Guerreiro e do Arqueiro; ausentes = desenho atual
       this.camadasLib = new CamadasBiblioteca(this);
-      const pre = [camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "warrior"), camadasDoLook("m0.h0|arco_curto:3|-|-|archer_armor:3|-|-", "archer"), camadasDoLook("m0.h0|maca:3|-|-|cleric_armor:3|-|-", "cleric"), camadasDoLook("m0.h0|varinha:3|-|-|mage_armor:3|-|-", "mage"), camadasDoLook("m0.h0|varinha:3|-|mage_helmet:3|mage_armor:3|mage_boots:3|-", "mage")];
+      const pre = [camadasDoLook("m0.h0|espada_1m:3|-|-|warrior_armor:3|-|-", "warrior"), camadasDoLook("m0.h0|arco_curto:3|-|-|archer_armor:3|-|-", "archer"), camadasDoLook("m0.h0|arco_curto:3|-|archer_helmet:3|archer_armor:3|archer_boots:3|-", "archer"), camadasDoLook("m0.h0|maca:3|-|-|cleric_armor:3|-|-", "cleric"), camadasDoLook("m0.h0|varinha:3|-|-|mage_armor:3|-|-", "mage"), camadasDoLook("m0.h0|varinha:3|-|mage_helmet:3|mage_armor:3|mage_boots:3|-", "mage")];
       await Promise.all(pre.flatMap((x) => x?.camadas ?? []).flatMap((c) => [c.stem, c.acento].filter((x): x is string => !!x).map((x) => this.camadasLib!.ensure(x, "loco"))));
     }
   }

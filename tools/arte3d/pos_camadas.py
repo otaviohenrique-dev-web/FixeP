@@ -14,7 +14,7 @@ CAMADAS_OUT = sys.argv[sys.argv.index("--camadas") + 1] if "--camadas" in sys.ar
 R, OUT = ARGS[0], ARGS[1]
 COR_ACENTO = tuple(int((ARGS[2] if len(ARGS) > 2 else "ff9a4d")[i:i + 2], 16) for i in (0, 2, 4))
 os.makedirs(OUT, exist_ok=True)
-SEM_ACENTO = ("roupa", "elmo") if CLASSE == "mage" else ("roupa",)   # o capuz do Mago não tem acento   # peças sem camada de acento
+SEM_ACENTO = ("roupa", "elmo") if CLASSE in ("mage", "archer") else ("roupa",)   # peças sem camada de acento (o capuz não tem)
 PECAS = [p for p in ("roupa", "botas", "couraca", "gibao", "veste", "manto", "capa", "elmo", "espada", "arco", "maca", "varinha", "escudo") if os.path.isdir(os.path.join(R, p))]
 BASE = ["corpo", "cabelo"] + PECAS
 PALETAS = {"pele": (["corpo", "cabelo", "roupa"], 14), "equip": ([p for p in PECAS if p != "roupa"], 15)}   # 14 + 15 + contorno + acento = 31
@@ -25,7 +25,7 @@ ORDEM = {
     "ne": ["escudo", "corpo", "roupa", "botas", "couraca", "capa", "cabelo", "elmo", "espada"],
 }
 if CLASSE == "archer":   # o arco (mão esquerda) vai por cima de tudo; a oclusão já vem assada do render
-    ORDEM = {"se": ["corpo", "roupa", "gibao", "cabelo", "arco"], "ne": ["corpo", "roupa", "gibao", "cabelo", "arco"]}
+    ORDEM = {"se": ["corpo", "roupa", "botas", "gibao", "cabelo", "elmo", "arco"], "ne": ["corpo", "roupa", "botas", "gibao", "cabelo", "elmo", "arco"]}
 if CLASSE == "cleric":   # vestes por cima do corpo, cabelo, maça (mão direita) por cima de tudo
     ORDEM = {"se": ["corpo", "roupa", "veste", "cabelo", "maca"], "ne": ["corpo", "roupa", "veste", "cabelo", "maca"]}
 if CLASSE == "mage":   # manto por cima do corpo, cabelo, varinha (mão direita) por cima de tudo
@@ -118,6 +118,7 @@ def compor(ad, i, vestido):
     return b
 ESTADOS = [("sem", [])] + [(p, [p]) for p in PECAS] + [("completo", PECAS)]
 if CLASSE == "mage": ESTADOS += [("so_roupao", ["manto", "varinha"]), ("roupao_elmo", ["manto", "elmo", "varinha"])]   # roupão sozinho (cabeça e pés à mostra), com elmo, e o completo com botas
+if CLASSE == "archer": ESTADOS += [("so_roupa", ["gibao", "arco"]), ("roupa_capuz", ["gibao", "elmo", "arco"])]   # roupa sozinha (cabeça e pés à mostra), com capuz, e o completo com sapatos
 k = 3
 for ad in anims_dirs:
     n = len(saida["corpo"][ad])
@@ -135,7 +136,7 @@ for ad in anims_dirs:
 cores = len({c[:3] for cam in BASE if cam in saida for fs in saida[cam].values() for f in fs for c in f.get_flattened_data() if c[3]})
 # atlas aparados do jogo (marco M2)
 STEMS_ARCHER = {"corpo": ("corpo_base_archer_m1", "se ne sw nw"), "cabelo": ("cabelo_longo_archer_m1", "se ne sw nw"), "roupa": ("roupa_basica_archer_m", "se ne sw nw"),
-                "gibao": ("gibao_couro_archer_m", "se ne sw nw"), "arco": ("arco_cacador_archer", "se ne sw nw")}
+                "gibao": ("gibao_couro_archer_m", "se ne sw nw"), "elmo": ("capuz_cacador_archer", "se ne sw nw"), "botas": ("botas_sapato_couro_archer", "se ne sw nw"), "arco": ("arco_cacador_archer", "se ne sw nw")}
 STEMS_CLERIC = {"corpo": ("corpo_base_cleric_m1", "se ne sw nw"), "cabelo": ("cabelo_bob_cleric_m1", "se ne sw nw"), "roupa": ("roupa_basica_cleric_m", "se ne sw nw"),
                 "veste": ("veste_linho_cleric_m", "se ne sw nw"), "maca": ("maca_aco_cleric", "se ne sw nw")}
 STEMS_MAGE = {"corpo": ("corpo_base_mage_m1", "se ne sw nw"), "cabelo": ("cabelo_rabo_mage_m1", "se ne sw nw"), "roupa": ("roupa_basica_mage_m", "se ne sw nw"),
