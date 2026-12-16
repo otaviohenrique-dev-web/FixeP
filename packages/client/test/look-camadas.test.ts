@@ -28,8 +28,14 @@ check("ids visuais sem arte não desenham a peça (o resto fica)", !!desc && des
 const idx = camadasDoLook("m0.h0|espada_1m:99|-|-|warrior_armor:x|-|-", "warrior");
 check("raridade inválida vira peça vazia", !!idx && !idx.camadas.some((c) => c.slot === "arma" || c.slot === "armadura"));
 const mag = camadasDoLook(montarLook({ ...vazio, armor: "mage_armor_epic", weapon: "varinha_rare" }), "mage");
-check("mago: roupão (o capuz cobre o cabelo) e varinha entram com a raridade do look", !!mag && mag.camadas.map((c) => c.slot).join() === "corpo,roupa,armadura,arma" && mag.camadas.find((c) => c.slot === "armadura")?.raridade === "epic" && mag.camadas.find((c) => c.slot === "arma")?.stem === "varinha_carvalho_mage");
+check("mago: roupão e varinha entram com a raridade do look; cabeça e cabelo continuam à mostra", !!mag && mag.camadas.map((c) => c.slot).join() === "corpo,roupa,cabelo,armadura,arma" && mag.camadas.find((c) => c.slot === "armadura")?.raridade === "epic" && mag.camadas.find((c) => c.slot === "arma")?.stem === "varinha_carvalho_mage");
 check("mago nu: corpo + roupa + cabelo do mago", camadasDoLook(montarLook(vazio), "mage")?.camadas.map((c) => c.stem).join() === "corpo_base_mage_m1,roupa_basica_mage_m,cabelo_rabo_mage_m1");
+const magE = camadasDoLook(montarLook({ ...vazio, armor: "mage_armor_epic", helmet: "mage_helmet_rare", boots: "mage_boots_rare", weapon: "varinha_rare" }), "mage");
+check("mago com elmo e botas: capuz (cobre o cabelo) e botas são camadas próprias", !!magE && magE.camadas.map((c) => c.slot).join() === "corpo,roupa,armadura,elmo,botas,arma" && magE.camadas.find((c) => c.slot === "elmo")?.stem === "capuz_arcano_mage_m" && magE.camadas.find((c) => c.slot === "botas")?.raridade === "rare");
+check("mago só com botas: cabelo à mostra, sem elmo", camadasDoLook(montarLook({ ...vazio, boots: "mage_boots_common" }), "mage")?.camadas.map((c) => c.slot).join() === "corpo,roupa,cabelo,botas");
 check("cajado arcano (2 mãos) sem camada de arma", !camadasDoLook(montarLook({ ...vazio, weapon: "cajado_arcano_rare" }), "mage")?.camadas.some((c) => c.slot === "arma"));
+const arqE = camadasDoLook(montarLook({ ...vazio, armor: "archer_armor_epic", helmet: "archer_helmet_rare", boots: "archer_boots_rare", weapon: "arco_curto_rare" }), "archer");
+check("arqueiro com capuz e sapatos: camadas próprias; o capuz esconde o cabelo", !!arqE && arqE.camadas.map((c) => c.slot).join() === "corpo,roupa,armadura,elmo,botas,arma" && arqE.camadas.find((c) => c.slot === "botas")?.stem === "botas_sapato_couro_archer" && arqE.camadas.find((c) => c.slot === "botas")?.raridade === "rare");
+check("arqueiro só com sapatos: cabelo à mostra", camadasDoLook(montarLook({ ...vazio, boots: "archer_boots_common" }), "archer")?.camadas.map((c) => c.slot).join() === "corpo,roupa,cabelo,botas");
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
 process.exit(falhas ? 1 : 0);
