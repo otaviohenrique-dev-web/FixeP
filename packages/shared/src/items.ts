@@ -142,7 +142,7 @@ const GEAR_NAMES: Record<CharClass, Record<"armor" | "helmet" | "boots", string>
   warrior: { armor: "Couraça", helmet: "Elmo", boots: "Grevas" },
   archer: { armor: "Gibão", helmet: "Capuz", boots: "Sapatos de Mata" },
   cleric: { armor: "Vestes Sagradas", helmet: "Mitra", boots: "Sandálias" },
-  mage: { armor: "Túnica Arcana", helmet: "Chapéu Arcano", boots: "Botas Arcanas" },
+  mage: { armor: "Túnica Arcana", helmet: "Chapéu Arcano", boots: "Sandálias Arcanas" },
 };
 export const GEAR_CLASSES: readonly CharClass[] = ["warrior", "archer", "cleric", "mage"];
 export const SET_KEYS = ["s0", "s1", "s2"] as const;
